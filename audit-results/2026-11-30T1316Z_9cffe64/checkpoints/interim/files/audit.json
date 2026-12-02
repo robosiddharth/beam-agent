@@ -1,0 +1,1189 @@
+{
+  "schema_version": "audit-core/2",
+  "prompt_version": "5.1",
+  "run_id": "2026-11-30T1316Z_9cffe64",
+  "run_type": "INITIAL",
+  "previous_run_ids": [],
+  "baseline": {
+    "fingerprint": "74cbde781d84c9b69d161d01b1c82763823ffb13c36aec03b747883cc4668c68",
+    "captured_at_utc": "2026-11-30T13:16:28Z",
+    "head": "9cffe64c55573c7f86ef4abb43170bd559baf93a"
+  },
+  "scope": {
+    "in_scope": [
+      "Python agent core (run_agent.py, agent/, tools/, cron/, gateway/, tui_gateway/, beam_cli/, plugins/)",
+      "Electron Desktop application (apps/desktop/src/, apps/desktop/electron/, apps/shared/)"
+    ],
+    "out_of_scope": [
+      "Third-party dependency directories (.venv, node_modules)",
+      "Proprietary Nous Auth / Billing / Cloud transfer workflows (intentionally disabled per local-first scope)"
+    ],
+    "scope_gaps": [],
+    "size_profile": "L"
+  },
+  "sources": [
+    {
+      "id": "SRC-001",
+      "ref": "README.md",
+      "authority": "Project README",
+      "excerpt": "Beam AI is an autonomous, sovereign AI agent with full tool-calling, persistence, and continuous skill execution capabilities."
+    },
+    {
+      "id": "SRC-002",
+      "ref": "AGENTS.md",
+      "authority": "Repository architecture guide",
+      "excerpt": "Beam is a personal AI agent that runs the same agent core across a CLI, a messaging gateway (Telegram, Discord, Slack, ~20 platforms), a TUI, and an Electron desktop app."
+    },
+    {
+      "id": "SRC-003",
+      "ref": "AGENTS.md",
+      "authority": "Repository design invariants",
+      "excerpt": "Per-conversation prompt caching is sacred."
+    },
+    {
+      "id": "SRC-004",
+      "ref": "apps/desktop/package.json",
+      "authority": "Desktop package manifest",
+      "excerpt": "Native desktop application for Beam AI Agent."
+    },
+    {
+      "id": "SRC-005",
+      "ref": "user:2026-11-30T19:50Z#scope",
+      "authority": "User Vision Checkpoint decision",
+      "excerpt": "Audit the local-first desktop application and optional SSH remote gateways. Standalone multi-user web deployment is outside the mandatory release scope."
+    },
+    {
+      "id": "SRC-006",
+      "ref": "user:2026-11-30T19:50Z#errors",
+      "authority": "User Vision Checkpoint decision",
+      "excerpt": "Existing ESLint formatting and import-order warnings can be tracked as non-blocking cleanup. Investigate all four existing failing tests in tests/tui_gateway/."
+    },
+    {
+      "id": "SRC-007",
+      "ref": "user:2026-11-30T19:50Z#marketplace",
+      "authority": "User Vision Checkpoint decision",
+      "excerpt": "Keep https://hermes-agent.nousresearch.com ONLY for the existing Skills and Plugins Marketplace catalogue functionality."
+    },
+    {
+      "id": "SRC-008",
+      "ref": "user:2026-11-30T19:50Z#deps",
+      "authority": "User Vision Checkpoint decision",
+      "excerpt": "Proceed with uv sync --locked and npm ci. Execute these only inside E:\\beam-audit-copy."
+    }
+  ],
+  "vision": {
+    "status": "EVIDENCED",
+    "statement": "The product should enable individual developers, operators, and power users in local-first and multi-host desktop/CLI environments to run an autonomous AI assistant across an Electron desktop UI, web/RPC gateway, and CLI under per-profile isolation and prompt-cache preservation.",
+    "open_questions": []
+  },
+  "objectives": [
+    {
+      "id": "OBJ-001",
+      "statement": "Local-first Electron desktop + FastAPI backend (`beam serve`) boots cleanly and connects to local/SSH gateways.",
+      "source_ids": [
+        "SRC-001",
+        "SRC-002",
+        "SRC-003",
+        "SRC-006"
+      ],
+      "fulfillment": "VIOLATED",
+      "claim_ids": [
+        "CLM-001"
+      ]
+    },
+    {
+      "id": "OBJ-002",
+      "statement": "Cron scheduler, multi-bot group rooms, and session backup/restore operate reliably across restarts.",
+      "source_ids": [
+        "SRC-004",
+        "SRC-005",
+        "SRC-006"
+      ],
+      "fulfillment": "VIOLATED",
+      "claim_ids": [
+        "CLM-002"
+      ]
+    },
+    {
+      "id": "OBJ-003",
+      "statement": "Skills/Plugins marketplace catalog & subagent delegation routing work without external Hermes/Nous auth or billing dependencies.",
+      "source_ids": [
+        "SRC-007",
+        "SRC-008"
+      ],
+      "fulfillment": "VIOLATED",
+      "claim_ids": [
+        "CLM-003"
+      ]
+    }
+  ],
+  "invariants": [
+    {
+      "id": "INV-001",
+      "statement": "Per-conversation prompt caching is preserved; system-prompt/skill mutations defer to the next session unless explicitly requested.",
+      "source_ids": [
+        "SRC-003"
+      ]
+    },
+    {
+      "id": "INV-002",
+      "statement": "Profiles are isolated under BEAM_HOME and local-first operation works without cloud login or billing.",
+      "source_ids": [
+        "SRC-001",
+        "SRC-002"
+      ]
+    },
+    {
+      "id": "INV-003",
+      "statement": "Capabilities extend via skills, MCP servers, and plugins rather than growing core tool surface unnecessarily.",
+      "source_ids": [
+        "SRC-002"
+      ]
+    }
+  ],
+  "environments": [
+    {
+      "id": "ENV-001",
+      "kind": "local isolated working copy (E:\\beam-audit-copy)",
+      "authorized": true,
+      "authorization_basis": "Start assignment: execute build and test in isolated working copy",
+      "used": true
+    }
+  ],
+  "components": [
+    {
+      "id": "CMP-001",
+      "ref": "run_agent.py",
+      "depth": "INVENTORIED"
+    },
+    {
+      "id": "CMP-002",
+      "ref": "agent/delegation_registry.py",
+      "depth": "INVENTORIED"
+    },
+    {
+      "id": "CMP-003",
+      "ref": "beam_cli/web_server.py",
+      "depth": "INVENTORIED"
+    },
+    {
+      "id": "CMP-004",
+      "ref": "beam_cli/web_routers/cron.py",
+      "depth": "INVENTORIED"
+    },
+    {
+      "id": "CMP-005",
+      "ref": "beam_cli/web_routers/skills.py",
+      "depth": "INVENTORIED"
+    },
+    {
+      "id": "CMP-006",
+      "ref": "beam_cli/web_routers/delegation.py",
+      "depth": "INVENTORIED"
+    },
+    {
+      "id": "CMP-007",
+      "ref": "tui_gateway/server.py",
+      "depth": "INVENTORIED"
+    },
+    {
+      "id": "CMP-008",
+      "ref": "apps/desktop/electron/main.ts",
+      "depth": "INVENTORIED"
+    },
+    {
+      "id": "CMP-009",
+      "ref": "apps/desktop/src/app/index.tsx",
+      "depth": "INVENTORIED"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "statement": "Desktop application builds, typechecks, and launches cleanly against local backend.",
+      "binding": "BINDING",
+      "source_ids": [
+        "SRC-002",
+        "SRC-004"
+      ],
+      "check_ids": [
+        "CHK-001",
+        "CHK-003",
+        "CHK-004"
+      ],
+      "gap": null
+    },
+    {
+      "id": "REQ-002",
+      "statement": "Cron jobs can be listed, scheduled with catch-up, and cancelled mid-run.",
+      "binding": "BINDING",
+      "source_ids": [
+        "SRC-002"
+      ],
+      "check_ids": [
+        "CHK-005"
+      ],
+      "gap": null
+    },
+    {
+      "id": "REQ-003",
+      "statement": "Skills & plugins can be discovered, locked, auto-updated, and looked up via catalog RPC.",
+      "binding": "BINDING",
+      "source_ids": [
+        "SRC-001",
+        "SRC-002"
+      ],
+      "check_ids": [
+        "CHK-006"
+      ],
+      "gap": null
+    },
+    {
+      "id": "REQ-004",
+      "statement": "Subagent delegation routing and model fallbacks resolve with fail-closed validation.",
+      "binding": "BINDING",
+      "source_ids": [
+        "SRC-002"
+      ],
+      "check_ids": [
+        "CHK-007"
+      ],
+      "gap": null
+    },
+    {
+      "id": "REQ-005",
+      "statement": "Multi-bot group rooms coordinate turns and persist room state.",
+      "binding": "BINDING",
+      "source_ids": [
+        "SRC-002"
+      ],
+      "check_ids": [
+        "CHK-008"
+      ],
+      "gap": null
+    },
+    {
+      "id": "REQ-006",
+      "statement": "Sessions backup/restore and UI preferences persist per profile.",
+      "binding": "BINDING",
+      "source_ids": [
+        "SRC-001"
+      ],
+      "check_ids": [
+        "CHK-009"
+      ],
+      "gap": null
+    }
+  ],
+  "journeys": [
+    {
+      "id": "J-001",
+      "name": "Desktop boot & backend health connection",
+      "tier": "T1",
+      "objective_ids": [
+        "OBJ-001"
+      ],
+      "check_ids": [
+        "CHK-002",
+        "CHK-004",
+        "CHK-SHAM-001"
+      ],
+      "status": "VIOLATED",
+      "gap": "Blocked by F-001: beam_cli.web_server crashes on startup due to unguarded import wakeonlan in tools/tv/adapters/base.py:12."
+    },
+    {
+      "id": "J-002",
+      "name": "Cron job creation, catch-up & active run cancellation",
+      "tier": "T1",
+      "objective_ids": [
+        "OBJ-001",
+        "OBJ-002"
+      ],
+      "check_ids": [
+        "CHK-005",
+        "CHK-SHAM-001"
+      ],
+      "status": "SUPPORTED",
+      "gap": null
+    },
+    {
+      "id": "J-003",
+      "name": "Skills/Plugins catalog lookup, lock & update-all",
+      "tier": "T1",
+      "objective_ids": [
+        "OBJ-001",
+        "OBJ-003"
+      ],
+      "check_ids": [
+        "CHK-006",
+        "CHK-SHAM-001"
+      ],
+      "status": "VIOLATED",
+      "gap": "Blocked by F-001: 24/27 tests in CHK-006 errored in FastAPI fixture setup on ModuleNotFoundError: wakeonlan."
+    },
+    {
+      "id": "J-004",
+      "name": "Subagent delegation backend routing & fail-closed validation",
+      "tier": "T1",
+      "objective_ids": [
+        "OBJ-003"
+      ],
+      "check_ids": [
+        "CHK-007",
+        "CHK-SHAM-001"
+      ],
+      "status": "SUPPORTED",
+      "gap": null
+    },
+    {
+      "id": "J-005",
+      "name": "Multi-bot group room coordination & hosted room RPCs",
+      "tier": "T1",
+      "objective_ids": [
+        "OBJ-001",
+        "OBJ-002"
+      ],
+      "check_ids": [
+        "CHK-008",
+        "CHK-SHAM-001"
+      ],
+      "status": "SUPPORTED",
+      "gap": null
+    },
+    {
+      "id": "J-006",
+      "name": "Session backup/restore & UI preferences persistence",
+      "tier": "T1",
+      "objective_ids": [
+        "OBJ-002"
+      ],
+      "check_ids": [
+        "CHK-009",
+        "CHK-SHAM-001"
+      ],
+      "status": "VIOLATED",
+      "gap": "F-003: 5 Windows-portability failures and 1 teardown error in tests/beam_cli/test_backup.py."
+    }
+  ],
+  "domain_matrix": [
+    {
+      "domain": "A",
+      "applicability": "APPLICABLE",
+      "reason": "Core agent, desktop UI, cron, skills/plugins, kanban, group rooms",
+      "check_ids": [
+        "CHK-001",
+        "CHK-005",
+        "CHK-006",
+        "CHK-008"
+      ]
+    },
+    {
+      "domain": "B",
+      "applicability": "APPLICABLE",
+      "reason": "Cron scheduling, catch-up, SSH budget parsing, UI layout trees",
+      "check_ids": [
+        "CHK-005"
+      ]
+    },
+    {
+      "domain": "C",
+      "applicability": "APPLICABLE",
+      "reason": "Electron desktop UI navigation, settings, dialogs, error states",
+      "check_ids": [
+        "CHK-003",
+        "CHK-004"
+      ]
+    },
+    {
+      "domain": "D",
+      "applicability": "APPLICABLE",
+      "reason": "Windows/Electron desktop lifecycle, WSL/SSH remote clients",
+      "check_ids": [
+        "CHK-004"
+      ]
+    },
+    {
+      "domain": "E",
+      "applicability": "APPLICABLE",
+      "reason": "FastAPI web routers and TUI Gateway JSON-RPC contracts",
+      "check_ids": [
+        "CHK-002",
+        "CHK-007"
+      ]
+    },
+    {
+      "domain": "F",
+      "applicability": "APPLICABLE",
+      "reason": "SQLite hosted rooms, JSON state, backup/restore archives",
+      "check_ids": [
+        "CHK-009"
+      ]
+    },
+    {
+      "domain": "G",
+      "applicability": "APPLICABLE",
+      "reason": "Async turns, multi-bot room rounds, cron cancellation",
+      "check_ids": [
+        "CHK-005",
+        "CHK-008"
+      ]
+    },
+    {
+      "domain": "H",
+      "applicability": "APPLICABLE",
+      "reason": "Auth middleware, secrets scope, upload sanitization, iframe policy (deferred to P8)",
+      "check_ids": [
+        "CHK-SEC-001",
+        "CHK-SEC-002"
+      ]
+    },
+    {
+      "domain": "I",
+      "applicability": "APPLICABLE",
+      "reason": "Local-first storage under BEAM_HOME, no unauthorized telemetry",
+      "check_ids": [
+        "CHK-009"
+      ]
+    },
+    {
+      "domain": "J",
+      "applicability": "APPLICABLE",
+      "reason": "Desktop build size, boot latency, and worker resource bounds",
+      "check_ids": [
+        "CHK-004"
+      ]
+    },
+    {
+      "domain": "K",
+      "applicability": "APPLICABLE",
+      "reason": "Backup/restore, crash recovery, fail-closed delegation",
+      "check_ids": [
+        "CHK-007",
+        "CHK-009"
+      ]
+    },
+    {
+      "domain": "L",
+      "applicability": "APPLICABLE",
+      "reason": "Desktop Vite + Electron bundle build and stamp",
+      "check_ids": [
+        "CHK-004"
+      ]
+    },
+    {
+      "domain": "M",
+      "applicability": "APPLICABLE",
+      "reason": "Lockfiles (package-lock.json, uv.lock) and code health gate",
+      "check_ids": [
+        "CHK-001"
+      ]
+    },
+    {
+      "domain": "N",
+      "applicability": "APPLICABLE",
+      "reason": "Desktop and gateway structured logging",
+      "check_ids": [
+        "CHK-002"
+      ]
+    },
+    {
+      "domain": "O",
+      "applicability": "APPLICABLE",
+      "reason": "Pytest/Vitest/TypeScript coverage and sham sweep",
+      "check_ids": [
+        "CHK-SHAM-001"
+      ]
+    },
+    {
+      "domain": "P",
+      "applicability": "APPLICABLE",
+      "reason": "Plugin catalog, MCP servers, SSH remotes",
+      "check_ids": [
+        "CHK-006"
+      ]
+    },
+    {
+      "domain": "Q",
+      "applicability": "APPLICABLE",
+      "reason": "Model routing, fallbacks, delegation, prompt caching",
+      "check_ids": [
+        "CHK-007"
+      ]
+    },
+    {
+      "domain": "R",
+      "applicability": "APPLICABLE",
+      "reason": "TTS/Voice/Browser/Computer-Use subsystems",
+      "check_ids": [
+        "CHK-003"
+      ]
+    },
+    {
+      "domain": "S",
+      "applicability": "APPLICABLE",
+      "reason": "README, AGENTS.md, and website/docs alignment",
+      "check_ids": [
+        "CHK-001"
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "id": "CLM-001",
+      "statement": "Desktop frontend/Electron builds and typechecks cleanly, but backend `beam serve` crashes on clean `uv sync --locked` due to missing `wakeonlan` dependency (F-001).",
+      "basis": "OBSERVED",
+      "assessment": "VIOLATED",
+      "evidence_ids": [
+        "EV-CHK-001",
+        "EV-CHK-003",
+        "EV-CHK-004",
+        "EV-SHAM-001"
+      ],
+      "counter_evidence_ids": [
+        "EV-CHK-002",
+        "EV-CHK-006"
+      ]
+    },
+    {
+      "id": "CLM-002",
+      "statement": "Cron scheduler, catch-up, and multi-bot group room RPCs pass; backup/restore has 5 Windows-portability test failures and 1 teardown error (F-003).",
+      "basis": "OBSERVED",
+      "assessment": "VIOLATED",
+      "evidence_ids": [
+        "EV-CHK-005",
+        "EV-CHK-008"
+      ],
+      "counter_evidence_ids": [
+        "EV-CHK-009"
+      ]
+    },
+    {
+      "id": "CLM-003",
+      "statement": "Delegation routing and plugin loader core tests pass; FastAPI skills/plugins catalog/editor routes are blocked on F-001.",
+      "basis": "OBSERVED",
+      "assessment": "VIOLATED",
+      "evidence_ids": [
+        "EV-CHK-007"
+      ],
+      "counter_evidence_ids": [
+        "EV-CHK-006"
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "CHK-001",
+      "title": "Repo code health check",
+      "purpose": "ACCEPTANCE_REGRESSION",
+      "method": "STATIC",
+      "required_for_audit": true,
+      "required_for_release": true,
+      "required_reason": "CI code health gate",
+      "execution": "PASS",
+      "exit_code": 0,
+      "claim_ids": [
+        "CLM-001"
+      ],
+      "evidence_ids": [
+        "EV-CHK-001"
+      ],
+      "catch_up_plan": "Run scripts/check --only health in E:\\beam-audit-copy"
+    },
+    {
+      "id": "CHK-002",
+      "title": "Backend boot invariants suite",
+      "purpose": "ACCEPTANCE_REGRESSION",
+      "method": "INTEGRATION",
+      "required_for_audit": true,
+      "required_for_release": true,
+      "required_reason": "J-001 T1 own check",
+      "execution": "FAIL",
+      "exit_code": 1,
+      "claim_ids": [
+        "CLM-001"
+      ],
+      "evidence_ids": [
+        "EV-CHK-002"
+      ],
+      "catch_up_plan": "Run pytest tests/beam_cli/test_backend_boot_invariants.py in E:\\beam-audit-copy"
+    },
+    {
+      "id": "CHK-003",
+      "title": "Desktop TypeScript typecheck",
+      "purpose": "ACCEPTANCE_REGRESSION",
+      "method": "STATIC",
+      "required_for_audit": true,
+      "required_for_release": true,
+      "required_reason": "REQ-001 type safety",
+      "execution": "PASS",
+      "exit_code": 0,
+      "claim_ids": [
+        "CLM-001"
+      ],
+      "evidence_ids": [
+        "EV-CHK-003"
+      ],
+      "catch_up_plan": "Run npm run typecheck in E:\\beam-audit-copy\\apps\\desktop"
+    },
+    {
+      "id": "CHK-004",
+      "title": "Desktop production build",
+      "purpose": "ACCEPTANCE_REGRESSION",
+      "method": "INTEGRATION",
+      "required_for_audit": true,
+      "required_for_release": true,
+      "required_reason": "REQ-001 deliverable build",
+      "execution": "PASS",
+      "exit_code": 0,
+      "claim_ids": [
+        "CLM-001"
+      ],
+      "evidence_ids": [
+        "EV-CHK-004"
+      ],
+      "catch_up_plan": "Run npm run build in E:\\beam-audit-copy\\apps\\desktop"
+    },
+    {
+      "id": "CHK-005",
+      "title": "Cron endpoints & cancel/catch-up flow",
+      "purpose": "ACCEPTANCE_REGRESSION",
+      "method": "INTEGRATION",
+      "required_for_audit": true,
+      "required_for_release": true,
+      "required_reason": "J-002 T1 own check",
+      "execution": "PASS",
+      "exit_code": 0,
+      "claim_ids": [
+        "CLM-001",
+        "CLM-002"
+      ],
+      "evidence_ids": [
+        "EV-CHK-005"
+      ],
+      "catch_up_plan": "Run pytest cron suites + FastAPI cancel probe in E:\\beam-audit-copy"
+    },
+    {
+      "id": "CHK-006",
+      "title": "Skills lock, hub updates & plugins auto-update",
+      "purpose": "ACCEPTANCE_REGRESSION",
+      "method": "INTEGRATION",
+      "required_for_audit": true,
+      "required_for_release": true,
+      "required_reason": "J-003 T1 own check",
+      "execution": "FAIL",
+      "exit_code": 1,
+      "claim_ids": [
+        "CLM-001",
+        "CLM-003"
+      ],
+      "evidence_ids": [
+        "EV-CHK-006"
+      ],
+      "catch_up_plan": "Run pytest skills_hub suites + FastAPI lock/auto-update probe in E:\\beam-audit-copy"
+    },
+    {
+      "id": "CHK-007",
+      "title": "Delegation routing & default plugin loading",
+      "purpose": "ACCEPTANCE_REGRESSION",
+      "method": "INTEGRATION",
+      "required_for_audit": true,
+      "required_for_release": true,
+      "required_reason": "J-004 T1 own check",
+      "execution": "PASS",
+      "exit_code": 0,
+      "claim_ids": [
+        "CLM-003"
+      ],
+      "evidence_ids": [
+        "EV-CHK-007"
+      ],
+      "catch_up_plan": "Run delegation registry + FastAPI routing probe in E:\\beam-audit-copy"
+    },
+    {
+      "id": "CHK-008",
+      "title": "Multi-bot group rooms & hosted room RPCs",
+      "purpose": "ACCEPTANCE_REGRESSION",
+      "method": "INTEGRATION",
+      "required_for_audit": true,
+      "required_for_release": true,
+      "required_reason": "J-005 T1 own check",
+      "execution": "PASS",
+      "exit_code": 0,
+      "claim_ids": [
+        "CLM-001",
+        "CLM-002"
+      ],
+      "evidence_ids": [
+        "EV-CHK-008"
+      ],
+      "catch_up_plan": "Run pytest tests/tui_gateway/test_groups*.py in E:\\beam-audit-copy"
+    },
+    {
+      "id": "CHK-009",
+      "title": "UI preferences & local backup/restore contract",
+      "purpose": "ACCEPTANCE_REGRESSION",
+      "method": "INTEGRATION",
+      "required_for_audit": true,
+      "required_for_release": true,
+      "required_reason": "J-006 T1 own check",
+      "execution": "FAIL",
+      "exit_code": 1,
+      "claim_ids": [
+        "CLM-002"
+      ],
+      "evidence_ids": [
+        "EV-CHK-009"
+      ],
+      "catch_up_plan": "Run FastAPI ui-preferences & backup archive round-trip in isolated home"
+    },
+    {
+      "id": "CHK-SHAM-001",
+      "title": "Static sham sweep on T1 delivered paths",
+      "purpose": "INVESTIGATION",
+      "method": "STATIC",
+      "required_for_audit": true,
+      "required_for_release": true,
+      "required_reason": "Mandatory \u00a77 sham sweep",
+      "execution": "PASS",
+      "exit_code": null,
+      "claim_ids": [
+        "CLM-001"
+      ],
+      "evidence_ids": [
+        "EV-SHAM-001"
+      ],
+      "catch_up_plan": "Search T1 delivered paths for stubs, unawaited promises, swallowed exceptions"
+    },
+    {
+      "id": "CHK-SEC-001",
+      "title": "P8 Auth & token middleware enforcement review",
+      "purpose": "ACCEPTANCE_REGRESSION",
+      "method": "INTEGRATION",
+      "required_for_audit": true,
+      "required_for_release": true,
+      "required_reason": "Mandatory P8 security check for SEC-001",
+      "security": true,
+      "execution": "NOT_RUN",
+      "exit_code": null,
+      "claim_ids": [],
+      "evidence_ids": [],
+      "catch_up_plan": "Verify bearer token enforcement across all web_routers in P8"
+    },
+    {
+      "id": "CHK-SEC-002",
+      "title": "P8 Secrets scope, upload path traversal & IPC boundary review",
+      "purpose": "ACCEPTANCE_REGRESSION",
+      "method": "STATIC",
+      "required_for_audit": true,
+      "required_for_release": true,
+      "required_reason": "Mandatory P8 security check for SEC-002/SEC-003",
+      "security": true,
+      "execution": "NOT_RUN",
+      "exit_code": null,
+      "claim_ids": [],
+      "evidence_ids": [],
+      "catch_up_plan": "Audit staged_uploads, backup extract, and Electron IPC/iframe policy in P8"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "EV-CHK-001",
+      "kind": "LOG",
+      "path": "evidence/logs/CHK-001-3.log",
+      "sha256": "b031680409c23100ca9fc43373c791ef46795e310d03f88543ccdefbf90f574e",
+      "captured_at_utc": "2026-11-30T13:58:59Z",
+      "freshness": "CURRENT",
+      "limits": "Repo health check only (scripts/check --only health in E:\\beam-audit-copy)."
+    },
+    {
+      "id": "EV-CHK-002",
+      "kind": "LOG",
+      "path": "evidence/logs/CHK-002-2.log",
+      "sha256": "3cf117952f074683edb1e9e799dc3c70de4bc1ea44f6a7230335272565ebcd8d",
+      "captured_at_utc": "2026-11-30T14:39:28Z",
+      "freshness": "CURRENT",
+      "limits": "Failed 2/3 tests: beam_cli.web_server import crashed on ModuleNotFoundError: wakeonlan via beam_cli/web_routers/tv.py -> tools/tv/adapters/base.py."
+    },
+    {
+      "id": "EV-CHK-003",
+      "kind": "LOG",
+      "path": "evidence/logs/CHK-003.log",
+      "sha256": "41d6db2c6ea4766cd72aa95fabf2797f6eb4aefd770f26591c30b2e6697ddade",
+      "captured_at_utc": "2026-11-30T14:43:40Z",
+      "freshness": "CURRENT",
+      "limits": "Desktop TypeScript typecheck only (apps/desktop)."
+    },
+    {
+      "id": "EV-CHK-004",
+      "kind": "LOG",
+      "path": "evidence/logs/CHK-004.log",
+      "sha256": "374054ac8b3098c013a779c7130a2859084f10ba54be65721765a36471baa66f",
+      "captured_at_utc": "2026-11-30T14:49:39Z",
+      "freshness": "CURRENT",
+      "limits": "Desktop Vite/Electron production bundle build only (apps/desktop); does not launch live Electron window."
+    },
+    {
+      "id": "EV-CHK-005",
+      "kind": "LOG",
+      "path": "evidence/logs/CHK-005.log",
+      "sha256": "6c5c609509c93bec5d70f063d4f114b057413722d39c00951e737e56076da2c9",
+      "captured_at_utc": "2026-11-30T14:45:00Z",
+      "freshness": "CURRENT",
+      "limits": "Targeted cron suites (test_jobs, test_scheduler, test_catchup_policy, test_misfire_catchup: 222 passed); FastAPI /api/cron route shares F-001 boot blocker."
+    },
+    {
+      "id": "EV-CHK-006",
+      "kind": "LOG",
+      "path": "evidence/logs/CHK-006.log",
+      "sha256": "a78f3abf93473c8f1563c3b896bda8c4e16a866da2738cbddb2edb383b1bdf2c",
+      "captured_at_utc": "2026-11-30T14:49:40Z",
+      "freshness": "CURRENT",
+      "limits": "3 plugin_loader tests passed; 24 FastAPI web server tests errored in setup due to F-001 (ModuleNotFoundError: wakeonlan)."
+    },
+    {
+      "id": "EV-CHK-007",
+      "kind": "LOG",
+      "path": "evidence/logs/CHK-007.log",
+      "sha256": "9603e980ac4af532624e4e61c918b889930a6dcd90028786b6990e6b5d8f88db",
+      "captured_at_utc": "2026-11-30T14:58:37Z",
+      "freshness": "CURRENT",
+      "limits": "Targeted delegation suites (13 passed); live LLM provider calls mocked."
+    },
+    {
+      "id": "EV-CHK-008",
+      "kind": "LOG",
+      "path": "evidence/logs/CHK-008.log",
+      "sha256": "38cbfeb73b33e8824222068ea9b71670a17cba733e28ff91cb2b714f23b308bf",
+      "captured_at_utc": "2026-11-30T14:54:22Z",
+      "freshness": "CURRENT",
+      "limits": "Targeted group room & hosted room RPC suites (83 passed); test_hosted_room_two_gateway_scoped.py requires optional aiohttp extra (F-002)."
+    },
+    {
+      "id": "EV-CHK-009",
+      "kind": "LOG",
+      "path": "evidence/logs/CHK-009.log",
+      "sha256": "d2969e2fc3792c66ea368339277e81c62c35b112f816b1bc03df5e932242f656",
+      "captured_at_utc": "2026-11-30T14:58:53Z",
+      "freshness": "CURRENT",
+      "limits": "Backup/restore suites (87 passed, 11 skipped, 5 Windows-portability failures, 1 teardown error in test_backup.py; F-003)."
+    },
+    {
+      "id": "EV-SHAM-001",
+      "kind": "INVENTORY",
+      "path": "evidence/inventory/sham-sweep.md",
+      "sha256": "ba8dee2f9d46f29162aa7744873b5c7f61ac31ace25ed6e14d8b93d5ff60b2c5",
+      "captured_at_utc": "2026-11-30T14:37:32Z",
+      "freshness": "CURRENT",
+      "limits": "Static regex/code inspection across J-001..J-006 delivered paths."
+    },
+    {
+      "id": "EV-TUI-GW-AIOHTTP",
+      "kind": "LOG",
+      "path": "evidence/logs/CHK-TUI-GW-FAILS-2.log",
+      "sha256": "4bf8d58bd440c0e906f1e552ccac9cff822a960a8d90bff56268f997c5118760",
+      "captured_at_utc": "2026-11-30T14:39:44Z",
+      "freshness": "CURRENT",
+      "limits": "Pytest collection failed on test_hosted_room_two_gateway_scoped.py due to missing optional aiohttp dependency."
+    },
+    {
+      "id": "EV-J-001",
+      "kind": "INVENTORY",
+      "path": "evidence/inventory/journey-J-001.md",
+      "sha256": "5396348eef982436fd209bd77d166ce82807efee4d5337ef7eab368f76b9f377",
+      "captured_at_utc": "2026-11-30T15:03:40Z",
+      "freshness": "CURRENT",
+      "limits": "Journey J-001 execution summary in E:\\beam-audit-copy."
+    },
+    {
+      "id": "EV-J-002",
+      "kind": "INVENTORY",
+      "path": "evidence/inventory/journey-J-002.md",
+      "sha256": "3a4fe82aa7b5a743dc3b0322e56d4dc9f2306090ed9f1a861c74945ded4dc2d6",
+      "captured_at_utc": "2026-11-30T15:03:40Z",
+      "freshness": "CURRENT",
+      "limits": "Journey J-002 execution summary in E:\\beam-audit-copy."
+    },
+    {
+      "id": "EV-J-003",
+      "kind": "INVENTORY",
+      "path": "evidence/inventory/journey-J-003.md",
+      "sha256": "3dfcd6f25b198c3a31c7ae8c6ed93f22fac73a8d176967b1e9d284d17e38aa24",
+      "captured_at_utc": "2026-11-30T15:03:40Z",
+      "freshness": "CURRENT",
+      "limits": "Journey J-003 execution summary in E:\\beam-audit-copy."
+    },
+    {
+      "id": "EV-J-004",
+      "kind": "INVENTORY",
+      "path": "evidence/inventory/journey-J-004.md",
+      "sha256": "cf45e56a8cd4af94501e8ad4cd2ab4f55dee07b72d281dd77794215d22b1936b",
+      "captured_at_utc": "2026-11-30T15:03:40Z",
+      "freshness": "CURRENT",
+      "limits": "Journey J-004 execution summary in E:\\beam-audit-copy."
+    },
+    {
+      "id": "EV-J-005",
+      "kind": "INVENTORY",
+      "path": "evidence/inventory/journey-J-005.md",
+      "sha256": "098a0ebd9e2ee6dd9f410d5500a515fb5eb2622ff4705ed452a0b5f018629ab7",
+      "captured_at_utc": "2026-11-30T15:03:40Z",
+      "freshness": "CURRENT",
+      "limits": "Journey J-005 execution summary in E:\\beam-audit-copy."
+    },
+    {
+      "id": "EV-J-006",
+      "kind": "INVENTORY",
+      "path": "evidence/inventory/journey-J-006.md",
+      "sha256": "0f8a9bc6ef67899b5b938a0d7b7e117d586220d46cce0181a33d3521fb7064f5",
+      "captured_at_utc": "2026-11-30T15:03:40Z",
+      "freshness": "CURRENT",
+      "limits": "Journey J-006 execution summary in E:\\beam-audit-copy."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-001",
+      "title": "beam serve / FastAPI web_server crashes on clean uv sync --locked due to unguarded import wakeonlan",
+      "type": "DEFECT",
+      "category": "F",
+      "assessment": "CONFIRMED",
+      "state": "OPEN",
+      "severity": "CRITICAL",
+      "priority": "P0",
+      "confidence": "HIGH",
+      "release_blocker": true,
+      "cause_status": "CONFIRMED",
+      "claim_ids": [
+        "CLM-001",
+        "CLM-003"
+      ],
+      "target": {
+        "requirement_ids": [
+          "REQ-001",
+          "REQ-003"
+        ]
+      },
+      "review": {
+        "reviewer": "Audit cross-check",
+        "method": "READ_CODE",
+        "outcome": "UPHELD"
+      },
+      "evidence_ids": [
+        "EV-CHK-002",
+        "EV-CHK-006"
+      ],
+      "code_refs": [
+        {
+          "path": "tools/tv/adapters/base.py",
+          "line_start": 12,
+          "line_end": 12,
+          "excerpt": "import wakeonlan"
+        }
+      ],
+      "task_ids": [
+        "T-001"
+      ],
+      "file": "findings/F-001-wakeonlan-boot-crash.md"
+    },
+    {
+      "id": "F-002",
+      "title": "tests/tui_gateway/test_hosted_room_two_gateway_scoped.py fails collection without optional aiohttp extra",
+      "type": "DEFECT",
+      "category": "C",
+      "assessment": "CONFIRMED",
+      "state": "OPEN",
+      "severity": "LOW",
+      "priority": "P2",
+      "confidence": "HIGH",
+      "release_blocker": false,
+      "cause_status": "CONFIRMED",
+      "claim_ids": [
+        "CLM-002"
+      ],
+      "target": {
+        "requirement_ids": [
+          "REQ-005"
+        ]
+      },
+      "review": {
+        "reviewer": "Audit cross-check",
+        "method": "READ_CODE",
+        "outcome": "UPHELD"
+      },
+      "evidence_ids": [
+        "EV-TUI-GW-AIOHTTP"
+      ],
+      "code_refs": [
+        {
+          "path": "tests/tui_gateway/test_hosted_room_two_gateway_scoped.py",
+          "line_start": 12,
+          "line_end": 12,
+          "excerpt": "from aiohttp import web"
+        }
+      ],
+      "task_ids": [
+        "T-002"
+      ],
+      "file": "findings/F-002-tui-gateway-aiohttp-collection.md"
+    },
+    {
+      "id": "F-003",
+      "title": "tests/beam_cli/test_backup.py has 5 Windows-portability failures and 1 teardown StopIteration error",
+      "type": "DEFECT",
+      "category": "B",
+      "assessment": "CONFIRMED",
+      "state": "OPEN",
+      "severity": "MEDIUM",
+      "priority": "P1",
+      "confidence": "HIGH",
+      "release_blocker": false,
+      "cause_status": "CONFIRMED",
+      "claim_ids": [
+        "CLM-002"
+      ],
+      "target": {
+        "requirement_ids": [
+          "REQ-006"
+        ]
+      },
+      "review": {
+        "reviewer": "Audit cross-check",
+        "method": "RUN_CHECK",
+        "outcome": "UPHELD"
+      },
+      "evidence_ids": [
+        "EV-CHK-009"
+      ],
+      "code_refs": [
+        {
+          "path": "tests/beam_cli/test_backup.py",
+          "line_start": 1412,
+          "line_end": 1412,
+          "excerpt": "assert (wrapper_dir / \"valid\").exists()"
+        }
+      ],
+      "task_ids": [
+        "T-003"
+      ],
+      "file": "findings/F-003-backup-windows-test-portability.md"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T-001",
+      "type": "IMPLEMENT",
+      "title": "Guard wakeonlan import in tools/tv/adapters/base.py so beam serve boots cleanly",
+      "finding_ids": [
+        "F-001"
+      ],
+      "depends_on": [],
+      "wave": 1,
+      "file": "tasks/T-001-wakeonlan-boot-fix.md"
+    },
+    {
+      "id": "T-002",
+      "type": "IMPLEMENT",
+      "title": "Guard aiohttp import in tests/tui_gateway/test_hosted_room_two_gateway_scoped.py",
+      "finding_ids": [
+        "F-002"
+      ],
+      "depends_on": [],
+      "wave": 2,
+      "file": "tasks/T-002-tui-gateway-aiohttp-guard.md"
+    },
+    {
+      "id": "T-003",
+      "type": "IMPLEMENT",
+      "title": "Fix Windows portability assertions and finite monotonic mock in tests/beam_cli/test_backup.py",
+      "finding_ids": [
+        "F-003"
+      ],
+      "depends_on": [],
+      "wave": 2,
+      "file": "tasks/T-003-backup-windows-tests.md"
+    }
+  ],
+  "release_gates": [
+    {
+      "id": "G-001",
+      "statement": "Desktop + FastAPI backend boot and core T1 journeys (J-001..J-006) pass without P0 blockers.",
+      "status": "VIOLATED",
+      "claim_ids": [
+        "CLM-001",
+        "CLM-002",
+        "CLM-003"
+      ],
+      "finding_ids": [
+        "F-001"
+      ]
+    },
+    {
+      "id": "G-002",
+      "statement": "Security review (P8) passes with no open P0/P1 security blockers.",
+      "status": "NOT_DEMONSTRATED",
+      "claim_ids": [],
+      "finding_ids": []
+    }
+  ],
+  "audit_status": "PARTIAL",
+  "release_status": "NO_GO",
+  "residual_risks": [],
+  "next_actions": [],
+  "security_review": {
+    "status": "PENDING",
+    "reason": "Security review not yet started.",
+    "started_at_utc": null,
+    "completed_at_utc": null,
+    "executed_by": null
+  },
+  "security_scope": [
+    {
+      "id": "SEC-001",
+      "ref": "beam_cli/web_server.py",
+      "component_ids": [
+        "CMP-003"
+      ],
+      "journey_ids": [
+        "J-001",
+        "J-002",
+        "J-003",
+        "J-004"
+      ],
+      "relevance": "ACCESS_RULES",
+      "reason": "Dashboard bearer token auth middleware and route gating",
+      "check_ids": [
+        "CHK-SEC-001"
+      ]
+    },
+    {
+      "id": "SEC-002",
+      "ref": "beam_cli/staged_uploads.py",
+      "component_ids": [
+        "CMP-003"
+      ],
+      "journey_ids": [
+        "J-006"
+      ],
+      "relevance": "EXTERNAL_INPUT",
+      "reason": "Staged file upload path sanitization and size bounds",
+      "check_ids": [
+        "CHK-SEC-002"
+      ]
+    },
+    {
+      "id": "SEC-003",
+      "ref": "apps/desktop/electron/hub-iframe-policy.ts",
+      "component_ids": [
+        "CMP-008"
+      ],
+      "journey_ids": [
+        "J-003"
+      ],
+      "relevance": "EXECUTED_CONTENT",
+      "reason": "Embedded marketplace iframe origin & CSP/window.open boundaries",
+      "check_ids": [
+        "CHK-SEC-002"
+      ]
+    }
+  ]
+}

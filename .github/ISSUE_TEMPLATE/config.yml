@@ -1,0 +1,14 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 🔒 Report a security vulnerability
+    url: https://github.com/beam-ai/beam-agent/security/advisories/new
+    about: Report vulnerabilities privately — never in a public issue. Read SECURITY.md for scope first.
+  - name: 💬 Beam AI Discord
+    url: 
+    about: For quick questions, showcasing projects, sharing skills, and community chat.
+  - name: 📖 Documentation
+    url: https://github.com/beam-ai/beam-agent/blob/main/README.md
+    about: Check the README and docs before opening an issue.
+  - name: 🤝 Contributing Guide
+    url: https://github.com/beam-ai/beam-agent/blob/main/CONTRIBUTING.md
+    about: Read this before submitting a PR.

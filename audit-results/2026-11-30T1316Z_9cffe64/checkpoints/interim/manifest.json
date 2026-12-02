@@ -1,0 +1,166 @@
+{
+  "format": "audit-interim-checkpoint/1",
+  "package": "production-readiness-audit",
+  "schema_version": "audit-core/2",
+  "prompt_version": "5.1",
+  "tool_version": "3.1.0",
+  "run_id": "2026-11-30T1316Z_9cffe64",
+  "baseline": {
+    "fingerprint": "74cbde781d84c9b69d161d01b1c82763823ffb13c36aec03b747883cc4668c68",
+    "captured_at_utc": "2026-11-30T13:16:28Z",
+    "head": "9cffe64c55573c7f86ef4abb43170bd559baf93a"
+  },
+  "validation": {
+    "result": "PASS",
+    "final": true,
+    "errors": 0
+  },
+  "sha256": {
+    "REPORT.md": "a114d3db2ba50c4a995f2f115643cd8293e824c5852d5287263955c09d947617",
+    "RESUME.md": "3898c9f385245cee318af7710e2d1992087acc736accef4f0dba35f408646a14",
+    "RUN-STATE.json": "9e62216d40f669a26d0a24ac87359ecdd22c6ec7991fd4abf980f62608019f8b",
+    "VISION.md": "002d1dffa5880f40cddc199e8e94b105f2e7b6e6af317c9f003149a3d810af93",
+    "audit.json": "55f7a975e0cde97567bb7a7565135832e25834f7919a62bbd0193882bf3f19fa",
+    "evidence/baseline/baseline-start.json": "3bbc5c4c7971aa9bb50a0185f5ccc8e3d5fcdbddd10b0616c88244b676acd08c",
+    "evidence/inventory/journey-J-001.md": "5396348eef982436fd209bd77d166ce82807efee4d5337ef7eab368f76b9f377",
+    "evidence/inventory/journey-J-002.md": "3a4fe82aa7b5a743dc3b0322e56d4dc9f2306090ed9f1a861c74945ded4dc2d6",
+    "evidence/inventory/journey-J-003.md": "3dfcd6f25b198c3a31c7ae8c6ed93f22fac73a8d176967b1e9d284d17e38aa24",
+    "evidence/inventory/journey-J-004.md": "cf45e56a8cd4af94501e8ad4cd2ab4f55dee07b72d281dd77794215d22b1936b",
+    "evidence/inventory/journey-J-005.md": "098a0ebd9e2ee6dd9f410d5500a515fb5eb2622ff4705ed452a0b5f018629ab7",
+    "evidence/inventory/journey-J-006.md": "0f8a9bc6ef67899b5b938a0d7b7e117d586220d46cce0181a33d3521fb7064f5",
+    "evidence/inventory/sham-sweep.md": "ba8dee2f9d46f29162aa7744873b5c7f61ac31ace25ed6e14d8b93d5ff60b2c5",
+    "evidence/logs/CHK-001-3.log": "b031680409c23100ca9fc43373c791ef46795e310d03f88543ccdefbf90f574e",
+    "evidence/logs/CHK-001-3.meta.json": "9cb7e5d6852e36b361cc3e04066dd90d9f324c6984bfefab3d784e6f5a878486",
+    "evidence/logs/CHK-002-2.log": "3cf117952f074683edb1e9e799dc3c70de4bc1ea44f6a7230335272565ebcd8d",
+    "evidence/logs/CHK-002-2.meta.json": "1ed35651a23a2efe9d0ea37d7a8f5fb04eae046e165f2947b8f95531be53beb6",
+    "evidence/logs/CHK-003.log": "41d6db2c6ea4766cd72aa95fabf2797f6eb4aefd770f26591c30b2e6697ddade",
+    "evidence/logs/CHK-003.meta.json": "fd52db80356465d3f17d1a37dc266871a3508e8a9faaa2d899497a6ca288cea3",
+    "evidence/logs/CHK-004.log": "374054ac8b3098c013a779c7130a2859084f10ba54be65721765a36471baa66f",
+    "evidence/logs/CHK-004.meta.json": "85a8fcaca4c68ff142cf0957592ee2d6c0561333cbce1f5972e1d50ed541bbfc",
+    "evidence/logs/CHK-005.log": "6c5c609509c93bec5d70f063d4f114b057413722d39c00951e737e56076da2c9",
+    "evidence/logs/CHK-005.meta.json": "b1144c250397696b888eca3972bd23707723675053136806c7930f62d00ef32b",
+    "evidence/logs/CHK-006.log": "a78f3abf93473c8f1563c3b896bda8c4e16a866da2738cbddb2edb383b1bdf2c",
+    "evidence/logs/CHK-006.meta.json": "fd804e2cee8ce01051da8b936f1a376fea0b8599c918f88996a75b19d83584cf",
+    "evidence/logs/CHK-007.log": "9603e980ac4af532624e4e61c918b889930a6dcd90028786b6990e6b5d8f88db",
+    "evidence/logs/CHK-007.meta.json": "f9ab5bb6d98f8cc52bfdb673791deee4fffce8bf0caf899521fa8f38903a23c9",
+    "evidence/logs/CHK-008.log": "38cbfeb73b33e8824222068ea9b71670a17cba733e28ff91cb2b714f23b308bf",
+    "evidence/logs/CHK-008.meta.json": "301d48193428cb7ad08f7d0998abf6d25da632894161d37a59e6d2b5cd29c5ea",
+    "evidence/logs/CHK-009.log": "d2969e2fc3792c66ea368339277e81c62c35b112f816b1bc03df5e932242f656",
+    "evidence/logs/CHK-009.meta.json": "20cdfab40f5c726169d1815ba3e74674297a990049e0b43638766b9a4ad6e799",
+    "evidence/logs/CHK-TUI-GW-FAILS-2.log": "4bf8d58bd440c0e906f1e552ccac9cff822a960a8d90bff56268f997c5118760",
+    "evidence/logs/CHK-TUI-GW-FAILS-2.meta.json": "afafc0d00e9ee5e6367aeb0ccc35514a45fae90f0d99b8c6fe2c88411415c9cb",
+    "findings/F-001-wakeonlan-boot-crash.md": "88dbdf6d5bafe4a951a98c1757e86ea81d5cd7375c109ed2e52878f742e8f173",
+    "findings/F-002-tui-gateway-aiohttp-collection.md": "839c38503c2fb396237af6cac0fd051030317d39fe487f8f54fe828fc0f0f50b",
+    "findings/F-003-backup-windows-test-portability.md": "d30e53776a501c449e60f7a9f3fc59419ab82ae35e610fed27ce7cd88e4bbee4",
+    "tasks/T-001-wakeonlan-boot-fix.md": "1e9a9e9b28133a709997646a259ef56b90fa30b766c9caf8e01acb3611ea6f42",
+    "tasks/T-002-tui-gateway-aiohttp-guard.md": "ccb48911a74a1e0fbabc3e6dc370f1199670bcebf6523bd5a864aca2f9195a93",
+    "tasks/T-003-backup-windows-tests.md": "7d65fea61c10cb7e45ea164c08b63b48f6090bd11d2c31b9425b346fc2c962e0"
+  },
+  "not_snapshotted": [
+    {
+      "source": "audit.json",
+      "reference": "AGENTS.md",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "README.md",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "agent/delegation_registry.py",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "apps/desktop/electron/hub-iframe-policy.ts",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "apps/desktop/electron/main.ts",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "apps/desktop/package.json",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "apps/desktop/src/app/index.tsx",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "beam_cli/staged_uploads.py",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "beam_cli/web_routers/cron.py",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "beam_cli/web_routers/delegation.py",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "beam_cli/web_routers/skills.py",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "beam_cli/web_server.py",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "run_agent.py",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "tests/beam_cli/test_backup.py",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "tests/tui_gateway/test_hosted_room_two_gateway_scoped.py",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "tools/tv/adapters/base.py",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "tui_gateway/server.py",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "user:2026-11-30T19:50Z#deps",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "user:2026-11-30T19:50Z#errors",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "user:2026-11-30T19:50Z#marketplace",
+      "reason": "project or external reference"
+    },
+    {
+      "source": "audit.json",
+      "reference": "user:2026-11-30T19:50Z#scope",
+      "reason": "project or external reference"
+    }
+  ]
+}

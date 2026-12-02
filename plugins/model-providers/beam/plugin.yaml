@@ -1,0 +1,5 @@
+name: beam-provider
+kind: model-provider
+version: 1.0.0
+description: Beam Portal provider
+author: Beam Team

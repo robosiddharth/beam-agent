@@ -1,0 +1,20 @@
+name: snyk
+repo: "https://github.com/NousResearch/hermes-agent"
+sha: abec9e822a23089943dd1d476a104bf746f19f86
+subdir: snyk
+description: 'Scan code (SAST), dependencies, container images, IaC and SBOMs with Snyk through its
+  first-party MCP server (pinned snyk@1.1306.0 over npx stdio, CLI analytics disabled), with the
+  snyk-security-scan workflow skill bundled. Portable Agent Plugins v1 package (mcp.json + skills/);
+  needs Node.js/npm on PATH and a free Snyk account (browser login via the snyk_auth tool).'
+maintainer: Beam
+
+tier: official
+category: tools
+docs_url: ""
+image: ""
+platforms: []
+capabilities:
+  provides_tools: []
+  provides_hooks: []
+  provides_middleware: []
+  requires_env: []

@@ -1,0 +1,52 @@
+{
+  "schema_version": "audit-core/2",
+  "prompt_version": "5.1",
+  "tool_version": "3.1.0",
+  "updated_at_utc": "2026-11-30T15:22:03Z",
+  "run_id": "2026-11-30T1316Z_9cffe64",
+  "phase": "P3_BASELINE",
+  "size_profile": "L",
+  "baseline_fingerprint": "74cbde781d84c9b69d161d01b1c82763823ffb13c36aec03b747883cc4668c68",
+  "head": "9cffe64c55573c7f86ef4abb43170bd559baf93a",
+  "workspace": "E:\\beam-audit-copy",
+  "authorization": [
+    "Mode AUDIT_AND_PLAN. The product remains unchanged: no product corrections, refactoring, dependency upgrades or lockfile changes; no commits, pushes or deployments; no changes to Git state. Existing user changes remain intact.",
+    "Read: all project files; secret files such as .env only for key names and value shapes, not values.",
+    "Execute: build and test in an isolated working copy outside the project; start servers and local containers and databases with your own uniquely named resources; use synthetic test data; write results under ./audit-results/.",
+    "Dependencies and test infrastructure: install project dependencies in the working copy exactly according to the lockfile; without a lockfile, install from the manifest into a separate environment of the copy, recording versions and labeling the result non-reproducible. Test infrastructure declared by the project - container images from project files, browsers of the project's test runners - may be downloaded and started locally.",
+    "Network: read access to public documentation, package registries and security advisory databases. No project sources, secrets or personal data to third parties.",
+    "Additional checking tools not declared by the project: only those already installed.",
+    "Second review: subagents of this agent environment are allowed; external checking tools from other providers are not.",
+    "Other environments (staging, test accounts, devices, sandbox access to external services): none.",
+    "Not allowed without separate authorization: production access, actions against third-party or unclear targets, external write actions, real payments or messages, paid calls, load or security tests outside the working copy.",
+    "Vision checkpoint: yes - ask the decisive vision questions and authorization requests together once (master prompt §4.2) and wait for my answer."
+  ],
+  "planned_session_boundaries": [
+    "After P2 inventory & baseline checks (before Vision Checkpoint)",
+    "After P4 area groups",
+    "After P7 interim closure (before P8 security review)"
+  ],
+  "completed_checks": [],
+  "open_checks": [],
+  "blocked_checks": [],
+  "own_resources": [
+    "Isolated working copy: E:\\beam-audit-copy"
+  ],
+  "next_steps": [
+    "Complete isolated working copy creation (E:\\beam-audit-copy)",
+    "Complete P1 Vision model (VISION.md) and P2 Inventory + Check Program (audit.json)",
+    "Run P3 baseline checks (health, typecheck, build, pytest) in isolated working copy",
+    "Present Vision Checkpoint (vision/objectives/limits + key decisions) and wait for user confirmation"
+  ],
+  "interim_checkpoint": {
+    "manifest_sha256": "3abf586d0ddb7728f057df9c1abf6c1f8351581ea5e1be10590d28437bb7ae3c",
+    "created_at_utc": "2026-11-30T15:17:38Z",
+    "tool_version": "3.1.0"
+  },
+  "closed_at_utc": "2026-11-30T15:22:03Z",
+  "closure": {
+    "recorded_by": "close",
+    "tool_version": "3.1.0",
+    "audit_sha256": "0511a37ef7eaf6f9ec8fa13cdfe435298c234e938c0cdc9688b7036a695f8e8f"
+  }
+}

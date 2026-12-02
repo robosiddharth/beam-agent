@@ -1,0 +1,10 @@
+# Final Production Readiness Assessment
+
+- **Audit Run ID:** `2026-11-30T1316Z_9cffe64`
+- **Final Release Verdict:** **`TESTING INCOMPLETE`** (`REMEDIATION COMPLETE — TESTING INCOMPLETE`; cannot declare `READY FOR RELEASE CANDIDATE` until full-suite CI on Linux/macOS/Windows and live interactive Electron E2E pass).
+
+## Acceptance Gate Summary
+- **URL & Infrastructure Policy Gates:** **MET** — `https://hermes-agent.nousresearch.com` is the sole permitted Nous/Hermes hostname, isolated to the 4 desktop marketplace files (`test_marketplace_url_policy.py` enforced). `https://nousresearch.github.io` was removed from application code; `/marketplace?kind=skills&embed=picker` and `/marketplace?kind=plugins&embed=picker` both return `HTTP 200` directly; `lookupFromFeed` fails closed on off-origin redirects (blocking the external `/docs/api/plugins.json` `301` redirect to `nousresearch.github.io`).
+- **Remediation & Build Gates:** **MET** — Fixed root-cause bugs in `beam_cli/observability/__init__.py` (`_NoOp.__call__` decorator pass-through), `beam_cli/_parser.py` (added `--cli` flag for `kanban_db_dispatch.py`), `plugins/platforms/a2a/adapter.py` (preserve configured `advertised_toolsets`), `apps/desktop/src/components/onboarding/index.tsx` (ESLint `0` errors), and `apps/desktop/src/lib/plugin-catalog.ts`. `npm run typecheck` (4GB heap) and `npm run build` both **PASS**.
+- **Updater & Distribution Gate:** **FAIL-CLOSED (SAFE)** — `beam_cli/source_releases.py` has `_PUBLIC_BASE = ""` because the `release-signing` R2 environment is unprovisioned in this fork (`.github/workflows/canary-release.yml`). `ChannelReader` correctly fails closed with `"Invalid channel archive authority"`.
+- **Full-Suite Testing & Electron E2E Gates:** **INCOMPLETE / BLOCKED** — See [COMPLETE-TEST-RESULTS.md](file:///E:/hermes-agent-main/hermes-agent-main/audit-results/2026-11-30T1316Z_9cffe64/COMPLETE-TEST-RESULTS.md) and [REMAINING-BLOCKERS.md](file:///E:/hermes-agent-main/hermes-agent-main/audit-results/2026-11-30T1316Z_9cffe64/REMAINING-BLOCKERS.md).

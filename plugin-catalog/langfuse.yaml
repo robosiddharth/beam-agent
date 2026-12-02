@@ -1,0 +1,36 @@
+name: langfuse
+repo: "https://github.com/NousResearch/hermes-agent"
+sha: c2a95963c442f3f23e4bc6fe0da898e1dd1fb63d
+subdir: langfuse
+description: 'Langfuse observability for Beam: one trace per turn, one generation per LLM call (usage
+  and cost from Beam'' own pricing, cache and reasoning tokens included), one observation per tool
+  call and subagent. Content capture is sanitized by default (metadata-only and full are opt-in); sends
+  traces only to the Langfuse project whose keys you set. Formerly built into Beam core as
+  observability/langfuse; existing users are migrated automatically.'
+maintainer: Beam
+
+tier: official
+category: general
+requires_beam: ">=0.21.7"
+version: "2.0.0"
+image: ""
+docs_url: ""
+platforms: []
+capabilities:
+  provides_tools: []
+  provides_hooks:
+    - pre_api_request
+    - post_api_request
+    - api_request_error
+    - pre_llm_call
+    - post_llm_call
+    - pre_tool_call
+    - post_tool_call
+    - on_session_finalize
+    - on_session_end
+    - subagent_start
+    - subagent_stop
+  provides_middleware: []
+  requires_env:
+    - HERMES_LANGFUSE_PUBLIC_KEY
+    - HERMES_LANGFUSE_SECRET_KEY

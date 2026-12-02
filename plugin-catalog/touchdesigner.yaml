@@ -1,0 +1,19 @@
+name: touchdesigner
+repo: "https://github.com/NousResearch/hermes-agent"
+sha: abec9e822a23089943dd1d476a104bf746f19f86
+subdir: touchdesigner
+description: 'Drive a live TouchDesigner session through the twozero MCP server (Streamable HTTP on
+  127.0.0.1:40404), with the touchdesigner-mcp workflow skill bundled. Portable Agent Plugins v1 package
+  (mcp.json + skills/); TouchDesigner itself runs on macOS/Windows.'
+maintainer: Beam
+
+tier: official
+category: tools
+docs_url: ""
+image: ""
+platforms: []
+capabilities:
+  provides_tools: []
+  provides_hooks: []
+  provides_middleware: []
+  requires_env: []

@@ -1,0 +1,816 @@
+{
+  "dest": "E:\\beam-audit-copy",
+  "project_root": "E:\\hermes-agent-main\\hermes-agent-main",
+  "mode": "git",
+  "baseline_fingerprint": "74cbde781d84c9b69d161d01b1c82763823ffb13c36aec03b747883cc4668c68",
+  "files_copied": 17092,
+  "expected_baseline": {
+    "file": "E:\\hermes-agent-main\\hermes-agent-main\\audit-results\\2026-11-30T1316Z_9cffe64\\evidence\\baseline\\baseline-start.json",
+    "matches": true,
+    "changed": [],
+    "added": [],
+    "removed": [],
+    "excludes_differ": false
+  },
+  "matches_baseline": true,
+  "matches_baseline_except_withheld": true,
+  "mismatches": [],
+  "errors": [],
+  "withheld_credential_files": [],
+  "withheld_secret_content": [],
+  "unsafe_symlinks_not_created": [],
+  "links_not_created": [],
+  "explicitly_included": [],
+  "secret_like_files_copied": [
+    ".envrc",
+    ".npmrc",
+    "agent/anthropic_credentials.py",
+    "agent/credential_persistence.py",
+    "agent/credential_pool.py",
+    "agent/credential_pool_admin.py",
+    "agent/credential_pool_model_cooldowns.py",
+    "agent/credential_pool_plugin.py",
+    "agent/credential_sources.py",
+    "agent/secret_scope.py",
+    "apps/desktop/electron/secret-storage-policy.test.ts",
+    "apps/desktop/electron/secret-storage-policy.ts",
+    "apps/desktop/src/app/settings/credential-key-ui.tsx",
+    "apps/desktop/src/app/settings/env-credentials.tsx",
+    "beam_cli/_secrets_common.py",
+    "beam_cli/credential_lifecycle.py",
+    "beam_cli/git_credentials.py",
+    "beam_cli/onepassword_secrets_cli.py",
+    "beam_cli/secret_prompt.py",
+    "beam_cli/secrets_cli.py",
+    "beam_cli/subcommands/secrets.py",
+    "evals/postmortem/review_probes/credential_identity_probe.py",
+    "plugin-catalog/pass-secrets.yaml",
+    "plugin-catalog/secret-drop.yaml",
+    "plugin-catalog/secret-handoff.yaml",
+    "skills/software-development/github/scripts/git-credential-token.py",
+    "tests/agent/test_anthropic_credential_persist_failure.py",
+    "tests/agent/test_auxiliary_client_cache_follows_credential.py",
+    "tests/agent/test_bitwarden_secrets.py",
+    "tests/agent/test_capability_probe_credentials.py",
+    "tests/agent/test_command_secret_source.py",
+    "tests/agent/test_credential_pool.py",
+    "tests/agent/test_credential_pool_anthropic_refresh_race.py",
+    "tests/agent/test_credential_pool_auto_detect.py",
+    "tests/agent/test_credential_pool_beam_refresh_stampede.py",
+    "tests/agent/test_credential_pool_codex_singleton_isolation.py",
+    "tests/agent/test_credential_pool_connectors_guest.py",
+    "tests/agent/test_credential_pool_deferred_refresh.py",
+    "tests/agent/test_credential_pool_interrupt.py",
+    "tests/agent/test_credential_pool_key_rotation.py",
+    "tests/agent/test_credential_pool_lease_refresh_reselect.py",
+    "tests/agent/test_credential_pool_no_entries_log_throttle.py",
+    "tests/agent/test_credential_pool_oat_authtype.py",
+    "tests/agent/test_credential_pool_oauth_writethrough.py",
+    "tests/agent/test_credential_pool_operations.py",
+    "tests/agent/test_credential_pool_plugin_seam.py",
+    "tests/agent/test_credential_pool_profile_oauth_fork.py",
+    "tests/agent/test_credential_pool_provider_boundary.py",
+    "tests/agent/test_credential_pool_refresh_sweep_spacing.py",
+    "tests/agent/test_credential_pool_routing.py",
+    "tests/agent/test_credential_pool_seed_existing_env_sources.py",
+    "tests/agent/test_credential_pool_sole_cooldown.py",
+    "tests/agent/test_credential_pool_sole_rotate_recovery.py",
+    "tests/agent/test_credential_pool_terminal_refresh_visibility.py",
+    "tests/agent/test_credential_pool_unmatched_rotation_bound.py",
+    "tests/agent/test_credential_rotation_route_settings.py",
+    "tests/agent/test_env_credential_turn_refresh.py",
+    "tests/agent/test_env_loader_secret_sources.py",
+    "tests/agent/test_fallback_credential_isolation.py",
+    "tests/agent/test_fallback_dynamic_credential.py",
+    "tests/agent/test_file_safety_credentials.py",
+    "tests/agent/test_file_safety_write_credentials.py",
+    "tests/agent/test_missing_provider_credentials_hint.py",
+    "tests/agent/test_multiplex_cloud_credential_clients.py",
+    "tests/agent/test_onepassword_secrets.py",
+    "tests/agent/test_private_credential_writers.py",
+    "tests/agent/test_secret_scope.py",
+    "tests/agent/test_secret_scope_env_cache.py",
+    "tests/agent/test_secret_scope_pinned_launch_home.py",
+    "tests/agent/test_secret_scope_tier1_migration.py",
+    "tests/agent/test_secret_scope_user_message.py",
+    "tests/beam_cli/test_cli_secret_capture.py",
+    "tests/beam_cli/test_codex_credential_host_binding.py",
+    "tests/beam_cli/test_credential_lifecycle.py",
+    "tests/beam_cli/test_credential_pool_off_loop.py",
+    "tests/beam_cli/test_dashboard_plugin_routes_secret_scope.py",
+    "tests/beam_cli/test_kanban_credential_startup_exit.py",
+    "tests/beam_cli/test_keyed_provider_credential_pool.py",
+    "tests/beam_cli/test_lazy_secrets_dispatch.py",
+    "tests/beam_cli/test_lazy_secrets_import.py",
+    "tests/beam_cli/test_model_alias_credentials.py",
+    "tests/beam_cli/test_model_flow_pooled_credentials.py",
+    "tests/beam_cli/test_model_picker_secret_scope.py",
+    "tests/beam_cli/test_model_set_secret_copy.py",
+    "tests/beam_cli/test_models_detect_credential_gate.py",
+    "tests/beam_cli/test_non_ascii_credential.py",
+    "tests/beam_cli/test_profile_credential_collisions.py",
+    "tests/beam_cli/test_profile_export_credentials.py",
+    "tests/beam_cli/test_secret_prompt.py",
+    "tests/beam_cli/test_secret_source_bootstrap.py",
+    "tests/beam_cli/test_secrets_bitwarden_non_tty.py",
+    "tests/beam_cli/test_secrets_token_rotation.py",
+    "tests/beam_cli/test_show_config_credential.py",
+    "tests/beam_cli/test_update_secret_import_lock.py",
+    "tests/cron/test_external_worker_secret_sources.py",
+    "tests/cron/test_preflight_credential_verdict_names_home.py",
+    "tests/e2e/core/security/test_profile_secret_scope.py",
+    "tests/e2e/core/security/test_secret_redaction.py",
+    "tests/e2e/core/security/test_secret_redaction_gateway.py",
+    "tests/gateway/relay/test_provision_secret_optional.py",
+    "tests/gateway/test_adapter_authz_secret_scope.py",
+    "tests/gateway/test_adapter_startup_secret_scope.py",
+    "tests/gateway/test_api_server_multiplex_secret_scope.py",
+    "tests/gateway/test_email_secret_scope.py",
+    "tests/gateway/test_kanban_auto_decompose_secret_scope.py",
+    "tests/gateway/test_multiplex_credential_isolation.py",
+    "tests/gateway/test_qqbot_credential_isolation.py",
+    "tests/gateway/test_session_model_override_credential_pool.py",
+    "tests/gateway/test_telegram_webhook_secret.py",
+    "tests/gateway/test_weak_credential_guard.py",
+    "tests/gateway/test_weixin_secret_scope.py",
+    "tests/gateway/test_whatsapp_multiplex_secret_scope.py",
+    "tests/gateway/test_yuanbao_secret_scope.py",
+    "tests/plugins/test_scoped_secret_readers_fail_closed.py",
+    "tests/plugins/test_secret_scope_plugin_families.py",
+    "tests/secret_sources/test_profile_secrets.py",
+    "tests/secret_sources/test_secret_source_registry.py",
+    "tests/skills/test_github_credential_token.py",
+    "tests/skills/test_google_workspace_credential_files.py",
+    "tests/test_credential_file_permissions.py",
+    "tests/tools/test_browser_secret_exfil.py",
+    "tests/tools/test_credential_files.py",
+    "tests/tools/test_credential_pool_env_fallback.py",
+    "tests/tools/test_mcp_connect_secret_scope.py",
+    "tests/tools/test_multiplex_tool_credential_scope.py",
+    "tests/tools/test_voice_credential_pool_resolution.py",
+    "tests/tools/test_xai_http_credentials.py",
+    "tests/tui_gateway/test_compute_host_routed_secret_hydration.py",
+    "tests/tui_gateway/test_profiles_describe_secret_scope.py",
+    "tests/tui_gateway/test_secret_capture_session.py",
+    "tools/credential_files.py"
+  ],
+  "secret_content_hits": [
+    {
+      "path": "agent/redact.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "apps/desktop/electron/link-title-url.test.ts",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "apps/desktop/electron/native-token-store.test.ts",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "apps/desktop/electron/updater/app-installer-strategy.test.ts",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "apps/desktop/electron/updater/feed-config.test.ts",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "apps/desktop/src/components/privacy-destination.test.ts",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "evals/cron_error_diagnostics.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "evals/slack_stream_wire_contract.py",
+      "patterns": [
+        "SLACK_TOKEN"
+      ]
+    },
+    {
+      "path": "gateway/platforms/base.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "optional-skills/research/scrapling/SKILL.md",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "skills/software-development/github/references/auth.md",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests-js/bundle-inputs.test.mjs",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests-js/macos-publish-config.test.mjs",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/acp_adapter/test_acp_logging_redaction.py",
+      "patterns": [
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/agent/test_anthropic_adapter.py",
+      "patterns": [
+        "ANTHROPIC_KEY"
+      ]
+    },
+    {
+      "path": "tests/agent/test_anthropic_borrowed_row_authority.py",
+      "patterns": [
+        "ANTHROPIC_KEY"
+      ]
+    },
+    {
+      "path": "tests/agent/test_anthropic_model_cooldowns.py",
+      "patterns": [
+        "ANTHROPIC_KEY",
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/agent/test_anthropic_route_oauth_identity.py",
+      "patterns": [
+        "ANTHROPIC_KEY"
+      ]
+    },
+    {
+      "path": "tests/agent/test_anthropic_third_party_oauth_guard.py",
+      "patterns": [
+        "ANTHROPIC_KEY",
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/agent/test_anthropic_token_scope_isolation.py",
+      "patterns": [
+        "ANTHROPIC_KEY",
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/agent/test_bedrock_integration.py",
+      "patterns": [
+        "AWS_ACCESS_KEY"
+      ]
+    },
+    {
+      "path": "tests/agent/test_context_compressor.py",
+      "patterns": [
+        "PRIVATE_KEY"
+      ]
+    },
+    {
+      "path": "tests/agent/test_credential_pool.py",
+      "patterns": [
+        "ANTHROPIC_KEY"
+      ]
+    },
+    {
+      "path": "tests/agent/test_iron_proxy.py",
+      "patterns": [
+        "PRIVATE_KEY",
+        "SLACK_TOKEN"
+      ]
+    },
+    {
+      "path": "tests/agent/test_pre_compress_memory_context.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/agent/test_pre_compress_memory_context_handoff.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/agent/test_redact.py",
+      "patterns": [
+        "URL_CREDENTIALS",
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/agent/test_run_agent.py",
+      "patterns": [
+        "ANTHROPIC_KEY"
+      ]
+    },
+    {
+      "path": "tests/agent/test_run_agent_codex_responses.py",
+      "patterns": [
+        "ANTHROPIC_KEY",
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/agent/test_subagent_stop_hook.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/agent/test_switch_model_bedrock_sigv4.py",
+      "patterns": [
+        "AWS_ACCESS_KEY"
+      ]
+    },
+    {
+      "path": "tests/beam_cli/test_agent_plugins.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/beam_cli/test_anthropic_model_flow_stale_oauth.py",
+      "patterns": [
+        "ANTHROPIC_KEY"
+      ]
+    },
+    {
+      "path": "tests/beam_cli/test_anthropic_oauth_flow.py",
+      "patterns": [
+        "ANTHROPIC_KEY"
+      ]
+    },
+    {
+      "path": "tests/beam_cli/test_approvals_suggest.py",
+      "patterns": [
+        "URL_CREDENTIALS",
+        "GITHUB_TOKEN"
+      ]
+    },
+    {
+      "path": "tests/beam_cli/test_debug.py",
+      "patterns": [
+        "URL_CREDENTIALS",
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/beam_cli/test_models.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/beam_cli/test_plugin_install_ref.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/beam_cli/test_profile_export_credentials.py",
+      "patterns": [
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/beam_cli/test_quick_commands.py",
+      "patterns": [
+        "ANTHROPIC_KEY",
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/beam_cli/test_sessions_export_md_cli.py",
+      "patterns": [
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/beam_platform/test_resolver_app.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/cron/test_cron_incidents.py",
+      "patterns": [
+        "GITHUB_TOKEN"
+      ]
+    },
+    {
+      "path": "tests/cron/test_run_error_diagnostics.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/e2e/core/providers/_oauth_helpers.py",
+      "patterns": [
+        "ANTHROPIC_KEY"
+      ]
+    },
+    {
+      "path": "tests/e2e/core/providers/test_anthropic_discovery_and_aliases.py",
+      "patterns": [
+        "ANTHROPIC_KEY"
+      ]
+    },
+    {
+      "path": "tests/e2e/core/providers/test_anthropic_oracle.py",
+      "patterns": [
+        "ANTHROPIC_KEY"
+      ]
+    },
+    {
+      "path": "tests/e2e/core/upgrade/network/_netedge.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/fakes/providers/bedrock_converse.py",
+      "patterns": [
+        "AWS_ACCESS_KEY"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_api_server.py",
+      "patterns": [
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_buzz_adapter.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_config.py",
+      "patterns": [
+        "SLACK_TOKEN"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_kanban_changes_requested_notifier.py",
+      "patterns": [
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_kanban_wake_scope.py",
+      "patterns": [
+        "SLACK_TOKEN"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_platform_base.py",
+      "patterns": [
+        "URL_CREDENTIALS",
+        "PRIVATE_KEY"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_slack.py",
+      "patterns": [
+        "SLACK_TOKEN"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_slack_approval_buttons.py",
+      "patterns": [
+        "SLACK_TOKEN"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_slack_channel_session_scope.py",
+      "patterns": [
+        "SLACK_TOKEN"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_slack_clarify_buttons.py",
+      "patterns": [
+        "SLACK_TOKEN"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_slack_download_ssrf.py",
+      "patterns": [
+        "SLACK_TOKEN"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_slack_ignore_other_user_mentions.py",
+      "patterns": [
+        "SLACK_TOKEN"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_slack_log_noise.py",
+      "patterns": [
+        "SLACK_TOKEN"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_slack_peer_agent_smoke.py",
+      "patterns": [
+        "SLACK_TOKEN"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_slack_require_mention_channels.py",
+      "patterns": [
+        "SLACK_TOKEN"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_slack_socket_reconnect_heal.py",
+      "patterns": [
+        "SLACK_TOKEN"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_standalone_send_redaction.py",
+      "patterns": [
+        "STRIPE_LIVE_KEY"
+      ]
+    },
+    {
+      "path": "tests/gateway/test_telegram_noise_filter.py",
+      "patterns": [
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/manual/cron_inchannel_dm_e2e.py",
+      "patterns": [
+        "SLACK_TOKEN"
+      ]
+    },
+    {
+      "path": "tests/pm/test_index_bridging.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/scripts/test_release_handoff.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/skills/test_github_credential_token.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/test_destination_scope_p19.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/test_redirect_policy_p21.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/tools/test_approval_plugin_hooks.py",
+      "patterns": [
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/tools/test_browser_cdp_override.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/tools/test_mcp_cimd.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/tools/test_mcp_tool.py",
+      "patterns": [
+        "URL_CREDENTIALS",
+        "GITHUB_TOKEN",
+        "AWS_ACCESS_KEY"
+      ]
+    },
+    {
+      "path": "tests/tools/test_multiplex_turn_parity.py",
+      "patterns": [
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/tools/test_process_registry.py",
+      "patterns": [
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/tools/test_terminal_error_redaction.py",
+      "patterns": [
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/tools/test_terminal_output_transform_hook.py",
+      "patterns": [
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/tools/test_terminal_tool_exception_redaction.py",
+      "patterns": [
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/tui_gateway/test_diagnostics_share_beam.py",
+      "patterns": [
+        "OPENAI_STYLE_KEY"
+      ]
+    },
+    {
+      "path": "tests/tui_gateway/test_mcp_oauth_client_callback.py",
+      "patterns": [
+        "URL_CREDENTIALS"
+      ]
+    },
+    {
+      "path": "tests/tui_gateway/test_turn_finished_failure_cause.py",
+      "patterns": [
+        "OPENAI_STYLE_KEY"
+      ]
+    }
+  ],
+  "secret_value_files": [
+    ".env.example",
+    ".github/actions/setup-pm/action.yml",
+    ".github/actions/setup-windows-build-deps/action.yml",
+    ".github/workflows/bootstrap-installer-build.yml",
+    ".github/workflows/ci.yaml",
+    ".github/workflows/desktop-bundled-release.yml",
+    ".github/workflows/e2e-desktop.yml",
+    ".github/workflows/js-tests.yml",
+    ".github/workflows/rust-tests.yml",
+    ".github/workflows/tests.yml",
+    "acp_adapter/commands.py",
+    "acp_adapter/server.py",
+    "activate",
+    "agent/account_usage.py",
+    "agent/agent_init.py",
+    "agent/agent_runtime_helpers.py",
+    "agent/anthropic_adapter.py",
+    "agent/anthropic_credentials.py",
+    "agent/anthropic_thinking_replay.py",
+    "agent/aux_accounting.py",
+    "agent/auxiliary_client.py",
+    "agent/auxiliary_hooks.py",
+    "agent/auxiliary_plugin_oauth.py",
+    "agent/auxiliary_stream_watchdog.py",
+    "agent/azure_identity_adapter.py",
+    "agent/backend_identity.py",
+    "agent/background_review.py",
+    "agent/bedrock_adapter.py",
+    "agent/chat_completion_helpers.py",
+    "agent/client_lifecycle.py",
+    "agent/codex_responses_adapter.py",
+    "agent/codex_runtime.py",
+    "agent/codex_service_tiers.py",
+    "agent/compaction_events.py",
+    "agent/compression_facade.py",
+    "agent/context_compressor.py",
+    "agent/context_compressor_prellm.py",
+    "agent/context_compressor_telemetry.py",
+    "agent/context_engine.py",
+    "agent/context_pin.py",
+    "agent/context_references.py",
+    "agent/conversation_compression.py",
+    "agent/conversation_compression_codex.py",
+    "agent/conversation_compression_manual.py",
+    "agent/conversation_compression_telemetry.py",
+    "agent/copilot_acp_client.py",
+    "agent/credential_persistence.py",
+    "agent/credential_pool.py",
+    "agent/credential_pool_model_cooldowns.py",
+    "agent/credits_tracker.py",
+    "agent/curator.py",
+    "agent/delegation_backends.py",
+    "agent/dsl/intent_compiler.py",
+    "agent/error_classifier.py",
+    "agent/gemini_native_adapter.py",
+    "agent/i18n_layers.py",
+    "agent/image_routing.py",
+    "agent/insights.py",
+    "agent/lsp/client.py",
+    "agent/lsp/manager.py",
+    "agent/manual_compression_feedback.py",
+    "agent/message_sanitization.py",
+    "agent/micro_compaction.py",
+    "agent/moa_loop.py",
+    "agent/model_metadata.py",
+    "agent/model_metadata_http.py",
+    "agent/models_dev.py",
+    "agent/monitoring/cron_health.py",
+    "agent/oneshot.py",
+    "agent/outbound_webhooks.py",
+    "agent/pet/generate/atlas.py",
+    "agent/plugin_llm.py",
+    "agent/plugin_stream_hooks.py",
+    "agent/prompt_builder.py",
+    "agent/proxy_sources/iron_proxy.py",
+    "agent/rate_limit_tracker.py",
+    "agent/reasoning_effort.py",
+    "agent/reasoning_params.py",
+    "agent/redact.py",
+    "agent/relay_runtime.py",
+    "agent/review_engine.py",
+    "agent/route_binding.py",
+    "agent/secret_scope.py",
+    "agent/secret_sources/_cache.py",
+    "agent/secret_sources/bitwarden.py",
+    "agent/secret_sources/onepassword.py",
+    "agent/secret_sources/registry.py",
+    "agent/shell_hooks.py",
+    "agent/side_question.py",
+    "agent/skill_commands.py",
+    "agent/status_output.py",
+    "agent/subagent_lifecycle.py",
+    "agent/system_prompt.py",
+    "agent/terminal_approval_batch.py",
+    "agent/title_generator.py",
+    "agent/tool_executor.py",
+    "agent/tool_result_classification.py",
+    "agent/trace_upload.py",
+    "agent/transports/codex.py",
+    "agent/transports/codex_app_server_session.py"
+  ],
+  "secret_value_files_total": 3351,
+  "original_path_refs": [
+    "docs/audit/dependencies.md",
+    "docs/audit/reliability-bugs.md"
+  ],
+  "include_unmatched": [],
+  "excluded_dirs": [],
+  "incomplete": false,
+  "snapshot_notes": [
+    "Dependency directories (.gradle, .pnpm-store, .venv, bower_components, node_modules, target, venv) are summarised by entry count, total size and newest modification time, not hashed."
+  ],
+  "notes": [],
+  "lockfiles": [
+    "flake.lock",
+    "package-lock.json",
+    "plugins/platforms/photon/sidecar/package-lock.json",
+    "pm/uv.lock",
+    "scripts/whatsapp-bridge/package-lock.json",
+    "uv.lock"
+  ],
+  "git_entries_not_copied": [],
+  "marker_files_not_copied": [],
+  "git_snapshot": {
+    "created": true,
+    "head": "f4bdbfdd8bcf16003107bf6ced5df63f45132d75",
+    "hint": "Side effects of own runs: git status or git diff in the working copy."
+  },
+  "marker": "E:\\beam-audit-copy\\.audit-workspace.json",
+  "created_at_utc": "2026-11-30T13:51:12Z",
+  "hints": [
+    "The copy contains files with secret names or patterns. Check before each run and replace real credentials with synthetic values; a committed secret is itself a finding.",
+    "Files in the copy reference the absolute path of the original (original_path_refs). Code, scripts or configuration would read or write in the original from the copy: check before each run and redirect in the copy or do not run the command."
+  ]
+}

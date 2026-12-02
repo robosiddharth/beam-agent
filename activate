@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# ============================================================================
+# venv-style activation of the Beam dev environment for an interactive shell.
+#
+#   source ./activate       (bash / zsh, repo root)
+#   source ./activate.fish  (fish)
+#   .\activate.ps1          (PowerShell)
+#
+# Applies the composed pm env (PATH + tool vars) to the CURRENT shell, with
+# save/restore: `deactivate` undoes exactly what activation changed.
+#
+# `beam` becomes a shell function for this checkout. It runs only while the
+# shell is inside this worktree and refuses outside it, so a sibling worktree
+# keeps its own command. A prompt prefix names the worktree.
+#
+# Scripts and other processes do not source this: they run under
+# `scripts/run-in-beam-env`. Both build on scripts/_activation.sh.
+#
+# Sync through setup before selecting the environment. PM owns freshness;
+# activation does not maintain a second dependency stamp. It trusts the
+# recorded tool digest instead of re-hashing every entry. `beam pm
+# install` and `beam update` keep that check.
+# ============================================================================
+_BEAM_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Options: `--test-extras a,b` selects the test environment's runtime extras
+# (default: [all]); `--` ends options.
+# A bare `source ./activate` inherits the caller's positional parameters.
+# Ignore unrelated words so scripts with their own arguments can source it.
+_beam_test_env="--test-environment"
+_beam_expect_extras=""
+for _beam_arg in "$@"; do
+    if [ -n "$_beam_expect_extras" ]; then
+        _beam_test_env="--test-environment=$_beam_arg"
+        _beam_expect_extras=""
+        continue
+    fi
+    case "$_beam_arg" in
+        --) break ;;
+        --test-extras) _beam_expect_extras=1 ;;
+        --test-extras=*) _beam_test_env="--test-environment=${_beam_arg#--test-extras=}" ;;
+        *) : ;;
+    esac
+done
+if [ -n "$_beam_expect_extras" ]; then
+    printf '%s\n' 'activate: --test-extras needs a comma-separated list' >&2
+    unset _beam_arg _beam_test_env _beam_expect_extras
+    return 2 2>/dev/null || exit 2
+fi
+unset _beam_arg _beam_expect_extras
+
+# shellcheck source=scripts/_activation.sh
+. "$_BEAM_REPO/scripts/_activation.sh"
+
+if ! beam_sync "$_BEAM_REPO" "$_beam_test_env"; then
+    printf '%s\n' 'activate: setup failed; shell environment unchanged' >&2
+    unset _beam_test_env
+    return 1 2>/dev/null || exit 1
+fi
+unset _beam_test_env
+
+# Guard against double-sourcing: venv activate precedent (re-activating is a
+# no-op re-save; we keep it idempotent by deactivating first). Key on the
+# function, not the sentinel: child shells inherit __BEAM_ACTIVATED from an
+# activated parent but never the function, and there is nothing to undo there.
+if [ "$(type -t deactivate 2>/dev/null)" = "function" ]; then
+    deactivate
+fi
+
+_beam_script="$(beam_compose_env "$_BEAM_REPO" sh)" || {
+    echo "activate: could not compose the environment (see above)" >&2
+    unset _beam_script
+    return 1 2>/dev/null || exit 1
+}
+_beam_keys="$(printf '%s\n' "$_beam_script" | sed -n 's/^export \([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | tr '\n' ' ')"
+
+# --- snapshot what we are about to change (deactivate restores this) ---
+# __BEAM_ACTIVATED is part of the composed env below (it carries the
+# installed-state path this environment was built from), so it is snapshotted
+# and exported with every other key — no separate assignment here.
+__BEAM_SAVED_PATH="$PATH"
+for _beam_k in $_beam_keys; do
+    eval "__BEAM_SAVED_$_beam_k=\"\${$_beam_k+set}\""
+    eval "__BEAM_PRIOR_$_beam_k=\${$_beam_k-__BEAM_UNSET__}"
+done
+beam_apply_env "$_beam_script"
+
+# This checkout, not whichever `beam` PATH finds. A function beats PATH, an
+# alias, and a hashed command, including the MSIX execution alias.
+__BEAM_WORKTREE="$_BEAM_REPO"
+# The branch names the worktree. A checkout cannot share a branch with another.
+__BEAM_WORKTREE_NAME="$(git -C "$_BEAM_REPO" rev-parse --abbrev-ref HEAD 2>/dev/null || :)"
+if [ -z "$__BEAM_WORKTREE_NAME" ] || [ "$__BEAM_WORKTREE_NAME" = HEAD ]; then
+    __BEAM_WORKTREE_NAME="$(basename "$_BEAM_REPO")"
+fi
+__BEAM_SAVED_PS1="${PS1-__BEAM_UNSET__}"
+__BEAM_SAVED_PROMPT_COMMAND="${PROMPT_COMMAND-__BEAM_UNSET__}"
+
+_beam_worktree_here() {
+    _beam_top="$(git rev-parse --show-toplevel 2>/dev/null)" || return 1
+    [ "$(cd "$_beam_top" && pwd -P)" = "$(cd "$__BEAM_WORKTREE" && pwd -P)" ]
+}
+
+beam() {
+    _beam_worktree_here || {
+        printf '%s\n' "beam: $(pwd) is outside $__BEAM_WORKTREE; refusing (the installed command is hidden while this checkout is active)" >&2
+        return 1
+    }
+    (
+        cd "$__BEAM_WORKTREE" || exit 1
+        if [ -n "${PYTHON-}" ]; then
+            exec "$PYTHON" beam "$@"
+        elif [ -x .venv/Scripts/python.exe ]; then
+            exec .venv/Scripts/python.exe beam "$@"
+        elif [ -x .venv/bin/python ]; then
+            exec .venv/bin/python beam "$@"
+        elif [ -x venv/Scripts/python.exe ]; then
+            exec venv/Scripts/python.exe beam "$@"
+        elif [ -x venv/bin/python ]; then
+            exec venv/bin/python beam "$@"
+        else
+            exec python beam "$@"
+        fi
+    )
+}
+
+_beam_prompt() {
+    if [ "$__BEAM_SAVED_PS1" = "__BEAM_UNSET__" ]; then
+        _beam_base_ps1=""
+    else
+        _beam_base_ps1="$__BEAM_SAVED_PS1"
+    fi
+    if _beam_worktree_here; then
+        PS1="($__BEAM_WORKTREE_NAME) $_beam_base_ps1"
+    else
+        PS1="$_beam_base_ps1"
+    fi
+}
+
+if [ -n "${PROMPT_COMMAND-}" ]; then
+    PROMPT_COMMAND="_beam_prompt; ${PROMPT_COMMAND}"
+else
+    PROMPT_COMMAND=_beam_prompt
+fi
+_beam_prompt
+
+deactivate() {
+    export PATH="$__BEAM_SAVED_PATH"
+    for _beam_k in $__BEAM_KEY_LIST; do
+        eval "_beam_was=\"\$__BEAM_SAVED_$_beam_k\""
+        eval "_beam_old=\"\$__BEAM_PRIOR_$_beam_k\""
+        if [ "$_beam_was" != "set" ]; then
+            unset "$_beam_k"
+        else
+            export "$_beam_k=$_beam_old"
+        fi
+        unset "__BEAM_SAVED_$_beam_k" "__BEAM_PRIOR_$_beam_k"
+    done
+    if [ "$__BEAM_SAVED_PS1" = "__BEAM_UNSET__" ]; then
+        unset PS1
+    else
+        PS1="$__BEAM_SAVED_PS1"
+    fi
+    if [ "$__BEAM_SAVED_PROMPT_COMMAND" = "__BEAM_UNSET__" ]; then
+        unset PROMPT_COMMAND
+    else
+        PROMPT_COMMAND="$__BEAM_SAVED_PROMPT_COMMAND"
+    fi
+    unset __BEAM_SAVED_PATH __BEAM_KEY_LIST __BEAM_ACTIVATED \
+          __BEAM_WORKTREE __BEAM_WORKTREE_NAME \
+          __BEAM_SAVED_PS1 __BEAM_SAVED_PROMPT_COMMAND
+    unset -f deactivate beam _beam_worktree_here _beam_prompt
+    unset _beam_k _beam_was _beam_old _beam_top
+}
+
+# remember the key list for deactivate (kept out of the loop vars above)
+__BEAM_KEY_LIST="$_beam_keys"
+
+# The composition library is not part of the user's shell.
+unset -f beam_sync beam_bootstrap_python beam_compose_env beam_apply_env \
+         beam_activation_current beam_ensure_env
+unset _BEAM_REPO _beam_script _beam_keys _beam_k _beam_top

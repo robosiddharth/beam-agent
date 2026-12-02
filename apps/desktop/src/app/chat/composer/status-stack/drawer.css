@@ -1,0 +1,65 @@
+.status-drawer {
+  display: grid;
+  grid-template-rows: 1fr;
+  /* Quick lift, then a soft landing. */
+  transition: grid-template-rows var(--beam-dur-choreography) var(--beam-ease-enter);
+}
+
+.status-drawer-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.status-drawer-content {
+  /* The dock supplies the slide; this is only a small drift for the exit. */
+  visibility: visible;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity var(--beam-dur-instant) ease-out,
+    transform var(--beam-dur-choreography) var(--beam-ease-enter),
+    visibility 0s;
+}
+
+.status-drawer[data-collapsed] {
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--beam-dur-panel) var(--beam-ease-exit) 70ms;
+}
+
+.status-drawer[data-collapsed] .status-drawer-content {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0.078;
+  transform: translateY(0.5rem);
+  /* Let the labels fade and drift before folding. Retain a faint trace through
+     the overlapping slide instead of flashing an empty panel, then hide it. */
+  transition:
+    opacity var(--beam-dur-instant) ease-out,
+    transform var(--beam-dur-panel) var(--beam-ease-exit),
+    visibility 0s var(--beam-dur-choreography);
+}
+
+.status-drawer-toggle {
+  opacity: 0.35;
+  transition:
+    opacity var(--beam-dur-control) var(--beam-ease-enter),
+    color var(--beam-dur-control) var(--beam-ease-enter);
+}
+
+.status-drawer-toggle:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+
+/* Hidden content stays mounted, keeping the grip available to reopen it. */
+[data-slot='composer-dock']:not(:has([data-slot='composer-status-stack'], .coding-status-bar)) .status-drawer-toggle {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-drawer,
+  .status-drawer[data-collapsed],
+  .status-drawer-content,
+  .status-drawer[data-collapsed] .status-drawer-content {
+    transition: none;
+  }
+}

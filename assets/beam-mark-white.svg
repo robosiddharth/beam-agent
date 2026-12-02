@@ -1,0 +1,6 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <!-- Beam brand mark: chamfered geometric B monogram, white positive space.
+       Straight-line construction (no curves): the only art the icon generator
+       reads, so every target inherits this silhouette. -->
+  <path fill="#ffffff" fill-rule="evenodd" d="M 220 60 L 640 60 L 820 240 L 820 400 L 730 470 L 730 530 L 820 600 L 820 760 L 640 940 L 220 940 L 180 900 L 180 100 Z M 390 200 L 656 200 L 700 244 L 700 326 L 656 370 L 390 370 L 346 326 L 346 244 Z M 390 610 L 656 610 L 700 654 L 700 756 L 656 800 L 390 800 L 346 756 L 346 654 Z"/>
+</svg>
