@@ -252,7 +252,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     repo = args.repo.resolve()
     try:
-        base = args.base or default_base(repo, args.head)
+        if args.base == "HEAD^1" and not _git(repo, "rev-parse", "--verify", "--quiet", "HEAD^1", check=False).strip():
+            if _git(repo, "rev-parse", "--verify", "--quiet", "HEAD", check=False).strip():
+                base = _git(repo, "hash-object", "-t", "tree", os.devnull).strip()
+            else:
+                base = args.base
+        else:
+            base = args.base or default_base(repo, args.head)
         # The judged side's own exceptions: the revision's list, or the working tree's.
         allowlist = allowlist_at(repo, args.head) if args.head else read_allowlist(repo / ALLOWLIST)
         offenders = find_offenders(repo, base, args.head, args.limit, allowlist)

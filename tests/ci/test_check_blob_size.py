@@ -203,3 +203,27 @@ def test_bad_revision_is_a_usage_error_not_a_pass(repo):
     proc = subprocess.run([sys.executable, str(SCRIPT), "--base", "no-such-rev", "--head", "HEAD"], cwd=repo,
                           env=_env(), capture_output=True, text=True, encoding="utf-8", timeout=60, check=False)
     assert proc.returncode == 2 and "check_blob_size:" in proc.stderr
+
+
+def test_initial_commit_head_parent_falls_back_to_empty_tree(tmp_path):
+    init_repo = tmp_path / "initial"
+    init_repo.mkdir()
+    _git(init_repo, "init", "-q", "-b", "main")
+    _git(init_repo, "config", "user.name", "Test")
+    _git(init_repo, "config", "user.email", "test@example.com")
+    (init_repo / "small.txt").write_text("ok\n", encoding="utf-8")
+    _git(init_repo, "add", "small.txt")
+    _git(init_repo, "commit", "-q", "-m", "initial")
+
+    ok = subprocess.run([sys.executable, str(SCRIPT), "--base", "HEAD^1", "--head", "HEAD", "--limit", str(LIMIT)],
+                        cwd=init_repo, env=_env(), capture_output=True, text=True, encoding="utf-8", timeout=60, check=False)
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+
+    (init_repo / "big.bin").write_bytes(_binary(LIMIT * 2, 1))
+    _git(init_repo, "add", "big.bin")
+    _git(init_repo, "commit", "-q", "--amend", "--no-edit")
+
+    bad = subprocess.run([sys.executable, str(SCRIPT), "--base", "HEAD^1", "--head", "HEAD", "--limit", str(LIMIT)],
+                         cwd=init_repo, env=_env(), capture_output=True, text=True, encoding="utf-8", timeout=60, check=False)
+    assert bad.returncode == 1, bad.stdout + bad.stderr
+    assert "::error file=big.bin::" in bad.stdout

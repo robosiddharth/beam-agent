@@ -46,7 +46,7 @@ jobs:
         # Exports BEAM_TEST_SSH_{HOST,USER,PORT,KEY} through $GITHUB_ENV.
         env:
           BEAM_TEST_SSHD_IMAGE: ${{ env.BEAM_TEST_IMAGE_REF }}
-        run: scripts/ci/start_test_sshd.sh "$RUNNER_TEMP/beam-test-sshd"
+        run: bash scripts/ci/start_test_sshd.sh "$RUNNER_TEMP/beam-test-sshd"
 
       - name: Set up locked Python and test dependencies
         uses: ./.github/actions/setup-pm
