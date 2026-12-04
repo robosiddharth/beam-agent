@@ -8,36 +8,52 @@ permissions:
 
 jobs:
   docs-site-checks:
-    if: hashFiles('website/package-lock.json') != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
 
+      - name: Check if Docusaurus site is present
+        id: check-site
+        shell: bash
+        run: |
+          if [ -f website/package-lock.json ]; then
+            echo "has_site=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_site=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Docs Site checks: website/package-lock.json not found."
+          fi
+
       - name: Set up the locked site toolchain
+        if: steps.check-site.outputs.has_site == 'true'
         uses: ./.github/actions/setup-pm
         with:
           toolchain: all
           node-cache-dependency-path: website/package-lock.json
 
       - name: Install website dependencies
+        if: steps.check-site.outputs.has_site == 'true'
         uses: ./.github/actions/retry
         with:
           command: npm ci
           working-directory: website
 
       - name: Install ascii-guard
+        if: steps.check-site.outputs.has_site == 'true'
         uses: ./.github/actions/retry
         with:
           command: python -m scripts.ci.python_packages ascii-guard==2.3.0 ruamel.yaml==0.18.17
 
       - name: Extract skill metadata for dashboard
+        if: steps.check-site.outputs.has_site == 'true'
         run: python3 website/scripts/extract-skills.py
 
       - name: Regenerate per-skill docs pages + catalogs
+        if: steps.check-site.outputs.has_site == 'true'
         run: python3 website/scripts/generate-skill-docs.py
 
       - name: Committed skill docs match the generator
+        if: steps.check-site.outputs.has_site == 'true'
         # GitHub renders the committed copies, so a regeneration that changes anything
         # means the published catalogs/pages are stale. Fix: run the generator and commit.
         run: |
@@ -48,13 +64,16 @@ jobs:
           fi
 
       - name: Check cross-page links resolve on GitHub and on the site
+        if: steps.check-site.outputs.has_site == 'true'
         run: python3 website/scripts/check_doc_links.py
 
       - name: Lint docs diagrams
+        if: steps.check-site.outputs.has_site == 'true'
         run: npm run lint:diagrams
         working-directory: website
 
       - name: Build Docusaurus
+        if: steps.check-site.outputs.has_site == 'true'
         # Build only the default (en) locale in CI — the full bilingual
         # build runs in deploy-site.yml on push-to-main / release.
         # Same pattern Docusaurus uses internally (build:fast --locale en).
