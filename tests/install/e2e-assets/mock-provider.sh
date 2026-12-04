@@ -60,6 +60,7 @@ mock_start() {
   fi
   local url
   url="$(cat "$MOCK_URLFILE")"
+  export BEAM_E2E_MOCK_URL="$url"
   export HERMES_E2E_MOCK_URL="$url"
   ok "mock inference server: $url"
   mock_configure_provider "$url"
@@ -67,8 +68,9 @@ mock_start() {
 
 mock_configure_provider() {
   local url="${1:?mock_configure_provider needs a url}"
-  node "$ASSETS/../../../tests-js/scripts/mock-provider-config.ts" "$HERMES_HOME" "$url" || fail "mock provider config failed"
-  ok "configured in $HERMES_HOME as an OpenAI-compatible endpoint (api $url/v1)"
+  local home_dir="${BEAM_HOME:-${HERMES_HOME:-}}"
+  node "$ASSETS/../../../tests-js/scripts/mock-provider-config.ts" "$home_dir" "$url" || fail "mock provider config failed"
+  ok "configured in $home_dir as an OpenAI-compatible endpoint (api $url/v1)"
 }
 
 mock_stop() {

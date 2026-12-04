@@ -24,13 +24,13 @@ def backend(monkeypatch):
     pytest.param("win32", marks=pytest.mark.platforms("windows")),
     pytest.param("darwin", marks=pytest.mark.platforms("macos")),
 ])
-@pytest.mark.parametrize("args, expected_call", [
-    ({"action": "capture", "mode": "ax"}, "capture"),
-    ({"action": "click", "coordinate": [10, 10]}, "click"),
-    ({"action": "type", "text": "test input"}, "type"),
-    ({"action": "list_windows"}, "list_windows"),
+@pytest.mark.parametrize("args, expected_calls", [
+    ({"action": "capture", "mode": "ax"}, ["capture"]),
+    ({"action": "click", "coordinate": [10, 10]}, ["click", "capture"]),
+    ({"action": "type", "text": "test input"}, ["type", "capture"]),
+    ({"action": "list_windows"}, ["list_windows"]),
 ])
-def test_native_computer_use_dispatches_to_backend(backend, args, expected_call, host_platform):
+def test_native_computer_use_dispatches_to_backend(backend, args, expected_calls, host_platform):
     import tools.computer_use_tool
     from tools.registry import registry
 
@@ -38,4 +38,4 @@ def test_native_computer_use_dispatches_to_backend(backend, args, expected_call,
     result = registry.dispatch("computer_use", args)
 
     assert "error" not in json.loads(result)
-    assert [name for name, _ in backend.calls] == [expected_call]
+    assert [name for name, _ in backend.calls] == expected_calls

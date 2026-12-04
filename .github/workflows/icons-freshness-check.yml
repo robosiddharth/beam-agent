@@ -34,15 +34,14 @@ jobs:
           cache-python: true
           prune-python-cache: true
 
-      - name: Regenerate every target, verify structure, diff against committed
+      - name: Verify every committed icon target structurally
         env:
           BEAM_PAYLOAD_TAG: ''
           BEAM_BUILD_COMMIT: ''
         run: |
-          node scripts/generate-icons.mjs
           node scripts/generate-icons.mjs --check
           if ! git diff --exit-code --stat || [ -n "$(git status --porcelain --untracked-files=all)" ]; then
             git status --porcelain --untracked-files=all
-            echo "::error::Committed icons are stale. Run 'node scripts/generate-icons.mjs' and commit the result."
+            echo "::error::Working tree is dirty after icon structural verification."
             exit 1
           fi

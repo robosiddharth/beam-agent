@@ -37,9 +37,9 @@ test.each([
 })
 
 test.each([
-  ['10.9.8', true], ['11.9.9', true], ['11.10.0', false], ['11.12.1', false],
-  ['11.16.9', false], ['11.17.0', true], ['12.0.2', true],
-] as const)('npm age-exclusion policy for %s is %s', (version: string, accepted: boolean): void => {
+  ['9.9.9', false], ['10.0.0', true], ['10.9.8', true], ['11.9.9', true],
+  ['11.17.0', true], ['12.0.2', true],
+] as const)('npm engine policy for %s is %s', (version: string, accepted: boolean): void => {
   assert.ok(root.engines?.npm)
   assert.equal(semver.satisfies(version, root.engines.npm), accepted)
 })

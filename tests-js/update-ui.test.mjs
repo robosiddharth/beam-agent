@@ -142,12 +142,12 @@ test.skipIf(process.platform === 'win32')('probe Git reaches the staged main eve
     run(['remote', 'add', 'origin', 'https://github.com/NousResearch/hermes-agent.git'])
     const cfg = path.join(root, 'gitconfig')
     run(['config', '--file', cfg, '--add', `url.file://${bare}.insteadOf`, 'https://github.com/NousResearch/hermes-agent.git'])
-    const python = process.env.HERMES_PYTHON || 'python3'
+    const python = process.env.BEAM_PYTHON || process.env.HERMES_PYTHON || 'python3'
     const source = fileURLToPath(new URL('../', import.meta.url))
     const launcher = path.join(checkout, '.hermes', 'bin', 'hermes')
     fs.mkdirSync(path.dirname(launcher), { recursive: true })
     const quote = value => `'${value.replace(/'/g, "'\\''")}'`
-    fs.writeFileSync(launcher, `#!/bin/sh\nif [ "$1" = '--run-module' ]; then shift 2; exec ${quote(python)} -m hermes_cli.source_check "$@"; fi\nprintf '%s\\n' "$@"\n`, { mode: 0o700 })
+    fs.writeFileSync(launcher, `#!/bin/sh\nif [ "$1" = '--run-module' ]; then shift 2; exec ${quote(python)} -m beam_cli.source_check "$@"; fi\nprintf '%s\\n' "$@"\n`, { mode: 0o700 })
     const capturedEnv = { ...process.env, GIT_CONFIG_GLOBAL: cfg }
     const launchEnv = { HERMES_DESKTOP_USER_DATA_DIR: root }
     sourceBranchProbe.prepareSourceBranchEnvironment(checkout, sha, git, capturedEnv, launchEnv)
@@ -155,14 +155,14 @@ test.skipIf(process.platform === 'win32')('probe Git reaches the staged main eve
       PYTHONPATH: source, GIT_ALLOW_PROTOCOL: 'file' }
     const home = path.join(root, 'profile')
     fs.mkdirSync(home)
-    const status = JSON.parse(execFileSync(launcher, ['--run-module', 'hermes_cli.source_check',
+    const status = JSON.parse(execFileSync(launcher, ['--run-module', 'beam_cli.source_check',
       '--install-root', checkout, '--home', home, '--git', git, '--force'],
     { cwd: checkout, encoding: 'utf8', env }))
     expect(status).toMatchObject({ supported: true, currentSha: base, branch: 'main', targetSha: sha, updateAvailable: true })
     expect(execFileSync(launcher, ['--version'], { cwd: checkout, env, encoding: 'utf8' }).trim()).toBe('--version')
     const other = path.join(root, 'other-checkout')
     fs.mkdirSync(other)
-    const foreign = JSON.parse(execFileSync(launcher, ['--run-module', 'hermes_cli.source_check',
+    const foreign = JSON.parse(execFileSync(launcher, ['--run-module', 'beam_cli.source_check',
       '--install-root', other, '--home', home, '--git', git, '--force'],
     { cwd: checkout, encoding: 'utf8', env }))
     expect(foreign).toMatchObject({ supported: false, reason: 'not-a-git-checkout' })
