@@ -28,13 +28,13 @@ export function within(root, candidate) {
 export function smokeEnvironment(inherited, home, userData) {
   /** @type {Record<string, string>} */
   const clean = {};
-  const keepHermes = new Set(['HERMES_TEST_INSTALL_REF', 'HERMES_TEST_INSTALL_REPO']);
+  const keepHermes = new Set(['HERMES_TEST_INSTALL_REF', 'HERMES_TEST_INSTALL_REPO', 'BEAM_TEST_INSTALL_REF', 'BEAM_TEST_INSTALL_REPO']);
   for (const [key, value] of Object.entries(inherited)) {
     const name = key.toUpperCase();
     if (!value || /(?:KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)/.test(name)
         || /^(?:PYTHON|VIRTUAL_ENV|CONDA|NODE_|NPM_|ELECTRON_|VITE_|UV_|PM_)/.test(name)
         || /^(?:OPENAI|ANTHROPIC|OPENROUTER|OLLAMA|GEMINI|GROQ|XAI)_/.test(name)
-        || (name.startsWith('HERMES_') && !keepHermes.has(name))
+        || ((name.startsWith('HERMES_') || name.startsWith('BEAM_')) && !keepHermes.has(name))
         || ['INIT_CWD', 'TERMINAL_CWD', 'LD_PRELOAD', 'DYLD_INSERT_LIBRARIES', 'SSH_AUTH_SOCK', 'SSH_ASKPASS', 'GIT_ASKPASS'].includes(name)) {
       continue;
     }
@@ -46,12 +46,14 @@ export function smokeEnvironment(inherited, home, userData) {
     XDG_CONFIG_HOME: path.join(home, '.desktop-smoke-home', '.config'),
     XDG_DATA_HOME: path.join(home, '.desktop-smoke-home', '.local', 'share'),
     XDG_CACHE_HOME: path.join(home, '.desktop-smoke-home', '.cache'),
-    HERMES_HOME: home, HERMES_DESKTOP_USER_DATA_DIR: userData,
+    BEAM_HOME: home, HERMES_HOME: home,
+    BEAM_DESKTOP_USER_DATA_DIR: userData, HERMES_DESKTOP_USER_DATA_DIR: userData,
     // Chromium puts ProcessSingleton's Unix socket below TMPDIR. Deep CI
     // workspaces exceed sockaddr_un.sun_path before Electron reaches ready.
     TEMP: electronTemp, TMP: electronTemp, TMPDIR: electronTemp,
     // app.close() cannot answer a native modal. This bypasses confirmation only;
     // normal backend teardown and the driver's process-exit checks still run.
+    BEAM_DESKTOP_SKIP_QUIT_CONFIRM: '1',
     HERMES_DESKTOP_SKIP_QUIT_CONFIRM: '1',
     APPDATA: path.join(home, '.desktop-smoke-home', 'AppData', 'Roaming'),
     LOCALAPPDATA: path.join(home, '.desktop-smoke-home', 'AppData', 'Local'),

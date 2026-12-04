@@ -148,4 +148,4 @@ PM_ARGS=(install)
 [ -n "$TEST_ENV_FLAG" ] && PM_ARGS+=("$TEST_ENV_FLAG")
 
 cd "$REPO_ROOT"
-exec "$BOOT_PY" -m pm.cli "${PM_ARGS[@]}" "${EXTRA_ARGS[@]}"
+exec "$BOOT_PY" -m pm.cli "${PM_ARGS[@]}" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}

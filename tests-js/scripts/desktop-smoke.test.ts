@@ -578,15 +578,15 @@ test('update-window process checks use the isolated launch environment, not the 
 })
 
 test('predictSmokeBeamHome replays the bundle banner through the shared resolver', (): void => {
-  const launchEnv = { BEAM_HOME: '/pinned/home', HERMES_DESKTOP_USER_DATA_DIR: '/pinned/userdata', LOCALAPPDATA: 'C:/Users/runner/AppData/Local' }
+  const launchEnv = { BEAM_HOME: '/pinned/home', BEAM_DESKTOP_USER_DATA_DIR: '/pinned/userdata', LOCALAPPDATA: 'C:/Users/runner/AppData/Local' }
   // No baked env: the driver's own BEAM_HOME pin wins.
   expect(predictSmokeBeamHome(launchEnv, {}, 'linux', '/real/home')).toBe('/pinned/home')
   // BEAM_HOME cleared -> the <userData>/beam-home fallback.
   expect(predictSmokeBeamHome(launchEnv, { BEAM_HOME: null }, 'linux', '/real/home')).toBe('/pinned/userdata/beam-home')
   // Both cleared + baked suffix -> the platform default with that suffix.
-  expect(predictSmokeBeamHome(launchEnv, { BEAM_HOME: null, HERMES_DESKTOP_USER_DATA_DIR: null, BEAM_DATA_DIR_SUFFIX: '-magic' }, 'linux', '/real/home')).toBe('/real/home/.beam-magic')
+  expect(predictSmokeBeamHome(launchEnv, { BEAM_HOME: null, BEAM_DESKTOP_USER_DATA_DIR: null, BEAM_DATA_DIR_SUFFIX: '-magic' }, 'linux', '/real/home')).toBe('/real/home/.beam-magic')
   // On Windows the default derives from the sandboxed LOCALAPPDATA, not the OS home.
-  expect(predictSmokeBeamHome(launchEnv, { BEAM_HOME: null, HERMES_DESKTOP_USER_DATA_DIR: null, BEAM_DATA_DIR_SUFFIX: '-magic' }, 'win32', 'C:/Users/real')).toBe('C:\\Users\\runner\\AppData\\Local\\beam-magic')
+  expect(predictSmokeBeamHome(launchEnv, { BEAM_HOME: null, BEAM_DESKTOP_USER_DATA_DIR: null, BEAM_DATA_DIR_SUFFIX: '-magic' }, 'win32', 'C:/Users/real')).toBe('C:\\Users\\runner\\AppData\\Local\\beam-magic')
 })
 
 test('readBundledBundleEnv reads the stamped defaults/clears and is absent when unstamped', (): void => {

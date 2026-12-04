@@ -60,42 +60,48 @@ export async function resolveSourceInstallationBackend(
 
   const isWindows: boolean = options.isWindows ?? process.platform === 'win32'
   const baseEnv: NodeJS.ProcessEnv = buildDesktopBackendEnv({ currentEnv: options.env ?? process.env })
-  const python: string | null = installationPython(root, isWindows)
+  const hasVenv: boolean = (isWindows
+    ? [path.join(root, 'venv', 'Scripts', 'python.exe'), path.join(root, '.venv', 'Scripts', 'python.exe')]
+    : [path.join(root, 'venv', 'bin', 'python'), path.join(root, '.venv', 'bin', 'python')]
+  ).some(existsSync)
+  const launcher: string | null = resolveInstallationLauncher(root, isWindows, options.beamHome)
 
-  if (python) {
-    // The checkout is not installed into the venv: name it explicitly, exactly
-    // like the developer-override backend does.
-    const env: NodeJS.ProcessEnv = { ...baseEnv, PYTHONPATH: root }
+  if (hasVenv || !launcher) {
+    const python: string | null = installationPython(root, isWindows)
 
-    try {
-      await execProbe(python, ['-c', `import ${packageDir}.main`], {
-        cwd: root,
-        env: { ...process.env, ...options.env, ...env },
-        stdio: 'ignore',
-        timeout: PROBE_TIMEOUT_MS,
-        windowsHide: true
-      })
+    if (python) {
+      // The checkout is not installed into the venv: name it explicitly, exactly
+      // like the developer-override backend does.
+      const env: NodeJS.ProcessEnv = { ...baseEnv, PYTHONPATH: root }
 
-      return {
-        kind: 'python',
-        label: `Beam at ${root}`,
-        command: python,
-        args: ['-m', `${packageDir}.main`, ...args],
-        env,
-        root,
-        bootstrap: false,
-        shell: false,
-        local: 'installed'
+      try {
+        await execProbe(python, ['-c', `import ${packageDir}.main`], {
+          cwd: root,
+          env: { ...process.env, ...options.env, ...env },
+          stdio: 'ignore',
+          timeout: PROBE_TIMEOUT_MS,
+          windowsHide: true
+        })
+
+        return {
+          kind: 'python',
+          label: `Beam at ${root}`,
+          command: python,
+          args: ['-m', `${packageDir}.main`, ...args],
+          env,
+          root,
+          bootstrap: false,
+          shell: false,
+          local: 'installed'
+        }
+      } catch {
+        return null
       }
-    } catch {
-      return null
     }
   }
 
   // Pre-rename installs published a console launcher instead of a venv. Keep
   // that rung for runtimes the desktop has not migrated yet.
-  const launcher: string | null = resolveInstallationLauncher(root, isWindows, options.beamHome)
-
   if (!launcher) {
     return null
   }
