@@ -41,7 +41,7 @@ class BrowserFact:
         except Exception:
             return ""
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "fact_id": self.fact_id,
             "subject": self.subject,
@@ -66,7 +66,7 @@ class FactConflict:
     conflicting_fact: BrowserFact
     detected_at: float = field(default_factory=time.time)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "subject": self.subject,
             "predicate": self.predicate,
@@ -80,12 +80,12 @@ class FactConflict:
 class StopCondition:
     """Information requirements that determine when research/browsing is complete."""
 
-    required_fields: Set[str] = field(default_factory=set)  # e.g. {"price", "availability", "shipping"}
+    required_fields: set[str] = field(default_factory=set)  # e.g. {"price", "availability", "shipping"}
     min_distinct_sources: int = 1                           # minimum distinct domains required
     max_search_depth: int = 10                              # safety limit on actions
     allow_conflicts: bool = False                           # must conflicts be resolved before stop?
 
-    def is_satisfied(self, graph: BrowserEvidenceGraph) -> Tuple[bool, str, Dict[str, Any]]:
+    def is_satisfied(self, graph: BrowserEvidenceGraph) -> tuple[bool, str, dict[str, Any]]:
         """Evaluate if the accumulated evidence satisfies the stop criteria."""
         facts = graph.get_all_facts()
         covered_fields = {f.subject.lower() for f in facts} | {f.predicate.lower() for f in facts}
@@ -134,8 +134,8 @@ class BrowserEvidenceGraph:
     def __init__(self, task_id: str = "default_task") -> None:
         self.task_id = task_id
         # Key: (subject.lower(), predicate.lower()) -> List of BrowserFact
-        self._facts: Dict[Tuple[str, str], List[BrowserFact]] = {}
-        self.conflicts: List[FactConflict] = []
+        self._facts: dict[tuple[str, str], list[BrowserFact]] = {}
+        self.conflicts: list[FactConflict] = []
 
     def add_fact(
         self,
@@ -146,7 +146,7 @@ class BrowserEvidenceGraph:
         tab_id: str = "tab_1",
         element_ref: Optional[str] = None,
         confidence: float = 1.0,
-    ) -> Tuple[BrowserFact, Optional[FactConflict]]:
+    ) -> tuple[BrowserFact, Optional[FactConflict]]:
         """Add a fact to the evidence graph and check for contradictions."""
         key = (subject.strip().lower(), predicate.strip().lower())
         new_fact = BrowserFact(
@@ -184,18 +184,18 @@ class BrowserEvidenceGraph:
 
         return new_fact, conflict
 
-    def get_facts_for_subject(self, subject: str) -> List[BrowserFact]:
+    def get_facts_for_subject(self, subject: str) -> list[BrowserFact]:
         """Retrieve all facts where the subject matches."""
         target = subject.strip().lower()
-        results: List[BrowserFact] = []
+        results: list[BrowserFact] = []
         for (subj, _), facts in self._facts.items():
             if subj == target:
                 results.extend(facts)
         return results
 
-    def get_all_facts(self) -> List[BrowserFact]:
+    def get_all_facts(self) -> list[BrowserFact]:
         """Retrieve all facts currently stored in the graph."""
-        all_facts: List[BrowserFact] = []
+        all_facts: list[BrowserFact] = []
         for facts in self._facts.values():
             all_facts.extend(facts)
         return all_facts
@@ -254,7 +254,7 @@ class BrowserEvidenceGraph:
 
         return "\n".join(lines)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "task_id": self.task_id,
             "facts_count": len(self.get_all_facts()),

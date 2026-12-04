@@ -26,16 +26,16 @@ logger = logging.getLogger(__name__)
 
 # Boilerplate noise patterns to filter from snapshots
 BOILERPLATE_PATTERNS = [
-    re.compile(r"cookie.*(consent|preferences|banner|policy)", re.I),
-    re.compile(r"accept.*(all|cookies)", re.I),
-    re.compile(r"terms (of (use|service)|and conditions)", re.I),
-    re.compile(r"privacy (policy|notice)", re.I),
-    re.compile(r"all rights reserved", re.I),
-    re.compile(r"copyright \d{4}", re.I),
-    re.compile(r"skip to (main|content)", re.I),
-    re.compile(r"share (on|to) (facebook|twitter|linkedin|reddit)", re.I),
-    re.compile(r"newsletter (sign\s?up|subscription)", re.I),
-    re.compile(r"manage preferences", re.I),
+    re.compile(r"cookie.*(consent|preferences|banner|policy)", re.IGNORECASE),
+    re.compile(r"accept.*(all|cookies)", re.IGNORECASE),
+    re.compile(r"terms (of (use|service)|and conditions)", re.IGNORECASE),
+    re.compile(r"privacy (policy|notice)", re.IGNORECASE),
+    re.compile(r"all rights reserved", re.IGNORECASE),
+    re.compile(r"copyright \d{4}", re.IGNORECASE),
+    re.compile(r"skip to (main|content)", re.IGNORECASE),
+    re.compile(r"share (on|to) (facebook|twitter|linkedin|reddit)", re.IGNORECASE),
+    re.compile(r"newsletter (sign\s?up|subscription)", re.IGNORECASE),
+    re.compile(r"manage preferences", re.IGNORECASE),
 ]
 
 
@@ -62,7 +62,7 @@ class DistilledObservation:
     noise_filtered_count: int = 0
     truncated: bool = False
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "level": self.level.value,
             "level_name": self.level.name,
@@ -113,9 +113,9 @@ class AdaptivePerceptionLadder:
 
     def is_visual_fallback_required(
         self,
-        elements: List[BrowserElementNode],
+        elements: list[BrowserElementNode],
         page_text: str = "",
-    ) -> Tuple[bool, str]:
+    ) -> tuple[bool, str]:
         """Check if DOM is too sparse, canvas-based, or inaccessible, requiring visual perception."""
         # 1. Virtually empty DOM
         if len(elements) == 0 and len(page_text.strip()) < 50:
@@ -154,9 +154,9 @@ class AdaptivePerceptionLadder:
         budget = max_tokens or self.default_token_budget
         max_chars = budget * 4
 
-        lines: List[str] = [f"=== Tab {tab.tab_id}: {tab.title} ({tab.url}) ==="]
+        lines: list[str] = [f"=== Tab {tab.tab_id}: {tab.title} ({tab.url}) ==="]
         filtered_noise = 0
-        accepted_nodes: List[BrowserElementNode] = []
+        accepted_nodes: list[BrowserElementNode] = []
 
         # Sort elements by ref order
         sorted_elements = sorted(
@@ -217,7 +217,7 @@ class AdaptivePerceptionLadder:
         added = cur_refs - prev_refs
         removed = prev_refs - cur_refs
 
-        lines: List[str] = [
+        lines: list[str] = [
             f"=== Delta for Tab {current_tab.tab_id} ===",
             f"URL: {current_tab.url} (changed: {current_tab.url != previous_tab.url})",
         ]

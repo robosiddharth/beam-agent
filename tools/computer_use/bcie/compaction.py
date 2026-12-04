@@ -22,13 +22,13 @@ class StructuredCompactionSummary:
 
     task_id: str
     original_goal: str
-    active_constraints: List[str]
-    verified_milestones: List[Dict[str, Any]]
-    pending_milestones: List[Dict[str, Any]]
+    active_constraints: list[str]
+    verified_milestones: list[dict[str, Any]]
+    pending_milestones: list[dict[str, Any]]
     current_application: str
     current_window_title: str
-    recent_evidence: List[Dict[str, Any]]
-    known_uncertainties: List[str]
+    recent_evidence: list[dict[str, Any]]
+    known_uncertainties: list[str]
     next_step_hint: str
 
     def to_markdown_block(self) -> str:
@@ -76,7 +76,7 @@ def build_compacted_task_context(
     task_id: str,
     store: DurableTaskStore,
     current_state: Optional[ComputerState] = None,
-    uncertainties: Optional[List[str]] = None,
+    uncertainties: Optional[list[str]] = None,
 ) -> StructuredCompactionSummary:
     """Extract durable task state and build the compaction summary."""
     contract = store.get_task(task_id)
@@ -94,8 +94,8 @@ def build_compacted_task_context(
             next_step_hint="Re-request user objective.",
         )
 
-    verified: List[Dict[str, Any]] = []
-    pending: List[Dict[str, Any]] = []
+    verified: list[dict[str, Any]] = []
+    pending: list[dict[str, Any]] = []
 
     for c in contract.criteria:
         entry = {"id": c.criterion_id, "description": c.description}

@@ -57,7 +57,7 @@ class BargeInController:
     ) -> None:
         self.sample_rate = sample_rate
         self.ducker = ducker or SoftVolumeDucker(sample_rate=sample_rate)
-        self._cancellation_callbacks: List[Callable[[float], None]] = []
+        self._cancellation_callbacks: list[Callable[[float], None]] = []
         self._is_interrupted = False
         self._interruption_count = 0
         self._last_barge_in_timestamp: float = 0.0

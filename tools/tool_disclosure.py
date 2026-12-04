@@ -35,7 +35,7 @@ def _path() -> Path:
 def _load() -> dict:
     p = _path()
     try:
-        return json.loads(p.read_text(encoding="utf-8")) or {}
+        return json.loads(p.read_text(encoding="utf-8-sig")) or {}
     except Exception:
         return {}
 

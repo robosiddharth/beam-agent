@@ -60,14 +60,14 @@ class BenchmarkTask:
     suite: BenchmarkSuite
     instruction: str
     start_url: str
-    target_domains: List[str] = field(default_factory=list)
-    expected_fields: List[str] = field(default_factory=list)
-    interventions: List[str] = field(default_factory=list)
+    target_domains: list[str] = field(default_factory=list)
+    expected_fields: list[str] = field(default_factory=list)
+    interventions: list[str] = field(default_factory=list)
     optimal_steps: int = 3
     step_budget: int = 15
     min_distinct_sources: int = 1
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "task_id": self.task_id,
             "name": self.name,
@@ -102,7 +102,7 @@ class TaskEvalReport:
     duration_ms: float
     details: str = ""
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "task_id": self.task_id,
             "name": self.name,
@@ -152,7 +152,7 @@ class BBIEvalMetrics:
 # Built-in Canonical Tasks
 # ==============================================================================
 
-CANONICAL_BENCHMARK_TASKS: List[BenchmarkTask] = [
+CANONICAL_BENCHMARK_TASKS: list[BenchmarkTask] = [
     # 1. WebArena-Pro: Multi-tab comparison and structured extract
     BenchmarkTask(
         task_id="wap_001",
@@ -214,7 +214,7 @@ class BBIEvalHarness:
         self.orchestrator = TabOrchestrator(max_tabs=3)
         self.perception = AdaptivePerceptionLadder()
 
-    def load_tasks(self, suite: Optional[BenchmarkSuite] = None) -> List[BenchmarkTask]:
+    def load_tasks(self, suite: Optional[BenchmarkSuite] = None) -> list[BenchmarkTask]:
         """Retrieve benchmark tasks for a given suite."""
         if suite:
             return [t for t in CANONICAL_BENCHMARK_TASKS if t.suite == suite]
@@ -232,7 +232,7 @@ class BBIEvalHarness:
         started = time.monotonic()
         ws = BrowserWorkspace(session_id=task.task_id, task_id=task.task_id)
         evidence_graph = BrowserEvidenceGraph(task_id=task.task_id)
-        contract = HierarchicalBrowserPlanner.compile_contract(
+        HierarchicalBrowserPlanner.compile_contract(
             task_id=task.task_id,
             prompt=task.instruction,
             allowed_domains=task.target_domains,
@@ -337,7 +337,7 @@ class BBIEvalHarness:
     def run_suite(self, suite: BenchmarkSuite) -> BBIEvalMetrics:
         """Run all tasks in a benchmark suite and synthesize aggregate metrics."""
         tasks = self.load_tasks(suite)
-        reports: List[TaskEvalReport] = [self.run_task(t) for t in tasks]
+        reports: list[TaskEvalReport] = [self.run_task(t) for t in tasks]
 
         if not reports:
             return BBIEvalMetrics(

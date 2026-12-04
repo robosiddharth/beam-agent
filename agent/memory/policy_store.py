@@ -52,7 +52,7 @@ class ExecutionPolicyStore:
             )
             conn.execute("CREATE INDEX IF NOT EXISTS idx_goal ON execution_policies(goal_pattern)")
 
-    def find_proven_route(self, goal: str, app_context: str = "default") -> Optional[List[UniversalStep]]:
+    def find_proven_route(self, goal: str, app_context: str = "default") -> Optional[list[UniversalStep]]:
         """Finds an empirically successful deterministic route for the given goal."""
         normalized_goal = goal.strip().lower()
         with sqlite3.connect(self.db_path) as conn:
@@ -81,7 +81,7 @@ class ExecutionPolicyStore:
     def record_trajectory(
         self,
         goal: str,
-        steps: List[UniversalStep],
+        steps: list[UniversalStep],
         success: bool,
         tokens_saved: int = 0,
         latency_ms: int = 0,

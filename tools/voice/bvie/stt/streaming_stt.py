@@ -23,7 +23,7 @@ class STTTranscriptEvent:
     confidence: float
     start_time_ms: float
     end_time_ms: float
-    words: List[str] = field(default_factory=list)
+    words: list[str] = field(default_factory=list)
     is_speech: bool = True
 
 
@@ -45,7 +45,7 @@ class StreamingSTTEngine:
         self._current_transcript = ""
         self._is_active = False
         self._start_time_ms: float = 0.0
-        self._listeners: List[Callable[[STTTranscriptEvent], None]] = []
+        self._listeners: list[Callable[[STTTranscriptEvent], None]] = []
         self._lock = threading.Lock()
 
     def start_session(self, initial_preroll: Optional[np.ndarray] = None) -> None:
@@ -69,7 +69,7 @@ class StreamingSTTEngine:
             self._audio_accumulator = np.concatenate([self._audio_accumulator, frame_int16])
 
             # Emits partial transcript progress (in mock/test or hooked to ONNX streaming decoder)
-            duration_ms = (len(self._audio_accumulator) / self.sample_rate) * 1000.0
+            (len(self._audio_accumulator) / self.sample_rate) * 1000.0
             
             # Every ~250ms emit updated partial
             now_ms = time.monotonic() * 1000.0

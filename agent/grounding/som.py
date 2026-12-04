@@ -11,8 +11,8 @@ from pydantic import BaseModel, Field
 class MarkElement(BaseModel):
     mark_id: int
     label: str
-    bounding_box: Tuple[int, int, int, int]  # (x, y, width, height)
-    center_point: Tuple[int, int]
+    bounding_box: tuple[int, int, int, int]  # (x, y, width, height)
+    center_point: tuple[int, int]
     role: Optional[str] = "button"
 
 
@@ -20,9 +20,9 @@ class SetOfMarksRegistry:
     """Manages active interactive marks for the current screen."""
 
     def __init__(self):
-        self.active_marks: Dict[int, MarkElement] = {}
+        self.active_marks: dict[int, MarkElement] = {}
 
-    def register_marks(self, elements: List[Dict]) -> List[MarkElement]:
+    def register_marks(self, elements: list[dict]) -> list[MarkElement]:
         """Registers detected interactive elements and assigns sequential mark IDs."""
         self.active_marks.clear()
         results = []
@@ -40,7 +40,7 @@ class SetOfMarksRegistry:
             results.append(mark)
         return results
 
-    def get_mark_target(self, mark_id: int) -> Optional[Tuple[int, int]]:
+    def get_mark_target(self, mark_id: int) -> Optional[tuple[int, int]]:
         """Resolves a mark ID into exact click coordinates (center point)."""
         mark = self.active_marks.get(mark_id)
         return mark.center_point if mark else None

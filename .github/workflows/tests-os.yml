@@ -116,7 +116,7 @@ jobs:
           prune-python-cache: true
 
       - name: Run ${{ matrix.marker }} tests
-        # scripts/run_tests.sh — the canonical runner, same as every other
+        # bash scripts/run_tests.sh — the canonical runner, same as every other
         # lane: per-file subprocess isolation (run_tests_parallel.py). It
         # natively tolerates per-file empty collections (a platform-gated
         # file collects nothing after -m filtering, exit 5, treated as a
@@ -180,7 +180,7 @@ jobs:
           # ``-m`` — "must never pass without running its OS's tests").
           SEPARATOR="$(python -c 'import os, sys; sys.stdout.write(os.pathsep)')"
           FILES="$(tr -d '\r' < "$LIST" | paste -sd "$SEPARATOR" -)"
-          scripts/run_tests.sh --files "$FILES" -- \
+          bash scripts/run_tests.sh --files "$FILES" -- \
             ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} \
             -m "platforms and not integration" \
             -v --tb=short
@@ -248,7 +248,7 @@ jobs:
       - name: Run Windows E2E suite
         shell: bash
         run: |
-          scripts/run_tests.sh tests/e2e/core/windows/ -- \
+          bash scripts/run_tests.sh tests/e2e/core/windows/ -- \
             -m "platforms and integration" -v --tb=short -rA
         env:
           BEAM_E2E_STRICT_ACCEPTANCE: ${{ inputs.strict_acceptance }}

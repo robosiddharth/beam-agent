@@ -197,7 +197,7 @@ async def dispatch_tv_action(payload: ActionPayload):
 # Tools API router alias: maps /api/tools/tv/* identically to /api/tv/*
 tools_router = APIRouter(prefix="/api/tools/tv", tags=["tv"])
 for _r in router.routes:
-    _rel_path = _r.path[len("/api/tv"):] if _r.path.startswith("/api/tv") else _r.path
+    _rel_path = _r.path.removeprefix("/api/tv")
     tools_router.add_api_route(
         _rel_path,
         _r.endpoint,

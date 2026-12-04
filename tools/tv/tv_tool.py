@@ -23,7 +23,7 @@ def _run_sync(coro: Coroutine) -> Any:
 
 
 
-def tv_power(state: str, tv: Optional[str] = None) -> Dict[str, Any]:
+def tv_power(state: str, tv: Optional[str] = None) -> dict[str, Any]:
     """Turn the TV on or off.
 
     Args:
@@ -35,7 +35,7 @@ def tv_power(state: str, tv: Optional[str] = None) -> Dict[str, Any]:
     return res.to_dict()
 
 
-def tv_play(title_or_link: str, app: Optional[str] = None, tv: Optional[str] = None) -> Dict[str, Any]:
+def tv_play(title_or_link: str, app: Optional[str] = None, tv: Optional[str] = None) -> dict[str, Any]:
     """Open and play a show, movie, video, music, or app on the TV via direct deep link.
 
     Args:
@@ -48,7 +48,7 @@ def tv_play(title_or_link: str, app: Optional[str] = None, tv: Optional[str] = N
     return res.to_dict()
 
 
-def tv_search(query: str, app: Optional[str] = None, tv: Optional[str] = None) -> Dict[str, Any]:
+def tv_search(query: str, app: Optional[str] = None, tv: Optional[str] = None) -> dict[str, Any]:
     """Search for content inside an app on the TV directly without on-screen keyboard typing.
 
     Args:
@@ -65,7 +65,7 @@ def tv_volume(
     action: Optional[str] = None,
     level: Optional[int] = None,
     tv: Optional[str] = None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Control TV audio volume and muting.
 
     Args:
@@ -92,7 +92,7 @@ def tv_volume(
     return res.to_dict()
 
 
-def tv_input(source: str, tv: Optional[str] = None) -> Dict[str, Any]:
+def tv_input(source: str, tv: Optional[str] = None) -> dict[str, Any]:
     """Switch video input on the TV.
 
     Args:
@@ -104,7 +104,7 @@ def tv_input(source: str, tv: Optional[str] = None) -> Dict[str, Any]:
     return res.to_dict()
 
 
-def tv_status(tv: Optional[str] = None) -> Dict[str, Any]:
+def tv_status(tv: Optional[str] = None) -> dict[str, Any]:
     """Check the TV's status including power state, active foreground app, and volume level.
 
     Args:
@@ -115,7 +115,7 @@ def tv_status(tv: Optional[str] = None) -> Dict[str, Any]:
     return res.to_dict()
 
 
-def tv_discover(timeout: int = 4) -> Dict[str, Any]:
+def tv_discover(timeout: int = 4) -> dict[str, Any]:
     """Scan the local Wi-Fi / Ethernet subnet to discover all smart TVs.
 
     Args:
@@ -135,7 +135,7 @@ def tv_pair(
     brand: Optional[str] = None,
     name: Optional[str] = None,
     room: str = "living_room",
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Pair a TV with Beam so it can be controlled silently in the future.
 
     Args:

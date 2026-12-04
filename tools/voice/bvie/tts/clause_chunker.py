@@ -25,17 +25,17 @@ class ClauseChunker:
     ) -> None:
         self.min_clause_words = min_words if min_words is not None else min_clause_words
         self.max_clause_words = max_words if max_words is not None else max_clause_words
-        self._buffer: List[str] = []
+        self._buffer: list[str] = []
 
-    def add_token(self, token: str) -> List[str]:
+    def add_token(self, token: str) -> list[str]:
         return self.push_token(token)
 
-    def push_token(self, token: str) -> List[str]:
+    def push_token(self, token: str) -> list[str]:
         """Pushes a token and returns any completed clauses ready for TTS synthesis."""
         self._buffer.append(token)
         text = "".join(self._buffer)
 
-        clauses: List[str] = []
+        clauses: list[str] = []
         words = text.strip().split()
 
         # Check if we reached a terminal punctuation mark
@@ -70,7 +70,7 @@ class ClauseChunker:
 
         return clauses
 
-    def flush(self) -> List[str]:
+    def flush(self) -> list[str]:
         """Flushes any remaining text in the buffer at end of stream."""
         text = "".join(self._buffer).strip()
         self._buffer.clear()

@@ -67,7 +67,7 @@ class LiveVoiceOrchestrator:
         self._speculative_transcript = ""
         self._speculative_prewarmed = False
         self._filler_index = 0
-        self._prewarm_callbacks: List[Callable[[str], None]] = []
+        self._prewarm_callbacks: list[Callable[[str], None]] = []
         self._lock = threading.Lock()
 
     def register_prewarm_callback(self, callback: Callable[[str], None]) -> None:
@@ -114,11 +114,11 @@ class LiveVoiceOrchestrator:
     ) -> Tuple[Any, bool]:
         """Runs tool in background, injecting a natural filler if execution exceeds 600ms."""
         self.state = OrchestratorState.TOOL_RUNNING
-        started_at = time.monotonic()
+        time.monotonic()
         filler_injected = False
 
-        result_container: List[Any] = []
-        error_container: List[Exception] = []
+        result_container: list[Any] = []
+        error_container: list[Exception] = []
         done_event = threading.Event()
 
         def _worker():

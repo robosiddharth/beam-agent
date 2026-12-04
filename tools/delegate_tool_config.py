@@ -467,7 +467,7 @@ _ROUTING_FILTER_DEFAULTS = (
     ("provider_require_parameters", False), ("provider_data_collection", ""),
 )
 
-_BEAM_PROVIDERS = frozenset({"beam", "beam-portal", "beam"})
+_BEAM_PROVIDERS = frozenset({"beam", "beam-portal"})
 
 
 def _resolve_child_fallback_chain(parent_agent, routing_cfg: Any, pinned: bool) -> Optional[list[dict[str, Any]]]:

@@ -58,7 +58,7 @@ class BrowserEvidenceRecord:
     expected: Any = None
     message: str = ""
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "tier": self.tier.value,
             "check_type": self.check_type,
@@ -77,7 +77,7 @@ class BrowserVerificationVerdict:
     status: BrowserVerificationStatus
     tier: BrowserVerificationTier
     confidence: float  # 0.0 to 1.0
-    evidence: List[BrowserEvidenceRecord] = field(default_factory=list)
+    evidence: list[BrowserEvidenceRecord] = field(default_factory=list)
     false_success_pattern: Optional[FalseSuccessPattern] = None
     reconciliation_hint: Optional[str] = None
     duration_ms: float = 0.0
@@ -86,7 +86,7 @@ class BrowserVerificationVerdict:
     def is_verified(self) -> bool:
         return self.status == BrowserVerificationStatus.VERIFIED
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "action": self.action,
             "status": self.status.value,
@@ -104,47 +104,47 @@ class AntiFalseSuccessDetector:
     """Detects when a browser action superficially succeeded but actually failed."""
 
     BOT_CHALLENGE_PATTERNS = [
-        re.compile(r"verify you are human", re.I),
-        re.compile(r"checking your browser", re.I),
-        re.compile(r"cloudflare.*turnstile", re.I),
-        re.compile(r"hcaptcha", re.I),
-        re.compile(r"recaptcha", re.I),
-        re.compile(r"please enable cookies and javascript", re.I),
-        re.compile(r"ddos protection by cloudflare", re.I),
-        re.compile(r"access denied.*security check", re.I),
+        re.compile(r"verify you are human", re.IGNORECASE),
+        re.compile(r"checking your browser", re.IGNORECASE),
+        re.compile(r"cloudflare.*turnstile", re.IGNORECASE),
+        re.compile(r"hcaptcha", re.IGNORECASE),
+        re.compile(r"recaptcha", re.IGNORECASE),
+        re.compile(r"please enable cookies and javascript", re.IGNORECASE),
+        re.compile(r"ddos protection by cloudflare", re.IGNORECASE),
+        re.compile(r"access denied.*security check", re.IGNORECASE),
     ]
 
     VALIDATION_ERROR_PATTERNS = [
-        re.compile(r"please enter a valid", re.I),
-        re.compile(r"this field is required", re.I),
-        re.compile(r"is a required field", re.I),
-        re.compile(r"must not be (blank|empty)", re.I),
-        re.compile(r"invalid (email|phone|password|format)", re.I),
-        re.compile(r"check the highlighted fields", re.I),
-        re.compile(r"form submission failed", re.I),
+        re.compile(r"please enter a valid", re.IGNORECASE),
+        re.compile(r"this field is required", re.IGNORECASE),
+        re.compile(r"is a required field", re.IGNORECASE),
+        re.compile(r"must not be (blank|empty)", re.IGNORECASE),
+        re.compile(r"invalid (email|phone|password|format)", re.IGNORECASE),
+        re.compile(r"check the highlighted fields", re.IGNORECASE),
+        re.compile(r"form submission failed", re.IGNORECASE),
     ]
 
     HTTP_ERROR_PATTERNS = [
-        re.compile(r"404 Not Found", re.I),
-        re.compile(r"500 Internal Server Error", re.I),
-        re.compile(r"502 Bad Gateway", re.I),
-        re.compile(r"503 Service (Temporarily )?Unavailable", re.I),
-        re.compile(r"504 Gateway Time-out", re.I),
+        re.compile(r"404 Not Found", re.IGNORECASE),
+        re.compile(r"500 Internal Server Error", re.IGNORECASE),
+        re.compile(r"502 Bad Gateway", re.IGNORECASE),
+        re.compile(r"503 Service (Temporarily )?Unavailable", re.IGNORECASE),
+        re.compile(r"504 Gateway Time-out", re.IGNORECASE),
     ]
 
     MODAL_OBSTRUCTION_PATTERNS = [
-        re.compile(r"cookie.*(banner|consent|accept|preferences)", re.I),
-        re.compile(r"accept all cookies", re.I),
-        re.compile(r"modal-backdrop", re.I),
-        re.compile(r"dialog-overlay", re.I),
+        re.compile(r"cookie.*(banner|consent|accept|preferences)", re.IGNORECASE),
+        re.compile(r"accept all cookies", re.IGNORECASE),
+        re.compile(r"modal-backdrop", re.IGNORECASE),
+        re.compile(r"dialog-overlay", re.IGNORECASE),
     ]
 
     AUTH_EXPIRATION_PATTERNS = [
-        re.compile(r"/login", re.I),
-        re.compile(r"/signin", re.I),
-        re.compile(r"/auth/", re.I),
-        re.compile(r"session expired", re.I),
-        re.compile(r"please sign in again", re.I),
+        re.compile(r"/login", re.IGNORECASE),
+        re.compile(r"/signin", re.IGNORECASE),
+        re.compile(r"/auth/", re.IGNORECASE),
+        re.compile(r"session expired", re.IGNORECASE),
+        re.compile(r"please sign in again", re.IGNORECASE),
     ]
 
     @classmethod
@@ -157,7 +157,7 @@ class AntiFalseSuccessDetector:
         page_url: str = "",
         before_url: str = "",
         diff: Optional[BrowserStateDiff] = None,
-    ) -> Optional[Tuple[FalseSuccessPattern, str]]:
+    ) -> Optional[tuple[FalseSuccessPattern, str]]:
         """Inspect page state and return false success pattern if detected."""
         combined_text = f"{page_title}\n{page_text}"
 
@@ -223,17 +223,17 @@ class BrowserVerificationEngine:
         expected_url_pattern: Optional[str] = None,
         expected_text: Optional[str] = None,
         target_ref: Optional[str] = None,
-        readback_source: Optional[Dict[str, Any]] = None,
+        readback_source: Optional[dict[str, Any]] = None,
     ) -> BrowserVerificationVerdict:
         """Run all applicable verification tiers and yield a definitive verdict."""
         started = time.monotonic()
-        evidence: List[BrowserEvidenceRecord] = []
+        evidence: list[BrowserEvidenceRecord] = []
 
         # ---------------------------------------------------------------------
         # Tier 1: Tool Execution
         # ---------------------------------------------------------------------
         tool_ok = False
-        parsed_res: Dict[str, Any] = {}
+        parsed_res: dict[str, Any] = {}
         if isinstance(raw_result, dict):
             parsed_res = raw_result
             tool_ok = parsed_res.get("success", parsed_res.get("ok", True))
@@ -270,13 +270,11 @@ class BrowserVerificationEngine:
         # ---------------------------------------------------------------------
         # Tier 2: Element Mutation
         # ---------------------------------------------------------------------
-        tier2_passed = True
         if target_ref and after_state:
             el = after_state.elements_by_ref.get(target_ref)
             if command in {"type", "browser_type"} and expected_text:
                 observed_text = el.name if el else ""
                 val_ok = bool(el and expected_text.lower() in observed_text.lower())
-                tier2_passed = val_ok
                 evidence.append(
                     BrowserEvidenceRecord(
                         tier=BrowserVerificationTier.ELEMENT_MUTATION,
@@ -291,10 +289,8 @@ class BrowserVerificationEngine:
         # ---------------------------------------------------------------------
         # Tier 3: Page Transition
         # ---------------------------------------------------------------------
-        tier3_passed = True
         if expected_url_pattern and after_state:
-            url_match = bool(re.search(expected_url_pattern, after_state.url, re.I))
-            tier3_passed = url_match
+            url_match = bool(re.search(expected_url_pattern, after_state.url, re.IGNORECASE))
             evidence.append(
                 BrowserEvidenceRecord(
                     tier=BrowserVerificationTier.PAGE_TRANSITION,
@@ -366,7 +362,7 @@ class BrowserVerificationEngine:
                 )
             )
             if not text_found:
-                tier3_passed = False
+                pass
 
         # ---------------------------------------------------------------------
         # Tier 5: Independent Read-Back
@@ -384,7 +380,7 @@ class BrowserVerificationEngine:
                 )
             )
             if not rb_ok:
-                tier3_passed = False
+                pass
 
         # ---------------------------------------------------------------------
         # Final Verdict Synthesis

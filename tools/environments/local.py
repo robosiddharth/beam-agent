@@ -331,7 +331,7 @@ def beam_subprocess_env(
     return _finalize_child_env(env)
 
 
-beam_subprocess_env = beam_subprocess_env
+
 
 
 def _scrub_credentials(env: dict, *, inherit_credentials: bool) -> dict:

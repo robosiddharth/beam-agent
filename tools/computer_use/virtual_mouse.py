@@ -11,7 +11,7 @@ from agent.virtual_mouse import (
 
 __all__ = [
     "VirtualCursorState",
-    "VirtualMouseEvent",
     "VirtualMouseDriver",
+    "VirtualMouseEvent",
     "get_virtual_mouse",
 ]

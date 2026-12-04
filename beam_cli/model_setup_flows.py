@@ -344,7 +344,7 @@ def _model_flow_beam(config, current_model="", args=None):
     if not selected:
         print("No change.")
         return
-    config = _beam_persist_selection(selected, creds)
+    _beam_persist_selection(selected, creds)
     print(f"Default model set to: {selected} (via Beam Portal)")
 
 

@@ -56,7 +56,7 @@ jobs:
           prune-python-cache: true
 
       - name: Run venv-holder live E2E
-        # Canonical runner (scripts/run_tests.sh) — never bare pytest: it
+        # Canonical runner (bash scripts/run_tests.sh) — never bare pytest: it
         # enforces credential hygiene, TZ, temp BEAM_HOME and subprocess
         # isolation. The live files are host-marked windows-only, so the
         # runner collects them on this runner instead of skipping them.

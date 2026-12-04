@@ -22,14 +22,14 @@ from tools.tv.tv_tool import (
 )
 
 __all__ = [
-    "tv_power",
-    "tv_play",
-    "tv_search",
-    "tv_volume",
-    "tv_input",
-    "tv_status",
     "tv_discover",
+    "tv_input",
     "tv_pair",
+    "tv_play",
+    "tv_power",
+    "tv_search",
+    "tv_status",
+    "tv_volume",
 ]
 
 

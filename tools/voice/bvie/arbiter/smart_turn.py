@@ -41,11 +41,11 @@ class TurnEvaluation:
 class SmartTurnArbiter:
     """Prosodic Turn Arbiter preventing premature cutoffs and trimming response latency."""
 
-    _BACKCHANNEL_PHRASES: Set[str] = {
+    _BACKCHANNEL_PHRASES: set[str] = {
         "mm-hmm", "mhm", "uh-huh", "yeah", "yes", "okay", "ok", "got it", "right", "sure"
     }
 
-    _HESITATION_PHRASES: Set[str] = {
+    _HESITATION_PHRASES: set[str] = {
         "um", "umm", "uh", "uhh", "er", "ah", "like", "so", "and", "or", "but"
     }
 

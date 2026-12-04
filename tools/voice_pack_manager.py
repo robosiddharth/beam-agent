@@ -602,7 +602,7 @@ def _read_sidecar(path: Path) -> Optional[str]:
     sidecar = path.with_suffix(path.suffix + ".sha256")
     if not sidecar.is_file():
         return None
-    text = sidecar.read_text(encoding="utf-8").strip().lower()
+    text = sidecar.read_text(encoding="utf-8-sig").strip().lower()
     return text or None
 
 

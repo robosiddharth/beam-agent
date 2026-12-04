@@ -48,8 +48,8 @@ def smoke_fetch_script():
 def transport_env(tmp_path, server, *, commit=False):
     return dict(BEAM_PAYLOAD_TAG='' if commit else TAG, BEAM_BUILD_COMMIT=SHA if commit else '',
                 RELEASE_TAG='' if commit else TAG, RELEASE_COMMIT=SHA, COMMIT_BUILD=str(commit).lower(),
-                PUBLIC_BASE=f'docs/',
-                CLOUDFLARE_R2_PUBLIC_URL=f'docs/',
+                PUBLIC_BASE='docs/',
+                CLOUDFLARE_R2_PUBLIC_URL='docs/',
                 CLOUDFLARE_R2_ACCOUNT_ID='loopback', CLOUDFLARE_R2_ACCESS_KEY_ID='test-inert',
                 CLOUDFLARE_R2_SECRET_ACCESS_KEY='test-inert', CLOUDFLARE_R2_BUCKET='beam-releases',
                 RELEASE_PHASE='', SMOKE_ROOT=str(tmp_path / 'smoke'), GITHUB_OUTPUT=str(tmp_path / 'output'))

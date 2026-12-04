@@ -35,12 +35,12 @@ class Milestone:
     milestone_id: str
     title: str
     description: str
-    dependencies: List[str] = field(default_factory=list)
+    dependencies: list[str] = field(default_factory=list)
     status: MilestoneStatus = MilestoneStatus.PENDING
-    evidence: List[EvidenceRecord] = field(default_factory=list)
+    evidence: list[EvidenceRecord] = field(default_factory=list)
     error: Optional[str] = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "milestone_id": self.milestone_id,
             "title": self.title,
@@ -56,14 +56,14 @@ class TaskDAG:
     """Directed Acyclic Graph of execution milestones."""
 
     def __init__(self) -> None:
-        self.milestones: Dict[str, Milestone] = {}
+        self.milestones: dict[str, Milestone] = {}
 
     def add_milestone(self, milestone: Milestone) -> None:
         self.milestones[milestone.milestone_id] = milestone
 
-    def get_runnable(self) -> List[Milestone]:
+    def get_runnable(self) -> list[Milestone]:
         """Return all milestones whose dependencies are completely satisfied."""
-        runnable: List[Milestone] = []
+        runnable: list[Milestone] = []
         for m in self.milestones.values():
             if m.status in {MilestoneStatus.PENDING, MilestoneStatus.READY}:
                 # Check all dependencies
@@ -78,7 +78,7 @@ class TaskDAG:
                     runnable.append(m)
         return runnable
 
-    def mark_completed(self, milestone_id: str, evidence: List[EvidenceRecord]) -> None:
+    def mark_completed(self, milestone_id: str, evidence: list[EvidenceRecord]) -> None:
         if milestone_id in self.milestones:
             m = self.milestones[milestone_id]
             m.status = MilestoneStatus.COMPLETED
@@ -122,7 +122,7 @@ class HierarchicalPlanner:
         self.contract = contract
         self.dag = TaskDAG.from_contract(contract)
         self.skill_registry = skill_registry or SkillRegistry()
-        self.replan_history: List[Dict[str, Any]] = []
+        self.replan_history: list[dict[str, Any]] = []
 
     def get_current_milestone(self) -> Optional[Milestone]:
         runnable = self.dag.get_runnable()
@@ -132,7 +132,7 @@ class HierarchicalPlanner:
         self,
         milestone: Milestone,
         app: Optional[str] = None,
-    ) -> List[ProceduralSkill]:
+    ) -> list[ProceduralSkill]:
         """Query reusable procedural skills that match a milestone's description or target app."""
         return self.skill_registry.find_skills(
             app=app,
@@ -142,9 +142,9 @@ class HierarchicalPlanner:
     def instantiate_skill(
         self,
         skill: ProceduralSkill,
-        parameters: Dict[str, Any],
+        parameters: dict[str, Any],
         epoch: int = 0,
-    ) -> List[BeamAction]:
+    ) -> list[BeamAction]:
         """Compile a matched skill into executable actions bound to the contract."""
         return skill.instantiate(parameters, task_id=self.contract.task_id, epoch=epoch)
 
@@ -153,7 +153,7 @@ class HierarchicalPlanner:
         failed_action: BeamAction,
         reason: str,
         world_state: Optional[ComputerState] = None,
-    ) -> List[BeamAction]:
+    ) -> list[BeamAction]:
         """Adaptive replanning: generate an alternate route rather than blindly repeating."""
         logger.info("BCIE Planner: action %s failed: %s. Generating recovery plan.", failed_action.action_id, reason)
         self.replan_history.append({
@@ -162,7 +162,7 @@ class HierarchicalPlanner:
             "reason": reason,
         })
 
-        recovery_actions: List[BeamAction] = []
+        recovery_actions: list[BeamAction] = []
 
         # Check if the target application profile has known shortcuts or quirks
         target_app = failed_action.target.get("app") or (

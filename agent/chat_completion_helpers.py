@@ -501,7 +501,7 @@ def _merge_beam_portal_messages_extra_body(agent, anthropic_kwargs: dict) -> dic
     """Merge Portal ``tags`` / ``session_id`` onto an Anthropic Messages kwargs dict.
     The Beam profile is only consulted by the OpenAI-wire transport; ``session_id``
     only — never ``provider_preferences`` (an OpenAI-wire routing object)."""
-    if getattr(agent, "provider", None) not in {"beam", "beam-portal", "beam"}:
+    if getattr(agent, "provider", None) not in {"beam", "beam-portal"}:
         return anthropic_kwargs
     try:
         from providers import get_provider_profile
@@ -1887,7 +1887,7 @@ def _fallback_api_mode_resolved(agent, fb_provider: str, fb_model: str, fb_base_
         # (minimax, qwen) and chat_completions models behind one provider; the primary /model path
         # already re-derives per model — the fallback wire must agree (#102148).
         return opencode_model_api_mode(opencode_family, fb_model)
-    if fb_provider in {"beam", "beam-portal", "beam"}:
+    if fb_provider in {"beam", "beam-portal"}:
         # Portal is dual-wire: anthropic/* must land on /v1/messages (the swap rebuilds the native client).
         from beam_cli.providers import beam_api_mode
         return beam_api_mode(fb_model)

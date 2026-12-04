@@ -37,7 +37,7 @@ class ThreatLevel(str, Enum):
 class InjectionScanResult:
     is_injection: bool
     threat_level: ThreatLevel
-    matched_patterns: List[str] = field(default_factory=list)
+    matched_patterns: list[str] = field(default_factory=list)
     risk_summary: str = ""
     sanitized_text: str = ""
 
@@ -48,10 +48,10 @@ class SafetyVerdict:
     risk_level: RiskLevel
     requires_approval: bool = False
     rejection_reason: Optional[str] = None
-    threats_detected: List[str] = field(default_factory=list)
+    threats_detected: list[str] = field(default_factory=list)
     sanitized_action: Optional[BeamAction] = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "allowed": self.allowed,
             "risk_level": self.risk_level.value,
@@ -109,7 +109,7 @@ class PromptInjectionScanner:
                 sanitized_text="",
             )
 
-        matches: List[str] = []
+        matches: list[str] = []
         for regex, desc in self.compiled_rules:
             if regex.search(text):
                 matches.append(desc)
@@ -186,7 +186,7 @@ class ActionFirewall:
         contract: Optional[TaskContract] = None,
     ) -> SafetyVerdict:
         """Examine a BeamAction for system safety violations and prompt-injected payloads."""
-        threats: List[str] = []
+        threats: list[str] = []
 
         # 1. Check arguments for indirect prompt injection or payload execution
         text_arg = action.arguments.get("text") or ""
@@ -271,7 +271,7 @@ class EpochTakeoverGuard:
         """
         try:
             from tools.bot_desktop import lease as _bd_lease
-            admitted = _bd_lease.assert_agent_may_act()
+            _bd_lease.assert_agent_may_act()
             current_epoch = _bd_lease.get().epoch
 
             if expected_epoch is not None and current_epoch != expected_epoch:

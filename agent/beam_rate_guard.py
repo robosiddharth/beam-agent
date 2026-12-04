@@ -83,9 +83,9 @@ def welcome_refusal_from_headers(headers, body_wait=None):
     reason = "at_capacity"
     if headers:
         try:
-            lowered = {str(k).lower(): v for k, v in headers.items()}
+            {str(k).lower(): v for k, v in headers.items()}
         except Exception:
-            lowered = {}
+            pass
         # exhausted bucket -> rate_limited with reset
         if _exhausted_bucket(headers):
             reason = "rate_limited"

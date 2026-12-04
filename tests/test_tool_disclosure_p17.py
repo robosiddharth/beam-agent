@@ -56,7 +56,7 @@ def test_declining_prevents_execution(tmp_path, monkeypatch):
 
     reset_beam_home_key_cache()
     # No ack yet → needs disclosure.
-    cls, label, dest = classify_tool("web_search")
+    cls, _label, dest = classify_tool("web_search")
     assert needs_tool_disclosure("web_search", cls, dest) is True
     # Acknowledge using the same key function; enforcement key must match.
     key = key_for("web_search", dest)

@@ -192,12 +192,12 @@ def test_user_owned_tab_protection():
     assert "user_inbox" in workspace.tabs
 
     # Closing agent tab succeeds
-    ok, msg = workspace.close_tab("agent_tab", allow_user_owned=False)
+    ok, _msg = workspace.close_tab("agent_tab", allow_user_owned=False)
     assert ok is True
     assert "agent_tab" not in workspace.tabs
 
     # Closing user-owned tab WITH explicit permission succeeds
-    ok, msg = workspace.close_tab("user_inbox", allow_user_owned=True)
+    ok, _msg = workspace.close_tab("user_inbox", allow_user_owned=True)
     assert ok is True
     assert "user_inbox" not in workspace.tabs
 
@@ -225,7 +225,7 @@ def test_navigation_invalidates_elements_and_bumps_generation():
     assert len(tab.elements_by_ref) == 0
 
     # Old ref @e1 from gen 1 is now recognized as stale by ref tracker
-    valid, msg = workspace.ref_tracker.is_ref_valid("@e1", "s1", "tab_1", ref_generation=1)
+    valid, _msg = workspace.ref_tracker.is_ref_valid("@e1", "s1", "tab_1", ref_generation=1)
     assert valid is False
 
 

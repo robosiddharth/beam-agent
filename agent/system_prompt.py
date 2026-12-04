@@ -35,8 +35,8 @@ logger = logging.getLogger(__name__)
 
 # Backward-compatible aliases: legacy callers and older tests still patch the
 # pre-rename names. New code should use the BEAM_* constants imported above.
-BEAM_AGENT_HELP_GUIDANCE = BEAM_AGENT_HELP_GUIDANCE
-BEAM_AGENT_HELP_GUIDANCE_NO_SKILLS = BEAM_AGENT_HELP_GUIDANCE_NO_SKILLS
+
+
 
 _PLUGIN_SECTION_FRAME_RE = re.compile(
     r"^## Plugin Context: (?P<id>[a-z0-9][a-z0-9._-]{0,127})\n<!-- beam-plugin-section-chars:(?P<chars>[0-9]{1,4}) -->\n\n",

@@ -8,6 +8,7 @@ permissions:
 
 jobs:
   docs-site-checks:
+    if: hashFiles('website/package-lock.json') != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -726,7 +726,7 @@ async def update_computer_use_settings(
     profile scope as the CLI/TUI, and return the resolved settings."""
     from tools.computer_use.settings import computer_use_settings, normalize_delivery_mode
 
-    updates: Dict[str, Any] = {}
+    updates: dict[str, Any] = {}
     if body.default_delivery_mode is not None:
         mode = normalize_delivery_mode(body.default_delivery_mode)
         if mode is None:
@@ -743,7 +743,7 @@ async def update_computer_use_settings(
     if not updates:
         raise _bad_request("No Computer Use settings to update")
 
-    def _run() -> Dict[str, Any]:
+    def _run() -> dict[str, Any]:
         with config_write_scope(body.profile or profile):
             config = load_config()
             _dict_section(config, "computer_use").update(updates)

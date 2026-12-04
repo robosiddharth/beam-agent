@@ -36,7 +36,7 @@ class BrowserMilestone:
     description: str
     order_index: int = 0
     status: BrowserMilestoneStatus = BrowserMilestoneStatus.PENDING
-    required_evidence: List[str] = field(default_factory=list)
+    required_evidence: list[str] = field(default_factory=list)
     completed_at: Optional[float] = None
 
     def mark_completed(self) -> None:
@@ -46,7 +46,7 @@ class BrowserMilestone:
     def mark_failed(self) -> None:
         self.status = BrowserMilestoneStatus.FAILED
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "milestone_id": self.milestone_id,
             "name": self.name,
@@ -58,7 +58,7 @@ class BrowserMilestone:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> BrowserMilestone:
+    def from_dict(cls, data: dict[str, Any]) -> BrowserMilestone:
         return cls(
             milestone_id=data.get("milestone_id", f"m_{uuid.uuid4().hex[:6]}"),
             name=data.get("name", ""),
@@ -77,10 +77,10 @@ class BrowserTaskContract:
     task_id: str
     objective: str
     raw_prompt: str
-    allowed_domains: List[str] = field(default_factory=list)
+    allowed_domains: list[str] = field(default_factory=list)
     max_tabs: int = 3
     allow_purchases: bool = False
-    milestones: List[BrowserMilestone] = field(default_factory=list)
+    milestones: list[BrowserMilestone] = field(default_factory=list)
     created_at: float = field(default_factory=time.time)
 
     def is_domain_allowed(self, domain_or_url: str) -> bool:
@@ -120,7 +120,7 @@ class BrowserTaskContract:
         """Check if all milestones have been completed."""
         return bool(self.milestones and all(m.status == BrowserMilestoneStatus.COMPLETED for m in self.milestones))
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "task_id": self.task_id,
             "objective": self.objective,
@@ -134,7 +134,7 @@ class BrowserTaskContract:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> BrowserTaskContract:
+    def from_dict(cls, data: dict[str, Any]) -> BrowserTaskContract:
         milestones = [BrowserMilestone.from_dict(m) for m in data.get("milestones", [])]
         return cls(
             task_id=data.get("task_id", f"task_{uuid.uuid4().hex[:8]}"),
@@ -156,7 +156,7 @@ class HierarchicalBrowserPlanner:
         cls,
         task_id: str,
         prompt: str,
-        allowed_domains: Optional[List[str]] = None,
+        allowed_domains: Optional[list[str]] = None,
         max_tabs: int = 3,
         allow_purchases: bool = False,
     ) -> BrowserTaskContract:
@@ -168,7 +168,7 @@ class HierarchicalBrowserPlanner:
         is_comparison = any(w in p_lower for w in ("compare", "versus", "vs", "across"))
         is_search_and_find = any(w in p_lower for w in ("find", "search", "look up", "price of"))
 
-        milestones: List[BrowserMilestone] = []
+        milestones: list[BrowserMilestone] = []
 
         if is_comparison:
             milestones = [

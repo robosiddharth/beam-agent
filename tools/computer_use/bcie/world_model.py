@@ -70,20 +70,20 @@ class UIElementNode:
     role: str                              # Canonical semantic role
     raw_role: str                          # Native OS/AX role
     label: str = ""                        # Accessibility title / text / value
-    bounds: Tuple[int, int, int, int] = (0, 0, 0, 0)  # (x, y, w, h)
+    bounds: tuple[int, int, int, int] = (0, 0, 0, 0)  # (x, y, w, h)
     source: ObservationSource = ObservationSource.ACCESSIBILITY
     confidence: float = 1.0
     app: str = ""
     pid: int = 0
     window_id: int = 0
     locator: str = ""                      # Path or selector string
-    attributes: Dict[str, Any] = field(default_factory=dict)
-    children: List[UIElementNode] = field(default_factory=list)
+    attributes: dict[str, Any] = field(default_factory=dict)
+    children: list[UIElementNode] = field(default_factory=list)
     focused: bool = False
     is_interactive: bool = True
     element_token: Optional[str] = None    # Opaque driver token if provided
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "element_id": self.element_id,
             "role": self.role,
@@ -115,7 +115,7 @@ class ApplicationContext:
     url: Optional[str] = None
     document_path: Optional[str] = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "app_name": self.app_name,
             "bundle_id": self.bundle_id,
@@ -132,9 +132,9 @@ class ApplicationContext:
 class StateDiff:
     """Difference between two canonical computer states."""
 
-    added_element_ids: List[str] = field(default_factory=list)
-    removed_element_ids: List[str] = field(default_factory=list)
-    modified_elements: List[Dict[str, Any]] = field(default_factory=list)
+    added_element_ids: list[str] = field(default_factory=list)
+    removed_element_ids: list[str] = field(default_factory=list)
+    modified_elements: list[dict[str, Any]] = field(default_factory=list)
     active_app_changed: bool = False
     window_title_changed: bool = False
     summary: str = ""
@@ -148,7 +148,7 @@ class StateDiff:
             or self.window_title_changed
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "added_count": len(self.added_element_ids),
             "removed_count": len(self.removed_element_ids),
@@ -165,13 +165,13 @@ class ComputerState:
 
     epoch: int = 0
     timestamp: float = field(default_factory=time.time)
-    environment: Dict[str, Any] = field(default_factory=dict)
+    environment: dict[str, Any] = field(default_factory=dict)
     active_app: Optional[ApplicationContext] = None
     focused_element: Optional[UIElementNode] = None
-    elements: List[UIElementNode] = field(default_factory=list)
-    elements_by_id: Dict[str, UIElementNode] = field(default_factory=dict)
+    elements: list[UIElementNode] = field(default_factory=list)
+    elements_by_id: dict[str, UIElementNode] = field(default_factory=dict)
     screenshot_hash: Optional[str] = None
-    provenance: Dict[str, str] = field(default_factory=dict)
+    provenance: dict[str, str] = field(default_factory=dict)
     state_version: int = 1
 
     def __post_init__(self):
@@ -184,9 +184,9 @@ class ComputerState:
         label: Optional[str] = None,
         app: Optional[str] = None,
         exact_label: bool = False,
-    ) -> List[UIElementNode]:
+    ) -> list[UIElementNode]:
         """Find matching elements in the current canonical state."""
-        matches: List[UIElementNode] = []
+        matches: list[UIElementNode] = []
         target_role = normalize_role(role) if role else None
         target_label = (label or "").strip().lower()
 
@@ -230,13 +230,13 @@ class ComputerState:
 
         added = list(curr_ids - prev_ids)
         removed = list(prev_ids - curr_ids)
-        modified: List[Dict[str, Any]] = []
+        modified: list[dict[str, Any]] = []
 
         common = prev_ids & curr_ids
         for eid in common:
             p_node = previous.elements_by_id[eid]
             c_node = self.elements_by_id[eid]
-            changes: Dict[str, Any] = {}
+            changes: dict[str, Any] = {}
             if p_node.label != c_node.label:
                 changes["label"] = {"before": p_node.label, "after": c_node.label}
             if p_node.bounds != c_node.bounds:
@@ -276,7 +276,7 @@ class ComputerState:
             summary=summary,
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "epoch": self.epoch,
             "timestamp": self.timestamp,
@@ -290,7 +290,7 @@ class ComputerState:
         }
 
 
-def make_element_id(app: str, pid: int, window_id: int, role: str, label: str, bounds: Tuple[int, int, int, int], idx: int) -> str:
+def make_element_id(app: str, pid: int, window_id: int, role: str, label: str, bounds: tuple[int, int, int, int], idx: int) -> str:
     """Generate a deterministic, content-addressable ID for a UI element."""
     raw = f"{app}:{pid}:{window_id}:{role}:{label}:{bounds}:{idx}"
     return hashlib.sha256(raw.encode("utf-8", errors="replace")).hexdigest()[:16]
@@ -304,7 +304,7 @@ def from_capture_result(cap: Any, epoch: int = 0) -> ComputerState:
     width = getattr(cap, "width", 0)
     height = getattr(cap, "height", 0)
 
-    nodes: List[UIElementNode] = []
+    nodes: list[UIElementNode] = []
     pid = 0
     window_id = 0
 

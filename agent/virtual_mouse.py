@@ -68,7 +68,7 @@ class VirtualMouseEvent:
     delta: int = 0
     timestamp: float = field(default_factory=time.time)
     behind_overlay: bool = False
-    details: Dict[str, Any] = field(default_factory=dict)
+    details: dict[str, Any] = field(default_factory=dict)
 
 
 class VirtualMouseDriver:
@@ -77,12 +77,12 @@ class VirtualMouseDriver:
     Controls target applications directly without modifying the Windows hardware cursor.
     """
 
-    def __init__(self, overlay_window_titles: Optional[List[str]] = None):
+    def __init__(self, overlay_window_titles: Optional[list[str]] = None):
         self.state = VirtualCursorState()
         self.overlay_window_titles = [
             t.lower() for t in (overlay_window_titles or ["beam hud", "beam overlay", "ghost hud", "beam"])
         ]
-        self._listeners: List[Callable[[VirtualMouseEvent], None]] = []
+        self._listeners: list[Callable[[VirtualMouseEvent], None]] = []
         self._user32 = None
 
         if sys.platform == "win32":
@@ -142,7 +142,7 @@ class VirtualMouseDriver:
             return True
         return False
 
-    def resolve_target_window(self, x: int, y: int) -> Tuple[Optional[int], bool]:
+    def resolve_target_window(self, x: int, y: int) -> tuple[Optional[int], bool]:
         """
         Locates the target application window under (x, y).
         If (x, y) is covered by the Ghost Overlay HUD, drills down through the Z-order
@@ -181,7 +181,7 @@ class VirtualMouseDriver:
             logger.debug("Failed resolving window at (%d, %d): %s", x, y, e)
             return None, False
 
-    def _to_client_coords(self, hwnd: int, screen_x: int, screen_y: int) -> Tuple[int, int]:
+    def _to_client_coords(self, hwnd: int, screen_x: int, screen_y: int) -> tuple[int, int]:
         """Converts screen coordinates to client coordinates for the target window."""
         if not self._user32 or not hwnd:
             return screen_x, screen_y

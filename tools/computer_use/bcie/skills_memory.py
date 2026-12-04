@@ -25,7 +25,7 @@ from tools.computer_use.bcie.world_model import ComputerState
 logger = logging.getLogger(__name__)
 
 
-def _substitute_template(val: Any, parameters: Dict[str, Any]) -> Any:
+def _substitute_template(val: Any, parameters: dict[str, Any]) -> Any:
     """Recursively substitute {{param}} placeholders in strings, dicts, and lists without JSON escape issues."""
     if isinstance(val, str):
         res = val
@@ -49,14 +49,14 @@ class AppProfile:
 
     app_id: str                          # e.g. "chrome", "excel", "code", "explorer"
     display_name: str
-    aliases: List[str]                   # e.g. ["google chrome", "chrome.exe"]
-    process_names: List[str]             # e.g. ["chrome.exe", "google-chrome"]
-    primary_window_roles: List[str]      # e.g. ["window", "browser_window"]
-    keymap: Dict[str, str] = field(default_factory=dict)
+    aliases: list[str]                   # e.g. ["google chrome", "chrome.exe"]
+    process_names: list[str]             # e.g. ["chrome.exe", "google-chrome"]
+    primary_window_roles: list[str]      # e.g. ["window", "browser_window"]
+    keymap: dict[str, str] = field(default_factory=dict)
     preferred_interaction_source: str = "accessibility"  # "dom", "accessibility", "native_api", "vision"
-    quirks: List[str] = field(default_factory=list)
+    quirks: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "app_id": self.app_id,
             "display_name": self.display_name,
@@ -77,11 +77,11 @@ class ProceduralSkill:
     name: str
     description: str
     target_app: str
-    tags: List[str]
-    parameters_schema: Dict[str, Dict[str, Any]]     # param_name -> {"type": "str", "required": True, "default": ...}
-    preconditions: List[Dict[str, Any]]
-    action_templates: List[Dict[str, Any]]           # Templated action dicts with {{param}} placeholders
-    postconditions: List[Dict[str, Any]]
+    tags: list[str]
+    parameters_schema: dict[str, dict[str, Any]]     # param_name -> {"type": "str", "required": True, "default": ...}
+    preconditions: list[dict[str, Any]]
+    action_templates: list[dict[str, Any]]           # Templated action dicts with {{param}} placeholders
+    postconditions: list[dict[str, Any]]
     source: str = "builtin"                          # "builtin" or "learned"
     execution_count: int = 0
     success_count: int = 0
@@ -89,7 +89,7 @@ class ProceduralSkill:
     created_at: float = field(default_factory=time.time)
     updated_at: float = field(default_factory=time.time)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "skill_id": self.skill_id,
             "name": self.name,
@@ -109,7 +109,7 @@ class ProceduralSkill:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> ProceduralSkill:
+    def from_dict(cls, data: dict[str, Any]) -> ProceduralSkill:
         return cls(
             skill_id=data["skill_id"],
             name=data["name"],
@@ -128,7 +128,7 @@ class ProceduralSkill:
             updated_at=data.get("updated_at", time.time()),
         )
 
-    def instantiate(self, parameters: Dict[str, Any], task_id: str = "skill_task", epoch: int = 0) -> List[BeamAction]:
+    def instantiate(self, parameters: dict[str, Any], task_id: str = "skill_task", epoch: int = 0) -> list[BeamAction]:
         """Hydrate action templates into concrete BeamAction instances."""
         # Validate required parameters
         for pname, spec in self.parameters_schema.items():
@@ -138,7 +138,7 @@ class ProceduralSkill:
                 else:
                     raise ValueError(f"Missing required parameter '{pname}' for skill '{self.skill_id}'")
 
-        concrete_actions: List[BeamAction] = []
+        concrete_actions: list[BeamAction] = []
         for idx, tmpl in enumerate(self.action_templates):
             # Render templates using recursive Python object substitution
             hydrated = _substitute_template(tmpl, parameters)
@@ -166,7 +166,7 @@ class ProceduralSkill:
 # Builtin Desktop Application Profiles
 # ==============================================================================
 
-DEFAULT_APP_PROFILES: Dict[str, AppProfile] = {
+DEFAULT_APP_PROFILES: dict[str, AppProfile] = {
     "chrome": AppProfile(
         app_id="chrome",
         display_name="Google Chrome",
@@ -273,7 +273,7 @@ DEFAULT_APP_PROFILES: Dict[str, AppProfile] = {
 # Builtin Curated Desktop Skills
 # ==============================================================================
 
-DEFAULT_BUILTIN_SKILLS: List[ProceduralSkill] = [
+DEFAULT_BUILTIN_SKILLS: list[ProceduralSkill] = [
     ProceduralSkill(
         skill_id="chrome_navigate_url",
         name="Chrome: Navigate to URL",
@@ -449,8 +449,8 @@ class SkillRegistry:
 
     def __init__(self, storage_path: Optional[Path] = None) -> None:
         self.storage_path = storage_path or _get_skills_store_path()
-        self.app_profiles: Dict[str, AppProfile] = dict(DEFAULT_APP_PROFILES)
-        self.skills: Dict[str, ProceduralSkill] = {s.skill_id: s for s in DEFAULT_BUILTIN_SKILLS}
+        self.app_profiles: dict[str, AppProfile] = dict(DEFAULT_APP_PROFILES)
+        self.skills: dict[str, ProceduralSkill] = {s.skill_id: s for s in DEFAULT_BUILTIN_SKILLS}
         self._load_learned_skills()
 
     def _load_learned_skills(self) -> None:
@@ -458,7 +458,7 @@ class SkillRegistry:
         if not self.storage_path.exists():
             return
         try:
-            with open(self.storage_path, "r", encoding="utf-8") as f:
+            with open(self.storage_path, "r", encoding="utf-8-sig") as f:
                 data = json.load(f)
             for s_dict in data.get("skills", []):
                 skill = ProceduralSkill.from_dict(s_dict)
@@ -497,9 +497,9 @@ class SkillRegistry:
         app: Optional[str] = None,
         intent_query: Optional[str] = None,
         min_success_rate: float = 0.5,
-    ) -> List[ProceduralSkill]:
+    ) -> list[ProceduralSkill]:
         """Query matching skills based on target app, keywords, and calibration score."""
-        results: List[ProceduralSkill] = []
+        results: list[ProceduralSkill] = []
         app_normalized = (app or "").lower().strip()
         query_tokens = set(re.findall(r"\w+", (intent_query or "").lower()))
 
@@ -559,10 +559,10 @@ class ProceduralSkillLearner:
         *,
         name: str,
         target_app: str,
-        tags: List[str],
-        verified_actions: List[BeamAction],
-        parameters_schema: Optional[Dict[str, Dict[str, Any]]] = None,
-        inferred_variables: Optional[Dict[str, str]] = None,
+        tags: list[str],
+        verified_actions: list[BeamAction],
+        parameters_schema: Optional[dict[str, dict[str, Any]]] = None,
+        inferred_variables: Optional[dict[str, str]] = None,
     ) -> ProceduralSkill:
         """Convert a concrete execution trace of BeamActions into a templated ProceduralSkill.
 
@@ -578,7 +578,7 @@ class ProceduralSkillLearner:
         inferred_vars = inferred_variables or {}
         param_schema = dict(parameters_schema or {})
 
-        action_templates: List[Dict[str, Any]] = []
+        action_templates: list[dict[str, Any]] = []
 
         for act in verified_actions:
             act_dict = act.to_dict()

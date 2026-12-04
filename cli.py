@@ -41,20 +41,20 @@ from beam_cli.cli_status_bar_mixin import CLIStatusBarMixin
 logger = logging.getLogger("cli")
 
 # Central registry / platform helpers used by dispatch.
-from beam_cli.commands import COMMAND_REGISTRY, resolve_command  # noqa: E402
-from agent.i18n import t  # noqa: E402
+from beam_cli.commands import COMMAND_REGISTRY, resolve_command
+from agent.i18n import t
 
 # ─── Re-exports from topical siblings ──────────────────────────────────────────
-from agent.markdown_tables import realign_markdown_tables  # noqa: E402
-from agent.skill_bundles import get_skill_bundles  # noqa: E402
-from agent.skill_commands import get_skill_commands, build_preloaded_skills_prompt  # noqa: E402
-from agent.usage_pricing import format_duration_compact, format_token_count_compact  # noqa: E402
-from beam_cli.banner import _DIM, _RST  # noqa: E402
-from beam_cli.cli_auto_maintenance import (  # noqa: E402
+from agent.markdown_tables import realign_markdown_tables
+from agent.skill_bundles import get_skill_bundles
+from agent.skill_commands import get_skill_commands, build_preloaded_skills_prompt
+from agent.usage_pricing import format_duration_compact, format_token_count_compact
+from beam_cli.banner import _DIM, _RST
+from beam_cli.cli_auto_maintenance import (
     _run_checkpoint_auto_maintenance,
     _run_state_db_auto_maintenance,
 )
-from beam_cli.cli_config_load import (  # noqa: E402
+from beam_cli.cli_config_load import (
     _AUXILIARY_TASK_ENV,
     _CWD_PLACEHOLDERS,
     _TERMINAL_ENV_MAPPINGS,
@@ -68,7 +68,7 @@ from beam_cli.cli_config_load import (  # noqa: E402
     _resolve_prefill_messages_file,
     load_cli_config,
 )
-from beam_cli.cli_render import (  # noqa: E402
+from beam_cli.cli_render import (
     ChatConsole,
     _ACCENT,
     _ACCENT_ANSI_DEFAULT,
@@ -117,7 +117,7 @@ from beam_cli.cli_render import (  # noqa: E402
     _wrap_panel_text,
     _wrap_panel_text_keep_ws,
 )
-from beam_cli.cli_shutdown import (  # noqa: E402
+from beam_cli.cli_shutdown import (
     _CLEANUP_STEPS,
     _arm_exit_watchdog,
     _emit_interrupted_session_end,
@@ -139,7 +139,7 @@ from beam_cli.cli_shutdown import (  # noqa: E402
     _sync_process_session_id,
     _wait_for_oneshot_background_completions,
 )
-from beam_cli.cli_single_query import (  # noqa: E402
+from beam_cli.cli_single_query import (
     _TERMINAL_PROVIDER_REASONS,
     _TRANSIENT_PROVIDER_REASONS,
     _collect_kanban_task_images,
@@ -153,7 +153,7 @@ from beam_cli.cli_single_query import (  # noqa: E402
     _single_query_exit_code,
     _sync_cli_session_id_from_agent,
 )
-from beam_cli.cli_terminal_input import (  # noqa: E402
+from beam_cli.cli_terminal_input import (
     _BACKSLASH_LINE_CONTINUATION_RE,
     _DSR_CPR_ESC_RE,
     _DSR_CPR_VISIBLE_RE,
@@ -188,21 +188,21 @@ from beam_cli.cli_terminal_input import (  # noqa: E402
     _terminal_supports_extended_enter_keys,
     _termux_example_image_path,
 )
-from beam_cli.worktree_ops import _maintain_pack_health  # noqa: E402
-from model_tools import get_tool_definitions  # noqa: E402
-from tools.skills_tool import set_secret_capture_callback  # noqa: E402
-from tools.terminal_tool import set_approval_callback, set_sudo_password_callback  # noqa: E402
-from toolsets import validate_toolset  # noqa: E402
+from beam_cli.worktree_ops import _maintain_pack_health
+from model_tools import get_tool_definitions
+from tools.skills_tool import set_secret_capture_callback
+from tools.terminal_tool import set_approval_callback, set_sudo_password_callback
+from toolsets import validate_toolset
 
 # Imported late-binding aliases for names whose defining module may be absent in
 # partial exports; re-export only when importable.
 try:
-    from beam_cli.gateway_windows import _beam_home as _windows_beam_home  # noqa: E402,F401
+    from beam_cli.gateway_windows import _beam_home as _windows_beam_home
 except Exception:
     _windows_beam_home = None  # type: ignore
 
 # ─── cli.py-owned mutable module state (see AGENTS.md: these stay in cli.py) ───
-from beam_constants import get_beam_home as _get_beam_home  # noqa: E402
+from beam_constants import get_beam_home as _get_beam_home
 
 _beam_home = Path(_get_beam_home())
 CLI_CONFIG = load_cli_config()
@@ -225,23 +225,23 @@ _skill_commands = {}
 
 # prompt_toolkit print/input bindings (rebound on every import/reload).
 try:
-    from prompt_toolkit import print_formatted_text as _pt_print  # noqa: E402
+    from prompt_toolkit import print_formatted_text as _pt_print
 except Exception:
     def _pt_print(*args, **kwargs):  # type: ignore[no-redef]
         print(*args, **kwargs)
 
 try:
-    from prompt_toolkit.formatted_text import ANSI as _PT_ANSI  # noqa: E402
+    from prompt_toolkit.formatted_text import ANSI as _PT_ANSI
 except Exception:
     _PT_ANSI = str  # type: ignore
 
 try:
-    from prompt_toolkit.enums import EditingMode  # noqa: E402
+    from prompt_toolkit.enums import EditingMode
 except Exception:
     EditingMode = None  # type: ignore
 
 try:
-    from prompt_toolkit.cursor_shapes import CursorShape as _CursorShape  # noqa: E402
+    from prompt_toolkit.cursor_shapes import CursorShape as _CursorShape
     _STEADY_CURSOR = _CursorShape.BLOCK
 except Exception:
     _STEADY_CURSOR = None
@@ -446,7 +446,7 @@ def _ensure_skill_commands() -> dict:
 
 def _prepare_deferred_agent_startup() -> None:
     """Hook point for deferred agent startup (runs before the first agent build)."""
-    return None
+    return
 
 
 class _ChatTurn:
@@ -484,7 +484,7 @@ class _VoiceInputMessage(str):
 class _SeededQueryMessage:
     """A ``-q`` prompt seeded into an interactive session (literal first turn)."""
 
-    __slots__ = ("text", "images")
+    __slots__ = ("images", "text")
 
     def __init__(self, text, images=None):
         self.text = "" if text is None else str(text)
@@ -915,7 +915,7 @@ class BeamCLI(
             env = dict(os.environ)
         try:
             proc = subprocess.run(
-                exec_cmd, shell=True, capture_output=True, text=True, timeout=30, env=env
+                exec_cmd, shell=True, capture_output=True, text=True, timeout=30, env=env, check=False
             )
             output = (proc.stdout or proc.stderr or "").strip()
             if output:

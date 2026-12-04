@@ -63,7 +63,7 @@ class ActionOperation(str, Enum):
 class UniversalAction(BaseModel):
     target: str
     operation: ActionOperation
-    parameters: Dict[str, Any] = Field(default_factory=dict)
+    parameters: dict[str, Any] = Field(default_factory=dict)
 
 
 class UniversalStep(BaseModel):
@@ -71,9 +71,9 @@ class UniversalStep(BaseModel):
     goal: str
     route: ExecutionRoute
     risk: RiskLevel = RiskLevel.SAFE
-    pre_conditions: List[StateAssertion] = Field(default_factory=list)
+    pre_conditions: list[StateAssertion] = Field(default_factory=list)
     action: UniversalAction
-    post_conditions: List[StateAssertion] = Field(default_factory=list)
+    post_conditions: list[StateAssertion] = Field(default_factory=list)
     reversal_action: Optional[UniversalAction] = None
     timeout_ms: int = 30000
     batched_with_next: bool = False
@@ -87,7 +87,7 @@ class CostEstimate(BaseModel):
 class ExecutionPlan(BaseModel):
     id: str
     goal: str
-    steps: List[UniversalStep] = Field(default_factory=list)
+    steps: list[UniversalStep] = Field(default_factory=list)
     created_at: int
     cost_estimate: CostEstimate = Field(default_factory=CostEstimate)
 

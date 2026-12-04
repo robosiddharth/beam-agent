@@ -271,9 +271,6 @@ def _print_parked_branch_kept_notice(current_branch: str, target_branch: str, un
 
 OFFICIAL_REPO_URLS = {
     "docs/",
-    "docs/",
-    "docs/",
-    "docs/",
 }
 OFFICIAL_REPO_URL = "docs/"
 SKIP_UPSTREAM_PROMPT_FILE = ".skip_upstream_prompt"

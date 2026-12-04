@@ -57,9 +57,9 @@ class TVScanner:
     def __init__(self) -> None:
         pass
 
-    def discover_mdns(self, timeout: float = 3.0) -> List[TVDevice]:
+    def discover_mdns(self, timeout: float = 3.0) -> list[TVDevice]:
         """Scan via mDNS for Android TV and LG webOS."""
-        devices: List[TVDevice] = []
+        devices: list[TVDevice] = []
         try:
             from zeroconf import ServiceBrowser, Zeroconf, ServiceStateChange
 
@@ -114,9 +114,9 @@ class TVScanner:
 
         return devices
 
-    def discover_ssdp(self, timeout: float = 3.0) -> List[TVDevice]:
+    def discover_ssdp(self, timeout: float = 3.0) -> list[TVDevice]:
         """Scan via SSDP for Samsung Tizen, Roku, and Vizio."""
-        devices: List[TVDevice] = []
+        devices: list[TVDevice] = []
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.settimeout(timeout)
@@ -169,7 +169,7 @@ class TVScanner:
                                 model=friendly_name,
                             )
                         )
-                except socket.timeout:
+                except TimeoutError:
                     break
                 except Exception:
                     continue
@@ -180,9 +180,9 @@ class TVScanner:
 
         return devices
 
-    def scan_all(self, timeout: float = 3.5) -> List[TVDevice]:
+    def scan_all(self, timeout: float = 3.5) -> list[TVDevice]:
         """Runs mDNS and SSDP discovery and merges unique TVs."""
-        results: Dict[str, TVDevice] = {}
+        results: dict[str, TVDevice] = {}
 
         # 1. mDNS discovery
         for dev in self.discover_mdns(timeout=timeout / 2):

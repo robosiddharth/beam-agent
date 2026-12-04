@@ -66,7 +66,7 @@ def _credit_error():
 
 class _FakeClient:
     api_key = "sk-test"
-    base_url = f"docs/"
+    base_url = "docs/"
 
 
 class _ExplicitProviderClient:
@@ -74,7 +74,7 @@ class _ExplicitProviderClient:
     base_url = "https://vertex.example/v1"
 
 
-def _ladder(base_info=(f"docs/"), resolved_provider="beam"):
+def _ladder(base_info=("docs/"), resolved_provider="beam"):
     return aux._aux_recovery_ladder(
         _auth_error(),
         client=_FakeClient(),
@@ -121,7 +121,7 @@ def test_post_refresh_retry_owns_the_ladder_outcome(
     if rung == "beam":
         monkeypatch.setattr(aux, "_refresh_beam_auxiliary_client",
                             lambda **kwargs: (_FakeClient(), AUX_MODEL))
-        expected_step, expected_base = "call", (f"docs/")
+        expected_step, expected_base = "call", ("docs/")
     else:
         monkeypatch.setattr(aux, "_auth_refresh_provider_for_route",
                             lambda *a, **kw: "codex")
@@ -326,7 +326,7 @@ def beam_ladder_endpoint(monkeypatch):
     )
     thread.start()
     try:
-        yield f'docs/', requests
+        yield 'docs/', requests
     finally:
         aux.shutdown_cached_clients()
         server.shutdown()

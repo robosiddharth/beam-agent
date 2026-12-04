@@ -25,7 +25,7 @@ from tools.skills_hub_sources import BrowseShSource, LobeHubSource, UrlSource, W
 logger = logging.getLogger("tools.skills_hub")
 
 BEAM_INDEX_URL = "docs/"
-BEAM_INDEX_URL = BEAM_INDEX_URL
+
 BEAM_INDEX_TTL = 6 * 3600  # 6 hours
 
 
@@ -274,6 +274,6 @@ def unified_search(query: str, sources: list[SkillSource],
 
 
 # Backward-compatibility alias for tests and shims
-_load_beam_index = _load_beam_index
 
-_beam_index_cache_file = _beam_index_cache_file
+
+

@@ -33,7 +33,7 @@ class TransactionJournal:
     def __init__(self, journal_root: Optional[str] = None):
         self.journal_root = journal_root or os.path.expanduser("~/.beam/journal")
         os.makedirs(self.journal_root, exist_ok=True)
-        self.entries: List[JournalEntry] = []
+        self.entries: list[JournalEntry] = []
 
     def _file_hash(self, path: str) -> Optional[str]:
         if not os.path.exists(path) or os.path.isdir(path):

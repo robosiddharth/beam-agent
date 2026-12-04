@@ -6548,7 +6548,7 @@ def _contains_profile_reasoning_fields(value: Any) -> bool:
     )
 
 
-_BEAM_PROVIDER_NAMES = frozenset({"beam", "beam-portal", "beam"})
+_BEAM_PROVIDER_NAMES = frozenset({"beam", "beam-portal"})
 
 
 def _beam_on_messages_wire(provider_norm: str, model: str) -> bool:

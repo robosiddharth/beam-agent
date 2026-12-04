@@ -76,10 +76,10 @@ registry.register(
 
 
 __all__ = [
-    "check_computer_use_requirements",
     "check_computer_exec_requirements",
-    "handle_computer_use",
+    "check_computer_use_requirements",
     "handle_computer_exec",
+    "handle_computer_use",
     "release_computer_use_session",
     "set_approval_callback",
 ]

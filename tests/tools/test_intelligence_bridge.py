@@ -174,14 +174,14 @@ def test_cross_engine_orchestrator():
     assert contract.milestones[2].domain == ExecutionDomain.CROSS_MODAL
 
     # Sync browser fact
-    fact_art = orchestrator.sync_browser_evidence_to_contract(
+    orchestrator.sync_browser_evidence_to_contract(
         contract, "report_id", "Q4-2026-FINAL"
     )
     assert "report_id" in contract.artifacts
     assert contract.artifacts["report_id"].value == "Q4-2026-FINAL"
 
     # Sync desktop file
-    file_art = orchestrator.sync_desktop_file_to_contract(
+    orchestrator.sync_desktop_file_to_contract(
         contract, "final_summary_pdf", "C:/Users/Reports/Summary.pdf"
     )
     assert "final_summary_pdf" in contract.artifacts

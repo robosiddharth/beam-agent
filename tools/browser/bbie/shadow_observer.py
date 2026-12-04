@@ -23,7 +23,7 @@ from tools.browser.bbie.world_model import (
 logger = logging.getLogger(__name__)
 
 # Cached workspaces keyed by session_id
-_WORKSPACES_BY_SESSION: Dict[str, BrowserWorkspace] = {}
+_WORKSPACES_BY_SESSION: dict[str, BrowserWorkspace] = {}
 _MAX_SHADOW_LOG_BYTES = 10 * 1024 * 1024  # 10 MB rotation cap
 
 
@@ -64,7 +64,7 @@ def clear_shadow_workspaces() -> None:
 def record_browser_shadow_command(
     *,
     command: str,
-    args: Dict[str, Any],
+    args: dict[str, Any],
     session_id: str,
     task_id: str,
     result: Any,
@@ -80,7 +80,7 @@ def record_browser_shadow_command(
         prev_workspace = workspace.clone()
 
         # Parse command outcomes and update workspace
-        parsed_result: Dict[str, Any] = {}
+        parsed_result: dict[str, Any] = {}
         if isinstance(result, str):
             try:
                 parsed_result = json.loads(result)

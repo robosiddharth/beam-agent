@@ -52,7 +52,7 @@ class EvidenceRecord:
     expected: Any = None
     message: str = ""
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "tier": self.tier.value,
             "source": self.source,
@@ -71,11 +71,11 @@ class VerificationVerdict:
     action_id: str
     status: VerificationStatus
     confidence: float              # 0.0 to 1.0
-    evidence: List[EvidenceRecord] = field(default_factory=list)
+    evidence: list[EvidenceRecord] = field(default_factory=list)
     reconciliation_hint: Optional[str] = None
     duration_ms: float = 0.0
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "action_id": self.action_id,
             "status": self.status.value,
@@ -94,11 +94,11 @@ class VerificationEngine:
         action: BeamAction,
         before_state: Optional[ComputerState] = None,
         after_state: Optional[ComputerState] = None,
-        extra_context: Optional[Dict[str, Any]] = None,
+        extra_context: Optional[dict[str, Any]] = None,
     ) -> VerificationVerdict:
         """Evaluate an action across verification tiers and produce an evidence verdict."""
         started_at = time.monotonic()
-        evidence_list: List[EvidenceRecord] = []
+        evidence_list: list[EvidenceRecord] = []
         ctx = extra_context or {}
 
         # ----------------------------------------------------------------------
@@ -131,9 +131,9 @@ class VerificationEngine:
         action: BeamAction,
         before_state: Optional[ComputerState],
         after_state: Optional[ComputerState],
-        ctx: Dict[str, Any],
-    ) -> List[EvidenceRecord]:
-        records: List[EvidenceRecord] = []
+        ctx: dict[str, Any],
+    ) -> list[EvidenceRecord]:
+        records: list[EvidenceRecord] = []
 
         # 1. File existence / non-empty checks
         file_path_raw = action.arguments.get("file_path") or action.target.get("file_path") or ctx.get("target_file")
@@ -198,8 +198,8 @@ class VerificationEngine:
         action: BeamAction,
         before_state: Optional[ComputerState],
         after_state: Optional[ComputerState],
-    ) -> List[EvidenceRecord]:
-        records: List[EvidenceRecord] = []
+    ) -> list[EvidenceRecord]:
+        records: list[EvidenceRecord] = []
 
         # If no after_state, semantic evaluation is impossible
         if after_state is None:
@@ -252,7 +252,7 @@ class VerificationEngine:
 
         return records
 
-    def _verify_visual(self, crop_before_b64: str, crop_after_b64: str) -> List[EvidenceRecord]:
+    def _verify_visual(self, crop_before_b64: str, crop_after_b64: str) -> list[EvidenceRecord]:
         """Selective visual comparison between before and after image crops."""
         h1 = hashlib.sha256(crop_before_b64.encode("ascii")).hexdigest()
         h2 = hashlib.sha256(crop_after_b64.encode("ascii")).hexdigest()
@@ -273,7 +273,7 @@ class VerificationEngine:
     def _synthesize_verdict(
         self,
         action: BeamAction,
-        evidence: List[EvidenceRecord],
+        evidence: list[EvidenceRecord],
         duration_ms: float,
     ) -> VerificationVerdict:
         if not evidence:

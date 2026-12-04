@@ -92,7 +92,7 @@ def ask_user_tv_brand_cli(input_func: Callable[[str], str] = input) -> Optional[
 
 def get_tv_tools_for_agent(
     engine: Optional[TVAutomationEngine] = None,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """Returns the filtered, high-level intent tools for the AI agent.
 
     Clutter-free: strictly excludes low-level D-pad arrow keys (up/down/left/right)

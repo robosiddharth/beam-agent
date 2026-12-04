@@ -718,7 +718,7 @@ def _beam_metadata(frontmatter: dict[str, Any]) -> dict[str, Any]:
     return {}
 
 
-_beam_metadata = _beam_metadata
+
 
 
 # ``session_platforms`` is the gateway-channel gate: session platforms the skill

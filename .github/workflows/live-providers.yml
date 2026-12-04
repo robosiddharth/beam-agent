@@ -89,7 +89,7 @@ jobs:
 
       - name: Run live canaries
         if: steps.gate.outputs.configured != '0'
-        # Direct pytest, not scripts/run_tests.sh: the canonical runner starts from
+        # Direct pytest, not bash scripts/run_tests.sh: the canonical runner starts from
         # `env -i` precisely so no credential can reach a test, which would skip
         # every case here. `-m live` overrides the default `not live` addopts.
         env:

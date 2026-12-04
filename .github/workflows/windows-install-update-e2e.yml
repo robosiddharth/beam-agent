@@ -66,7 +66,7 @@ jobs:
       - name: Run Windows install + update E2E
         shell: bash
         run: |
-          scripts/run_tests.sh tests/e2e/core/windows_update/ -- \
+          bash scripts/run_tests.sh tests/e2e/core/windows_update/ -- \
             -m "platforms and integration" -v --tb=short -rA
         env:
           BEAM_E2E_WINDOWS_INSTALL: '1'

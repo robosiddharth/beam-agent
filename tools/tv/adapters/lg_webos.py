@@ -47,7 +47,7 @@ class LGWebOSAdapter(BaseTVAdapter):
                 pass
         self._connected = False
 
-    async def pair(self, pin: Optional[str] = None) -> Dict[str, Any]:
+    async def pair(self, pin: Optional[str] = None) -> dict[str, Any]:
         """Requests pairing on TV screen; user clicks 'Accept' on TV."""
         try:
             from aiowebostv import WebOsClient
@@ -126,7 +126,7 @@ class LGWebOSAdapter(BaseTVAdapter):
                 pass
         return True
 
-    async def get_volume(self) -> Dict[str, Any]:
+    async def get_volume(self) -> dict[str, Any]:
         return {
             "level": self._mock_state["volume"],
             "muted": self._mock_state["muted"],

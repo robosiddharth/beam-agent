@@ -215,15 +215,15 @@ def _fast_git_probe(repo_dir: Path) -> VersionInfo | None:
         branch = None
         head_path = git_dir / "HEAD"
         if head_path.is_file():
-            head = head_path.read_text(encoding="utf-8").strip()
+            head = head_path.read_text(encoding="utf-8-sig").strip()
             if head.startswith("ref: "):
                 ref_part = head[5:].strip()
                 branch = ref_part.replace("refs/heads/", "")
                 ref_file = git_dir / ref_part
                 if ref_file.is_file():
-                    commit = ref_file.read_text(encoding="utf-8").strip()
+                    commit = ref_file.read_text(encoding="utf-8-sig").strip()
                 elif (git_dir / "packed-refs").is_file():
-                    for line in (git_dir / "packed-refs").read_text(encoding="utf-8").splitlines():
+                    for line in (git_dir / "packed-refs").read_text(encoding="utf-8-sig").splitlines():
                         if line and not line.startswith(("#", "^")) and line.endswith(ref_part):
                             commit = line.split()[0]
                             break
@@ -233,7 +233,7 @@ def _fast_git_probe(repo_dir: Path) -> VersionInfo | None:
         pyproject_path = repo_dir / "pyproject.toml"
         base_version = "unknown"
         if pyproject_path.is_file():
-            content = pyproject_path.read_text(encoding="utf-8")
+            content = pyproject_path.read_text(encoding="utf-8-sig")
             m = re.search(r'version\s*=\s*["\']([^"\']+)["\']', content)
             if m:
                 base_version = m.group(1)

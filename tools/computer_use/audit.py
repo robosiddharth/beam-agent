@@ -14,7 +14,7 @@ import logging
 import os
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, UTC
 from pathlib import Path
 from typing import Any, Optional
 
@@ -96,7 +96,7 @@ def record(
         _secure_dir(path.parent)
         _rotate(path)
         row = {
-            "ts": datetime.now(timezone.utc).isoformat(),
+            "ts": datetime.now(UTC).isoformat(),
             "id": uuid.uuid4().hex,
             "session": session_id or "",
             "action": action,

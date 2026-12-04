@@ -65,7 +65,7 @@ jobs:
         # lane over zero coverage. --fail-on-skip fails the run on any skip, decided
         # from pytest's parsed counts rather than the progress line's display format.
         run: |
-          if ! scripts/run_tests.sh --fail-on-skip \
+          if ! bash scripts/run_tests.sh --fail-on-skip \
               tests/tools/test_ssh_environment.py tests/tools/test_docker_backend_real.py; then
             echo "::error::real-backend tests failed or skipped (a skip means the sshd or docker image was not wired through)"
             exit 1

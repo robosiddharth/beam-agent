@@ -55,7 +55,7 @@ def _handle_login(service: ComposioService, args: argparse.Namespace) -> int:
     login_url = res["login_url"]
     code = res.get("code")
 
-    print(f"\nPlease authorize Beam in your browser:")
+    print("\nPlease authorize Beam in your browser:")
     print(f"  URL:  {login_url}")
     if code:
         print(f"  Code: {code}")

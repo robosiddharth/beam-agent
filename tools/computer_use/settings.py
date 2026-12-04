@@ -12,7 +12,7 @@ from typing import Any, Dict, Optional
 
 DELIVERY_MODES = ("foreground", "background")
 
-DEFAULTS: Dict[str, Any] = {
+DEFAULTS: dict[str, Any] = {
     "default_delivery_mode": "foreground",
     "hud_auto_open": True,
     "verify_after_actions": True,

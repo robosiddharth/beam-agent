@@ -75,7 +75,7 @@ def normalize_beam_home_env() -> None:
 
 
 # Backward compatibility alias
-normalize_beam_home_env = normalize_beam_home_env
+
 
 
 def _realpath_or_self(path: str) -> str:

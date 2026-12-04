@@ -72,8 +72,7 @@ def subscription_manage_url(state, plan=None):
     # strip /billing suffix if present? tests: portal_url="https://portal.example/billing" -> .../manage-subscription?org_id=org_1&plan=plus
     # and "https://p.example.com/" -> "https://p.example.com/manage-subscription"
     # So replace trailing /billing with /manage-subscription
-    if base.endswith("/billing"):
-        base = base[: -len("/billing")]
+    base = base.removesuffix("/billing")
     params = []
     if getattr(state, "org_id", None):
         params.append(f"org_id={state.org_id}")

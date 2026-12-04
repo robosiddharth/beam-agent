@@ -25,7 +25,7 @@ class TestVirtualMouseDriver(unittest.TestCase):
         events = []
         self.driver.add_event_listener(events.append)
 
-        evt = self.driver.move_to(350, 420)
+        self.driver.move_to(350, 420)
 
         self.assertEqual(self.driver.state.x, 350)
         self.assertEqual(self.driver.state.y, 420)

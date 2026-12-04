@@ -33,7 +33,7 @@ class TVAutomationEngine:
                 return device
         return self.vault.get_active_device()
 
-    def discover_tvs(self, timeout: float = 4.0) -> List[TVDevice]:
+    def discover_tvs(self, timeout: float = 4.0) -> list[TVDevice]:
         """Scan local subnet and return discovered TV devices."""
         discovered = self.scanner.scan_all(timeout=timeout)
         # Link any existing vault credentials

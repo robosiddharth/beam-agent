@@ -48,10 +48,10 @@ class CrossEngineArtifact:
     source_domain: ExecutionDomain
     artifact_type: str  # e.g. "file_path", "text_fact", "credential", "screenshot"
     value: Any
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
     created_at: float = field(default_factory=time.time)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "artifact_id": self.artifact_id,
             "name": self.name,
@@ -63,7 +63,7 @@ class CrossEngineArtifact:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> CrossEngineArtifact:
+    def from_dict(cls, data: dict[str, Any]) -> CrossEngineArtifact:
         return cls(
             artifact_id=data.get("artifact_id", f"art_{uuid.uuid4().hex[:8]}"),
             name=data.get("name", ""),
@@ -82,10 +82,10 @@ class UnifiedMilestone:
     name: str
     description: str
     domain: ExecutionDomain
-    depends_on: List[str] = field(default_factory=list)
+    depends_on: list[str] = field(default_factory=list)
     status: MilestoneExecutionStatus = MilestoneExecutionStatus.PENDING
-    required_artifacts: List[str] = field(default_factory=list)
-    produced_artifacts: List[str] = field(default_factory=list)
+    required_artifacts: list[str] = field(default_factory=list)
+    produced_artifacts: list[str] = field(default_factory=list)
     error_reason: Optional[str] = None
     started_at: Optional[float] = None
     completed_at: Optional[float] = None
@@ -103,7 +103,7 @@ class UnifiedMilestone:
         self.error_reason = reason
         self.completed_at = time.time()
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "milestone_id": self.milestone_id,
             "name": self.name,
@@ -119,7 +119,7 @@ class UnifiedMilestone:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> UnifiedMilestone:
+    def from_dict(cls, data: dict[str, Any]) -> UnifiedMilestone:
         return cls(
             milestone_id=data.get("milestone_id", f"m_{uuid.uuid4().hex[:8]}"),
             name=data.get("name", ""),
@@ -141,8 +141,8 @@ class UnifiedTaskContract:
     task_id: str
     objective: str
     primary_domain: ExecutionDomain
-    milestones: List[UnifiedMilestone] = field(default_factory=list)
-    artifacts: Dict[str, CrossEngineArtifact] = field(default_factory=dict)
+    milestones: list[UnifiedMilestone] = field(default_factory=list)
+    artifacts: dict[str, CrossEngineArtifact] = field(default_factory=dict)
     created_at: float = field(default_factory=time.time)
     updated_at: float = field(default_factory=time.time)
 
@@ -156,7 +156,7 @@ class UnifiedTaskContract:
                 return m
         return None
 
-    def get_runnable_milestones(self) -> List[UnifiedMilestone]:
+    def get_runnable_milestones(self) -> list[UnifiedMilestone]:
         """Returns milestones whose dependencies are all COMPLETED and that are currently PENDING."""
         completed_ids = {
             m.milestone_id for m in self.milestones if m.status == MilestoneExecutionStatus.COMPLETED
@@ -182,7 +182,7 @@ class UnifiedTaskContract:
     def has_failure(self) -> bool:
         return any(m.status == MilestoneExecutionStatus.FAILED for m in self.milestones)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "task_id": self.task_id,
             "objective": self.objective,
@@ -195,7 +195,7 @@ class UnifiedTaskContract:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> UnifiedTaskContract:
+    def from_dict(cls, data: dict[str, Any]) -> UnifiedTaskContract:
         artifacts = {
             k: CrossEngineArtifact.from_dict(v)
             for k, v in data.get("artifacts", {}).items()
@@ -218,8 +218,8 @@ class CrossEngineEvidenceBus:
     """Thread-safe, durable message & evidence broker between BCIE and BBIE."""
 
     def __init__(self) -> None:
-        self._artifacts: Dict[str, Dict[str, CrossEngineArtifact]] = {}  # task_id -> {name: artifact}
-        self._listeners: List[Callable[[str, CrossEngineArtifact], None]] = []
+        self._artifacts: dict[str, dict[str, CrossEngineArtifact]] = {}  # task_id -> {name: artifact}
+        self._listeners: list[Callable[[str, CrossEngineArtifact], None]] = []
 
     def publish_artifact(self, task_id: str, artifact: CrossEngineArtifact) -> None:
         if task_id not in self._artifacts:
@@ -238,7 +238,7 @@ class CrossEngineEvidenceBus:
     def get_artifact(self, task_id: str, name: str) -> Optional[CrossEngineArtifact]:
         return self._artifacts.get(task_id, {}).get(name)
 
-    def list_artifacts(self, task_id: str) -> List[CrossEngineArtifact]:
+    def list_artifacts(self, task_id: str) -> list[CrossEngineArtifact]:
         return list(self._artifacts.get(task_id, {}).values())
 
     def subscribe(self, listener: Callable[[str, CrossEngineArtifact], None]) -> None:
@@ -369,7 +369,7 @@ class CrossEngineOrchestrator:
         return contract
 
     def sync_browser_evidence_to_contract(
-        self, contract: UnifiedTaskContract, fact_name: str, fact_value: Any, metadata: Optional[Dict[str, Any]] = None
+        self, contract: UnifiedTaskContract, fact_name: str, fact_value: Any, metadata: Optional[dict[str, Any]] = None
     ) -> CrossEngineArtifact:
         """Bridges a verified fact from BBIE into the UnifiedTaskContract."""
         artifact = CrossEngineArtifact(
@@ -385,7 +385,7 @@ class CrossEngineOrchestrator:
         return artifact
 
     def sync_desktop_file_to_contract(
-        self, contract: UnifiedTaskContract, file_alias: str, file_path: str, metadata: Optional[Dict[str, Any]] = None
+        self, contract: UnifiedTaskContract, file_alias: str, file_path: str, metadata: Optional[dict[str, Any]] = None
     ) -> CrossEngineArtifact:
         """Bridges a generated or processed desktop file into the UnifiedTaskContract for browser consumption."""
         artifact = CrossEngineArtifact(
@@ -400,7 +400,7 @@ class CrossEngineOrchestrator:
         self.bus.publish_artifact(contract.task_id, artifact)
         return artifact
 
-    def reconcile_on_crash(self, contract: UnifiedTaskContract) -> Dict[str, Any]:
+    def reconcile_on_crash(self, contract: UnifiedTaskContract) -> dict[str, Any]:
         """Reconciles surviving milestones and artifacts across both durable databases."""
         surviving_milestones = [
             m.milestone_id for m in contract.milestones if m.status == MilestoneExecutionStatus.COMPLETED

@@ -67,7 +67,7 @@ def test_disposable_scope_streams_lists_and_never_touches_production(r2_server, 
     monkeypatch.setenv("R2_DISPOSABLE_RUN", "98765")
     monkeypatch.setenv("GITHUB_REPOSITORY_ID", "12345")
     scope = R2Scope.configured()
-    root = f"docs/"
+    root = "docs/"
     monkeypatch.setenv("CLOUDFLARE_R2_PUBLIC_URL", root)
     key = "releases/channel-builds/" + "a" * 32 + "/payload.bin"
     r2_server.store[key] = (b"production sentinel", '"production"')
@@ -737,7 +737,7 @@ def test_verify_remote_artifact_streams_without_buffering(r2_server, bounded_rea
     payload = os.urandom(3 * 1024 * 1024 + 7)
     key = "releases/tag/v0.28.0/stream-check.zip"
     r2_server.store[key] = (payload, '"e"')
-    url = f"docs/"
+    url = "docs/"
     r2.verify_remote_artifact(
         url,
         {"access_key_id": AKID, "secret_key": SECRET},

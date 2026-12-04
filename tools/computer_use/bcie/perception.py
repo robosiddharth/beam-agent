@@ -57,9 +57,9 @@ class FusedPerceptionResult:
     diff_from_previous: Optional[StateDiff] = None
     is_delta_changed: bool = True
     latency_ms: float = 0.0
-    roi_crops: Dict[str, str] = field(default_factory=dict)  # element_id -> base64 crop
+    roi_crops: dict[str, str] = field(default_factory=dict)  # element_id -> base64 crop
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "epoch": self.state.epoch,
             "primary_source": self.primary_source.value,
@@ -77,11 +77,11 @@ class MultiSourceReconciler:
 
     @staticmethod
     def fuse_dom_and_ax(
-        dom_elements: List[Dict[str, Any]],
-        ax_elements: List[UIElementNode],
-        viewport_offset: Tuple[int, int] = (0, 0),
+        dom_elements: list[dict[str, Any]],
+        ax_elements: list[UIElementNode],
+        viewport_offset: tuple[int, int] = (0, 0),
         app_name: str = "chrome",
-    ) -> List[UIElementNode]:
+    ) -> list[UIElementNode]:
         """Merge browser DOM nodes with OS Accessibility nodes, normalizing coordinates.
 
         Args:
@@ -89,8 +89,8 @@ class MultiSourceReconciler:
             ax_elements: OS-level accessibility tree nodes for the browser window
             viewport_offset: (offset_x, offset_y) screen coordinates of browser content viewport
         """
-        fused: List[UIElementNode] = []
-        ax_by_bounds: Dict[Tuple[int, int, int, int], UIElementNode] = {
+        fused: list[UIElementNode] = []
+        ax_by_bounds: dict[tuple[int, int, int, int], UIElementNode] = {
             node.bounds: node for node in ax_elements
         }
 
@@ -121,7 +121,7 @@ class MultiSourceReconciler:
                 raw_role=tag,
                 label=label or (matching_ax.label if matching_ax else ""),
                 bounds=abs_bounds,
-                source=ObservationSource.DOM if not matching_ax else ObservationSource.DOM,
+                source=ObservationSource.DOM,
                 confidence=0.98 if matching_ax else 0.90,
                 app=app_name,
                 is_interactive=dom_el.get("interactive", True),
@@ -144,7 +144,7 @@ class VisualCropper:
     @staticmethod
     def crop_roi_base64(
         screenshot_png_bytes: Optional[bytes],
-        bounds: Tuple[int, int, int, int],  # x, y, w, h
+        bounds: tuple[int, int, int, int],  # x, y, w, h
     ) -> Optional[str]:
         """Crop a specific bounding box from full screenshot bytes and return base64 PNG."""
         if not screenshot_png_bytes or bounds[2] <= 0 or bounds[3] <= 0:
@@ -211,7 +211,7 @@ class PerceptionCoordinator:
     """Manages multi-source perception gathering, ladder fallback, and delta filtering."""
 
     def __init__(self) -> None:
-        self._last_state_by_session: Dict[str, ComputerState] = {}
+        self._last_state_by_session: dict[str, ComputerState] = {}
 
     def perceive(
         self,
@@ -221,7 +221,7 @@ class PerceptionCoordinator:
         epoch: int = 0,
         mode: PerceptionMode = PerceptionMode.AUTO,
         app: Optional[str] = None,
-        rois: Optional[List[Tuple[int, int, int, int]]] = None,
+        rois: Optional[list[tuple[int, int, int, int]]] = None,
     ) -> FusedPerceptionResult:
         """Execute perception cascade across the priority ladder."""
         started_at = time.monotonic()
@@ -229,7 +229,6 @@ class PerceptionCoordinator:
 
         # 1. Attempt Tier 2 / 3: OS Accessibility / Backend capture
         cap_result = None
-        elements: List[UIElementNode] = []
         raw_screenshot: Optional[bytes] = None
         tier_used = PerceptionLadderTier.ACCESSIBILITY
         primary_source = ObservationSource.ACCESSIBILITY
@@ -258,7 +257,7 @@ class PerceptionCoordinator:
             )
 
         # 2. Extract selective visual crops if requested and screenshot is present
-        roi_crops: Dict[str, str] = {}
+        roi_crops: dict[str, str] = {}
         if raw_screenshot and rois:
             for idx, bounds in enumerate(rois):
                 crop_b64 = VisualCropper.crop_roi_base64(raw_screenshot, bounds)

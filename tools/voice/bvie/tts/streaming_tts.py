@@ -156,9 +156,8 @@ class StreamingTTSEngine:
             try:
                 # Perform phonemization and ONNX forward pass
                 # Inputs vary slightly per ONNX export; handle standard Kokoro/Sherpa signature
-                input_names = [i.name for i in self._session.get_inputs()]
+                [i.name for i in self._session.get_inputs()]
                 # Simplified ONNX run fallback to acoustic synthesizer if inputs format differs
-                pass
             except Exception as e:
                 logger.debug("ONNX synthesis exception: %s", e)
 
@@ -174,8 +173,7 @@ class StreamingTTSEngine:
             base_duration += 0.08
 
         num_samples = int(base_duration * self.sample_rate)
-        if num_samples < self.cross_fade_samples * 2:
-            num_samples = self.cross_fade_samples * 2
+        num_samples = max(num_samples, self.cross_fade_samples * 2)
 
         t = np.linspace(0, base_duration, num_samples, endpoint=False, dtype=np.float32)
 

@@ -12,7 +12,7 @@ from tools.tv.adapters.samsung_tizen import SamsungTizenAdapter
 from tools.tv.adapters.vizio import VizioAdapter
 from tools.tv.types import TVBrand, TVDevice
 
-ADAPTER_MAP: Dict[TVBrand, Type[BaseTVAdapter]] = {
+ADAPTER_MAP: dict[TVBrand, type[BaseTVAdapter]] = {
     TVBrand.LG_WEBOS: LGWebOSAdapter,
     TVBrand.SAMSUNG_TIZEN: SamsungTizenAdapter,
     TVBrand.ANDROID_TV: AndroidTVAdapter,
@@ -28,11 +28,11 @@ def get_adapter(device: TVDevice) -> BaseTVAdapter:
 
 
 __all__ = [
+    "AndroidTVAdapter",
     "BaseTVAdapter",
     "LGWebOSAdapter",
-    "SamsungTizenAdapter",
-    "AndroidTVAdapter",
     "RokuAdapter",
+    "SamsungTizenAdapter",
     "VizioAdapter",
     "get_adapter",
 ]

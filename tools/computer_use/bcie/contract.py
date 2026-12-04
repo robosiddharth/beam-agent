@@ -30,10 +30,10 @@ class CompletionCriterion:
     criterion_id: str
     description: str
     status: CriterionStatus = CriterionStatus.PENDING
-    evidence: List[EvidenceRecord] = field(default_factory=list)
+    evidence: list[EvidenceRecord] = field(default_factory=list)
     verified_at: Optional[float] = None
 
-    def mark_verified(self, evidence: List[EvidenceRecord]) -> None:
+    def mark_verified(self, evidence: list[EvidenceRecord]) -> None:
         self.status = CriterionStatus.VERIFIED
         self.evidence.extend(evidence)
         self.verified_at = time.time()
@@ -41,7 +41,7 @@ class CompletionCriterion:
     def mark_failed(self, reason: str) -> None:
         self.status = CriterionStatus.FAILED
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "criterion_id": self.criterion_id,
             "description": self.description,
@@ -51,7 +51,7 @@ class CompletionCriterion:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> CompletionCriterion:
+    def from_dict(cls, data: dict[str, Any]) -> CompletionCriterion:
         return cls(
             criterion_id=data.get("criterion_id", f"crit_{uuid.uuid4().hex[:8]}"),
             description=data.get("description", ""),
@@ -66,10 +66,10 @@ class TaskConstraint:
 
     name: str
     description: str
-    prohibited_actions: List[str] = field(default_factory=list)
+    prohibited_actions: list[str] = field(default_factory=list)
     enforced: bool = True
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,
             "description": self.description,
@@ -85,9 +85,9 @@ class TaskContract:
     task_id: str
     goal: str                                   # The high-level north star objective
     raw_prompt: str                             # Original user instruction
-    environment: List[str] = field(default_factory=list)  # Target applications e.g. ["Excel", "Finder"]
-    constraints: List[TaskConstraint] = field(default_factory=list)
-    criteria: List[CompletionCriterion] = field(default_factory=list)
+    environment: list[str] = field(default_factory=list)  # Target applications e.g. ["Excel", "Finder"]
+    constraints: list[TaskConstraint] = field(default_factory=list)
+    criteria: list[CompletionCriterion] = field(default_factory=list)
     max_steps: int = 100
     timeout_seconds: float = 3600.0             # 1 hour default
     created_at: float = field(default_factory=time.time)
@@ -111,7 +111,7 @@ class TaskContract:
                 return c
         return None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "task_id": self.task_id,
             "goal": self.goal,
@@ -128,7 +128,7 @@ class TaskContract:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> TaskContract:
+    def from_dict(cls, data: dict[str, Any]) -> TaskContract:
         criteria = [CompletionCriterion.from_dict(c) for c in data.get("criteria", [])]
         constraints = [
             TaskConstraint(
@@ -158,7 +158,7 @@ class IntentCompiler:
     """Compiles unstructured user instructions into a formal TaskContract."""
 
     @classmethod
-    def compile(cls, prompt: str, target_apps: Optional[List[str]] = None) -> TaskContract:
+    def compile(cls, prompt: str, target_apps: Optional[list[str]] = None) -> TaskContract:
         """Parse user prompt and extract goals, constraints, and criteria."""
         clean = (prompt or "").strip()
         tid = f"task_{uuid.uuid4().hex[:10]}"
@@ -186,7 +186,7 @@ class IntentCompiler:
 
         # Extract milestones/criteria heuristically from sentences or numbered lists
         lines = [line.strip() for line in clean.splitlines() if line.strip()]
-        criteria: List[CompletionCriterion] = []
+        criteria: list[CompletionCriterion] = []
 
         # If prompt has explicit steps (e.g. 1. ... 2. ...)
         step_lines = [l for l in lines if (len(l) > 2 and l[0].isdigit() and l[1] in (".", ")"))]

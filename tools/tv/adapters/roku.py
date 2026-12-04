@@ -35,7 +35,7 @@ class RokuAdapter(BaseTVAdapter):
     async def disconnect(self) -> None:
         self._connected = False
 
-    async def pair(self, pin: Optional[str] = None) -> Dict[str, Any]:
+    async def pair(self, pin: Optional[str] = None) -> dict[str, Any]:
         """Roku requires no cryptographic token, pairing is immediate."""
         self.device.auth_data["paired"] = True
         return {"paired": True, "token_required": False}
@@ -96,7 +96,7 @@ class RokuAdapter(BaseTVAdapter):
         except Exception:
             return True
 
-    async def get_volume(self) -> Dict[str, Any]:
+    async def get_volume(self) -> dict[str, Any]:
         return {
             "level": self._mock_state["volume"],
             "muted": self._mock_state["muted"],

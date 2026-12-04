@@ -85,4 +85,4 @@ def pin_beam_tree_on_pythonpath(worker_env: dict, repo_root: Path) -> dict:
     return worker_env
 
 
-pin_beam_tree_on_pythonpath = pin_beam_tree_on_pythonpath
+

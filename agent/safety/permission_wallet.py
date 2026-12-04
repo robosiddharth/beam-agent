@@ -16,7 +16,7 @@ class PolicyRule(BaseModel):
     id: str
     description: str
     target_pattern: str
-    allowed_routes: Set[str] = Field(default_factory=set)
+    allowed_routes: set[str] = Field(default_factory=set)
     requires_approval: bool = False
     requires_sandbox_rehearsal: bool = False
 
@@ -24,11 +24,11 @@ class PolicyRule(BaseModel):
 class PermissionWallet:
     """Manages permissions, approval gates, and dry-run sandboxes."""
 
-    def __init__(self, allowed_workspaces: Optional[List[str]] = None):
+    def __init__(self, allowed_workspaces: Optional[list[str]] = None):
         self.allowed_workspaces = [
             os.path.abspath(p) for p in (allowed_workspaces or [os.getcwd()])
         ]
-        self.rules: List[PolicyRule] = []
+        self.rules: list[PolicyRule] = []
         self._init_default_rules()
 
     def _init_default_rules(self):
@@ -57,7 +57,7 @@ class PermissionWallet:
         abs_target = os.path.abspath(path)
         return any(abs_target.startswith(ws) for ws in self.allowed_workspaces)
 
-    def evaluate_step(self, step: UniversalStep) -> Dict[str, bool]:
+    def evaluate_step(self, step: UniversalStep) -> dict[str, bool]:
         """Evaluates a planned step against permission boundaries."""
         requires_approval = step.risk in {RiskLevel.REVIEW, RiskLevel.SENSITIVE}
         requires_sandbox = step.risk == RiskLevel.SENSITIVE

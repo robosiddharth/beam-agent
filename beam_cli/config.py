@@ -563,11 +563,11 @@ def _ensure_default_soul_md(home: Path) -> None:
 # Home paths whose directory skeleton was created this process. Only successful passes are
 # recorded, so a raised managed-mode/missing-profile error keeps re-checking on later loads.
 _BEAM_HOME_ENSURED: set = set()
-_BEAM_HOME_ENSURED = _BEAM_HOME_ENSURED
+
 _BEAM_HOME_SUBDIRS = (
     "cron", "sessions", "logs", "logs/curator", "memories",
     "pairing", "hooks", "image_cache", "audio_cache", "skills")
-_BEAM_HOME_SUBDIRS = _BEAM_HOME_SUBDIRS
+
 
 
 def ensure_beam_home():
@@ -587,7 +587,7 @@ def ensure_beam_home():
     initialize_home(home, _BEAM_HOME_SUBDIRS, _BEAM_HOME_ENSURED)
 
 
-ensure_beam_home = ensure_beam_home
+
 
 
 # ---- Config loading/saving ----

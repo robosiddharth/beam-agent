@@ -17,7 +17,7 @@ class ResolvedContent:
     content_uri: str
     search_query: str = ""
     title_id: str = ""
-    extra_payload: Dict[str, str] = None
+    extra_payload: dict[str, str] = None
 
     def __post_init__(self):
         if self.extra_payload is None:
@@ -28,7 +28,7 @@ class ContentResolver:
     """Translates user requests (e.g. 'Stranger Things on Netflix') into brand-specific deep links."""
 
     # Brand-specific App IDs for major streaming platforms
-    APP_IDS: Dict[str, Dict[TVBrand, str]] = {
+    APP_IDS: dict[str, dict[TVBrand, str]] = {
         "netflix": {
             TVBrand.ANDROID_TV: "com.netflix.ninja",
             TVBrand.LG_WEBOS: "netflix",
@@ -87,7 +87,7 @@ class ContentResolver:
         },
     }
 
-    KNOWN_POPULAR_TITLES: Dict[str, Tuple[str, str]] = {
+    KNOWN_POPULAR_TITLES: dict[str, tuple[str, str]] = {
         # title -> (platform, title_id)
         "stranger things": ("netflix", "80057281"),
         "dune": ("max", "dune-part-two"),

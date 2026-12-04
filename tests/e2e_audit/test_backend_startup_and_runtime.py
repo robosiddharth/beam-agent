@@ -62,6 +62,7 @@ def test_beam_cli_config_imports_fast_without_git_storm():
         capture_output=True,
         text=True,
         timeout=15,
+        check=False,
     )
     elapsed = time.perf_counter() - start
     assert res.returncode == 0, f"beam_cli.config import failed: {res.stderr}"

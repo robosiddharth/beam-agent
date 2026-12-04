@@ -7,17 +7,17 @@ Action IR, 5-Tier Verification Engine, Evidence Graph, and Shadow Observation.
 from __future__ import annotations
 
 __all__ = [
-    "world_model",
-    "shadow_observer",
-    "verification",
-    "tab_orchestrator",
-    "perception",
     "action_ir",
+    "contract",
+    "eval_harness",
     "evidence_graph",
-    "safety",
     "exec_ast",
     "exec_engine",
-    "contract",
+    "perception",
     "runtime",
-    "eval_harness",
+    "safety",
+    "shadow_observer",
+    "tab_orchestrator",
+    "verification",
+    "world_model",
 ]

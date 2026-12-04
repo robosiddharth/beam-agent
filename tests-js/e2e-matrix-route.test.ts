@@ -47,9 +47,9 @@ test('the pr route runs one script install updated by hermes update per OS start
   const pr: Matrices = generate('pr')
 
   expect(legNames(pr).sort()).toEqual([
-    'linux: installer-script -> hermes-update (HEAD -> NEXT)',
-    'linux: installer-script -> hermes-update (v2026.6.19 -> HEAD)',
-    'macos: installer-script -> hermes-update (v2026.6.19 -> HEAD)',
-    'windows: installer-script -> hermes-update (HEAD -> NEXT)',
+    'linux: installer-script -> beam-update (HEAD -> NEXT)',
+    'linux: installer-script -> beam-update (v2026.6.19 -> HEAD)',
+    'macos: installer-script -> beam-update (v2026.6.19 -> HEAD)',
+    'windows: installer-script -> beam-update (HEAD -> NEXT)',
   ])
 })

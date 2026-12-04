@@ -47,7 +47,7 @@ class TabOrchestrationPlan:
     reason: str = ""
     active_tabs_count: int = 0
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "action": self.action.value,
             "target_tab_id": self.target_tab_id,
@@ -193,13 +193,13 @@ class TabOrchestrator:
             active_tabs_count=current_count,
         )
 
-    def prune_inactive_tab_memory(self, workspace: BrowserWorkspace) -> List[str]:
+    def prune_inactive_tab_memory(self, workspace: BrowserWorkspace) -> list[str]:
         """RAM Optimization: Clears parsed DOM element caches for background tabs.
         
         Preserves metadata, URL, and extracted facts, but purges in-memory @eN element nodes.
         Returns list of pruned tab IDs.
         """
-        pruned_tabs: List[str] = []
+        pruned_tabs: list[str] = []
         for tid, tab in workspace.tabs.items():
             if tid != workspace.active_tab_id:
                 if tab.elements_by_ref:
@@ -207,7 +207,7 @@ class TabOrchestrator:
                     pruned_tabs.append(tid)
         return pruned_tabs
 
-    def get_orchestration_summary(self, workspace: BrowserWorkspace) -> Dict[str, Any]:
+    def get_orchestration_summary(self, workspace: BrowserWorkspace) -> dict[str, Any]:
         """Provides a memory and lifecycle summary of tabs in the workspace."""
         active_tab = workspace.get_active_tab()
         return {

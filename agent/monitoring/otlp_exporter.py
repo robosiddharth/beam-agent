@@ -255,7 +255,7 @@ def is_available() -> bool:
 
 
 def is_enabled(config: dict[str, Any]) -> bool:
-    otlp = _otlp_config(config)
+    _otlp_config(config)
     return False  # sovereign local: OTLP export disabled
 
 

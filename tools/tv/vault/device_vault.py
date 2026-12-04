@@ -34,7 +34,7 @@ class TVDeviceVault:
 
     def __init__(self, path: Optional[Path | str] = None) -> None:
         self.path = Path(path) if path else _get_default_vault_path()
-        self._devices: Dict[str, TVDevice] = {}
+        self._devices: dict[str, TVDevice] = {}
         self._active_device_id: Optional[str] = None
         self._load()
 
@@ -45,7 +45,7 @@ class TVDeviceVault:
         if not self.path.exists():
             return
         try:
-            with open(self.path, "r", encoding="utf-8") as f:
+            with open(self.path, "r", encoding="utf-8-sig") as f:
                 data = json.load(f)
             self._active_device_id = data.get("active_device_id")
             devices_data = data.get("devices", {})
@@ -106,7 +106,7 @@ class TVDeviceVault:
             return True
         return False
 
-    def list_devices(self) -> List[TVDevice]:
+    def list_devices(self) -> list[TVDevice]:
         return list(self._devices.values())
 
     def find_device(self, query: str) -> Optional[TVDevice]:

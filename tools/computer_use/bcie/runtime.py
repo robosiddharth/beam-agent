@@ -30,12 +30,12 @@ class CheckpointRecord:
     task_id: str
     epoch: int
     trigger: str                           # milestone_completed, before_destructive, compaction, user_interruption
-    verified_milestones: List[str]
-    pending_actions: List[str]
-    state_summary: Dict[str, Any]
+    verified_milestones: list[str]
+    pending_actions: list[str]
+    state_summary: dict[str, Any]
     created_at: float
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "checkpoint_id": self.checkpoint_id,
             "task_id": self.task_id,
@@ -57,9 +57,9 @@ class ReconciliationPlan:
     side_effect_occurred: bool
     status: str                            # resumed_already_done, resumed_needs_retry, failed_unrecoverable
     next_step_hint: str
-    unresolved_uncertainties: List[str] = field(default_factory=list)
+    unresolved_uncertainties: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "task_id": self.task_id,
             "can_resume": self.can_resume,
@@ -212,8 +212,8 @@ class DurableTaskStore:
         *,
         epoch: int = 0,
         trigger: str = "milestone_completed",
-        verified_milestones: Optional[List[str]] = None,
-        pending_actions: Optional[List[str]] = None,
+        verified_milestones: Optional[list[str]] = None,
+        pending_actions: Optional[list[str]] = None,
         state: Optional[ComputerState] = None,
     ) -> str:
         """Create a durable checkpoint snapshot."""
@@ -294,7 +294,7 @@ class DurableTaskStore:
         self,
         action_id: str,
         status: str,
-        verification: Optional[Dict[str, Any]] = None,
+        verification: Optional[dict[str, Any]] = None,
     ) -> None:
         """Mark an action completed or failed in the ledger."""
         now = time.time()

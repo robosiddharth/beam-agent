@@ -18,7 +18,7 @@ print(f"[Benchmark] Initial Python process footprint: RSS={base_rss:.1f} MB, VMS
 t0 = time.time()
 try:
     import beam_cli
-    import beam_cli.beam_account as beam_account
+    from beam_cli import beam_account
     import beam_cli.main as beam_main
     import agent
     import tools

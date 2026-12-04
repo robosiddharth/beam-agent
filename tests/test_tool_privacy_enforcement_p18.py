@@ -88,7 +88,7 @@ def test_declining_prevents_execution(tmp_path, monkeypatch):
 
 
 def test_continue_authorizes_exactly_once(tmp_path, monkeypatch):
-    home = _isolate(tmp_path, monkeypatch)
+    _isolate(tmp_path, monkeypatch)
     cls, _, dest = classify_tool("web_search")
     acknowledge_tool("web_search", cls, dest)
     # Second remote tool (different name/destination) still gated.

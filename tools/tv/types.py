@@ -16,7 +16,7 @@ class TVBrand(str, Enum):
     VIZIO = "vizio"
 
     @classmethod
-    def from_string(cls, value: str) -> "TVBrand":
+    def from_string(cls, value: str) -> TVBrand:
         normalized = value.strip().lower().replace("-", "_").replace(" ", "_")
         if "lg" in normalized or "webos" in normalized:
             return cls.LG_WEBOS
@@ -62,17 +62,17 @@ class TVDevice:
     mac: str = ""
     port: int = 0
     room: str = "living_room"
-    auth_data: Dict[str, Any] = field(default_factory=dict)
+    auth_data: dict[str, Any] = field(default_factory=dict)
     model: str = ""
     last_seen: float = field(default_factory=time.time)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
         data["brand"] = self.brand.value
         return data
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "TVDevice":
+    def from_dict(cls, data: dict[str, Any]) -> TVDevice:
         brand_raw = data.get("brand", "android_tv")
         brand = TVBrand.from_string(brand_raw) if isinstance(brand_raw, str) else brand_raw
         return cls(
@@ -95,9 +95,9 @@ class TVExecutionResult:
     action: str
     device_id: str
     message: str
-    details: Dict[str, Any] = field(default_factory=dict)
+    details: dict[str, Any] = field(default_factory=dict)
     verified: bool = False
     error: Optional[str] = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)

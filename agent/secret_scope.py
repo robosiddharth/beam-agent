@@ -177,16 +177,10 @@ _GLOBAL_ENV_EXACT = frozenset({
     "BEAM_MAX_ITERATIONS", "BEAM_API_TIMEOUT",
     "BEAM_REDACT_SECRETS", "BEAM_BEAM_TIMEOUT_SECONDS",
     "_BEAM_GATEWAY",
-    # Beam runtime / deployment
-    "BEAM_HOME", "BEAM_PROFILE", "BEAM_GATEWAY_LOCK_DIR",
-    "BEAM_MAX_ITERATIONS", "BEAM_API_TIMEOUT",
-    "BEAM_REDACT_SECRETS", "BEAM_BEAM_TIMEOUT_SECONDS",
-    "_BEAM_GATEWAY",
     # OS / interpreter
     "PATH", "HOME", "USER", "LANG", "LC_ALL", "TZ", "PWD", "SHELL", "TMPDIR",
     "VIRTUAL_ENV", "PYTHONPATH", "SSL_CERT_FILE",
     # Kanban paths (per-board, not per-profile-secret)
-    "BEAM_KANBAN_DB", "BEAM_KANBAN_WORKSPACES_ROOT", "BEAM_KANBAN_BOARD",
     "BEAM_KANBAN_DB", "BEAM_KANBAN_WORKSPACES_ROOT", "BEAM_KANBAN_BOARD",
     # API-server LISTENER settings — deployment config (compose/systemd env),
     # which the scoped runner reload must keep seeing or containers silently

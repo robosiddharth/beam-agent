@@ -46,13 +46,13 @@ class BrowserExecResult:
     ok: bool
     executed_count: int
     total_count: int
-    actions: List[BrowserAction] = field(default_factory=list)
-    results: List[Any] = field(default_factory=list)
+    actions: list[BrowserAction] = field(default_factory=list)
+    results: list[Any] = field(default_factory=list)
     verdict: Optional[BrowserVerificationVerdict] = None
     error: Optional[str] = None
     duration_ms: float = 0.0
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "ok": self.ok,
             "executed_count": self.executed_count,
@@ -73,7 +73,7 @@ def execute_browser_script(
     tab_id: str = "tab_1",
     tab_state: Optional[TabState] = None,
     workspace: Optional[BrowserWorkspace] = None,
-    dispatch_fn: Optional[Callable[[str, List[str]], Any]] = None,
+    dispatch_fn: Optional[Callable[[str, list[str]], Any]] = None,
     is_human_lease_active: bool = False,
 ) -> BrowserExecResult:
     """Validate, firewall, and execute a bounded Python script for browser automation."""
@@ -121,8 +121,8 @@ def execute_browser_script(
         )
 
     # 2. Sequential execution
-    executed_results: List[Any] = []
-    executed_actions: List[BrowserAction] = []
+    executed_results: list[Any] = []
+    executed_actions: list[BrowserAction] = []
     verifier = BrowserVerificationEngine()
     last_verdict: Optional[BrowserVerificationVerdict] = None
 

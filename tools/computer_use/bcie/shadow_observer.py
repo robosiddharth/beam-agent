@@ -27,7 +27,7 @@ from tools.computer_use.bcie.world_model import (
 logger = logging.getLogger(__name__)
 
 # In-memory store of the most recent canonical state per session
-_LAST_STATE_BY_SESSION: Dict[str, ComputerState] = {}
+_LAST_STATE_BY_SESSION: dict[str, ComputerState] = {}
 _MAX_BYTES = 10 * 1024 * 1024  # 10MB rotation cap
 
 
@@ -45,7 +45,7 @@ def _extract_elements_from_result(result_payload: Any) -> list[UIElementNode]:
     if not result_payload:
         return []
     
-    data: Dict[str, Any] = {}
+    data: dict[str, Any] = {}
     if isinstance(result_payload, str):
         try:
             data = json.loads(result_payload)
@@ -89,7 +89,7 @@ def record_shadow_action(
     *,
     backend: Any,
     action: str,
-    args: Dict[str, Any],
+    args: dict[str, Any],
     session_id: str,
     epoch: int,
     result: Any,

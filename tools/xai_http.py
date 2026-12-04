@@ -63,10 +63,6 @@ def beam_xai_default_headers() -> dict[str, str]:
     return {"User-Agent": beam_xai_user_agent()}
 
 
-beam_xai_user_agent = beam_xai_user_agent
-beam_xai_default_headers = beam_xai_default_headers
-
-
 _TRUE_WORDS = {"1", "true", "yes", "on", "enabled"}
 _FALSE_WORDS = {"0", "false", "no", "off", "disabled"}
 
@@ -232,6 +228,6 @@ def resolve_xai_http_credentials(
     base_url = str(get_env_value("XAI_BASE_URL") or DEFAULT_XAI_BASE_URL).strip().rstrip("/")
     return {"provider": "xai", "api_key": api_key, "base_url": base_url}
 
-beam_xai_user_agent = beam_xai_user_agent
 
-beam_xai_default_headers = beam_xai_default_headers
+
+

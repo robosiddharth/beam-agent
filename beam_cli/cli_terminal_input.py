@@ -240,7 +240,7 @@ def _beam_call_output_screen_diff(
 
 
 
-_beam_call_output_screen_diff = _beam_call_output_screen_diff
+
 
 def _apply_bracketed_paste_timeout_patch() -> None:
     """Patch ``Vt100Parser.feed`` to flush a bracketed paste whose ESC[201~ end mark never arrives.

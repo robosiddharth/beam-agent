@@ -66,13 +66,13 @@ class IntentCompiler:
 
         return RiskLevel.SAFE
 
-    def compile_goal(self, goal: str, context: Optional[Dict] = None) -> ExecutionPlan:
+    def compile_goal(self, goal: str, context: Optional[dict] = None) -> ExecutionPlan:
         """
         Compiles an intent/goal into a discrete execution plan.
         Uses deterministic pattern resolution before falling back to model-assisted planning.
         """
         plan_id = f"plan_{uuid.uuid4().hex[:8]}"
-        steps: List[UniversalStep] = []
+        steps: list[UniversalStep] = []
         lower_goal = goal.strip().lower()
 
         # Route 1: Clean/Purge Workspace

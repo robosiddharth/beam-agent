@@ -49,7 +49,7 @@ def test_add_fact_and_conflict_detection():
     graph = BrowserEvidenceGraph(task_id="compare_prices")
 
     # Add first fact from Site A
-    f1, conflict1 = graph.add_fact(
+    _f1, conflict1 = graph.add_fact(
         subject="Logitech MX Master 3S",
         predicate="price",
         object_val="$99.99",
@@ -60,7 +60,7 @@ def test_add_fact_and_conflict_detection():
     assert len(graph.get_all_facts()) == 1
 
     # Add second fact with identical value from Site B: No conflict
-    f2, conflict2 = graph.add_fact(
+    _f2, conflict2 = graph.add_fact(
         subject="Logitech MX Master 3S",
         predicate="price",
         object_val="$99.99",
@@ -70,7 +70,7 @@ def test_add_fact_and_conflict_detection():
     assert conflict2 is None
 
     # Add third fact with CONTRADICTING value from Site C: Conflict detected!
-    f3, conflict3 = graph.add_fact(
+    _f3, conflict3 = graph.add_fact(
         subject="Logitech MX Master 3S",
         predicate="price",
         object_val="$129.99",
@@ -98,7 +98,7 @@ def test_conflict_resolution_strategies():
     f1.extracted_at = time.time() - 300
 
     # Fact 2: Later timestamp, confidence 0.95, authoritative domain
-    f2, conflict = graph.add_fact(
+    _f2, conflict = graph.add_fact(
         subject="Flight DL100",
         predicate="status",
         object_val="Departed",
@@ -118,13 +118,13 @@ def test_conflict_resolution_strategies():
 
 def test_conflict_resolution_authoritative_domain():
     graph = BrowserEvidenceGraph()
-    f1, _ = graph.add_fact(
+    _f1, _ = graph.add_fact(
         subject="Framework 13",
         predicate="ram_support",
         object_val="32GB Max",
         source_url="https://tech-blog.example/framework-review",
     )
-    f2, conflict = graph.add_fact(
+    _f2, conflict = graph.add_fact(
         subject="Framework 13",
         predicate="ram_support",
         object_val="64GB Max",
@@ -192,7 +192,7 @@ def test_stop_condition_unresolved_conflicts():
         allow_conflicts=False,
     )
 
-    satisfied, reason, stats = condition.is_satisfied(graph)
+    satisfied, reason, _stats = condition.is_satisfied(graph)
     assert satisfied is False
     assert "unresolved fact conflicts" in reason
 

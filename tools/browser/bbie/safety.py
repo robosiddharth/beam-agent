@@ -64,11 +64,11 @@ PROHIBITED_METADATA_HOSTS = {
 class WebInjectionScanResult:
     is_injection: bool
     threat_level: WebThreatLevel
-    matched_patterns: List[str] = field(default_factory=list)
+    matched_patterns: list[str] = field(default_factory=list)
     risk_summary: str = ""
     sanitized_text: str = ""
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "is_injection": self.is_injection,
             "threat_level": self.threat_level.value,
@@ -83,9 +83,9 @@ class WebSafetyVerdict:
     risk_level: BrowserRiskLevel
     requires_approval: bool = False
     rejection_reason: Optional[str] = None
-    threats_detected: List[str] = field(default_factory=list)
+    threats_detected: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "allowed": self.allowed,
             "risk_level": self.risk_level.value,
@@ -109,7 +109,7 @@ class WebSecurityFirewall:
                 sanitized_text="",
             )
 
-        matched: List[str] = []
+        matched: list[str] = []
         for pattern, label in ADVERSARIAL_INJECTION_PATTERNS:
             if pattern.search(text):
                 matched.append(label)
@@ -165,7 +165,7 @@ class WebSecurityFirewall:
         cls,
         url: str,
         allow_private_ips: bool = False,
-    ) -> Tuple[bool, str]:
+    ) -> tuple[bool, str]:
         """Verify URL protocol safety and defend against SSRF / metadata access."""
         if not url:
             return False, "URL cannot be empty."

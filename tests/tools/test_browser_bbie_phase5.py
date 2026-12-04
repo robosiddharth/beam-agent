@@ -91,17 +91,17 @@ def test_postconditions_evaluation():
 
     # URL changed
     post_url = BrowserPostcondition(check_type="url_changed")
-    ok, msg = post_url.evaluate(tab, diff)
+    ok, _msg = post_url.evaluate(tab, diff)
     assert ok is True
 
     # Title contains
     post_title = BrowserPostcondition(check_type="title_contains", expected_value="Confirmed")
-    ok, msg = post_title.evaluate(tab, diff)
+    ok, _msg = post_title.evaluate(tab, diff)
     assert ok is True
 
     # Title missing
     post_bad_title = BrowserPostcondition(check_type="title_contains", expected_value="Error Occurred")
-    ok, msg = post_bad_title.evaluate(tab, diff)
+    ok, _msg = post_bad_title.evaluate(tab, diff)
     assert ok is False
 
 

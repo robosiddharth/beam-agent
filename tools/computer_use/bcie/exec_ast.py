@@ -18,14 +18,14 @@ class SecurityValidationError(Exception):
 
 
 # Forbidden builtin function names
-_FORBIDDEN_BUILTINS: Set[str] = {
+_FORBIDDEN_BUILTINS: set[str] = {
     "open", "eval", "exec", "compile", "__import__", "getattr", "setattr",
     "delattr", "globals", "locals", "vars", "breakpoint", "exit", "quit",
     "input", "memoryview", "classmethod", "staticmethod", "super",
 }
 
 # Allowed root variable names
-_ALLOWED_ROOT_NAMES: Set[str] = {"computer", "range", "len", "str", "int", "float", "bool", "True", "False", "None"}
+_ALLOWED_ROOT_NAMES: set[str] = {"computer", "range", "len", "str", "int", "float", "bool", "True", "False", "None"}
 
 # Maximum script statements and loop iterations allowed
 MAX_STATEMENTS = 50
@@ -113,7 +113,7 @@ def parse_and_validate_exec_script(
     session_id: str = "",
     epoch: int = 0,
     task_id: str = "",
-) -> List[BeamAction]:
+) -> list[BeamAction]:
     """Parse restricted Python code into a verified list of BeamAction IR objects.
 
     Does NOT execute arbitrary Python. Translates AST statements targeting the
@@ -133,7 +133,7 @@ def parse_and_validate_exec_script(
     validator.visit(tree)
 
     # 2. Translate top-level expression statements into BeamActions
-    actions: List[BeamAction] = []
+    actions: list[BeamAction] = []
 
     for stmt in tree.body:
         if not isinstance(stmt, ast.Expr):
@@ -200,8 +200,8 @@ def _ast_call_to_action(
     return None
 
 
-def _extract_kwargs(call_node: ast.Call) -> Dict[str, Any]:
-    kwargs: Dict[str, Any] = {}
+def _extract_kwargs(call_node: ast.Call) -> dict[str, Any]:
+    kwargs: dict[str, Any] = {}
     for kw in call_node.keywords:
         if kw.arg:
             val = _extract_constant(kw.value)
@@ -217,8 +217,8 @@ def _extract_kwargs(call_node: ast.Call) -> Dict[str, Any]:
 
 def _build_typed_action(
     op: str,
-    target: Dict[str, Any],
-    args: Dict[str, Any],
+    target: dict[str, Any],
+    args: dict[str, Any],
     session_id: str,
     epoch: int,
     task_id: str,

@@ -560,7 +560,7 @@ def load_beam_dotenv(
     return loaded
 
 
-load_beam_dotenv = load_beam_dotenv
+
 
 
 def _reapply_terminal_config_bridge(home_path: Path) -> None:
@@ -810,7 +810,7 @@ def _process_beam_home() -> Path:
         return get_process_beam_home()
 
 
-_process_beam_home = _process_beam_home
+
 
 # Backward-compatibility alias
-load_beam_dotenv = load_beam_dotenv
+

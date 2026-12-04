@@ -26,7 +26,7 @@ DEFAULT_USER_DATA_PATH = Path.home() / ".composio" / "user_data.json"
 BEAM_COMPOSIO_CONFIG_PATH = Path.home() / ".beam" / "composio.json"
 
 # In-memory cache for catalog
-_CATALOG_CACHE: Dict[str, Any] = {"timestamp": 0.0, "data": []}
+_CATALOG_CACHE: dict[str, Any] = {"timestamp": 0.0, "data": []}
 _CATALOG_CACHE_TTL = 3600.0  # 1 hour
 
 # Curated catalog of top integrations with rich metadata for immediate offline/display readiness
@@ -307,7 +307,7 @@ class ComposioService:
     def is_authenticated(self) -> bool:
         return bool(self.get_api_key())
 
-    def create_auth_session(self, scope: str = "user") -> Dict[str, Any]:
+    def create_auth_session(self, scope: str = "user") -> dict[str, Any]:
         """Initiates a CLI browser login session with Composio."""
         url = f"{COMPOSIO_BACKEND_URL}/api/v3.1/cli/create-session"
         try:
@@ -326,7 +326,7 @@ class ComposioService:
             logger.error(f"Error creating auth session: {exc}")
             return {"success": False, "error": str(exc)}
 
-    def poll_auth_session(self, session_id: str) -> Dict[str, Any]:
+    def poll_auth_session(self, session_id: str) -> dict[str, Any]:
         """Polls the status of an ongoing CLI login session."""
         url = f"{COMPOSIO_BACKEND_URL}/api/v3.1/cli/get-session"
         try:
@@ -387,7 +387,7 @@ class ComposioService:
                     }
             return {"completed": False, "status": "error", "error": str(exc)}
 
-    def _get_auth_headers(self) -> Dict[str, str]:
+    def _get_auth_headers(self) -> dict[str, str]:
         """Returns the appropriate header based on whether the key is a user or project key."""
         key = self.get_api_key()
         if not key:
@@ -395,7 +395,7 @@ class ComposioService:
         header_name = "x-user-api-key" if key.startswith("uak_") else "x-api-key"
         return {header_name: key}
 
-    def get_status(self) -> Dict[str, Any]:
+    def get_status(self) -> dict[str, Any]:
         """Returns the current connection state and account information."""
         key = self.get_api_key(force_reload=True)
         if not key:
@@ -427,7 +427,7 @@ class ComposioService:
             "api_key_masked": f"{key[:8]}...{key[-4:]}" if len(key) > 12 else "***",
         }
 
-    def list_toolkits(self, category: Optional[str] = None, force_refresh: bool = False) -> List[Dict[str, Any]]:
+    def list_toolkits(self, category: Optional[str] = None, force_refresh: bool = False) -> list[dict[str, Any]]:
         """Lists available toolkits from Composio live API, falling back gracefully to curated catalog."""
         global _CATALOG_CACHE
         now = time.time()
@@ -473,7 +473,7 @@ class ComposioService:
                 logger.warning(f"Could not live-fetch Composio toolkits: {exc}")
 
         # Merge with curated catalog so icons, popularity, and categories are polished
-        merged_by_slug: Dict[str, Dict[str, Any]] = {}
+        merged_by_slug: dict[str, dict[str, Any]] = {}
         for b in BUILTIN_TOOLKITS:
             merged_by_slug[b["slug"]] = dict(b)
 
@@ -494,7 +494,7 @@ class ComposioService:
             return [i for i in result if i.get("category", "").lower() == category.lower()]
         return result
 
-    def list_connected_accounts(self) -> List[Dict[str, Any]]:
+    def list_connected_accounts(self) -> list[dict[str, Any]]:
         """Lists active connected accounts for the user."""
         headers = self._get_auth_headers()
         if not headers:
@@ -528,7 +528,7 @@ class ComposioService:
             logger.error(f"Error fetching connected accounts: {exc}")
         return []
 
-    def initiate_connection(self, toolkit_slug: str, user_id: str = "default") -> Dict[str, Any]:
+    def initiate_connection(self, toolkit_slug: str, user_id: str = "default") -> dict[str, Any]:
         """Starts an OAuth / authorization link for a specific toolkit using Tool Router Session."""
         headers = self._get_auth_headers()
         if not headers:
@@ -602,7 +602,7 @@ class ComposioService:
 
         return {"success": False, "error": f"Failed to generate authorization URL for {toolkit_slug}"}
 
-    def disconnect_account(self, connection_id: str) -> Dict[str, Any]:
+    def disconnect_account(self, connection_id: str) -> dict[str, Any]:
         """Disconnects and removes a connected app account."""
         headers = self._get_auth_headers()
         if not headers:
@@ -624,17 +624,17 @@ class ComposioService:
     def execute_tool(
         self,
         tool_slug: str,
-        arguments: Dict[str, Any],
+        arguments: dict[str, Any],
         connected_account_id: Optional[str] = None,
         user_id: str = "default",
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """Executes a tool action directly using the Composio v3.1 REST API."""
         headers = self._get_auth_headers()
         if not headers:
             return {"success": False, "error": "Composio is not authenticated"}
 
         url = f"{COMPOSIO_BACKEND_URL}/api/v3.1/tools/execute/{tool_slug.upper()}"
-        payload: Dict[str, Any] = {"arguments": arguments or {}}
+        payload: dict[str, Any] = {"arguments": arguments or {}}
         if connected_account_id:
             payload["connected_account_id"] = connected_account_id
         elif user_id:
@@ -659,7 +659,7 @@ class ComposioService:
             logger.error(f"Error executing Composio tool {tool_slug}: {exc}")
             return {"success": False, "error": str(exc)}
 
-    def get_tool_info(self, tool_slug: str) -> Dict[str, Any]:
+    def get_tool_info(self, tool_slug: str) -> dict[str, Any]:
         """Retrieves input schema, parameters, and metadata for a tool."""
         headers = self._get_auth_headers()
         if not headers:
@@ -675,7 +675,7 @@ class ComposioService:
             logger.error(f"Error getting tool info for {tool_slug}: {exc}")
             return {"success": False, "error": str(exc)}
 
-    def list_toolkit_tools(self, toolkit_slug: str) -> List[Dict[str, Any]]:
+    def list_toolkit_tools(self, toolkit_slug: str) -> list[dict[str, Any]]:
         """Lists all executable tools and actions available in a toolkit."""
         headers = self._get_auth_headers()
         if not headers:
@@ -696,14 +696,14 @@ class ComposioService:
             logger.error(f"Error listing tools for toolkit {toolkit_slug}: {exc}")
         return []
 
-    def generate_mcp_url(self, toolkits: Optional[List[str]] = None) -> Dict[str, Any]:
+    def generate_mcp_url(self, toolkits: Optional[list[str]] = None) -> dict[str, Any]:
         """Generates a dynamic MCP (Model Context Protocol) server URL for specified toolkits."""
         headers = self._get_auth_headers()
         if not headers:
             return {"success": False, "error": "Composio is not authenticated"}
 
         url = f"{COMPOSIO_BACKEND_URL}/api/v3.1/mcp/servers/generate"
-        payload: Dict[str, Any] = {}
+        payload: dict[str, Any] = {}
         if toolkits:
             payload["toolkits"] = [t.lower() for t in toolkits]
 

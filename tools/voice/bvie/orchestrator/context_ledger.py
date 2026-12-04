@@ -27,7 +27,7 @@ class SpokenWordEntry:
 class AssistantTurnRecord:
     turn_id: str
     full_text: str
-    word_entries: List[SpokenWordEntry] = field(default_factory=list)
+    word_entries: list[SpokenWordEntry] = field(default_factory=list)
     start_time_ms: float = 0.0
     interrupted_at_ms: Optional[float] = None
     was_interrupted: bool = False
@@ -44,7 +44,7 @@ class SpokenWordContextLedger:
 
     def __init__(self, average_word_duration_ms: float = 280.0) -> None:
         self.average_word_duration_ms = average_word_duration_ms
-        self._history: List[AssistantTurnRecord] = []
+        self._history: list[AssistantTurnRecord] = []
         self._active_turn: Optional[AssistantTurnRecord] = None
 
     def record_word(self, word: str, est_playback_time: float) -> None:
@@ -78,7 +78,7 @@ class SpokenWordContextLedger:
         words = full_text.strip().split()
         now_ms = time.monotonic() * 1000.0
 
-        entries: List[SpokenWordEntry] = []
+        entries: list[SpokenWordEntry] = []
         t = now_ms
         for w in words:
             entries.append(

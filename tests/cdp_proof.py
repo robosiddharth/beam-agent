@@ -60,13 +60,13 @@ def free_port():
 
 async def main():
     servers = start_servers()
-    time.sleep(0.5)
+    await asyncio.sleep(0.5)
     cdp_port = free_port()
     tmp = tempfile.mkdtemp(prefix="cdp-proof-")
-    proc = subprocess.Popen(
+    proc = subprocess.Popen(  # noqa: ASYNC220
         [CHROME, "--headless=new", "--disable-gpu", "--remote-debugging-port=" + str(cdp_port),
          "--remote-debugging-address=127.0.0.1", "--user-data-dir=" + tmp,
-         f"--remote-allow-origins=*", "about:blank"],
+         "--remote-allow-origins=*", "about:blank"],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         import urllib.request
@@ -74,7 +74,7 @@ async def main():
         for _ in range(40):
             await asyncio.sleep(0.5)
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{cdp_port}/json/list") as r:
+                with urllib.request.urlopen(f"http://127.0.0.1:{cdp_port}/json/list") as r:  # noqa: ASYNC210
                     data = json.loads(r.read())
                     pages = [d for d in (data if isinstance(data, list) else []) if d.get("type") == "page"]
                     if pages:
@@ -102,13 +102,13 @@ async def main():
 
             # Scenario A: initial navigation intercepted before tx
             COUNTERS["A"] += 0
-            before = dict(COUNTERS)
+            dict(COUNTERS)
             nav_id = await cmd("Page.navigate", {"url": f"http://127.0.0.1:{PORTS[0]}/start"})
             await asyncio.sleep(2)
             print(f"Invalid: nav result {nav_id} PAUSED={len(PAUSED)} A={COUNTERS['A']} B={COUNTERS['B']}")
 
             # Drain paused: continue all with redirect detection
-            for p in list(PAUSED):
+            for p in PAUSED:
                 rid = p.get("requestId")
                 await ws.send(json.dumps({"id": 9000, "method": "Fetch.continueRequest", "params": {"requestId": rid}}))
                 try:
@@ -118,7 +118,7 @@ async def main():
             PAUSED.clear()
             await asyncio.sleep(2)
             print(f"A-after-continue: A={COUNTERS['A']} B={COUNTERS['B']} C={COUNTERS['C']} LOG={LOG}")
-            B_before = COUNTERS["B"]
+            COUNTERS["B"]
 
             # Scenario B: paused redirect again, then FAIL it -> B must stay 0 requests for the fail path
             PAUSED.clear()

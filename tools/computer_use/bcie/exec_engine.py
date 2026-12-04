@@ -25,7 +25,7 @@ SCRIPT_TIMEOUT_SECONDS = 30.0
 
 
 class ScriptExecutionError(Exception):
-    def __init__(self, message: str, code: str = "execution_failed", details: Optional[Dict[str, Any]] = None):
+    def __init__(self, message: str, code: str = "execution_failed", details: Optional[dict[str, Any]] = None):
         super().__init__(message)
         self.code = code
         self.details = details or {}
@@ -41,9 +41,9 @@ def execute_script(
     task_id: str = "",
     dispatch_fn: Optional[Callable[..., Any]] = None,
     budget_check_fn: Optional[Callable[[str], bool]] = None,
-    approval_check_fn: Optional[Callable[[str, Dict[str, Any]], Optional[str]]] = None,
+    approval_check_fn: Optional[Callable[[str, dict[str, Any]], Optional[str]]] = None,
     audit_record_fn: Optional[Callable[..., None]] = None,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Parse, validate, and execute a bounded computer_exec script."""
     started_at = time.monotonic()
     sid = session_id or "default"
@@ -93,7 +93,7 @@ def execute_script(
     # 2. Sequential execution through Beam execution authority
     verifier = VerificationEngine()
     firewall = ActionFirewall()
-    executed_ids: List[str] = []
+    executed_ids: list[str] = []
     last_verdict: Optional[VerificationVerdict] = None
 
     for idx, action in enumerate(actions):

@@ -24,13 +24,13 @@ class TVCatalogEntry:
     pairing_type: str  # 'pin', 'screen_prompt', 'instant'
     pairing_instructions: str
     default_port: int
-    popular_models: List[str] = field(default_factory=list)
-    keywords: List[str] = field(default_factory=list)
+    popular_models: list[str] = field(default_factory=list)
+    keywords: list[str] = field(default_factory=list)
     badge_color: str = "blue"
 
 
 # Comprehensive consumer catalog of major worldwide TV brands and product lines
-SMART_TV_CATALOG: Dict[str, TVCatalogEntry] = {
+SMART_TV_CATALOG: dict[str, TVCatalogEntry] = {
     # 1. Samsung
     "samsung": TVCatalogEntry(
         id="samsung",
@@ -454,6 +454,6 @@ def lookup_tv_by_model_or_brand(query: str) -> Optional[TVCatalogEntry]:
     return None
 
 
-def get_all_catalog_entries() -> List[TVCatalogEntry]:
+def get_all_catalog_entries() -> list[TVCatalogEntry]:
     """Returns the ordered full catalog of worldwide TV brands."""
     return list(SMART_TV_CATALOG.values())

@@ -197,7 +197,7 @@ class DualReferenceSync:
         self.capture_buffer.clear()
         self.reference_buffer.clear()
 
-    def get_aligned_pair(self, frame_size: int = 160) -> Tuple[np.ndarray, np.ndarray]:
+    def get_aligned_pair(self, frame_size: int = 160) -> tuple[np.ndarray, np.ndarray]:
         """Returns aligned (capture_frame, reference_frame) of size frame_size (e.g. 10 ms at 16 kHz = 160 samples)."""
         capture_frame = self.capture_buffer.read(frame_size)
         if len(capture_frame) < frame_size:

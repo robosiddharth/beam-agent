@@ -18,7 +18,7 @@ from pathlib import Path
 _profile_fallback_warned: bool = False
 _UNSET = object()
 _BEAM_HOME_OVERRIDE: ContextVar[str | object] = ContextVar("_BEAM_HOME_OVERRIDE", default=_UNSET)
-_BEAM_HOME_OVERRIDE = _BEAM_HOME_OVERRIDE
+
 
 # TUI busy-indicator styles (CLI /indicator, TUI gateway config, /help registry).
 INDICATOR_STYLES: tuple[str, ...] = ("ascii", "emoji", "kaomoji", "unicode")
@@ -45,9 +45,9 @@ def get_beam_home_override() -> str | None:
     return str(override) if override is not _UNSET and override else None
 
 
-set_beam_home_override = set_beam_home_override
-reset_beam_home_override = reset_beam_home_override
-get_beam_home_override = get_beam_home_override
+
+
+
 
 
 def _expand_beam_home(path: str) -> Path:
@@ -55,7 +55,7 @@ def _expand_beam_home(path: str) -> Path:
     return Path(os.path.expanduser(os.path.expandvars(path)))
 
 
-_expand_beam_home = _expand_beam_home
+
 
 
 _in_platform_default = False
@@ -81,7 +81,7 @@ def _get_platform_default_beam_home() -> Path:
     return Path.home() / (".beam" + suffix)
 
 
-_get_platform_default_beam_home = _get_platform_default_beam_home
+
 
 
 def sudo_invoker_default_home() -> Path | None:
@@ -144,7 +144,7 @@ def get_beam_home() -> Path:
     return get_process_beam_home()
 
 
-get_beam_home = get_beam_home
+
 
 
 # Resolved keys, keyed by the path string that was handed in. Path.resolve()
@@ -203,8 +203,8 @@ def reset_beam_home_key_cache() -> None:
         _HOME_KEY_CACHE.clear()
 
 
-beam_home_key = beam_home_key
-reset_beam_home_key_cache = reset_beam_home_key_cache
+
+
 
 
 def get_process_beam_home() -> Path:
@@ -219,7 +219,7 @@ def get_process_beam_home() -> Path:
     return _expand_beam_home(val) if val else _get_platform_default_beam_home()
 
 
-get_process_beam_home = get_process_beam_home
+
 
 
 # Host-pinned identity of the profile this process serves as its own (None: follow BEAM_HOME).
@@ -244,7 +244,7 @@ def pin_process_beam_home(path: str | Path | None) -> None:
     """
     global _PINNED_PROCESS_BEAM_HOME
     _PINNED_PROCESS_BEAM_HOME = None if path is None else str(path)
-    _PINNED_PROCESS_BEAM_HOME = _PINNED_PROCESS_BEAM_HOME
+
 
 
 def process_beam_home_is_pinned() -> bool:
@@ -257,9 +257,9 @@ def get_routing_process_beam_home() -> Path:
     return _expand_beam_home(pinned) if pinned else get_process_beam_home()
 
 
-pin_process_beam_home = pin_process_beam_home
-process_beam_home_is_pinned = process_beam_home_is_pinned
-get_routing_process_beam_home = get_routing_process_beam_home
+
+
+
 
 
 # Beam-managed runtime downloads at the root of a home (GGUF models, llama.cpp runtimes,
@@ -291,18 +291,18 @@ def get_default_beam_root(*, home: str | Path | None = None) -> Path:
         except ValueError:  # Docker/custom root: <root>/profiles/<name> -> <root>, else BEAM_HOME itself
             result = env_path.parent.parent if env_path.parent.name == "profiles" else env_path
     _default_beam_root_memo = (*memo_key, result)
-    _default_beam_root_memo = _default_beam_root_memo
+
     return result
 
 
-get_default_beam_root = get_default_beam_root
+
 
 
 # Tombstone lives beside the profile dir (not inside) so a stale mkdir or rmtree cannot erase it.
 _DELETED_PROFILES_DIR = ".deleted"
 # Files marking a real Beam home; arbitrary dirs with a ``profiles`` segment lack them.
 _BEAM_HOME_MARKERS = ("config.yaml", ".env", "state.db")
-_BEAM_HOME_MARKERS = _BEAM_HOME_MARKERS
+
 
 
 def _is_beam_profiles_root(profiles_dir: Path) -> bool:
@@ -327,7 +327,7 @@ def _is_beam_profiles_root(profiles_dir: Path) -> bool:
         return False
 
 
-_is_beam_profiles_root = _is_beam_profiles_root
+
 
 
 def named_profile_home(path: str | Path) -> Path | None:
@@ -454,7 +454,7 @@ def mkdir_under_beam_home(path: str | Path) -> Path:
     return target
 
 
-mkdir_under_beam_home = mkdir_under_beam_home
+
 
 
 def _packaged_dir(env_var: str, default: Path | None, subdir: str) -> Path:
@@ -497,7 +497,7 @@ def get_beam_dir(new_subpath: str, old_name: str, *, home: Path | None = None) -
     return old_path if _legacy_path_has_content(old_path) else home / new_subpath
 
 
-get_beam_dir = get_beam_dir
+
 
 
 def iter_beam_node_dirs(home: Path | None = None) -> list[Path]:
@@ -506,7 +506,7 @@ def iter_beam_node_dirs(home: Path | None = None) -> list[Path]:
     return [node_dir, node_dir / "bin"] if sys.platform == "win32" else [node_dir / "bin", node_dir]
 
 
-iter_beam_node_dirs = iter_beam_node_dirs
+
 
 
 _WINDOWS_NODE_SHIMS = {
@@ -565,7 +565,7 @@ def beam_managed_node_tree_present(home: Path | None = None) -> bool:
     return any((directory / name).is_file() for directory in iter_beam_node_dirs(home) for name in names)
 
 
-beam_managed_node_tree_present = beam_managed_node_tree_present
+
 
 
 def find_node_executable(command: str) -> str | None:
@@ -616,7 +616,7 @@ def with_beam_node_path(env: dict[str, str] | None = None) -> dict[str, str]:
     return env_for("npm", base_env=env)
 
 
-with_beam_node_path = with_beam_node_path
+
 
 
 def agent_browser_runnable(path: str | None) -> bool:
@@ -674,7 +674,7 @@ def display_beam_home(home: Path | None = None) -> str:
         return str(home)
 
 
-display_beam_home = display_beam_home
+
 
 
 def profile_cli_selector() -> str:
@@ -929,7 +929,7 @@ def _resolve_beam_uid_gid() -> tuple[int | None, int | None]:
     return _env_int("BEAM_UID"), _env_int("BEAM_GID")
 
 
-_resolve_beam_uid_gid = _resolve_beam_uid_gid
+
 
 
 def _chown_to_beam_uid(path) -> None:
@@ -948,7 +948,7 @@ def _chown_to_beam_uid(path) -> None:
         pass
 
 
-_chown_to_beam_uid = _chown_to_beam_uid
+
 
 
 def apply_secure_dir_policy(path, *, home: str | Path | None = None) -> None:

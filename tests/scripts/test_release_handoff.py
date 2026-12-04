@@ -175,7 +175,7 @@ def test_public_handoff_downloads_exact_staged_bytes_without_credentials(tmp_pat
         monkeypatch.delenv(key)
     r2_server.requests.clear()
     download = tmp_path / 'downloaded'
-    base = f'docs/'
+    base = 'docs/'
     args = ['fetch', *identity, '--public-base', base, '--name', 'win32-x64',
             '--root', str(download), '--include', '*.msix']
     handoff.main(args)
@@ -231,7 +231,7 @@ def test_public_handoff_rejects_unsafe_origins_paths_and_redirects(tmp_path, r2_
     class Redirect(BaseHTTPRequestHandler):
         def do_GET(self):
             self.send_response(302)
-            self.send_header('Location', f'docs/')
+            self.send_header('Location', 'docs/')
             self.send_header('Content-Length', '0')
             self.end_headers()
 

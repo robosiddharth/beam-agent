@@ -112,7 +112,7 @@ def test_validate_navigation_url_ssrf_private_ips():
     assert "private network IP" in err
 
     # With allow_private_ips flag (e.g. local dev testing)
-    ok, msg = WebSecurityFirewall.validate_navigation_url("http://localhost:3000", allow_private_ips=True)
+    ok, _msg = WebSecurityFirewall.validate_navigation_url("http://localhost:3000", allow_private_ips=True)
     assert ok is True
 
 

@@ -15,7 +15,7 @@ class SystemSnapshot(BaseModel):
     active_window: Optional[str] = None
     focused_element: Optional[str] = None
     browser_url: Optional[str] = None
-    workspace_file_mtimes: Dict[str, float] = Field(default_factory=dict)
+    workspace_file_mtimes: dict[str, float] = Field(default_factory=dict)
 
 
 class StateDelta(BaseModel):
@@ -23,9 +23,9 @@ class StateDelta(BaseModel):
     window_changed: bool = False
     old_window: Optional[str] = None
     new_window: Optional[str] = None
-    files_created: List[str] = Field(default_factory=list)
-    files_modified: List[str] = Field(default_factory=list)
-    files_deleted: List[str] = Field(default_factory=list)
+    files_created: list[str] = Field(default_factory=list)
+    files_modified: list[str] = Field(default_factory=list)
+    files_deleted: list[str] = Field(default_factory=list)
     browser_url_changed: bool = False
     new_browser_url: Optional[str] = None
     summary_tokens_approx: int = 0
@@ -62,7 +62,7 @@ class SignalDrivenObserver:
         browser_url: Optional[str] = None,
     ) -> SystemSnapshot:
         """Captures a lightweight baseline snapshot of the current environment."""
-        mtimes: Dict[str, float] = {}
+        mtimes: dict[str, float] = {}
         try:
             # Shallow scan of the immediate workspace to stay under 5ms latency
             for root, dirs, files in os.walk(self.workspace_root):
@@ -104,8 +104,8 @@ class SignalDrivenObserver:
             delta.new_browser_url = post.browser_url
 
         # Filesystem transitions
-        pre_files: Set[str] = set(pre.workspace_file_mtimes.keys())
-        post_files: Set[str] = set(post.workspace_file_mtimes.keys())
+        pre_files: set[str] = set(pre.workspace_file_mtimes.keys())
+        post_files: set[str] = set(post.workspace_file_mtimes.keys())
 
         created = list(post_files - pre_files)
         deleted = list(pre_files - post_files)

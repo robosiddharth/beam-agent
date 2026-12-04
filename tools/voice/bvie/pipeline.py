@@ -115,9 +115,9 @@ class BeamVoicePipeline:
         )
 
         # Callbacks
-        self._transcript_callbacks: List[Callable[[STTResult], Any]] = []
-        self._audio_output_callbacks: List[Callable[[TTSAudioChunk], Any]] = []
-        self._barge_in_callbacks: List[Callable[[float], Any]] = []
+        self._transcript_callbacks: list[Callable[[STTResult], Any]] = []
+        self._audio_output_callbacks: list[Callable[[TTSAudioChunk], Any]] = []
+        self._barge_in_callbacks: list[Callable[[float], Any]] = []
 
         # Internal state
         self._is_running: bool = False
@@ -171,7 +171,7 @@ class BeamVoicePipeline:
         """Register a callback for barge-in interruptions."""
         self._barge_in_callbacks.append(callback)
 
-    def feed_speaker_loopback(self, pcm_data: Union[bytes, np.ndarray]) -> None:
+    def feed_speaker_loopback(self, pcm_data: bytes | np.ndarray) -> None:
         """Tap the speaker playback signal backward into the AEC reference loop."""
         if not self._is_running:
             return
@@ -184,7 +184,7 @@ class BeamVoicePipeline:
         self.ref_sync.push_speaker_reference(samples)
         self._is_assistant_speaking = len(samples) > 0
 
-    def process_mic_frame(self, pcm_data: Union[bytes, np.ndarray]) -> Optional[STTResult]:
+    def process_mic_frame(self, pcm_data: bytes | np.ndarray) -> Optional[STTResult]:
         """Ingest a 10–30 ms raw microphone frame and process through the pipeline."""
         if not self._is_running:
             return None
@@ -305,7 +305,7 @@ class BeamVoicePipeline:
                         except Exception as e:
                             logger.debug("Audio output callback error: %s", e)
 
-    def get_telemetry(self) -> Dict[str, Any]:
+    def get_telemetry(self) -> dict[str, Any]:
         """Telemetry diagnostics showing strict <1 GB memory discipline."""
         return {
             "status": "running" if self._is_running else "idle",

@@ -96,7 +96,7 @@ jobs:
             test-durations-
 
       - name: Run tests
-        # Per-file isolation via scripts/run_tests.sh: each test file runs
+        # Per-file isolation via bash scripts/run_tests.sh: each test file runs
         # in its own freshly-spawned `python -m pytest <file>` subprocess
         # with bounded parallelism. No xdist, no shared workers, no
         # module-level state leakage between files.
@@ -104,7 +104,7 @@ jobs:
         # No --files: the runner discovers the suite itself. The discovered
         # set is identical to the list the removed matrix job used to pass in.
         run: |
-          scripts/run_tests.sh
+          bash scripts/run_tests.sh
         env:
           BEAM_TEST_SLICE: ${{ matrix.slice }}/2
           BEAM_TEST_WORKERS: 32
@@ -186,7 +186,7 @@ jobs:
         # tests/e2e/core/upgrade runs in its own job (e2e-upgrade) below.
         run: |
           mapfile -t files < <(find tests/e2e -name 'test_*.py' -not -path 'tests/e2e/core/upgrade/*' | sort)
-          scripts/run_tests.sh --include-integration "${files[@]}"
+          bash scripts/run_tests.sh --include-integration "${files[@]}"
         env:
           BEAM_E2E_STRICT_ACCEPTANCE: ${{ inputs.strict_acceptance }}
           # An e2e file is a process tree, not one CPU-bound pytest worker. With
@@ -370,7 +370,7 @@ jobs:
           # A shard that collects nothing is a wiring bug, not a pass.
           [ "${#files[@]}" -gt 0 ] || { echo "no test files for shard $SHARD" >&2; exit 1; }
           printf 'shard %s: %s\n' "$SHARD" "${files[*]}"
-          scripts/run_tests.sh --include-integration "${files[@]}"
+          bash scripts/run_tests.sh --include-integration "${files[@]}"
         env:
           SHARD: ${{ matrix.shard }}
           BEAM_E2E_STRICT_ACCEPTANCE: ${{ inputs.strict_acceptance }}

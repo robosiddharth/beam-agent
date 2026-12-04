@@ -262,7 +262,7 @@ class TestStage6BargeInAndTTS:
         assert np.allclose(ducked_samples, 0.8)
 
         # Trigger barge-in
-        t_start = time.time()
+        time.time()
         controller.trigger_barge_in()
         assert controller.is_interrupted
         assert len(events) == 1
@@ -341,7 +341,7 @@ class TestMasterBeamVoicePipeline:
         # Feed active speech frame
         t = np.linspace(0, 0.02, 320, endpoint=False, dtype=np.float32)
         speech_pcm = (np.sin(2 * np.pi * 300 * t) * 0.7 * 32767).astype(np.int16).tobytes()
-        res2 = pipeline.process_mic_frame(speech_pcm)
+        pipeline.process_mic_frame(speech_pcm)
 
         # Stream LLM tokens to assistant output
         audio_chunks = []

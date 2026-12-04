@@ -221,7 +221,7 @@ class DurableBrowserTaskStore:
                 ),
             )
 
-    def get_facts(self, task_id: str) -> List[BrowserFact]:
+    def get_facts(self, task_id: str) -> list[BrowserFact]:
         with self._get_connection() as conn:
             rows = conn.execute(
                 "SELECT * FROM evidence_ledger WHERE task_id = ? ORDER BY created_at ASC", (task_id,)
@@ -256,7 +256,7 @@ class DurableBrowserTaskStore:
                 ),
             )
 
-    def save_checkpoint(self, task_id: str, epoch: int, snapshot: Dict[str, Any]) -> str:
+    def save_checkpoint(self, task_id: str, epoch: int, snapshot: dict[str, Any]) -> str:
         cid = f"cp_{uuid.uuid4().hex[:8]}"
         with self._get_connection() as conn:
             conn.execute(
@@ -288,8 +288,8 @@ class DurableBrowserTaskStore:
     def reconcile_on_crash(
         self,
         task_id: str,
-        live_urls: List[str],
-    ) -> Tuple[bool, str, List[BrowserFact]]:
+        live_urls: list[str],
+    ) -> tuple[bool, str, list[BrowserFact]]:
         """Reconcile surviving state after disconnection or crash.
         
         Inspects stored contract, verified evidence, and current browser URLs to resume

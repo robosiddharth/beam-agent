@@ -54,16 +54,16 @@ class BrowserRiskLevel(str, Enum):
 
 # Patterns indicating critical irreversible or high-risk actions
 CRITICAL_ACTION_PATTERNS = [
-    re.compile(r"\b(buy|purchase|checkout|pay|payment|place order|confirm order)\b", re.I),
-    re.compile(r"\b(delete (account|project|team|data)|erase|destroy)\b", re.I),
-    re.compile(r"\b(transfer funds|send money|wire)\b", re.I),
-    re.compile(r"\b(change password|reset password|api key|secret key)\b", re.I),
+    re.compile(r"\b(buy|purchase|checkout|pay|payment|place order|confirm order)\b", re.IGNORECASE),
+    re.compile(r"\b(delete (account|project|team|data)|erase|destroy)\b", re.IGNORECASE),
+    re.compile(r"\b(transfer funds|send money|wire)\b", re.IGNORECASE),
+    re.compile(r"\b(change password|reset password|api key|secret key)\b", re.IGNORECASE),
 ]
 
 HIGH_ACTION_PATTERNS = [
-    re.compile(r"\b(submit|sign up|register|create account|save changes|publish)\b", re.I),
-    re.compile(r"\b(send|post|tweet|publish now)\b", re.I),
-    re.compile(r"\b(remove|unsubscribe|unlink)\b", re.I),
+    re.compile(r"\b(submit|sign up|register|create account|save changes|publish)\b", re.IGNORECASE),
+    re.compile(r"\b(send|post|tweet|publish now)\b", re.IGNORECASE),
+    re.compile(r"\b(remove|unsubscribe|unlink)\b", re.IGNORECASE),
 ]
 
 
@@ -72,10 +72,10 @@ class BrowserPrecondition:
     """Evaluates whether the browser state satisfies requirements before dispatch."""
 
     check_type: str  # element_exists, url_matches, tab_active, not_challenged
-    target: Dict[str, Any] = field(default_factory=dict)
+    target: dict[str, Any] = field(default_factory=dict)
     expected_value: Any = True
 
-    def evaluate(self, tab: Optional[TabState]) -> Tuple[bool, str]:
+    def evaluate(self, tab: Optional[TabState]) -> tuple[bool, str]:
         if not tab:
             return True, "No tab state provided; skipping precondition."
 
@@ -103,7 +103,7 @@ class BrowserPrecondition:
 
         if self.check_type == "url_matches":
             pattern = self.target.get("pattern", "")
-            if not pattern or re.search(pattern, tab.url, re.I):
+            if not pattern or re.search(pattern, tab.url, re.IGNORECASE):
                 return True, f"URL matches pattern '{pattern}'."
             return False, f"Precondition failed: URL '{tab.url}' does not match pattern '{pattern}'."
 
@@ -114,7 +114,7 @@ class BrowserPrecondition:
 
         return True, "Precondition satisfied."
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "check_type": self.check_type,
             "target": self.target,
@@ -127,14 +127,14 @@ class BrowserPostcondition:
     """Defines expected outcome to verify after action execution."""
 
     check_type: str  # url_changed, title_contains, element_value_matches, text_on_page
-    target: Dict[str, Any] = field(default_factory=dict)
+    target: dict[str, Any] = field(default_factory=dict)
     expected_value: Any = True
 
     def evaluate(
         self,
         tab: Optional[TabState],
         diff: Optional[BrowserStateDiff] = None,
-    ) -> Tuple[bool, str]:
+    ) -> tuple[bool, str]:
         if not tab:
             return False, "No post-action tab state available."
 
@@ -159,7 +159,7 @@ class BrowserPostcondition:
 
         return True, "Postcondition satisfied."
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "check_type": self.check_type,
             "target": self.target,
@@ -178,15 +178,15 @@ class BrowserAction:
     target_ref: Optional[str] = None          # Priority 1: @eN
     semantic_locator: Optional[str] = None    # Priority 2: role/name (e.g. "button:Submit")
     css_selector: Optional[str] = None        # Priority 3: CSS selector
-    coordinates: Optional[Tuple[int, int]] = None # Priority 4: (x, y)
-    params: Dict[str, Any] = field(default_factory=dict)
+    coordinates: Optional[tuple[int, int]] = None # Priority 4: (x, y)
+    params: dict[str, Any] = field(default_factory=dict)
     risk_level: BrowserRiskLevel = BrowserRiskLevel.LOW
     requires_approval: bool = False
-    preconditions: List[BrowserPrecondition] = field(default_factory=list)
-    postconditions: List[BrowserPostcondition] = field(default_factory=list)
+    preconditions: list[BrowserPrecondition] = field(default_factory=list)
+    postconditions: list[BrowserPostcondition] = field(default_factory=list)
     created_at: float = field(default_factory=time.time)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "action_id": self.action_id,
             "task_id": self.task_id,
@@ -213,8 +213,8 @@ class AdaptiveActionRouter:
         cls,
         command: BrowserCommandType,
         target_name: str = "",
-        params: Optional[Dict[str, Any]] = None,
-    ) -> Tuple[BrowserRiskLevel, bool]:
+        params: Optional[dict[str, Any]] = None,
+    ) -> tuple[BrowserRiskLevel, bool]:
         """Classify action risk and determine if explicit human/policy approval is required."""
         params = params or {}
         combined_text = f"{target_name} {params.get('text', '')} {params.get('url', '')}"
@@ -244,7 +244,7 @@ class AdaptiveActionRouter:
         tab: Optional[TabState],
         ref_tracker: Optional[SnapshotRefTracker] = None,
         session_id: str = "default",
-    ) -> Tuple[str, str]:
+    ) -> tuple[str, str]:
         """Resolve the final execution target using the 4-tier resolution ladder.
         
         Returns:
@@ -300,7 +300,7 @@ class AdaptiveActionRouter:
         tab: Optional[TabState] = None,
         ref_tracker: Optional[SnapshotRefTracker] = None,
         session_id: str = "default",
-    ) -> Tuple[str, List[str]]:
+    ) -> tuple[str, list[str]]:
         """Translate a BrowserAction IR into native agent-browser CLI command and arguments."""
         target, _ = cls.resolve_target(action, tab, ref_tracker, session_id)
         cmd = action.command.value

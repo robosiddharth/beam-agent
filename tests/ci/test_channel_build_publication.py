@@ -39,7 +39,7 @@ def request_for(base):
 @pytest.fixture
 def staged_channel(tmp_path, r2_server, request, monkeypatch):
     from scripts.releases.r2_scope import R2Scope
-    base = f"docs/"
+    base = "docs/"
     if getattr(request, "param", ""):
         monkeypatch.setenv("R2_DISPOSABLE_RUN", "98765" if request.param == "receiver" else request.param)
         monkeypatch.setenv("GITHUB_REPOSITORY_ID", "12345")

@@ -28,10 +28,10 @@ class ActionPrecondition:
     """A requirement that must evaluate to True before an action is dispatched."""
 
     check_type: str                # element_exists, app_active, window_title_contains
-    target: Dict[str, Any] = field(default_factory=dict)
+    target: dict[str, Any] = field(default_factory=dict)
     expected_value: Any = True
 
-    def evaluate(self, state: Optional[ComputerState]) -> Tuple[bool, str]:
+    def evaluate(self, state: Optional[ComputerState]) -> tuple[bool, str]:
         if state is None:
             return True, "No state provided; skipping precondition."
         
@@ -59,7 +59,7 @@ class ActionPrecondition:
 
         return True, f"Unknown check_type '{self.check_type}', treating as satisfied."
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "check_type": self.check_type,
             "target": self.target,
@@ -67,7 +67,7 @@ class ActionPrecondition:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> ActionPrecondition:
+    def from_dict(cls, data: dict[str, Any]) -> ActionPrecondition:
         return cls(
             check_type=data.get("check_type") or data.get("type", "element_exists"),
             target=data.get("target") or {},
@@ -80,10 +80,10 @@ class ActionPostcondition:
     """An outcome that must evaluate to True for an action to be declared verified."""
 
     check_type: str                # element_disappeared, text_changed, state_changed, file_exists
-    target: Dict[str, Any] = field(default_factory=dict)
+    target: dict[str, Any] = field(default_factory=dict)
     expected_value: Any = True
 
-    def evaluate(self, before: Optional[ComputerState], after: Optional[ComputerState]) -> Tuple[bool, str]:
+    def evaluate(self, before: Optional[ComputerState], after: Optional[ComputerState]) -> tuple[bool, str]:
         if after is None:
             return False, "Postcondition failed: no post-action state observed."
 
@@ -125,7 +125,7 @@ class ActionPostcondition:
 
         return True, f"Check '{self.check_type}' evaluated as passed."
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "check_type": self.check_type,
             "target": self.target,
@@ -133,7 +133,7 @@ class ActionPostcondition:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> ActionPostcondition:
+    def from_dict(cls, data: dict[str, Any]) -> ActionPostcondition:
         return cls(
             check_type=data.get("check_type") or data.get("type", "state_changed"),
             target=data.get("target") or {},
@@ -150,10 +150,10 @@ class BeamAction:
     task_id: str = ""
     session_id: str = ""
     epoch: int = 0
-    target: Dict[str, Any] = field(default_factory=dict)
-    arguments: Dict[str, Any] = field(default_factory=dict)
-    preconditions: List[ActionPrecondition] = field(default_factory=list)
-    postconditions: List[ActionPostcondition] = field(default_factory=list)
+    target: dict[str, Any] = field(default_factory=dict)
+    arguments: dict[str, Any] = field(default_factory=dict)
+    preconditions: list[ActionPrecondition] = field(default_factory=list)
+    postconditions: list[ActionPostcondition] = field(default_factory=list)
     risk_level: RiskLevel = RiskLevel.LOW
     timeout_ms: int = 5000
     idempotency_key: str = ""
@@ -165,7 +165,7 @@ class BeamAction:
             raw = f"{self.operation}:{self.target}:{self.arguments}:{self.session_id}:{self.epoch}"
             self.idempotency_key = hashlib.sha256(raw.encode("utf-8", errors="replace")).hexdigest()[:16]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "action_id": self.action_id,
             "task_id": self.task_id,
@@ -184,7 +184,7 @@ class BeamAction:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> BeamAction:
+    def from_dict(cls, data: dict[str, Any]) -> BeamAction:
         preconditions = [ActionPrecondition.from_dict(p) for p in data.get("preconditions") or []]
         postconditions = [ActionPostcondition.from_dict(p) for p in data.get("postconditions") or []]
         risk_str = data.get("risk_level", "low")
@@ -214,15 +214,15 @@ class BeamAction:
     def from_legacy_args(
         cls,
         action: str,
-        args: Dict[str, Any],
+        args: dict[str, Any],
         session_id: str = "",
         epoch: int = 0,
         task_id: str = "",
     ) -> BeamAction:
         """Translate legacy computer_use(action=..., args=...) dict into typed BeamAction."""
         op = (action or "").strip().lower()
-        target: Dict[str, Any] = {}
-        arguments: Dict[str, Any] = dict(args)
+        target: dict[str, Any] = {}
+        arguments: dict[str, Any] = dict(args)
 
         # Coordinate targets
         if "coordinate" in args and isinstance(args["coordinate"], (list, tuple)) and len(args["coordinate"]) >= 2:
@@ -250,7 +250,7 @@ class BeamAction:
             risk = RiskLevel.LOW
 
         # Generate default postcondition for destructive operations
-        postconditions: List[ActionPostcondition] = []
+        postconditions: list[ActionPostcondition] = []
         if risk == RiskLevel.DESTRUCTIVE:
             postconditions.append(ActionPostcondition(check_type="state_changed"))
 

@@ -47,7 +47,7 @@ def test_admitted_failure_publishes_tag_info_without_promoting_channel(tmp_path,
 
     tag = CANARY_TAG
     run_url = "https://github.example/o/r/actions/runs/12345"
-    base = f"docs/"
+    base = "docs/"
     channel_key = "releases/canary/index.html"
     previous = b'<meta name="beam-build" content="v0.27.0+canary.20260817T101010Z">'
     r2_server.store[channel_key] = (previous, "text/html")

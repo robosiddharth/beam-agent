@@ -58,9 +58,10 @@ function fixture() {
   put(join(app, 'index.html'), '<html><div id="app"></div><script type="module" src="/src/index.js"></script></html>')
   put(join(app, 'src/index.js'), 'document.getElementById("app").textContent = "built renderer"')
   put(join(app, 'electron/entry.ts'), "await import('./main')")
-  put(join(app, 'electron/main.ts'), 'console.log(JSON.stringify({ stamp: __HERMES_INSTALL_STAMP__, identity: __HERMES_PRODUCT_IDENTITY__ }))')
+  put(join(app, 'electron/main.ts'), 'console.log(JSON.stringify({ stamp: __BEAM_INSTALL_STAMP__, identity: __BEAM_PRODUCT_IDENTITY__ }))')
   put(join(app, 'electron/preload.ts'), 'globalThis.fixturePreload = "compiled preload"')
   put(join(app, 'electron/preview-guest-preload-entry.ts'), 'globalThis.fixtureGuestPreload = "compiled guest preload"')
+  put(join(app, 'electron/office-guest-preload-entry.ts'), 'globalThis.fixtureOfficeGuestPreload = "compiled office guest preload"')
   cpSync(join(repo, 'apps/desktop/product-identity.cjs'), join(app, 'product-identity.cjs'))
   cpSync(join(repo, 'apps/desktop/electron/native'), join(app, 'electron/native'), { recursive: true })
   // product-identity.cjs resolves the channel request through the in-tree
@@ -173,7 +174,7 @@ test('in-tree desktop products rebuild after build exists without replacing prep
   // even when that input itself is an earlier builder-owned product.
   const built = files(input.out)
   for (const prepared of [
-    { stamp: join(input.out, 'hermes-build.json') },
+    { stamp: join(input.out, 'beam-build.json') },
     { nativeDeps: join(input.out, 'node_modules') },
     { icons: input.out },
   ]) {
@@ -187,7 +188,7 @@ test('a stamp-only change reuses the renderer bytes and rebakes only main/preloa
   const { productCurrent } = await import('../scripts/build/freshness.mjs')
   const input = fixture()
   expect((await buildDesktop(input)).reusedRenderer).toBe(false)
-  const renderer = () => files(input.out).filter(([name]) => !/electron-|preload|hermes-build\.json/.test(name))
+  const renderer = () => files(input.out).filter(([name]) => !/electron-|preload|beam-build\.json/.test(name))
   const before = renderer()
   put(input.stamp, JSON.stringify({ ...JSON.parse(readFileSync(input.stamp, 'utf8')), commit: 'c'.repeat(40) }))
   expect(productCurrent({ ...input, product: 'desktop' })).toBe(false)
@@ -280,7 +281,7 @@ test('a desktop build that another build restamps mid-compile still publishes, a
     }}] }
   `)
   await expect(buildDesktop(input)).resolves.toBeTruthy()
-  expect(existsSync(join(input.out, 'hermes-build.json'))).toBe(true)
+  expect(existsSync(join(input.out, 'beam-build.json'))).toBe(true)
   // The guard itself: a PROVENANCE change during compilation must still throw, or
   // this test would pass simply because recordProduct stopped guarding anything.
   const swapped = { ...JSON.parse(readFileSync(input.stamp, 'utf8')), commit: 'e'.repeat(40) }
@@ -333,7 +334,7 @@ test('the receipt records the clock the output BAKED, so a restamp between the b
   expect(() => recordProduct({
     source: input.source, product: 'desktop', out: input.out, inputs, stampClock: baked,
   })).not.toThrow()
-  const receipt = JSON.parse(readFileSync(join(input.out, 'hermes-build.json'), 'utf8'))
+  const receipt = JSON.parse(readFileSync(join(input.out, 'beam-build.json'), 'utf8'))
   expect(receipt.stampClock).toBe(baked)
   expect(productCurrent({ ...input, product: 'desktop' })).toBe(false)
 }, 60000)

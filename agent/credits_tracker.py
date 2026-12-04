@@ -393,7 +393,7 @@ def seed_credits_at_session_start(agent: Any) -> bool:
             if acc is not None:
                 info = getattr(acc, "paid_service_access_info", None)
                 rem_usd = getattr(info, "total_usable_credits", 0.0) if info else 0.0
-                rem_micros = int(round(rem_usd * 1_000_000))
+                rem_micros = round(rem_usd * 1_000_000)
                 paid_access = bool(getattr(acc, "paid_service_access", False))
                 state = CreditsState(
                     remaining_micros=rem_micros,
@@ -424,7 +424,7 @@ def evaluate_credits_notices(
     latch: dict,
     *,
     model_is_free: bool = False,
-) -> Tuple[list[AgentNotice], list[str]]:
+) -> tuple[list[AgentNotice], list[str]]:
     """Evaluate pure threshold notice policy against CreditsState and latch."""
     to_show: list[AgentNotice] = []
     to_clear: list[str] = []

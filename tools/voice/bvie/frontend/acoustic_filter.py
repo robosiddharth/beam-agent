@@ -81,7 +81,7 @@ class AcousticEchoCanceller:
 
     def process_frame(
         self, mic_frame: np.ndarray, ref_frame: np.ndarray
-    ) -> Tuple[np.ndarray, float]:
+    ) -> tuple[np.ndarray, float]:
         """Cancels echo from mic_frame using reference playback frame.
         
         Returns:
@@ -212,7 +212,7 @@ class AcousticFrontEnd:
 
     def process_frame(
         self, mic_frame: np.ndarray, ref_frame: Optional[np.ndarray] = None
-    ) -> Tuple[np.ndarray, FilterMetrics]:
+    ) -> tuple[np.ndarray, FilterMetrics]:
         in_rms = float(math.sqrt(np.mean(mic_frame.astype(np.float32) ** 2) + 1e-9))
         x = mic_frame
 

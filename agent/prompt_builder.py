@@ -240,7 +240,7 @@ DEFAULT_AGENT_IDENTITY = (
     "unverified assumptions without hedging, filler, or informal slang."
 )
 
-BEAM_AGENT_HELP_GUIDANCE = BEAM_AGENT_HELP_GUIDANCE = (
+BEAM_AGENT_HELP_GUIDANCE = (
     # Injected only when skill_view exists AND the beam-agent / beam-agent skill is installed (system_prompt.py slot
     # resolution).
     "You run on Beam. When the user needs help with Beam itself — configuring, "
@@ -251,7 +251,7 @@ BEAM_AGENT_HELP_GUIDANCE = BEAM_AGENT_HELP_GUIDANCE = (
 )
 
 # Variant for sessions without the skills toolset (e.g. Blank Slate): naming skill_view() there would dangle.
-BEAM_AGENT_HELP_GUIDANCE_NO_SKILLS = BEAM_AGENT_HELP_GUIDANCE_NO_SKILLS = (
+BEAM_AGENT_HELP_GUIDANCE_NO_SKILLS = (
     "You run on Beam. When the user needs help with Beam itself — configuring, "
     "setting up, using, extending, or troubleshooting it — or when you need to understand your own features, "
     "tools, or capabilities, assist directly using your built-in tools and capabilities."
@@ -1986,4 +1986,4 @@ def build_system_prompt(agent: Any = None, system_message: Optional[str] = None,
     return _bsp(agent, system_message=system_message)
 
 # Backward-compatibility alias
-_find_beam_md = _find_beam_md
+

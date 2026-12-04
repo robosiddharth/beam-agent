@@ -36,13 +36,13 @@ class BrowserElementNode:
     role: str                             # e.g. "button", "link", "input", "heading"
     name: str                             # Visible text or accessible name
     selector: Optional[str] = None        # CSS selector if known
-    attributes: Dict[str, Any] = field(default_factory=dict)
-    bounds: Tuple[int, int, int, int] = (0, 0, 0, 0)  # x, y, w, h
+    attributes: dict[str, Any] = field(default_factory=dict)
+    bounds: tuple[int, int, int, int] = (0, 0, 0, 0)  # x, y, w, h
     tab_id: str = "default"
     snapshot_generation: int = 1
     is_interactive: bool = True
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "ref": self.ref,
             "role": self.role,
@@ -67,8 +67,8 @@ class TabState:
     snapshot_generation: int = 1
     is_user_owned: bool = False
     is_active: bool = False
-    elements_by_ref: Dict[str, BrowserElementNode] = field(default_factory=dict)
-    extracted_facts: List[Dict[str, Any]] = field(default_factory=list)
+    elements_by_ref: dict[str, BrowserElementNode] = field(default_factory=dict)
+    extracted_facts: list[dict[str, Any]] = field(default_factory=list)
     created_at: float = field(default_factory=time.time)
     last_active_at: float = field(default_factory=time.time)
 
@@ -104,7 +104,7 @@ class TabState:
             last_active_at=self.last_active_at,
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "tab_id": self.tab_id,
             "url": self.url,
@@ -128,8 +128,8 @@ class BrowserStateDiff:
     url_changed: bool = False
     title_changed: bool = False
     active_tab_changed: bool = False
-    added_refs: List[str] = field(default_factory=list)
-    removed_refs: List[str] = field(default_factory=list)
+    added_refs: list[str] = field(default_factory=list)
+    removed_refs: list[str] = field(default_factory=list)
     summary: str = "No structural changes"
 
     def has_changes(self) -> bool:
@@ -147,7 +147,7 @@ class SnapshotRefTracker:
 
     def __init__(self) -> None:
         # Key: (session_id, tab_id) -> current valid snapshot generation
-        self._valid_generations: Dict[Tuple[str, str], int] = {}
+        self._valid_generations: dict[tuple[str, str], int] = {}
 
     def register_generation(self, session_id: str, tab_id: str, generation: int) -> None:
         self._valid_generations[(session_id, tab_id)] = generation
@@ -162,7 +162,7 @@ class SnapshotRefTracker:
         session_id: str,
         tab_id: str,
         ref_generation: int,
-    ) -> Tuple[bool, str]:
+    ) -> tuple[bool, str]:
         """Check if an element reference is fresh and valid for the current tab state."""
         current_gen = self._valid_generations.get((session_id, tab_id), 1)
         if ref_generation < current_gen:
@@ -182,7 +182,7 @@ class BrowserWorkspace:
         self.session_id = session_id
         self.task_id = task_id
         self.backend = backend
-        self.tabs: Dict[str, TabState] = {}
+        self.tabs: dict[str, TabState] = {}
         self.active_tab_id: Optional[str] = None
         self.ref_tracker = SnapshotRefTracker()
 
@@ -251,7 +251,7 @@ class BrowserWorkspace:
         tab.last_active_at = time.time()
         return tab
 
-    def close_tab(self, tab_id: str, allow_user_owned: bool = False) -> Tuple[bool, str]:
+    def close_tab(self, tab_id: str, allow_user_owned: bool = False) -> tuple[bool, str]:
         """Safely close a tab, preventing deletion of user-owned tabs unless approved."""
         tab = self.tabs.get(tab_id)
         if not tab:
@@ -271,7 +271,7 @@ class BrowserWorkspace:
     def register_elements_from_snapshot(
         self,
         tab_id: str,
-        elements: List[Dict[str, Any]],
+        elements: list[dict[str, Any]],
     ) -> int:
         """Populate parsed @eN elements from an agent-browser snapshot."""
         tab = self.tabs.get(tab_id)
@@ -339,8 +339,8 @@ class BrowserWorkspace:
         cur_refs = set(cur_tab.elements_by_ref.keys())
         prev_refs = set(prev_tab.elements_by_ref.keys())
 
-        added = sorted(list(cur_refs - prev_refs))
-        removed = sorted(list(prev_refs - cur_refs))
+        added = sorted(cur_refs - prev_refs)
+        removed = sorted(prev_refs - cur_refs)
 
         parts = []
         if tab_changed:
@@ -376,7 +376,7 @@ class BrowserWorkspace:
         cloned.active_tab_id = self.active_tab_id
         return cloned
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "session_id": self.session_id,
             "task_id": self.task_id,
