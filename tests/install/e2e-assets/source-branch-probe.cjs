@@ -13,6 +13,7 @@ function sourceProbeGit(userData, realGit, stagedUrl, platform = process.platfor
   const args = [
     `url.${stagedUrl}.insteadOf=https://github.com/NousResearch/hermes-agent.git`,
     `url.${stagedUrl}.insteadOf=git@github.com:NousResearch/hermes-agent.git`,
+    `url.${stagedUrl}.insteadOf=https://example.invalid/Beam/beam-agent.git`,
   ]
   if (platform === 'win32') {
     const quote = value => `"${value.replace(/"/g, '""')}"`

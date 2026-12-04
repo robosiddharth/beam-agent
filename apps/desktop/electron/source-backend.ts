@@ -77,7 +77,7 @@ export async function resolveSourceInstallationBackend(
       try {
         await execProbe(python, ['-c', `import ${packageDir}.main`], {
           cwd: root,
-          env: { ...process.env, ...options.env, ...env },
+          env: options.env ? { ...options.env, ...env } : { ...process.env, ...env },
           stdio: 'ignore',
           timeout: PROBE_TIMEOUT_MS,
           windowsHide: true
@@ -112,7 +112,7 @@ export async function resolveSourceInstallationBackend(
   try {
     await execProbe(command, ['--version'], {
       cwd: root,
-      env: { ...process.env, ...options.env, ...baseEnv },
+      env: options.env ? { ...options.env, ...baseEnv } : { ...process.env, ...baseEnv },
       shell,
       stdio: 'ignore',
       timeout: PROBE_TIMEOUT_MS,
