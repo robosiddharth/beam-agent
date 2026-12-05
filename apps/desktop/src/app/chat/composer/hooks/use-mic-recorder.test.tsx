@@ -190,7 +190,9 @@ describe('useMicRecorder level meter', () => {
 
   it('fails the take cleanly when the device disconnects mid-recording', async () => {
     const onError = vi.fn()
+
     const track = new EventTarget() as EventTarget & { stop: () => void }
+
     ;(track as { stop: () => void }).stop = vi.fn()
 
     vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockImplementation(async () => ({

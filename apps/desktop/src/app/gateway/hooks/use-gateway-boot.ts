@@ -11,9 +11,9 @@ import { useEffect, useRef } from 'react'
 
 import { createGatewayEventDedupe } from '@/app/gateway/gateway-event-dedupe'
 import { reportStartupLatency } from '@/app/gateway/report-startup-latency'
-import { shouldApplyPostBootProgressError } from '@/components/boot-failure-reauth'
-import type { DesktopBootProgress, BeamConnection, BeamWindowState } from '@/global'
 import { BeamGateway } from '@/beam'
+import { shouldApplyPostBootProgressError } from '@/components/boot-failure-reauth'
+import type { BeamConnection, BeamWindowState, DesktopBootProgress } from '@/global'
 import { translateNow } from '@/i18n'
 import { desktopDefaultCwd } from '@/lib/desktop-fs'
 import {

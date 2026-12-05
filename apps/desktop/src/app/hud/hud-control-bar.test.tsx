@@ -1,7 +1,8 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { $busy } from '@/store/session'
+
 import { HudControlBar } from './hud-control-bar'
 
 describe('HudControlBar', () => {

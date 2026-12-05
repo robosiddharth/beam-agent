@@ -174,6 +174,7 @@ export function MonthGrid({ onSelectEvent, onCreateEvent }: MonthGridProps) {
 
                   return (
                     <button
+                      aria-label={ev.title}
                       className="w-full text-left px-1.5 py-0.5 rounded text-[11px] font-medium truncate transition-opacity hover:opacity-85 flex items-center gap-1 shadow-xs"
                       key={itemIdx}
                       onClick={e => {
@@ -185,7 +186,6 @@ export function MonthGrid({ onSelectEvent, onCreateEvent }: MonthGridProps) {
                         color: item.isAllDay ? '#ffffff' : color,
                         borderLeft: item.isAllDay ? undefined : `3px solid ${color}`
                       }}
-                      aria-label={ev.title}
                       type="button"
                     >
                       {!item.isAllDay && (

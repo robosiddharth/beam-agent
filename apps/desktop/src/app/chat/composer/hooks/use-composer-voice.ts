@@ -15,17 +15,17 @@ import { CONVERSATION_LEASE, READ_ALOUD_LEASE, syncTtsLease } from '@/lib/tts-le
 import { toLiveHistory } from '@/lib/voice-live'
 import { stopVoicePlayback } from '@/lib/voice-playback'
 import { clearWakeIndicator, syncWakeIndicatorWithVoice } from '@/lib/wake-indicator'
-import {
-  closeVoiceOverlay,
-  openVoiceOverlay,
-  setVoiceOverlayTranscripts
-} from '@/store/voice-overlay'
 import { $voiceConversationStartRequest, takeVoiceConversationStart } from '@/store/composer'
 import { resetBrowseState } from '@/store/composer-input-history'
 import { recordFeatureUse } from '@/store/desktop-metrics'
 import { $gateway } from '@/store/gateway'
 import { notify, notifyError } from '@/store/notifications'
 import { $voiceLiveStatus, refreshVoiceLiveStatus, selectedVoiceChatMode } from '@/store/voice-live'
+import {
+  closeVoiceOverlay,
+  openVoiceOverlay,
+  setVoiceOverlayTranscripts
+} from '@/store/voice-overlay'
 import { $autoSpeakReplies, $voiceStopPhrase, setAutoSpeakReplies } from '@/store/voice-prefs'
 import { resumeWakeAfterVoice } from '@/store/wake-word'
 
@@ -485,10 +485,12 @@ export function useComposerVoice({
 
     if (conversation.status === 'listening') {
       setVoiceOverlayTranscripts({ assistant: undefined })
+
       return
     }
 
     const response = pendingResponse()
+
     if (response?.text) {
       setVoiceOverlayTranscripts({ assistant: response.text })
     }

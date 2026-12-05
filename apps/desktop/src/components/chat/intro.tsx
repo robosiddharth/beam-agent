@@ -1,15 +1,10 @@
-import { useStore } from '@nanostores/react'
-import { useState } from 'react'
-import { useInRouterContext, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 
-import { requestComposerFocus, requestComposerInsert } from '@/app/chat/composer/focus'
 import { CAPABILITIES_ROUTE } from '@/app/routes'
 import { Codicon } from '@/components/ui/codicon'
 import { useI18n } from '@/i18n'
 import { capitalize, normalize } from '@/lib/text'
 import { cn } from '@/lib/utils'
-import { openProjectCreate } from '@/store/projects'
-import { $sessions } from '@/store/session'
 
 import introCopyJsonl from './intro-copy.jsonl?raw'
 
@@ -201,11 +196,13 @@ export function Intro({ personality, seed }: IntroProps) {
   const personalityKey = normalizeKey(personality)
   const stock = t.intro?.stock?.[personalityKey]
   const custom = !NEUTRAL_PERSONALITIES.has(personalityKey) ? t.intro?.custom?.(titleize(personalityKey)) : undefined
+
   const copy = stock?.length
     ? { headline: 'What can we get done today?', body: stock[Math.abs(seed ?? 0) % stock.length] }
     : custom?.length
       ? { headline: 'What can we get done today?', body: custom[Math.abs(seed ?? 0) % custom.length] }
       : { headline: 'What can we get done today?', body: resolveCopy(personality, seed).body }
+
   return (
     <div
       className="pointer-events-auto flex w-full max-w-[840px] min-w-0 flex-col items-center justify-center px-4 pt-20 pb-36 text-center text-foreground mx-auto"

@@ -43,6 +43,7 @@ installSelectionCopyColorGuard()
 if (typeof window !== 'undefined') {
   window.addEventListener('unhandledrejection', event => {
     console.warn('[unhandledrejection]', event.reason)
+
     try {
       window.beamDesktop?.reportRendererError?.({
         label: new URLSearchParams(window.location.search).get('win') ?? 'main',
@@ -55,6 +56,7 @@ if (typeof window !== 'undefined') {
 
   window.addEventListener('error', event => {
     console.warn('[global-error]', event.error || event.message)
+
     try {
       window.beamDesktop?.reportRendererError?.({
         label: new URLSearchParams(window.location.search).get('win') ?? 'main',

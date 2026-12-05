@@ -20,6 +20,7 @@ export function guestOnboardingEnabled(
 
 export function desktopBackendSpawnEnv(base: NodeJS.ProcessEnv, guestOnboarding: boolean): NodeJS.ProcessEnv {
   const stamped: string = guestOnboarding ? '1' : '0'
+
   return {
     ...base,
     [GUEST_ONBOARDING_ENV]: stamped,

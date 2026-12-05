@@ -83,6 +83,7 @@ function routeTitle(path: string): string {
 
   if (path.startsWith('/office/')) {
     const app = path.slice('/office/'.length)
+
     return app.charAt(0).toUpperCase() + app.slice(1)
   }
 
@@ -92,6 +93,7 @@ function routeTitle(path: string): string {
 export function RouteTilePane({ path }: { path: string }) {
   if (path.startsWith('/office/')) {
     const appId = path.slice('/office/'.length)
+
     return (
       <ContribBoundary id={path}>
         <Suspense fallback={null}>

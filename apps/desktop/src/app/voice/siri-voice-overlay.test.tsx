@@ -6,7 +6,6 @@ import {
   closeVoiceOverlay,
   openVoiceOverlay,
   setVoiceOverlayLevel,
-  setVoiceOverlayMuted,
   setVoiceOverlayStatus,
   setVoiceOverlayTranscripts,
   toggleVoiceOverlayMinimized

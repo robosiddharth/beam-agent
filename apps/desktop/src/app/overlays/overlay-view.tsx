@@ -91,14 +91,15 @@ export function OverlayView({
       // leak into the hidden composer (and the overlay's own bare-key shortcuts,
       // e.g. star map's Space, keep working).
       data-overlay-surface=""
-      onMouseDown={event => {
-        isMouseDownOnBackdrop.current = event.target === event.currentTarget
-      }}
       onClick={event => {
         if (event.target === event.currentTarget && isMouseDownOnBackdrop.current) {
           closeOverlay()
         }
+
         isMouseDownOnBackdrop.current = false
+      }}
+      onMouseDown={event => {
+        isMouseDownOnBackdrop.current = event.target === event.currentTarget
       }}
       role="presentation"
       // Window-level chrome: overlays always clear the real titlebar. The
@@ -122,10 +123,10 @@ export function OverlayView({
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[calc(var(--titlebar-height)+0.1875rem)] [-webkit-app-region:drag]">
             <div className="pointer-events-auto absolute left-3 top-[calc(0.1875rem+var(--titlebar-height)/2)] flex -translate-y-1/2 items-center gap-1.5 [-webkit-app-region:no-drag]">
               <button
-                type="button"
-                onClick={closeOverlay}
-                className="flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium text-[var(--beam-text-secondary,#a89f92)] hover:text-[var(--beam-text-primary,#f2ede4)] hover:bg-[rgba(242,237,228,0.08)] transition-colors cursor-pointer border border-[var(--beam-border-hairline,rgba(242,237,228,0.1))] bg-[var(--beam-surface-sidebar,rgba(0,0,0,0.2))]"
                 aria-label="Back to Chat"
+                className="flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium text-[var(--beam-text-secondary,#a89f92)] hover:text-[var(--beam-text-primary,#f2ede4)] hover:bg-[rgba(242,237,228,0.08)] transition-colors cursor-pointer border border-[var(--beam-border-hairline,rgba(242,237,228,0.1))] bg-[var(--beam-surface-sidebar,rgba(0,0,0,0.2))]"
+                onClick={closeOverlay}
+                type="button"
               >
                 <span>← Back to Chat</span>
               </button>

@@ -8,7 +8,7 @@ import type {
   ToolsetModelsResponse
 } from '@/types/beam'
 
-import { capabilityScoped, beamApi, type ProfileScope, profileScoped } from './client'
+import { beamApi, capabilityScoped, type ProfileScope } from './client'
 
 // The optional trailing `profile` on every capability fetcher below is the
 // Capabilities view's profile-scope override: it lets the Skills/Tools/MCP

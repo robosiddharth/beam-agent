@@ -6,7 +6,7 @@ import type {
   ProfilesResponse
 } from '@/types/beam'
 
-import { capabilityScoped, beamApi, type ProfileScope, STARTUP_REQUEST_TIMEOUT_MS } from './client'
+import { beamApi, capabilityScoped, type ProfileScope, STARTUP_REQUEST_TIMEOUT_MS } from './client'
 
 export function getProfiles(scope?: ProfileScope): Promise<ProfilesResponse> {
   return beamApi<ProfilesResponse>({

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { Settings2, Wrench } from '@/lib/icons'
-import type { ConfigFieldSchema, BeamConfigRecord } from '@/types/beam'
+import type { BeamConfigRecord, ConfigFieldSchema } from '@/types/beam'
 
 import {
   buildConfigSearchEntries,

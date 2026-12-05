@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { LogView } from '@/components/ui/log-view'
 import { useI18n } from '@/i18n'
 import { isMissingPendingPromptRequest } from '@/lib/gateway-rpc'
 import { triggerHaptic } from '@/lib/haptics'
@@ -54,10 +53,12 @@ const ELEVATED_CARD_CLASS =
 
 function highlightCommand(cmd: string) {
   const tokens = cmd.split(/(\s+)/)
+
   return tokens.map((token, i) => {
     if (/^\s+$/.test(token)) {
       return token
     }
+
     if (token === 'sudo') {
       return (
         <span className="font-semibold text-amber-300" key={i}>
@@ -65,6 +66,7 @@ function highlightCommand(cmd: string) {
         </span>
       )
     }
+
     if (token.startsWith('-')) {
       return (
         <span className="text-cyan-400" key={i}>
@@ -72,6 +74,7 @@ function highlightCommand(cmd: string) {
         </span>
       )
     }
+
     if (token.startsWith('"') || token.startsWith("'")) {
       return (
         <span className="text-emerald-400" key={i}>
@@ -79,6 +82,7 @@ function highlightCommand(cmd: string) {
         </span>
       )
     }
+
     if (token === '&&' || token === '||' || token === '|' || token === ';') {
       return (
         <span className="font-semibold text-purple-400" key={i}>
@@ -86,6 +90,7 @@ function highlightCommand(cmd: string) {
         </span>
       )
     }
+
     return (
       <span className="text-[var(--beam-text-primary,#E2E6EE)]" key={i}>
         {token}

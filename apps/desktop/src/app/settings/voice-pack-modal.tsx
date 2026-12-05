@@ -65,8 +65,10 @@ function packById(packs: VoicePackStatus[], id: string): VoicePackStatus | undef
 async function previewPack(packId: VoicePackId, installed: boolean): Promise<boolean> {
   if (packId === 'online-free' || installed) {
     const dataUrl = await fetchVoicePreview().catch(() => null)
+
     if (dataUrl) {
       await new Audio(dataUrl).play()
+
       return true
     }
   }

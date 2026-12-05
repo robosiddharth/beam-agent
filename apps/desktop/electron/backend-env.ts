@@ -213,6 +213,7 @@ function storeFirstPath(
   const pathModule = pathModuleForPlatform(platform)
   const delimiter = delimiterForPlatform(platform)
   const beamHome = resolveDesktopBeamHome({ home: homedir, env: currentEnv, platform })
+
   const roots = [
     currentEnv?.BEAM_RUNTIME_DIR,
     pathModule.join(beamHome, 'tools'),

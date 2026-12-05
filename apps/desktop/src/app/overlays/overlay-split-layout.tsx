@@ -1,6 +1,5 @@
 import { Fragment, memo, type ReactNode, useEffect, useId, useState } from 'react'
 
-import { Button } from '@/components/ui/button'
 import { DisclosureCaret } from '@/components/ui/disclosure-caret'
 import { TabDropdown } from '@/components/ui/tab-dropdown'
 import { useI18n } from '@/i18n'
@@ -110,6 +109,7 @@ export function OverlayMain({ children, className }: OverlayMainProps) {
 // light sidebar. Accent-tinted translucency reads the same in both modes.
 const SELECTED_ROW_CLASS =
   'border-[color-mix(in_srgb,var(--beam-accent)_45%,var(--beam-border-hairline))] bg-[color-mix(in_srgb,var(--beam-surface-elevated)_10%,color-mix(in_srgb,var(--beam-accent)_12%,transparent))] font-medium text-foreground'
+
 // Ancestor of the current page (a plugin whose sub-page is open, or a category
 // above the active view): named, not filled, so exactly one row reads as
 // selected.
@@ -264,9 +264,11 @@ export function OverlayNav({ footer, groups }: { footer?: ReactNode; groups: Ove
                         if (previous[group.id] !== false) {
                           return { ...previous, [group.id]: false }
                         }
+
                         return { ...previous, [group.id]: true }
                       })
                     }
+
                     group.onSelect()
                   }}
                   trailing={
@@ -312,11 +314,11 @@ export function OverlayNav({ footer, groups }: { footer?: ReactNode; groups: Ove
                         <div className="flex flex-col gap-0.5 pl-4">
                           {child.children.map(sub => (
                             <OverlayNavItem
-                              key={sub.id}
                               active={sub.active}
                               current={sub.active}
                               icon={sub.icon}
                               id={sub.id}
+                              key={sub.id}
                               label={sub.label}
                               nested
                               onClick={sub.onSelect}

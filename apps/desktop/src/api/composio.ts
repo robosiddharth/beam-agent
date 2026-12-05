@@ -99,13 +99,17 @@ export function setComposioKey(apiKey: string, orgId?: string): Promise<{ succes
 /** Fetch available Composio toolkits / apps */
 export function getComposioToolkits(category?: string, refresh: boolean = false): Promise<ComposioToolkitsResponse> {
   const params = new URLSearchParams()
+
   if (category && category.toLowerCase() !== 'all') {
     params.set('category', category)
   }
+
   if (refresh) {
     params.set('refresh', 'true')
   }
+
   const queryStr = params.toString() ? `?${params.toString()}` : ''
+
   return beamApi<ComposioToolkitsResponse>({
     path: `/api/composio/toolkits${queryStr}`,
     method: 'GET'

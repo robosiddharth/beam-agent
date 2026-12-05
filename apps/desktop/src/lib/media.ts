@@ -1,6 +1,6 @@
 import { LOCAL_CONNECTION_ID } from '@beam/shared'
 
-import { capabilityScoped, beamApi, type OwnerScope } from '@/api/client'
+import { beamApi, capabilityScoped, type OwnerScope } from '@/api/client'
 import type { BeamConnection } from '@/global'
 import { translateNow } from '@/i18n'
 import { desktopFsCacheKey, isReadFileErrorResult, readDesktopFileDataUrl } from '@/lib/desktop-fs'

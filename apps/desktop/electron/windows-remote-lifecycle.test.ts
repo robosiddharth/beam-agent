@@ -76,13 +76,17 @@ test.runIf(process.platform === 'win32')(
   async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'beam-win-marker-'))
     const marker = path.join(root, '.beam-update-in-progress')
+
     const run = (command: string) => {
       const match = /^(\S+)\s+(-NoProfile\s+-NonInteractive\s+-ExecutionPolicy\s+Bypass\s+-EncodedCommand)\s+(\S+)$/.exec(command)
+
       if (match) {
         return promisify(execFile)(match[1], ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', match[3]], { timeout: 30_000 })
       }
+
       return promisify(execCallback)(command, { timeout: 30_000 })
     }
+
     const command = atomicWindowsSpawnCommand({ beamHome: root, python: path.join(root, 'missing-python.exe') })
 
     // An updater: hold <marker>.lock sharing nothing (marker.ps1 Open-MarkerLock),

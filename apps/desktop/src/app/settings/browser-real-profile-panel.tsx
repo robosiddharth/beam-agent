@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 
-import { Switch } from '@/components/ui/switch'
 import { type ProfileScope, saveBeamConfigRecord } from '@/beam'
+import { Switch } from '@/components/ui/switch'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { notify, notifyError } from '@/store/notifications'

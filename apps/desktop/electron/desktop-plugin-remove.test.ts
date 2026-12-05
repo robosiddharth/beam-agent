@@ -80,12 +80,14 @@ describe('removeDesktopPlugin', () => {
     const { home, root } = makeRoot()
     const real = path.join(home, 'elsewhere')
     write(path.join(real, 'plugin.js'), 'export default {}')
+
     try {
       fs.symlinkSync(real, path.join(root, 'linked'), process.platform === 'win32' ? 'junction' : 'dir')
     } catch (err: any) {
       if (process.platform === 'win32' && err?.code === 'EPERM') {
         return // Skip if symlinks / junctions are disallowed by Windows security policy
       }
+
       throw err
     }
 

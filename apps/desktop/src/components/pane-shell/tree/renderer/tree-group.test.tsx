@@ -371,6 +371,7 @@ describe('TreeGroup', () => {
       render: () => <div>Workspace</div>,
       title: 'New run'
     })
+
     const dispose2 = registry.register({
       area: 'panes',
       data: { placement: 'right' },
@@ -391,6 +392,7 @@ describe('TreeGroup', () => {
     const tabs = [...globalThis.document.querySelectorAll('[data-tree-tab]')].map(el =>
       el.getAttribute('data-tree-tab')
     )
+
     expect(tabs).toEqual(['workspace'])
 
     dispose1()

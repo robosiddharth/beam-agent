@@ -271,6 +271,7 @@ describe('actOnActivePreview (drive_preview tool)', () => {
 
   it('sends Command+A on macOS and Control+A elsewhere for select-all', async () => {
     const origProcessPlatform = process.platform
+
     const pin = (procPlatform: NodeJS.Platform, platform: string, userAgent: string) => {
       Object.defineProperty(process, 'platform', { configurable: true, value: procPlatform })
       Object.defineProperty(window.navigator, 'platform', { configurable: true, value: platform })

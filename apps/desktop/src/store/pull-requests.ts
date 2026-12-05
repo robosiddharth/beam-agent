@@ -1,7 +1,7 @@
 import { atom } from 'nanostores'
 
-import type { BeamBranchPullRequest } from '@/global'
 import { scanSessionPullRequests, type SessionInfo } from '@/beam'
+import type { BeamBranchPullRequest } from '@/global'
 import { desktopGit } from '@/lib/desktop-git'
 import { Codecs, persistentAtom } from '@/lib/persisted'
 

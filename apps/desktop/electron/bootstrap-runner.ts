@@ -34,7 +34,6 @@
 
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
-import https from 'node:https'
 import path from 'node:path'
 
 // Relative, not `@beam/shared/ansi`: the electron bundle is built by esbuild
@@ -236,9 +235,11 @@ function downloadInstallScript(ref, destPath) {
   return new Promise((resolve) => {
     fs.mkdirSync(path.dirname(destPath), { recursive: true })
     const localCandidate = resolveLocalInstallScript(null)
+
     if (localCandidate && fs.existsSync(localCandidate)) {
       fs.copyFileSync(localCandidate, destPath)
       resolve(destPath)
+
       return
     }
 

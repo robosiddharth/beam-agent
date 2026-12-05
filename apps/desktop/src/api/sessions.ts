@@ -12,11 +12,11 @@ import type {
 
 import {
   ambientOwnerConnectionId,
+  beamApi,
   capabilityScoped,
   connectionScoped,
   getApiRequestConnection,
   getApiRequestProfile,
-  beamApi,
   type ProfileScope,
   profileScoped,
   sessionReadOwnerPin

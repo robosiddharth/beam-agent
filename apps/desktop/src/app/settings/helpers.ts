@@ -1,6 +1,6 @@
 import { foldPersonalityName } from '@/lib/personalities'
 import { asText, normalize } from '@/lib/text'
-import type { ConfigFieldSchema, BeamConfigRecord, ToolsetInfo } from '@/types/beam'
+import type { BeamConfigRecord, ConfigFieldSchema, ToolsetInfo } from '@/types/beam'
 
 import { BUILTIN_PERSONALITIES, ENUM_OPTIONS, PROVIDER_GROUPS, SECTIONS } from './constants'
 

@@ -1,5 +1,5 @@
 import { beamApiAs, type OwnerScope, ownerScoped, type ResolvedOwner } from '@/api/client'
-import { getApiRequestConnection, getApiRequestProfile, beamApi } from '@/beam'
+import { beamApi, getApiRequestConnection, getApiRequestProfile } from '@/beam'
 
 /**
  * Client-direct voice: call the active profile's STT/TTS providers straight

@@ -1495,8 +1495,10 @@ function enforceDockedPanes(
       if (!dock.before) {
         continue
       }
+
       const myIdx = from.panes.indexOf(pane.id)
       const beforeIdx = from.panes.indexOf(dock.before)
+
       if (beforeIdx === -1 || myIdx < beforeIdx) {
         continue
       }

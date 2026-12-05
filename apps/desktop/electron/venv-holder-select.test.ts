@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 import { test } from 'vitest'
 
-import { hasWindowsPathPrefix, isExternalVenvHolder, isBeamOwnedVenvDaemon } from './venv-holder-select'
+import { hasWindowsPathPrefix, isBeamOwnedVenvDaemon, isExternalVenvHolder } from './venv-holder-select'
 
 const SCRIPTS = 'C:\\Beam\\venv\\Scripts'
 const BEAM_SCRIPTS = 'C:\\Beam\\venv\\Scripts'

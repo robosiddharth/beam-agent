@@ -1,6 +1,8 @@
 import { compactNumber } from '@beam/shared'
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { getActionStatus, getLogs, getStatus, getUsageAnalytics, restartGateway, updateBeam } from '@/beam'
+import type { ActionStatusResponse, AnalyticsResponse, SessionInfo, StatusResponse } from '@/beam'
 import { LogSearchField, useLogSearch } from '@/components/chat/log-search'
 import { LogTail } from '@/components/chat/log-tail'
 import { PageLoader } from '@/components/page-loader'
@@ -10,8 +12,6 @@ import { SearchField } from '@/components/ui/search-field'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { ResponsiveTabs } from '@/components/ui/tab-dropdown'
 import { Tip } from '@/components/ui/tooltip'
-import { getActionStatus, getLogs, getStatus, getUsageAnalytics, restartGateway, updateBeam } from '@/beam'
-import type { ActionStatusResponse, AnalyticsResponse, SessionInfo, StatusResponse } from '@/beam'
 import { useI18n } from '@/i18n'
 import { sessionTitle } from '@/lib/chat-runtime'
 import {

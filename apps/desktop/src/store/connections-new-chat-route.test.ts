@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import type { DesktopConnectionsRegistry, BeamConnection } from '@/global'
 import type * as Beam from '@/beam'
+import type { BeamConnection, DesktopConnectionsRegistry } from '@/global'
 
 import { deferred } from '../test/deferred'
 

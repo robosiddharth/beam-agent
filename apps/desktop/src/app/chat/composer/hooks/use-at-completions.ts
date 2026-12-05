@@ -1,9 +1,9 @@
 import type { Unstable_TriggerAdapter, Unstable_TriggerItem } from '@assistant-ui/core'
 import { useCallback } from 'react'
 
+import type { BeamGateway } from '@/beam'
 import { refChipLabel } from '@/components/assistant-ui/directive-text'
 import { useContributions } from '@/contrib/react/use-contributions'
-import type { BeamGateway } from '@/beam'
 import { cachedPathCompletion, hasCachedPathCompletion } from '@/lib/slash-completion-cache'
 import { normalize } from '@/lib/text'
 
@@ -260,11 +260,13 @@ export function useAtCompletions(options: {
 
         const items = result.items ?? []
         const q = normalize(query)
+
         const appHits = POPULAR_APPS.filter(app => !q || app.name.includes(q)).map(app => ({
           text: `@${app.name}`,
           display: `@${app.name}`,
           meta: app.meta
         }))
+
         const base = items.length > 0 ? [...appHits.slice(0, 4), ...items, ...appHits.slice(4)] : starters
 
         return { items: mergeCompletionEntries(extras, base, claimedHandles), query }

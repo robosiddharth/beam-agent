@@ -191,7 +191,6 @@ export function ConfigField({
     return row(
       <Input
         className={CONTROL_TEXT}
-        suffix={schemaKey === 'model_context_length' ? 'tokens' : undefined}
         onChange={e => {
           const raw = e.target.value
           const n = raw === '' ? 0 : Number(raw)
@@ -201,6 +200,7 @@ export function ConfigField({
           }
         }}
         placeholder={c.notSet}
+        suffix={schemaKey === 'model_context_length' ? 'tokens' : undefined}
         type="number"
         value={value === undefined || value === null ? '' : String(value)}
       />

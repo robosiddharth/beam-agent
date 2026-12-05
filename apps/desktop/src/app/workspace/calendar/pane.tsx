@@ -114,7 +114,7 @@ export function CalendarPane() {
       }
     }
 
-    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {return}
 
     window.addEventListener('keydown', handleKeyDown)
 
@@ -145,13 +145,13 @@ export function CalendarPane() {
 
       {editorOpen && (
         <EventEditorDialog
+          initial={editingTarget}
+          isOpen={editorOpen}
           key={
             editingTarget?.id
               ? `${editingTarget.id}-${editingTarget.occurrenceStart ?? ''}`
               : `new-${editingTarget?.start ?? Date.now()}`
           }
-          initial={editingTarget}
-          isOpen={editorOpen}
           onClose={() => {
             setEditorOpen(false)
             setEditingTarget(undefined)

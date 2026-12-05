@@ -3,27 +3,24 @@
  * surfaces it as an ambient pill, and orchestrates the apply flow.
  */
 
-import { updateDebt } from '@beam/shared'
 import { atom } from 'nanostores'
 
 import { connectionScoped, profileScoped } from '@/api/client'
 import type {
+  BeamConnection,
   DesktopUpdateApplyOptions,
   DesktopUpdateApplyResult,
   DesktopUpdateProgress,
   DesktopUpdateStage,
   DesktopUpdateStatus,
-  DesktopVersionInfo,
-  BeamConnection
+  DesktopVersionInfo
 } from '@/global'
-import { checkBeamUpdate, getActionStatus, updateBeam } from '@/beam'
 import { translateNow } from '@/i18n'
 import { persistString, storedString } from '@/lib/storage'
 import { $connectionsRegistry, refreshConnectionsRegistry } from '@/store/connections'
-import { reconnectGateway } from '@/store/gateway-reconnect'
 import { dismissNotification, notify } from '@/store/notifications'
 import { $connection } from '@/store/session'
-import type { BackendUpdateCheckResponse, UpdateReceiptSummary } from '@/types/beam'
+import type { BackendUpdateCheckResponse } from '@/types/beam'
 
 /** Keyed per retired-channel revision: a new retirement (or a revision bump on
  *  the same channel) re-shows the notice, a plain re-check never does. */
@@ -440,6 +437,7 @@ export const LOCAL_UPDATE_STATUS_MESSAGE = 'Beam Workstation — Sovereign Local
 
 export function localUpdateStatus(): DesktopUpdateStatus {
   const now = Date.now()
+
   return {
     supported: true,
     status: 'latest',
@@ -469,6 +467,7 @@ let backendCheckPendingKey: string | undefined
 export async function checkBackendUpdates(_opts: UpdateCheckOptions = {}): Promise<DesktopUpdateStatus | null> {
   const status = localUpdateStatus()
   $backendUpdateStatus.set(status)
+
   return status
 }
 
@@ -476,6 +475,7 @@ export async function checkUpdates(_opts: UpdateCheckOptions = {}): Promise<Desk
   const status = localUpdateStatus()
   $updateStatus.set(status)
   void refreshDesktopVersion()
+
   return status
 }
 
@@ -545,11 +545,13 @@ export async function setUpdateChannel(channel: SourceUpdateChannel): Promise<De
 
 export async function applyUpdates(_opts: DesktopUpdateApplyOptions = {}): Promise<DesktopUpdateApplyResult> {
   $updateApply.set(IDLE)
+
   return { ok: true, updateAvailable: false, message: LOCAL_UPDATE_STATUS_MESSAGE } as DesktopUpdateApplyResult
 }
 
 async function runBackendUpdate(): Promise<DesktopUpdateApplyResult> {
   $backendUpdateApply.set(IDLE)
+
   return { ok: true, updateAvailable: false, message: LOCAL_UPDATE_STATUS_MESSAGE } as DesktopUpdateApplyResult
 }
 
@@ -786,7 +788,7 @@ function runPassiveChecks(): void {
 
 /** Wire up background polling + progress streaming. Idempotent. */
 export function startUpdatePoller(): void {
-  if (pollerStarted || typeof window === 'undefined') return
+  if (pollerStarted || typeof window === 'undefined') {return}
   pollerStarted = true
   // Sovereign local: set status locally, no background fetch / interval / focus recheck.
   $updateStatus.set(localUpdateStatus())

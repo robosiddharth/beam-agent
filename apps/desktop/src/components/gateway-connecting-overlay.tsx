@@ -166,11 +166,11 @@ function ConnectingOverlayView({ hostLabel, onExit, phase }: ConnectingOverlayVi
             <div className="text-[11px] uppercase tracking-wider font-mono text-[#FFB020] mb-2 font-semibold">
               System Pre-flight Checklist
             </div>
-            <PreflightRow done name="Local Daemon" detail="Desktop Native Named Pipe IPC Bridge" running={false} />
-            <PreflightRow done name="Gateway Handshake" detail="IPC protocol initialized" running={false} />
-            <PreflightRow done name="Model Providers" detail="Configured endpoints and local weights verified" running={false} />
-            <PreflightRow done name="Workspace Isolation" detail="Local storage and project roots verified" running={false} />
-            <PreflightRow done name="Desktop UI Surface" detail="Mounting sovereign Beam workstation" running={false} />
+            <PreflightRow detail="Desktop Native Named Pipe IPC Bridge" done name="Local Daemon" running={false} />
+            <PreflightRow detail="IPC protocol initialized" done name="Gateway Handshake" running={false} />
+            <PreflightRow detail="Configured endpoints and local weights verified" done name="Model Providers" running={false} />
+            <PreflightRow detail="Local storage and project roots verified" done name="Workspace Isolation" running={false} />
+            <PreflightRow detail="Mounting sovereign Beam workstation" done name="Desktop UI Surface" running={false} />
           </div>
         </div>
       )}
@@ -265,6 +265,7 @@ export function GatewayConnectingOverlay() {
         setPhase(reduce ? 'gone' : 'text-out')
       }
     }, 1600)
+
     return () => window.clearTimeout(timer)
   }, [phase, reduce])
 

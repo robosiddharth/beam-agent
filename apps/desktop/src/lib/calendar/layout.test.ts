@@ -32,7 +32,7 @@ describe('layoutDayEvents', () => {
   it('splits three stacked events into thirds', () => {
     const out = layoutDayEvents([ev('a', 540, 660), ev('b', 550, 670), ev('c', 560, 680)])
 
-    for (const p of out) expect(p.total).toBe(3)
+    for (const p of out) {expect(p.total).toBe(3)}
     expect(out.map(p => p.column).sort()).toEqual([0, 1, 2])
     expect(out.every(p => Math.abs(p.width - 1 / 3) < 1e-9)).toBe(true)
   })

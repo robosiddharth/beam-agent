@@ -15,8 +15,7 @@ import {
   navigateNext,
   navigatePrev,
   refreshCalendar,
-  toggleCalendarVisibility,
-  updateEvent
+  toggleCalendarVisibility
 } from './calendar'
 
 const MOCK_STORE: CalendarStoreData = {
@@ -70,6 +69,7 @@ function mockBridge(overrides: Record<string, unknown> = {}) {
   }
 
   vi.stubGlobal('window', { ...window, beamDesktop: { calendar: b } })
+
   return b
 }
 

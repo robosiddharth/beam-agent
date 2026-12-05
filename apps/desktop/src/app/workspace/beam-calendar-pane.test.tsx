@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { BeamCalendarPane } from './beam-calendar-pane'
 import { $calendarStore } from '@/store/calendar'
+
+import { BeamCalendarPane } from './beam-calendar-pane'
 
 describe('BeamCalendarPane', () => {
   beforeEach(() => {

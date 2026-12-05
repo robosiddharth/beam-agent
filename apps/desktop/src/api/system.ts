@@ -15,9 +15,9 @@ import type {
 } from '@/types/beam'
 
 import {
-  capabilityScoped,
   beamApi,
   beamApiAs,
+  capabilityScoped,
   type OwnerScope,
   ownerScoped,
   type ProfileScope,

@@ -1,4 +1,4 @@
-import { capabilityScoped, beamApi, type ProfileScope, sessionReadOwnerPin } from '@/api/client'
+import { beamApi, capabilityScoped, type ProfileScope, sessionReadOwnerPin } from '@/api/client'
 
 import type { TimelineEntry } from './timeline-data'
 

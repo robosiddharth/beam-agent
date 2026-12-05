@@ -81,7 +81,7 @@ export function renderRosterToolbar({
             size="sm"
             variant="ghost"
           >
-            <Codicon name="arrow-left" className="mr-1 text-[11px]" />
+            <Codicon className="mr-1 text-[11px]" name="arrow-left" />
             <span>Back</span>
           </Button>
           <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-(--ui-text-quaternary)">

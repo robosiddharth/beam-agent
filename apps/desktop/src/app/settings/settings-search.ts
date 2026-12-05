@@ -1,6 +1,6 @@
 import type { IconComponent } from '@/lib/icons'
 import { normalize } from '@/lib/text'
-import type { ConfigFieldSchema, EnvVarInfo, BeamConfigRecord } from '@/types/beam'
+import type { BeamConfigRecord, ConfigFieldSchema, EnvVarInfo } from '@/types/beam'
 
 import { FIELD_LABELS, SECTIONS } from './constants'
 import { credentialRowLabel } from './credential-key-ui'

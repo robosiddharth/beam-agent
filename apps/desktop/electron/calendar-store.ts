@@ -16,10 +16,10 @@ import { app, dialog, ipcMain } from 'electron'
 
 import { parseIcs, writeIcs } from './calendar-ics'
 
-export type { CalendarDef, RecurRule, CalendarEventData, CalendarStoreData } from './calendar-types'
+export type { CalendarDef, CalendarEventData, CalendarStoreData, RecurRule } from './calendar-types'
 export { DEFAULT_CALENDAR_COLORS } from './calendar-types'
 import { DEFAULT_CALENDAR_COLORS } from './calendar-types'
-import type { CalendarDef, RecurRule, CalendarEventData, CalendarStoreData } from './calendar-types'
+import type { CalendarDef, CalendarEventData, CalendarStoreData, RecurRule } from './calendar-types'
 
 export function calendarStorePath(): string {
   return path.join(app.getPath('userData'), 'calendar-store.json')

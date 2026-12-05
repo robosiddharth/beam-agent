@@ -7,7 +7,7 @@ import { type CSSProperties, type FC, type ReactNode, useId, useState } from 're
 
 import { useSessionView } from '@/app/chat/session-view'
 import { Chip } from '@/components/onboarding-chat/chip'
-import { AccentSwatch, LayoutPreviewCard, LAYOUTS, BEAM_ACCENT } from '@/components/onboarding-chat/options'
+import { AccentSwatch, BEAM_ACCENT, LayoutPreviewCard, LAYOUTS } from '@/components/onboarding-chat/options'
 import { ConnectorLogo } from '@/components/ui/connector-logo'
 import { FadeScroll } from '@/components/ui/fade-scroll'
 import { SearchField } from '@/components/ui/search-field'
