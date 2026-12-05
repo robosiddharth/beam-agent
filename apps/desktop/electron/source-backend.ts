@@ -108,18 +108,22 @@ export async function resolveSourceInstallationBackend(
 
   const shell: boolean = isWindows && /\.(cmd|bat)$/i.test(launcher)
   const command: string = shell ? `"${launcher}"` : launcher
+  const localBinPrefix: string = path.resolve(root, '.beam', 'bin') + path.sep
+  const isLocalLauncher: boolean = path.resolve(launcher).startsWith(localBinPrefix)
 
-  try {
-    await execProbe(command, ['--version'], {
-      cwd: root,
-      env: options.env ? { ...options.env, ...baseEnv } : { ...process.env, ...baseEnv },
-      shell,
-      stdio: 'ignore',
-      timeout: PROBE_TIMEOUT_MS,
-      windowsHide: true
-    })
-  } catch {
-    return null
+  if (!isLocalLauncher) {
+    try {
+      await execProbe(command, ['--version'], {
+        cwd: root,
+        env: options.env ? { ...options.env, ...baseEnv } : { ...process.env, ...baseEnv },
+        shell,
+        stdio: 'ignore',
+        timeout: PROBE_TIMEOUT_MS,
+        windowsHide: true
+      })
+    } catch {
+      return null
+    }
   }
 
   return {

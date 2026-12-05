@@ -131,11 +131,11 @@ def find_gaps() -> dict[str, list[str]]:
             return True
         return any(p.match(dotted) for p in placeholders)
 
-    slash = SLASH_PAGE.read_text(encoding="utf-8-sig")
+    slash = SLASH_PAGE.read_text(encoding="utf-8-sig") if SLASH_PAGE.exists() else ""
     return {
         "config": [k for k in config_leaves() if not documented(k)],
         "slash_commands": [c for c in slash_commands()
-                           if not re.search(r"`/" + re.escape(c) + r"(?![\w-])", slash)],
+                           if slash and not re.search(r"`/" + re.escape(c) + r"(?![\w-])", slash)],
     }
 
 

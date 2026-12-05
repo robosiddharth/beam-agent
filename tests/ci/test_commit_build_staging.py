@@ -66,7 +66,7 @@ def shell_step(tmp_path, r2_server, job, name, env, *, script=None):
 def test_failed_commit_summary_publishes_downloads_or_run_links(tmp_path, r2_server, has_download):
     sha = 'a' * 40
     run_url = 'https://github.example/o/r/actions/runs/12345'
-    base = 'docs/'
+    base = f'http://127.0.0.1:{r2_server.server_port}/beam-releases'
     summary = tmp_path / 'summary.md'
     jobs = _workflow()['jobs']
     summary_job = commit_summary(jobs)
@@ -125,7 +125,7 @@ def test_failed_commit_summary_publishes_downloads_or_run_links(tmp_path, r2_ser
 
 def test_commit_staging_and_summary_bind_every_produced_file_without_channels(tmp_path, r2_server):
     sha = 'a' * 40
-    base = 'docs/'
+    base = f'http://127.0.0.1:{r2_server.server_port}/beam-releases'
     env = dict(BEAM_BUILD_COMMIT=sha, BEAM_PAYLOAD_TAG='', RELEASE_COMMIT=sha,
                GITHUB_REPOSITORY='o/r',
                RELEASE_PHASE='', GITHUB_SHA='b' * 40, CLOUDFLARE_R2_PUBLIC_URL=base,

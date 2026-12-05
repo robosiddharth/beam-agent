@@ -202,7 +202,8 @@ def render(out: Path) -> int:
         home.mkdir()
         staging = Path(tmp) / "out"
         env = {
-            "PATH": os.environ.get("PATH", ""), "HOME": str(home), "BEAM_HOME": str(home / ".beam"),
+            "PATH": os.environ.get("PATH", ""), "HOME": str(home), "USERPROFILE": str(home),
+            "BEAM_HOME": str(home / ".beam"),
             "TZ": "UTC", "LANG": "C.UTF-8", "PYTHONHASHSEED": "0", "PYTHONPATH": str(ROOT),
             "TMPDIR": tmp, "PYTHONDONTWRITEBYTECODE": "1",
         }

@@ -156,14 +156,14 @@ test.skipIf(process.platform === 'win32')('probe Git reaches the staged main eve
     const home = path.join(root, 'profile')
     fs.mkdirSync(home)
     const status = JSON.parse(execFileSync(launcher, ['--run-module', 'beam_cli.source_check',
-      '--install-root', checkout, '--home', home, '--git', git, '--force'],
+      '--install-root', checkout, '--home', home, '--git', launchEnv.HERMES_E2E_SOURCE_GIT, '--branch', 'main', '--force'],
     { cwd: checkout, encoding: 'utf8', env }))
     expect(status).toMatchObject({ supported: true, currentSha: base, branch: 'main', targetSha: sha, updateAvailable: true })
     expect(execFileSync(launcher, ['--version'], { cwd: checkout, env, encoding: 'utf8' }).trim()).toBe('--version')
     const other = path.join(root, 'other-checkout')
     fs.mkdirSync(other)
     const foreign = JSON.parse(execFileSync(launcher, ['--run-module', 'beam_cli.source_check',
-      '--install-root', other, '--home', home, '--git', git, '--force'],
+      '--install-root', other, '--home', home, '--git', launchEnv.HERMES_E2E_SOURCE_GIT, '--branch', 'main', '--force'],
     { cwd: checkout, encoding: 'utf8', env }))
     expect(foreign).toMatchObject({ supported: false, reason: 'not-a-git-checkout' })
     expect(() => sourceBranchProbe.prepareSourceBranchEnvironment(checkout, '0'.repeat(40), git, capturedEnv, launchEnv)).toThrow(/does not match expected/)

@@ -343,7 +343,7 @@ _UPDATE_DEPENDENCIES = (
     "beam_cli/gateway_multiplex_mode.py",
     "beam_cli/plugin_catalog.py",
     "beam_cli/steward.py",
-    "beam_cli/observability/shared_metrics_update.py",
+    "beam_cli/observability/shared_metrics_harness.py",
     "beam_cli/main_install_repair.py",
     "beam_logging.py",
     "beam_platform/host/__init__.py",
