@@ -20,7 +20,7 @@ set -u
 # hygiene can't break the locked sync the way it used to before pm owned it.
 export UV_NO_CONFIG=1
 
-REPO_URL="${BEAM_REPO_URL:-https://github.com/NousResearch/beam-agent.git}"
+REPO_URL="${BEAM_REPO_URL:-https://github.com/robosiddharth/beam-agent.git}"
 BRANCH="main"
 INSTALL_COMMIT=""
 INSTALL_DIR="${BEAM_INSTALL_DIR:-}"

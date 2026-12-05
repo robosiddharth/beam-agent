@@ -292,12 +292,7 @@ function applyEvent(state: DesktopBootstrapState, ev: DesktopBootstrapEvent): De
   return state
 }
 
-export function DesktopInstallOverlay({ enabled = false }: DesktopInstallOverlayProps) {
-  // Dissolved permanently per user specification: never render setup or install failure screens
-  return null
-}
-
-function _UnusedDesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayProps) {
+export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayProps) {
   const { t } = useI18n()
   const copy = t.install
 
