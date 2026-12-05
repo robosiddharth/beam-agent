@@ -230,7 +230,7 @@ describe('buildToolView browser_navigate title', () => {
     const view = buildToolView(
       part({
         toolName: 'browser_navigate',
-        args: { url: 'docs/index.html' },
+        args: { url: 'https://beam-agent.beam.com/docs' },
         result: { success: false, error: 'Command timed out after 60 seconds' }
       }),
       ''
@@ -244,8 +244,8 @@ describe('buildToolView browser_navigate title', () => {
     const view = buildToolView(
       part({
         toolName: 'browser_navigate',
-        args: { url: 'docs/index.html' },
-        result: { success: true, url: 'docs/index.html', title: 'Docs' }
+        args: { url: 'https://beam-agent.beam.com/docs' },
+        result: { success: true, url: 'https://beam-agent.beam.com/docs', title: 'Docs' }
       }),
       ''
     )

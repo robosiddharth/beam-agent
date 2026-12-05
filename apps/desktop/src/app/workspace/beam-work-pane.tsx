@@ -175,7 +175,7 @@ export function BeamWorkPane() {
                                   e.stopPropagation()
                                   handleMoveStatus(t.id, col.id === 'done' ? 'in_review' : col.id === 'in_review' ? 'in_progress' : 'backlog')
                                 }}
-                                title="Move left"
+                                aria-label="Move left"
                               >
                                 <Codicon name="arrow-left" size="12px" />
                               </button>
@@ -187,7 +187,7 @@ export function BeamWorkPane() {
                                   e.stopPropagation()
                                   handleMoveStatus(t.id, col.id === 'backlog' ? 'in_progress' : col.id === 'in_progress' ? 'in_review' : 'done')
                                 }}
-                                title="Move right"
+                                aria-label="Move right"
                               >
                                 <Codicon name="arrow-right" size="12px" />
                               </button>

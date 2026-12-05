@@ -1845,6 +1845,15 @@ _is_terminal_codex_oauth_refresh_error = partial(
     _is_terminal_refresh_error, provider="openai-codex")
 
 
+def _is_terminal_beam_refresh_error(exc: Exception) -> bool:
+    """True when retrying the Beam refresh token cannot succeed."""
+    if not isinstance(exc, AuthError):
+        return False
+    if exc.code in ("not_logged_in", "beam_auth_missing_refresh_token", "expired_jwt_without_refresh_token"):
+        return True
+    return exc.code in (_OAUTH_GRANT_DEAD_CODES | {"beam_refresh_failed"}) and bool(exc.relogin_required)
+
+
 def _codex_pool_rate_limited_status() -> Optional[dict[str, Any]]:
     rate_limit = _codex_pool_rate_limit_status()
     if not rate_limit:

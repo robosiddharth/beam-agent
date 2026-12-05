@@ -270,12 +270,64 @@ export function OverlayNav({ footer, groups }: { footer?: ReactNode; groups: Ove
                     group.onSelect()
                   }}
                   trailing={
-                    group.id === 'config:model' ? (
+                    hasChildren ? (
+                      <span className="size-5 shrink-0" />
+                    ) : group.id === 'config:model' ? (
                       <span className="size-1.5 rounded-full bg-amber-500 shrink-0" />
                     ) : null
                   }
                 />
+                {hasChildren && (
+                  <button
+                    aria-controls={childrenId}
+                    aria-expanded={expanded}
+                    aria-label={`${expanded ? 'Collapse' : 'Expand'}: ${group.label}`}
+                    className="absolute right-1 top-1 flex size-5 items-center justify-center rounded text-(--ui-text-tertiary) hover:bg-(--chrome-action-hover) hover:text-foreground"
+                    onClick={() =>
+                      setDisclosures(previous => ({
+                        ...previous,
+                        [group.id]: !(previous[group.id] ?? group.active)
+                      }))
+                    }
+                    type="button"
+                  >
+                    <DisclosureCaret open={expanded} />
+                  </button>
+                )}
               </div>
+              {hasChildren && expanded && (
+                <div className="flex flex-col gap-0.5 pl-4" id={childrenId}>
+                  {group.children!.map(child => (
+                    <Fragment key={child.id}>
+                      <OverlayNavItem
+                        active={child.active}
+                        current={child.active && !child.children?.some(sub => sub.active)}
+                        icon={child.icon}
+                        id={child.id}
+                        label={child.label}
+                        nested
+                        onClick={child.onSelect}
+                      />
+                      {child.active && child.children && child.children.length > 0 && (
+                        <div className="flex flex-col gap-0.5 pl-4">
+                          {child.children.map(sub => (
+                            <OverlayNavItem
+                              key={sub.id}
+                              active={sub.active}
+                              current={sub.active}
+                              icon={sub.icon}
+                              id={sub.id}
+                              label={sub.label}
+                              nested
+                              onClick={sub.onSelect}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </Fragment>
+                  ))}
+                </div>
+              )}
             </Fragment>
           )
         })}

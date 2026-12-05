@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import type { DesktopVersionInfo, RuntimeSource } from '@/global'
 import { useI18n } from '@/i18n'
 import { distributionLabelKey } from '@/lib/distribution-label'
+import { openExternalLink } from '@/lib/external-link'
 import { shortVersion } from '@/lib/version-label'
 import { $updateStatus, sourceUpdateTrack } from '@/store/updates'
 
@@ -93,9 +94,13 @@ export function VersionDetails({ version, channelAction }: { version: DesktopVer
         <div className="flex justify-between gap-4">
           <dt className="text-muted-foreground">{u.versionDetailsCommit}</dt>
           <dd className="break-all text-right">
-            <span className="break-all font-mono text-xs">
+            <button
+              type="button"
+              className="break-all font-mono text-xs underline-offset-2 hover:underline cursor-pointer"
+              onClick={() => void openExternalLink(`https://github.com/robosiddharth/beam-agent/commit/${version.commit}`)}
+            >
               {version.commit.slice(0, 14)}
-            </span>
+            </button>
             {version.dirty && <span className="text-warning"> {u.versionDetailsUncommittedChanges}</span>}
           </dd>
         </div>

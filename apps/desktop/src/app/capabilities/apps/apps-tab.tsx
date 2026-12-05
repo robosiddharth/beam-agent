@@ -379,7 +379,7 @@ export function AppsTab() {
                   size="sm"
                   onClick={() => openExternalLink(pendingLoginSession.url)}
                   className="h-6 px-2 text-xs"
-                  title="Re-open browser login page"
+                  aria-label="Re-open browser login page"
                 >
                   Re-open
                 </Button>

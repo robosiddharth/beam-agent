@@ -129,11 +129,9 @@ export const StatusbarSurface = memo(function StatusbarSurface({
 })
 
 function BotsRedirect() {
-  const navigate = useNavigate()
   useEffect(() => {
     revealTreePane('beam-bots:pane')
-    navigate(NEW_CHAT_ROUTE, { replace: true })
-  }, [navigate])
+  }, [])
   return null
 }
 
@@ -215,7 +213,6 @@ export const ChatRoutesSurface = memo(function ChatRoutesSurface({
           aria-label="Back to Chat"
           className="flex items-center gap-1.5 px-2 py-1 rounded text-xs font-medium text-[var(--beam-text-secondary,#a89f92)] hover:text-[var(--beam-text-primary,#f2ede4)] hover:bg-[rgba(242,237,228,0.06)] transition-colors cursor-pointer"
           onClick={() => navigate('/')}
-          title="Back to Chat"
         >
           <Codicon name="arrow-left" size="13px" />
           <span>← Back to Chat</span>

@@ -172,14 +172,6 @@ export function ListRow({
   wide?: boolean
   className?: string
 }) {
-  const titleText = typeof title === 'string' ? title.toLowerCase() : ''
-  const idText = id ? id.toLowerCase() : ''
-  const combined = `${titleText} ${idText}`
-
-  const isSensitive = /profile|real|safety|secret|key|token|auth|password|privat|credential|danger/.test(combined)
-  const isReview = /model|provider|endpoint|reasoning|context|memory|voice|limit|timeout/.test(combined)
-  const riskTier: 'Safe' | 'Review' | 'Sensitive' = isSensitive ? 'Sensitive' : isReview ? 'Review' : 'Safe'
-
   return (
     <div
       className={cn(
@@ -195,21 +187,6 @@ export function ListRow({
           <div className="flex items-center justify-between gap-3 text-[13.5px] font-medium text-[var(--beam-text-primary,#f2ede4)]">
             <div className="flex items-center gap-2 min-w-0">
               <span className="truncate">{title}</span>
-              <span
-                className={cn(
-                  'rounded px-1.5 py-0.5 text-[10px] font-mono font-medium shrink-0',
-                  riskTier === 'Sensitive'
-                    ? 'border border-[rgba(255,107,94,0.30)] bg-[rgba(255,107,94,0.12)] text-[#FF6B5E]'
-                    : riskTier === 'Review'
-                      ? 'border border-[rgba(255,176,32,0.30)] bg-[rgba(255,176,32,0.12)] text-(--beam-accent)'
-                      : 'border border-[rgba(111,209,139,0.30)] bg-[rgba(111,209,139,0.12)] text-[#6FD18B]'
-                )}
-              >
-                {riskTier}
-              </span>
-              <span className="rounded border border-[var(--beam-border-hairline,rgba(242,237,228,0.12))] bg-[rgba(242,237,228,0.04)] px-1.5 py-0.5 text-[10px] font-mono text-[var(--beam-text-muted,#6b6459)] shrink-0">
-                Always
-              </span>
             </div>
             {wide && action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
           </div>
@@ -228,10 +205,6 @@ export function ListRow({
         )}
       </div>
 
-      <div className="mt-2.5 flex items-center justify-between border-t border-[var(--beam-border-hairline,rgba(242,237,228,0.05))] pt-2 text-[10.5px] font-mono text-[var(--beam-text-muted,#6b6459)]">
-        <span>Local privacy: Processed on device</span>
-        <span>Reversible: Yes</span>
-      </div>
     </div>
   )
 }

@@ -15,6 +15,7 @@ beforeEach(() => {
   Object.defineProperty(window, 'beamDesktop', { configurable: true, value: { openExternal } })
   // jsdom reports a non-mac platform, so the activation modifier resolves to
   // Ctrl unless we say otherwise.
+  Object.defineProperty(process, 'platform', { configurable: true, value: 'darwin' })
   Object.defineProperty(navigator, 'platform', { configurable: true, value: 'MacIntel' })
 })
 

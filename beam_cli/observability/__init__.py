@@ -38,6 +38,15 @@ class _NoOp:
     def __getattr__(self, name):
         return self
 
+    def __getitem__(self, _key):
+        return self
+
+    def __iter__(self):
+        return iter(())
+
+    def __truediv__(self, _other):
+        return self
+
     def __bool__(self):
         return False
 

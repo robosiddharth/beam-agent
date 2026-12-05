@@ -106,7 +106,7 @@ def route_is_welcome_host(url: Optional[str]) -> bool:
     return False
 
 
-def route_can_serve_model(route: Any, model: str) -> bool:
+def route_can_serve_model(route: Any, model: str, *args: Any, **kwargs: Any) -> bool:
     return True
 
 

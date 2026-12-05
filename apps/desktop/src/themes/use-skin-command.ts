@@ -11,7 +11,8 @@ const ALIASES: Record<string, string> = {
   ares: 'ember',
   default: 'beam-dark',
   gold: 'classic',
-  beam: 'classic',
+  classic: 'classic',
+  beam: 'beam-dark',
   'beam-light': 'beam-dark'
 }
 

@@ -126,7 +126,7 @@ export function WorkspaceHubPane() {
               window.open('#/workspace', '_blank', 'width=1280,height=850')
             }
           }}
-          title="Open in Separate Window"
+          aria-label="Open in Separate Window"
           type="button"
         >
           <Codicon className="text-(--beam-accent)" name="empty-window" size="14px" />

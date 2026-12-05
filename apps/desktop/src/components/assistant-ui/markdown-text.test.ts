@@ -183,7 +183,7 @@ describe('preprocessMarkdown', () => {
   })
 
   it('does not autolink canonical markdown links', () => {
-    const input = '[link](docs/index.html)'
+    const input = '[link](https://github.com/beam/beam-agent/pull/12345)'
     const output = preprocessMarkdown(input)
 
     expect(output).toBe(input)
@@ -338,13 +338,13 @@ describe('preprocessMarkdown', () => {
   })
 
   it('does not swallow trailing emphasis asterisks into an autolinked url', () => {
-    const input = '**PR opened: docs/index.html'
+    const input = '**PR opened: https://github.com/beam/beam-agent/pull/12345**'
 
     const output = preprocessMarkdown(input)
 
     // The URL is autolinked WITHOUT the trailing `**` glued into the href,
     // and the bold emphasis run stays intact so it renders as bold + a link.
-    expect(output).toContain('<docs/index.html')
+    expect(output).toContain('<https://github.com/beam/beam-agent/pull/12345')
     expect(output).not.toContain('pull/12345**>')
     expect(output).not.toContain('12345*')
   })

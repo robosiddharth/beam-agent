@@ -36,12 +36,8 @@ export function SiriVoiceOverlay() {
   }, [state.level])
 
   const handleClose = useCallback(() => {
-    if (state.onEnd) {
-      state.onEnd()
-    } else {
-      closeVoiceOverlay()
-    }
-  }, [state])
+    closeVoiceOverlay()
+  }, [])
 
   // Keyboard shortcut listener: Escape closes voice mode, Spacebar can toggle mute when focused
   useEffect(() => {

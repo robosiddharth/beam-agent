@@ -53,7 +53,6 @@ export function CalendarHeader({ onOpenCreate }: CalendarHeaderProps) {
         <button
           className="px-3 py-1.5 rounded-lg border border-neutral-700 hover:bg-neutral-800 text-xs font-medium text-neutral-200 transition-colors"
           onClick={jumpToday}
-          title="Jump to today (shortcut: T)"
           type="button"
         >
           Today
@@ -64,7 +63,6 @@ export function CalendarHeader({ onOpenCreate }: CalendarHeaderProps) {
             aria-label="Previous"
             className="p-1.5 rounded-lg hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition-colors"
             onClick={navigatePrev}
-            title="Previous (shortcut: J)"
             type="button"
           >
             <Codicon className="text-sm" name="chevron-left" />
@@ -73,7 +71,6 @@ export function CalendarHeader({ onOpenCreate }: CalendarHeaderProps) {
             aria-label="Next"
             className="p-1.5 rounded-lg hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition-colors"
             onClick={navigateNext}
-            title="Next (shortcut: K)"
             type="button"
           >
             <Codicon className="text-sm" name="chevron-right" />

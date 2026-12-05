@@ -102,7 +102,7 @@ export function BeamStoreRoomPane() {
           <button
             onClick={() => setIsCreatingFolder(true)}
             className="p-1 rounded text-(--beam-text-muted) hover:text-(--beam-text-primary) hover:bg-[rgba(242,237,228,0.06)]"
-            title="New Folder"
+            aria-label="New Folder"
           >
             <Codicon name="new-folder" size="13px" />
           </button>
@@ -164,7 +164,7 @@ export function BeamStoreRoomPane() {
               <button
                 onClick={() => $currentFolderId.set(null)}
                 className="p-1 rounded text-(--beam-text-muted) hover:text-(--beam-text-primary) hover:bg-[rgba(242,237,228,0.06)]"
-                title="Go to root"
+                aria-label="Go to root"
               >
                 <Codicon name="arrow-left" size="13px" />
               </button>
@@ -204,7 +204,7 @@ export function BeamStoreRoomPane() {
                   <button
                     onClick={() => moveToTrash(selectedIds)}
                     className="p-1.5 rounded text-rose-400 hover:bg-rose-950/30"
-                    title="Move to Trash"
+                    aria-label="Move to Trash"
                   >
                     <Codicon name="trash" size="13px" />
                   </button>
@@ -215,7 +215,7 @@ export function BeamStoreRoomPane() {
             <button
               onClick={() => $storeViewMode.set(viewMode === 'table' ? 'grid' : 'table')}
               className="p-1.5 rounded text-(--beam-text-muted) hover:text-(--beam-text-primary) hover:bg-[rgba(242,237,228,0.06)]"
-              title="Toggle View Mode"
+              aria-label="Toggle View Mode"
             >
               <Codicon name={viewMode === 'table' ? 'layout-grid' : 'list-unordered'} size="13px" />
             </button>

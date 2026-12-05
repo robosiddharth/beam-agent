@@ -78,7 +78,7 @@ export function ScrollToBottomButton({ sessionId }: { sessionId: string | null }
   // below the fold. Relabel so the user knows the session needs them, not just
   // that there's more to read.
   const visibleApproval = Boolean(request)
-  const visible = (isHistorical || scrollVisible) && (count > 0 || visibleApproval)
+  const visible = isHistorical || scrollVisible
   const reducedMotion = useReducedMotion()
   const hasShownRef = useRef(false)
 

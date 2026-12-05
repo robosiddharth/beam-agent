@@ -322,9 +322,12 @@ def _stdin_is_console() -> bool:
     if os.name != "nt":
         return True
     try:
+        fileno = sys.stdin.fileno()
+        if not isinstance(fileno, int):
+            return True
         import ctypes
         import msvcrt
-        handle = msvcrt.get_osfhandle(sys.stdin.fileno())
+        handle = msvcrt.get_osfhandle(fileno)
         mode = ctypes.c_ulong()
         return bool(ctypes.windll.kernel32.GetConsoleMode(ctypes.c_void_p(handle), ctypes.byref(mode)))
     except Exception:
@@ -936,7 +939,7 @@ def remove_oauth_tokens(server_name: str, *, beam_home: str | Path | None = None
 # name/logo/redirect URIs, replacing per-install DCR. The SDK does the protocol; Beam only decides
 # eligibility. Published from ``website/static/oauth/client-metadata.json``; the github.io origin is
 # deliberate — servers MUST NOT follow redirects when fetching it, and /docs/* 301s here.
-_CIMD_CLIENT_METADATA_URL = "docs/"
+_CIMD_CLIENT_METADATA_URL = "https://beam-agent.beam.com/oauth/client-metadata.json"
 # Loopback ports/hosts declared in that document (exact match, so no ephemeral port under CIMD);
 # below Linux's 32768 ephemeral floor. tests/tools/test_mcp_cimd.py keeps them in sync.
 _CIMD_PORTS = (27890, 27891, 27892, 27893, 27894)

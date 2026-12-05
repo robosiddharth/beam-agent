@@ -8,6 +8,7 @@ module-level helper owned by a topical sibling is re-exported so existing
 
 from __future__ import annotations
 
+import atexit
 import logging
 import os
 import re
@@ -109,6 +110,7 @@ from beam_cli.cli_render import (
     _record_output_history_entry,
     _render_final_assistant_content,
     _rich_text_from_ansi,
+    _set_chrome_floor,
     _strip_markdown_syntax,
     _strip_reasoning_tags,
     _terminal_columns,
@@ -117,6 +119,8 @@ from beam_cli.cli_render import (
     _wrap_panel_text,
     _wrap_panel_text_keep_ws,
 )
+from beam_cli.cli_single_query import _run_single_query_mode
+from beam_cli.worktree_ops import _prune_stale_worktrees, _setup_worktree
 from beam_cli.cli_shutdown import (
     _CLEANUP_STEPS,
     _arm_exit_watchdog,
@@ -969,5 +973,16 @@ def main(*args, **kwargs) -> None:
     if kwargs.get("list_toolsets"):
         cli.show_toolsets()
         sys.exit(0)
+    query = kwargs.get("query")
+    if query:
+        _run_single_query_mode(
+            cli,
+            query,
+            kwargs.get("image"),
+            bool(kwargs.get("quiet", False)),
+            bool(kwargs.get("oneshot", False)),
+            bool(kwargs.get("stream_json", False)),
+        )
+        return
     cli.run()
 

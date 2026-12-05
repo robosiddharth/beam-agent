@@ -216,7 +216,7 @@ export function TimeGrid({ onSelectEvent, onCreateEvent }: TimeGridProps) {
                       width: `calc(${widthPct}% - 4px)`,
                       backgroundColor: color
                     }}
-                    title={`${occ.event.title} (${occ.start} to ${occ.end})`}
+                    aria-label={`${occ.event.title} (${occ.start} to ${occ.end})`}
                     type="button"
                   >
                     {occ.event.title || '(No title)'}

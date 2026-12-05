@@ -122,7 +122,7 @@ describe('Classic Beam is an explicit Desktop pick, never inferred from stock co
     act(() => void run.api.skin?.('beam'))
     expect(run.api.theme?.themeName).toBe('beam-dark')
 
-    act(() => void run.api.skin?.('beam'))
+    act(() => void run.api.skin?.('classic'))
     expect(run.api.theme?.themeName).toBe('classic')
 
     act(() => void run.api.skin?.('default'))

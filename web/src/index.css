@@ -8,10 +8,6 @@
 @import '@/components/ui/styles/fonts.css';
 @import '@/components/ui/styles/globals.css';
 
-/* Scan the published design-system bundle so its utility classes survive
-   Tailwind's JIT purge. */
-@source '../node_modules/@/components/ui/dist';
-
 /* ------------------------------------------------------------------ */
 /* JetBrains Mono — bundled for the embedded TUI (/chat tab).          */
 /* Gives the terminal a proper monospace font even on systems where    */

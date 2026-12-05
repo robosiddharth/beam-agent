@@ -190,6 +190,10 @@ export function ambientOwnerConnectionId(): string | undefined {
  *  underneath it. (It used to omit the key for 'local', which made the pin
  *  unable to beat the ambient tag; helpers then had to bypass this wrapper.) */
 export function beamApi<T>(request: BeamApiRequest): Promise<T> {
+  if (typeof window === 'undefined' || typeof window.beamDesktop?.api !== 'function') {
+    return Promise.reject(new Error('beamDesktop API bridge is unavailable'))
+  }
+
   return window.beamDesktop.api<T>({ ...connectionScoped(), ...request })
 }
 

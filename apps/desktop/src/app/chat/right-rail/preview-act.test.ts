@@ -270,26 +270,29 @@ describe('actOnActivePreview (drive_preview tool)', () => {
   })
 
   it('sends Command+A on macOS and Control+A elsewhere for select-all', async () => {
-    const pin = (platform: string, userAgent: string) => {
+    const origProcessPlatform = process.platform
+    const pin = (procPlatform: NodeJS.Platform, platform: string, userAgent: string) => {
+      Object.defineProperty(process, 'platform', { configurable: true, value: procPlatform })
       Object.defineProperty(window.navigator, 'platform', { configurable: true, value: platform })
       Object.defineProperty(window.navigator, 'userAgent', { configurable: true, value: userAgent })
     }
 
     try {
-      pin('MacIntel', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)')
+      pin('darwin', 'MacIntel', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)')
       const mac = withDrivenPane()
       await actOnActivePreview({ kind: 'type', ref: '@e1', text: 'x' })
       expect(
         mac.mock.calls.map(([event]) => event).find(event => event.type === 'keyDown' && event.keyCode === 'a')
       ).toMatchObject({ modifiers: ['meta'] })
 
-      pin('Win32', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
+      pin('win32', 'Win32', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
       const win = withDrivenPane()
       await actOnActivePreview({ kind: 'type', ref: '@e1', text: 'x' })
       expect(
         win.mock.calls.map(([event]) => event).find(event => event.type === 'keyDown' && event.keyCode === 'a')
       ).toMatchObject({ modifiers: ['control'] })
     } finally {
+      Object.defineProperty(process, 'platform', { configurable: true, value: origProcessPlatform })
       // jsdom's defaults; whatever suite runs next sees the host's real navigator.
       delete (window.navigator as { platform?: string }).platform
       Object.defineProperty(window.navigator, 'userAgent', {

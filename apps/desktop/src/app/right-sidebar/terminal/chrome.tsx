@@ -26,7 +26,7 @@ export function TerminalPaneChrome() {
           <button
             onClick={() => createTerminal()}
             className="flex h-6 w-6 items-center justify-center rounded hover:bg-[rgba(242,237,228,0.08)] hover:text-(--beam-text-primary) transition-colors text-(--beam-text-muted)"
-            title="New Terminal"
+            aria-label="New Terminal"
             type="button"
           >
             <Codicon name="add" size="12px" />
@@ -34,7 +34,7 @@ export function TerminalPaneChrome() {
           <button
             onClick={() => setTerminalTakeover(false)}
             className="flex h-6 w-6 items-center justify-center rounded hover:bg-[rgba(255,100,100,0.15)] hover:text-red-400 transition-colors text-(--beam-text-muted)"
-            title="Close Terminal (hide panel)"
+            aria-label="Close Terminal (hide panel)"
             type="button"
           >
             <Codicon name="close" size="13px" />

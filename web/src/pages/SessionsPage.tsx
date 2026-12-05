@@ -1430,15 +1430,8 @@ export default function SessionsPage() {
           credentials: "include",
           headers: {
             "X-Beam-Session-Token":
-              (window as unknown as { __BEAM_SESSION_TOKEN__?: string; __HERMES_SESSION_TOKEN__?: string })
-                .__BEAM_SESSION_TOKEN__ ??
-              (window as unknown as { __BEAM_SESSION_TOKEN__?: string; __HERMES_SESSION_TOKEN__?: string })
-                .__HERMES_SESSION_TOKEN__ ?? "",
-            "X-Beam-Session-Token":
-              (window as unknown as { __BEAM_SESSION_TOKEN__?: string; __HERMES_SESSION_TOKEN__?: string })
-                .__BEAM_SESSION_TOKEN__ ??
-              (window as unknown as { __BEAM_SESSION_TOKEN__?: string; __HERMES_SESSION_TOKEN__?: string })
-                .__HERMES_SESSION_TOKEN__ ?? "",
+              (window as unknown as { __BEAM_SESSION_TOKEN__?: string })
+                .__BEAM_SESSION_TOKEN__ ?? "",
           },
         });
         if (!res.ok) {

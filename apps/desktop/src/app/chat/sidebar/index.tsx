@@ -1653,7 +1653,7 @@ export function ChatSidebar({
               $newChatProfile.set(null)
               navigate(NEW_CHAT_ROUTE)
             }}
-            title="BEAM Workstation"
+            aria-label="BEAM Workstation"
             type="button"
           >
             B
@@ -1661,7 +1661,7 @@ export function ChatSidebar({
           <button
             className="flex size-7 items-center justify-center rounded-[6px] text-(--beam-text-secondary) hover:bg-[rgba(255,255,255,0.06)] hover:text-(--beam-text-primary) transition-colors cursor-pointer"
             onClick={() => toggleLeftSide()}
-            title="Toggle Sidebar"
+            aria-label="Toggle Sidebar"
             type="button"
           >
             <Codicon name="layout-sidebar-left" size="0.95rem" />
@@ -1672,7 +1672,7 @@ export function ChatSidebar({
           <button
             className="flex size-7 items-center justify-center rounded-[6px] text-(--beam-text-secondary) hover:bg-[rgba(255,255,255,0.06)] hover:text-(--beam-text-primary) transition-colors cursor-pointer"
             onClick={() => navigate(-1)}
-            title="Back"
+            aria-label="Back"
             type="button"
           >
             <Codicon name="arrow-left" size="0.9rem" />
@@ -1680,7 +1680,7 @@ export function ChatSidebar({
           <button
             className="flex size-7 items-center justify-center rounded-[6px] text-(--beam-text-secondary) hover:bg-[rgba(255,255,255,0.06)] hover:text-(--beam-text-primary) transition-colors cursor-pointer"
             onClick={() => navigate(1)}
-            title="Forward"
+            aria-label="Forward"
             type="button"
           >
             <Codicon name="arrow-right" size="0.9rem" />
@@ -1688,7 +1688,7 @@ export function ChatSidebar({
           <button
             className="flex size-7 items-center justify-center rounded-[6px] text-(--beam-text-secondary) hover:bg-[rgba(255,255,255,0.06)] hover:text-(--beam-text-primary) transition-colors cursor-pointer"
             onClick={() => searchInputRef.current?.focus()}
-            title="Search Conversations (Ctrl+F)"
+            aria-label="Search Conversations (Ctrl+F)"
             type="button"
           >
             <Codicon name="search" size="0.9rem" />

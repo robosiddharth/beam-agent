@@ -148,4 +148,7 @@ PM_ARGS=(install)
 [ -n "$TEST_ENV_FLAG" ] && PM_ARGS+=("$TEST_ENV_FLAG")
 
 cd "$REPO_ROOT"
-exec "$BOOT_PY" -m pm.cli "${PM_ARGS[@]}" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
+"$BOOT_PY" -m pm.cli "${PM_ARGS[@]}" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
+if [ "$RUNTIME_ONLY" != true ] && [ -f "$REPO_ROOT/beam_cli/source_completion.py" ]; then
+  "$BOOT_PY" -I -B -X utf8 "$REPO_ROOT/beam_cli/source_completion.py" --source "$REPO_ROOT"
+fi

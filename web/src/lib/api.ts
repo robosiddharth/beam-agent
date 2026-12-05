@@ -1070,12 +1070,6 @@ export const api = {
     fetchJSON<ActionResponse>("/api/gateway/migrate", { method: "POST" }),
   updateBeam: () =>
     fetchJSON<ActionResponse>("/api/beam/update", { method: "POST" }),
-  updateBeam: () =>
-    fetchJSON<ActionResponse>("/api/beam/update", { method: "POST" }),
-  checkBeamUpdate: (force = false) =>
-    fetchJSON<UpdateCheckResponse>(
-      `/api/beam/update/check${force ? "?force=true" : ""}`,
-    ),
   checkBeamUpdate: (force = false) =>
     fetchJSON<UpdateCheckResponse>(
       `/api/beam/update/check${force ? "?force=true" : ""}`,

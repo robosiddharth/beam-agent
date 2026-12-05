@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // BEFORE the store module is evaluated (hoisted above the imports), so the
 // glass path is the one actually under test.
 vi.hoisted(() => {
+  Object.defineProperty(process, 'platform', { configurable: true, value: 'darwin' })
   Object.defineProperty(globalThis.navigator, 'platform', { configurable: true, value: 'MacIntel' })
 })
 

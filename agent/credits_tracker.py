@@ -23,11 +23,11 @@ _seen_usage_bands: dict[str, Optional[int]] = {}
 @dataclass
 class AgentNotice:
     """A notice emitted to user interfaces / logging."""
-    key: str = ""
     text: str = ""
     level: str = "info"  # "info", "warning", "error", "success"
     kind: str = "sticky"  # "sticky", "ttl"
     ttl_ms: Optional[int] = None
+    key: str = ""
     id: Optional[str] = None
 
 

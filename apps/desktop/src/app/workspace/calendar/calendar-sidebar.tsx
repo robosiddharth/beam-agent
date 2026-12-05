@@ -156,7 +156,7 @@ export function CalendarSidebar({ onOpenCreate }: CalendarSidebarProps) {
                 <button
                   className="opacity-0 group-hover:opacity-100 p-1 hover:text-red-400 text-neutral-500 rounded transition-opacity"
                   onClick={() => void deleteCalendar(cal.id)}
-                  title="Delete calendar"
+                  aria-label="Delete calendar"
                   type="button"
                 >
                   <Codicon className="text-xs" name="trash" />

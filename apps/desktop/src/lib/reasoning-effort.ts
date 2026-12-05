@@ -6,13 +6,13 @@ import { normalize } from '@/lib/text'
  *  and settings use the translated `shell.modelOptions` strings instead. */
 const SHORT_LABELS: Record<string, string> = {
   none: 'Off',
-  minimal: 'Quick',
-  low: 'Quick',
-  medium: 'Balanced',
-  high: 'Deep',
-  xhigh: 'Deep',
-  max: 'Deep',
-  ultra: 'Deep'
+  minimal: 'Minimal',
+  low: 'Low',
+  medium: 'Med',
+  high: 'High',
+  xhigh: 'XHigh',
+  max: 'Max',
+  ultra: 'Ultra'
 }
 
 /**

@@ -125,7 +125,6 @@ export function OverlayView({
                 type="button"
                 onClick={closeOverlay}
                 className="flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium text-[var(--beam-text-secondary,#a89f92)] hover:text-[var(--beam-text-primary,#f2ede4)] hover:bg-[rgba(242,237,228,0.08)] transition-colors cursor-pointer border border-[var(--beam-border-hairline,rgba(242,237,228,0.1))] bg-[var(--beam-surface-sidebar,rgba(0,0,0,0.2))]"
-                title="Back to Chat"
                 aria-label="Back to Chat"
               >
                 <span>← Back to Chat</span>

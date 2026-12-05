@@ -543,50 +543,9 @@ export async function setUpdateChannel(channel: SourceUpdateChannel): Promise<De
   }
 }
 
-export async function applyUpdates(opts: DesktopUpdateApplyOptions = {}): Promise<DesktopUpdateApplyResult> {
-  const apply = window.beamDesktop?.updates?.apply
-
-  if (!apply) {
-    $updateApply.set(IDLE)
-    return { ok: true, updateAvailable: false, message: LOCAL_UPDATE_STATUS_MESSAGE } as DesktopUpdateApplyResult
-  }
-
-  $updateApply.set({ ...IDLE, applying: true, stage: 'checking' })
-  const result = await apply(opts)
-
-  if (result.manual) {
-    $updateApply.set({
-      applying: false,
-      stage: 'manual',
-      message: result.message || '',
-      percent: null,
-      error: null,
-      command: result.command || null,
-      log: []
-    })
-  } else if (!result.ok) {
-    $updateApply.set({
-      applying: false,
-      stage: 'error',
-      message: result.message || '',
-      percent: null,
-      error: result.error || result.message || 'Update failed',
-      command: null,
-      log: []
-    })
-  } else {
-    $updateApply.set({
-      applying: false,
-      stage: 'done',
-      message: result.message || '',
-      percent: 100,
-      error: null,
-      command: null,
-      log: []
-    })
-  }
-
-  return result
+export async function applyUpdates(_opts: DesktopUpdateApplyOptions = {}): Promise<DesktopUpdateApplyResult> {
+  $updateApply.set(IDLE)
+  return { ok: true, updateAvailable: false, message: LOCAL_UPDATE_STATUS_MESSAGE } as DesktopUpdateApplyResult
 }
 
 async function runBackendUpdate(): Promise<DesktopUpdateApplyResult> {

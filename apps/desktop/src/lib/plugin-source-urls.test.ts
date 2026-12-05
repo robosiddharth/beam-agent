@@ -5,8 +5,8 @@ import { resolvePluginSourceLinks } from './plugin-source-urls'
 describe('resolvePluginSourceLinks', () => {
   it('maps owner/repo to github browse and clone urls', () => {
     expect(resolvePluginSourceLinks('beam/beam-example-plugins')).toEqual({
-      gitUrl: 'docs/index.html',
-      browseUrl: 'docs/index.html',
+      gitUrl: 'https://github.com/beam/beam-example-plugins.git',
+      browseUrl: 'https://github.com/beam/beam-example-plugins',
       subdir: null
     })
   })

@@ -80,7 +80,6 @@ export function renderRosterToolbar({
             }}
             size="sm"
             variant="ghost"
-            title="Back to Sessions"
           >
             <Codicon name="arrow-left" className="mr-1 text-[11px]" />
             <span>Back</span>

@@ -87,7 +87,6 @@ export default defineConfig({
     alias: {
       "@": path.resolve(configDir, "./src"),
       "@beam/shared": path.resolve(configDir, "../apps/shared/src"),
-      "@beam/shared": path.resolve(configDir, "../apps/shared/src"),
     },
     // When @/components/ui is symlinked via `file:../../design-language`,
     // Node's module resolution would pick up shared deps from
