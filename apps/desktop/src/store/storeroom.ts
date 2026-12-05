@@ -74,18 +74,19 @@ export const $visibleStoreItems = computed(
       if (category === 'trash') {
         return item.isTrash
       }
+
       if (item.isTrash) {
         return false
       }
 
       // Favorites filtering
       if (category === 'favorites') {
-        if (!item.isFavorite) return false
+        if (!item.isFavorite) {return false}
       } else if (category !== 'all') {
-        if (item.category !== category) return false
+        if (item.category !== category) {return false}
       } else if (!filter) {
         // In 'all' without search, enforce hierarchy
-        if (item.parentId !== folderId) return false
+        if (item.parentId !== folderId) {return false}
       }
 
       // Keyword / Semantic search
@@ -94,6 +95,7 @@ export const $visibleStoreItems = computed(
         const matchesName = item.name.toLowerCase().includes(query)
         const matchesTags = item.tags.some(t => t.toLowerCase().includes(query))
         const matchesRel = item.relationships.some(r => r.title.toLowerCase().includes(query))
+
         return matchesName || matchesTags || matchesRel
       }
 
@@ -108,6 +110,7 @@ export const $activeDetailItem = computed([$storeItems, $activeDetailItemId], (i
 
 export const $storeStorageQuota = computed($storeItems, items => {
   const used = items.reduce((acc, curr) => acc + (curr.isTrash ? 0 : curr.sizeBytes), 0)
+
   return {
     usedBytes: used,
     totalBytes: 512 * 1024 * 1024 * 1024 // 512 GB capacity
@@ -165,6 +168,7 @@ export function createFolder(name: string, parentId: string | null = $currentFol
     versions: [],
     storageProvider: 'local'
   }
+
   $storeItems.set([...$storeItems.get(), newFolder])
 }
 
@@ -182,7 +186,8 @@ export function addRelationship(
   const items = $storeItems.get()
   $storeItems.set(
     items.map(item => {
-      if (item.id !== itemId) return item
+      if (item.id !== itemId) {return item}
+
       return {
         ...item,
         relationships: [...item.relationships, { ...rel, connectedAt: Date.now() }]

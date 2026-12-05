@@ -1,6 +1,6 @@
 import type { McpCatalogResponse, McpServerSummary } from '@/types/beam'
 
-import { capabilityScoped, beamApi, type ProfileScope, profileScoped } from './client'
+import { beamApi, capabilityScoped, type ProfileScope, profileScoped } from './client'
 
 export interface McpTestResult {
   ok: boolean

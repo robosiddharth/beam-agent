@@ -87,6 +87,7 @@ it('renders a named section heading above the views that follow it', () => {
       ]}
     />
   )
+
   const rail = within(container.querySelector('[data-tour="overlay-nav"]') as HTMLElement)
 
   expect(rail.getByText('General')).toBeTruthy()

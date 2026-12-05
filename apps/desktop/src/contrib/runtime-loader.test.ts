@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { BeamReadDirResult } from '@/global'
 import type * as BeamModule from '@/beam'
+import type { BeamReadDirResult } from '@/global'
 
 import { emitGatewayEvent } from './events'
 import { $pluginRecords, publishPlugin, setPluginEnabled } from './plugins-store'

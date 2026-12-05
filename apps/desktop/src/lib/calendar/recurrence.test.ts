@@ -6,7 +6,6 @@
 import { describe, expect, it } from 'vitest'
 
 import { addDayKey, dayDiff, dayKey, parseDayKey } from './datetime'
-
 import {
   expandAllDay,
   expandAllDayEvent,
@@ -22,6 +21,7 @@ const noon = (key: string): number => parseDayKey(key).getTime() + 12 * 3600000
 
 function timedEvent(patch: Record<string, unknown> = {}): Parameters<typeof expandTimedEvent>[0] {
   const start = (patch.start as number) ?? noon('2026-11-10') // a Tuesday
+
   return {
     id: 'evt',
     calendarId: 'personal',
@@ -145,6 +145,7 @@ describe('expandTimedEvent', () => {
 
   it('removes EXDATE occurrences by start instant', () => {
     const ex = noon('2026-11-10')
+
     const out = expandTimedEvent(
       timedEvent({ recur: { freq: 'weekly', interval: 1, byDay: [2, 4], count: 0, until: null }, exdates: [ex] }),
       noon('2026-11-09'),
@@ -200,6 +201,7 @@ describe('overrides', () => {
       end: noon('2026-11-13') + 7200000,
       recur: null
     }
+
     const out: TimedOccurrence[] = expandTimed([master, override], noon('2026-11-09'), noon('2026-11-16'))
     const starts = out.map(o => dayKey(new Date(o.start))).sort()
 
@@ -266,6 +268,7 @@ describe('window contract', () => {
       recur: { freq: 'daily', interval: 1, byDay: [], count: 0, until: null },
       exdates: [noon('2026-11-12')]
     })
+
     const winStart = noon('2026-11-09')
     const winEnd = noon('2026-11-16')
     const out = expandTimedEvent(event, winStart, winEnd)

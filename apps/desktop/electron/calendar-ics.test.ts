@@ -5,9 +5,8 @@
 
 import { describe, expect, it } from 'vitest'
 
-import type { CalendarEventData } from './calendar-store'
-
 import { foldLine, parseDurationMs, parseIcs, writeIcs } from './calendar-ics'
+import type { CalendarEventData } from './calendar-store'
 
 function timedEvent(patch: Partial<CalendarEventData> = {}): CalendarEventData {
   return {
@@ -32,6 +31,7 @@ describe('foldLine', () => {
     for (const line of folded.split('\r\n')) {
       expect(line.length).toBeLessThanOrEqual(75)
     }
+
     expect(folded.split('\r\n').slice(1).every(line => line.startsWith(' '))).toBe(true)
   })
 
@@ -75,6 +75,7 @@ describe('writeIcs → parseIcs round-trip', () => {
       recur: { freq: 'weekly', interval: 2, byDay: [1, 3], count: 10, until: Date.UTC(2026, 11, 31) },
       exdates: [Date.UTC(2026, 10, 16, 9, 30)]
     })
+
     const { events } = parseIcs(writeIcs([event], []))
     const back = events[0]
 

@@ -1,3 +1,4 @@
+import { beamApi } from '@/beam'
 import type {
   BeamGitBaseBranch,
   BeamGitBranch,
@@ -7,7 +8,6 @@ import type {
   BeamReviewList,
   BeamReviewShipInfo
 } from '@/global'
-import { beamApi } from '@/beam'
 
 import { desktopFsProfile, isDesktopFsRemoteMode } from './desktop-fs'
 

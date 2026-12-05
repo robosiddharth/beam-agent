@@ -8,18 +8,23 @@ const { prepareWindowForInput } = createRequire(import.meta.url)(
 
 test('does not finish when IPC reports 100% before the window factor settles', async () => {
   let observations = 0
+
   const previous = (globalThis as any).beamDesktop
+
   ;(globalThis as any).beamDesktop = { zoom: {
     setPercent: () => undefined,
     get: async () => ({ percent: 100 }),
   } }
+
   const appWindow = { evaluate: async (fn: any) => fn({ webContents: {
     getZoomFactor: () => ++observations === 1 ? 0.9 : 1,
   } }) }
+
   const page = {
     evaluate: async (fn: any) => fn(),
     waitForTimeout: async () => undefined,
   }
+
   try {
     await prepareWindowForInput({ browserWindow: async () => appWindow }, page)
     expect(observations).toBeGreaterThan(1)

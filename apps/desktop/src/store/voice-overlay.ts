@@ -57,6 +57,7 @@ export function closeVoiceOverlay() {
 
 export function toggleVoiceOverlay() {
   const current = $voiceOverlayState.get()
+
   if (current.open) {
     closeVoiceOverlay()
   } else {

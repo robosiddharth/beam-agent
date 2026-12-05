@@ -43,6 +43,7 @@ installSelectionCopyColorGuard()
 if (typeof window !== 'undefined') {
   window.addEventListener('unhandledrejection', event => {
     console.warn('[unhandledrejection]', event.reason)
+
     try {
       window.beamDesktop?.reportRendererError?.({
         label: new URLSearchParams(window.location.search).get('win') ?? 'main',
@@ -50,11 +51,12 @@ if (typeof window !== 'undefined') {
         message: event.reason instanceof Error ? event.reason.message : String(event.reason),
         componentStack: event.reason instanceof Error && event.reason.stack ? event.reason.stack : ''
       })
-    } catch {}
+    } catch { /* ignore reporting failure */ }
   })
 
   window.addEventListener('error', event => {
     console.warn('[global-error]', event.error || event.message)
+
     try {
       window.beamDesktop?.reportRendererError?.({
         label: new URLSearchParams(window.location.search).get('win') ?? 'main',
@@ -62,7 +64,7 @@ if (typeof window !== 'undefined') {
         message: event.error instanceof Error ? event.error.message : String(event.message),
         componentStack: event.error instanceof Error && event.error.stack ? event.error.stack : ''
       })
-    } catch {}
+    } catch { /* ignore reporting failure */ }
   })
 }
 

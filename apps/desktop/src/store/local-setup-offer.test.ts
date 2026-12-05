@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { BeamConnection } from '@/global'
 import type * as Beam from '@/beam'
+import type { BeamConnection } from '@/global'
 import type { LocalCatalogModel, LocalModelsStatus } from '@/types/beam'
 
 const backend = vi.hoisted(() => ({ catalog: vi.fn(), status: vi.fn() }))

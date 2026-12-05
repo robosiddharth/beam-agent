@@ -39,7 +39,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import {
   type ComposioAccount,
-  type ComposioToolkit,
   connectComposioToolkit,
   createComposioLoginSession,
   disconnectComposioAccount,
@@ -57,6 +56,7 @@ import { notify } from '@/store/notifications'
 
 const notifySuccess = (message: string) => notify({ kind: 'success', message })
 const notifyInfo = (message: string) => notify({ kind: 'info', message })
+
 const notifyError = (err: unknown, fallback = 'An error occurred') =>
   notify({ kind: 'error', message: err instanceof Error ? err.message : fallback })
 
@@ -76,51 +76,75 @@ function getAppIcon(slug: string, className = 'w-6 h-6') {
   switch (slug.toLowerCase()) {
     case 'slack':
       return <IconBrandSlack className={className} />
+
     case 'github':
       return <IconBrandGithub className={className} />
+
     case 'gmail':
       return <IconMail className={className} />
+
     case 'googlecalendar':
       return <IconCalendar className={className} />
+
     case 'googledrive':
       return <IconBrandGoogleDrive className={className} />
+
     case 'linear':
       return <IconLayersLinked className={className} />
+
     case 'notion':
       return <IconBrandNotion className={className} />
+
     case 'jira':
       return <IconSquareCheck className={className} />
+
     case 'discord':
       return <IconBrandDiscord className={className} />
+
     case 'hubspot':
+
     case 'salesforce':
       return <IconUsers className={className} />
+
     case 'zendesk':
       return <IconHeadset className={className} />
+
     case 'stripe':
       return <IconBrandStripe className={className} />
+
     case 'trello':
       return <IconBrandTrello className={className} />
+
     case 'asana':
       return <IconBrandAsana className={className} />
+
     case 'zoom':
       return <IconBrandZoom className={className} />
+
     case 'gitlab':
       return <IconBrandGitlab className={className} />
+
     case 'airtable':
       return <IconBrandAirtable className={className} />
+
     case 'whatsapp':
       return <IconBrandWhatsapp className={className} />
+
     case 'telegram':
       return <IconBrandTelegram className={className} />
+
     case 'sentry':
       return <IconBrandSentry className={className} />
+
     case 'intercom':
       return <IconBrandIntercom className={className} />
+
     case 'quickbooks':
       return <IconCreditCard className={className} />
+
     case 'snowflake':
       return <IconDatabase className={className} />
+
     default:
       return <IconPlug className={className} />
   }
@@ -169,23 +193,28 @@ export function AppsTab() {
   })
 
   const accounts = useMemo(() => accountsData?.accounts ?? [], [accountsData])
+
   const connectedBySlug = useMemo(() => {
     const map = new Map<string, ComposioAccount>()
+
     for (const acc of accounts) {
       map.set(acc.toolkit_slug.toLowerCase(), acc)
     }
+
     return map
   }, [accounts])
 
   // Poll login session if one is active
   useEffect(() => {
-    if (!pendingLoginSession) return
+    if (!pendingLoginSession) {return}
+
     const interval = setInterval(async () => {
       try {
         const [poll, st] = await Promise.all([
           pollComposioLoginSession(pendingLoginSession.id),
           getComposioStatus()
         ])
+
         if (poll.completed || (st.authenticated && st.status === 'active')) {
           setPendingLoginSession(null)
           notifySuccess('Successfully connected to Composio!')
@@ -200,12 +229,14 @@ export function AppsTab() {
   }, [pendingLoginSession, refetchAccounts, refetchStatus, refetchToolkits])
 
   const handleCheckLoginStatus = useCallback(async () => {
-    if (!pendingLoginSession) return
+    if (!pendingLoginSession) {return}
+
     try {
       const [poll, st] = await Promise.all([
         pollComposioLoginSession(pendingLoginSession.id),
         getComposioStatus()
       ])
+
       if (poll.completed || (st.authenticated && st.status === 'active')) {
         setPendingLoginSession(null)
         notifySuccess('Successfully connected to Composio!')
@@ -220,11 +251,13 @@ export function AppsTab() {
 
   // Poll accounts while an app connection is in progress
   useEffect(() => {
-    if (!connectingSlug) return
+    if (!connectingSlug) {return}
+
     const interval = setInterval(async () => {
       try {
         const updated = await getComposioAccounts()
         const found = updated.accounts.some(a => a.toolkit_slug.toLowerCase() === connectingSlug.toLowerCase())
+
         if (found) {
           setConnectingSlug(null)
           notifySuccess(`${connectingSlug.toUpperCase()} connected successfully!`)
@@ -237,6 +270,7 @@ export function AppsTab() {
 
     // Stop polling after 3 minutes if not completed
     const timeout = setTimeout(() => setConnectingSlug(null), 180_000)
+
     return () => {
       clearInterval(interval)
       clearTimeout(timeout)
@@ -247,6 +281,7 @@ export function AppsTab() {
   const handleStartLogin = useCallback(async () => {
     try {
       const res = await createComposioLoginSession()
+
       if (res.success && res.login_url) {
         setPendingLoginSession({ id: res.session_id, url: res.login_url, code: res.code })
         openExternalLink(res.login_url)
@@ -261,9 +296,11 @@ export function AppsTab() {
 
   // Save manual API key
   const handleSaveApiKey = useCallback(async () => {
-    if (!customApiKey.trim()) return
+    if (!customApiKey.trim()) {return}
+
     try {
       const res = await setComposioKey(customApiKey.trim())
+
       if (res.success) {
         setApiKeyInputOpen(false)
         setCustomApiKey('')
@@ -279,13 +316,16 @@ export function AppsTab() {
   const handleConnectApp = useCallback(
     async (toolkitSlug: string) => {
       setConnectingSlug(toolkitSlug)
+
       try {
         const res = await connectComposioToolkit(toolkitSlug)
+
         if (res.success && res.redirect_url) {
           openExternalLink(res.redirect_url)
           notifyInfo(`Opened authorization for ${toolkitSlug.toUpperCase()} in your browser.`)
         } else {
           setConnectingSlug(null)
+
           if (!isAuthenticated || res.error?.includes('not authenticated')) {
             notifyInfo(
               `Composio manages 1-click app authorization. Please authorize Composio first (or enter an API key), then ${toolkitSlug.toUpperCase()} will connect.`
@@ -318,22 +358,28 @@ export function AppsTab() {
 
   // Filter toolkits
   const toolkits = toolkitsData?.toolkits ?? []
+
   const filteredToolkits = useMemo(() => {
     return toolkits.filter(tk => {
       const isConnected = connectedBySlug.has(tk.slug.toLowerCase())
+
       // Category filter
-      if (selectedCategory === 'Connected' && !isConnected) return false
+      if (selectedCategory === 'Connected' && !isConnected) {return false}
+
       if (selectedCategory !== 'All' && selectedCategory !== 'Connected') {
-        if (tk.category.toLowerCase() !== selectedCategory.toLowerCase()) return false
+        if (tk.category.toLowerCase() !== selectedCategory.toLowerCase()) {return false}
       }
+
       // Query filter
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim()
         const matchesName = tk.name.toLowerCase().includes(q)
         const matchesSlug = tk.slug.toLowerCase().includes(q)
         const matchesDesc = tk.description.toLowerCase().includes(q)
-        if (!matchesName && !matchesSlug && !matchesDesc) return false
+
+        if (!matchesName && !matchesSlug && !matchesDesc) {return false}
       }
+
       return true
     })
   }, [toolkits, connectedBySlug, selectedCategory, searchQuery])
@@ -346,7 +392,7 @@ export function AppsTab() {
           <div className="space-y-1 max-w-xl">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-base text-foreground tracking-tight">Connect with Composio</span>
-              <Badge variant={status?.status === 'invalid_key' ? 'destructive' : 'outline'} className="text-xs font-medium">
+              <Badge className="text-xs font-medium" variant={status?.status === 'invalid_key' ? 'destructive' : 'outline'}>
                 {status?.status === 'invalid_key' ? 'Key Expired / Invalid' : '250+ Integrations'}
               </Badge>
             </div>
@@ -367,27 +413,27 @@ export function AppsTab() {
                   </span>
                 )}
                 <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleCheckLoginStatus}
                   className="h-6 px-2 text-xs"
+                  onClick={handleCheckLoginStatus}
+                  size="sm"
+                  variant="outline"
                 >
                   Check status
                 </Button>
                 <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => openExternalLink(pendingLoginSession.url)}
-                  className="h-6 px-2 text-xs"
                   aria-label="Re-open browser login page"
+                  className="h-6 px-2 text-xs"
+                  onClick={() => openExternalLink(pendingLoginSession.url)}
+                  size="sm"
+                  variant="ghost"
                 >
                   Re-open
                 </Button>
                 <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setPendingLoginSession(null)}
                   className="h-6 w-6 p-0 text-muted-foreground hover:text-foreground"
+                  onClick={() => setPendingLoginSession(null)}
+                  size="sm"
+                  variant="ghost"
                 >
                   <IconX className="w-3.5 h-3.5" />
                 </Button>
@@ -395,15 +441,15 @@ export function AppsTab() {
             ) : (
               <>
                 <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setApiKeyInputOpen(true)}
                   className="text-xs"
+                  onClick={() => setApiKeyInputOpen(true)}
+                  size="sm"
+                  variant="outline"
                 >
                   <IconKey className="w-3.5 h-3.5 mr-1.5" />
                   Enter API Key
                 </Button>
-                <Button size="sm" onClick={handleStartLogin}>
+                <Button onClick={handleStartLogin} size="sm">
                   <IconPlug className="w-4 h-4 mr-1.5" />
                   Connect Composio
                 </Button>
@@ -423,13 +469,13 @@ export function AppsTab() {
           </div>
           <div className="flex items-center gap-2">
             <Button
-              variant="ghost"
-              size="sm"
+              className="h-7 text-xs"
               onClick={() => {
                 refetchAccounts()
                 refetchToolkits()
               }}
-              className="h-7 text-xs"
+              size="sm"
+              variant="ghost"
             >
               <IconRefresh className="w-3.5 h-3.5 mr-1" />
               Sync
@@ -444,15 +490,16 @@ export function AppsTab() {
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
           {CATEGORIES.map(category => {
             const isSelected = selectedCategory === category
+
             return (
               <button
-                key={category}
-                onClick={() => setSelectedCategory(category)}
                 className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors shrink-0 ${
                   isSelected
                     ? 'bg-primary text-primary-foreground shadow-xs'
                     : 'bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground'
                 }`}
+                key={category}
+                onClick={() => setSelectedCategory(category)}
               >
                 {category}
                 {category === 'Connected' && accounts.length > 0 && (
@@ -469,16 +516,16 @@ export function AppsTab() {
         <div className="relative w-full sm:w-64 shrink-0">
           <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input
-            type="text"
-            placeholder="Search 250+ integrations..."
-            value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border bg-background text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
+            onChange={e => setSearchQuery(e.target.value)}
+            placeholder="Search 250+ integrations..."
+            type="text"
+            value={searchQuery}
           />
           {searchQuery && (
             <button
-              onClick={() => setSearchQuery('')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              onClick={() => setSearchQuery('')}
             >
               <IconX className="w-3.5 h-3.5" />
             </button>
@@ -513,8 +560,8 @@ export function AppsTab() {
 
             return (
               <div
-                key={app.slug}
                 className="group flex flex-col justify-between rounded-xl border bg-card p-4.5 transition-all hover:border-primary/40 hover:shadow-xs space-y-4"
+                key={app.slug}
               >
                 <div className="space-y-3">
                   {/* Card Header: Icon, Name, Category */}
@@ -538,7 +585,7 @@ export function AppsTab() {
 
                     {/* Status Badge */}
                     {isConnected ? (
-                      <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 gap-1 text-[11px]">
+                      <Badge className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 gap-1 text-[11px]" variant="outline">
                         <IconCheck className="w-3 h-3" />
                         Connected
                       </Badge>
@@ -559,10 +606,10 @@ export function AppsTab() {
                         {connectedAccount?.account_name || 'Active account'}
                       </span>
                       <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setAccountToDisconnect(connectedAccount!)}
                         className="h-7 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 px-2"
+                        onClick={() => setAccountToDisconnect(connectedAccount!)}
+                        size="sm"
+                        variant="ghost"
                       >
                         <IconTrash className="w-3.5 h-3.5 mr-1" />
                         Disconnect
@@ -572,11 +619,11 @@ export function AppsTab() {
                     <>
                       <span className="text-[11px] text-muted-foreground">1-Click OAuth</span>
                       <Button
-                        size="sm"
-                        variant="outline"
+                        className="h-7 text-xs font-medium"
                         disabled={isConnecting}
                         onClick={() => handleConnectApp(app.slug)}
-                        className="h-7 text-xs font-medium"
+                        size="sm"
+                        variant="outline"
                       >
                         {isConnecting ? (
                           <>
@@ -600,7 +647,7 @@ export function AppsTab() {
       )}
 
       {/* Manual API Key Dialog */}
-      <Dialog open={apiKeyInputOpen} onOpenChange={setApiKeyInputOpen}>
+      <Dialog onOpenChange={setApiKeyInputOpen} open={apiKeyInputOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Enter Composio API Key</DialogTitle>
@@ -611,9 +658,9 @@ export function AppsTab() {
               </span>
               <span className="block pt-1">
                 <button
-                  type="button"
-                  onClick={() => openExternalLink('https://dashboard.composio.dev/settings')}
                   className="text-xs text-primary underline hover:text-primary/80 inline-flex items-center gap-1 cursor-pointer"
+                  onClick={() => openExternalLink('https://dashboard.composio.dev/settings')}
+                  type="button"
                 >
                   <IconExternalLink className="w-3 h-3" />
                   Open Composio Settings (dashboard.composio.dev/settings)
@@ -623,18 +670,18 @@ export function AppsTab() {
           </DialogHeader>
           <div className="py-2">
             <input
-              type="password"
-              placeholder="uak_..."
-              value={customApiKey}
-              onChange={e => setCustomApiKey(e.target.value)}
               className="w-full px-3 py-2 text-sm rounded-lg border bg-background text-foreground focus:outline-hidden focus:ring-1 focus:ring-primary font-mono"
+              onChange={e => setCustomApiKey(e.target.value)}
+              placeholder="uak_..."
+              type="password"
+              value={customApiKey}
             />
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setApiKeyInputOpen(false)}>
+            <Button onClick={() => setApiKeyInputOpen(false)} variant="ghost">
               Cancel
             </Button>
-            <Button onClick={handleSaveApiKey} disabled={!customApiKey.trim()}>
+            <Button disabled={!customApiKey.trim()} onClick={handleSaveApiKey}>
               Save Key
             </Button>
           </DialogFooter>
@@ -642,7 +689,7 @@ export function AppsTab() {
       </Dialog>
 
       {/* Disconnect Confirmation Dialog */}
-      <Dialog open={Boolean(accountToDisconnect)} onOpenChange={open => !open && setAccountToDisconnect(null)}>
+      <Dialog onOpenChange={open => !open && setAccountToDisconnect(null)} open={Boolean(accountToDisconnect)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>Disconnect {accountToDisconnect?.toolkit_name}?</DialogTitle>
@@ -651,17 +698,17 @@ export function AppsTab() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="ghost" onClick={() => setAccountToDisconnect(null)}>
+            <Button onClick={() => setAccountToDisconnect(null)} variant="ghost">
               Keep Connected
             </Button>
             <Button
-              variant="destructive"
               disabled={disconnectMutation.isPending}
               onClick={() => {
                 if (accountToDisconnect) {
                   disconnectMutation.mutate(accountToDisconnect.id)
                 }
               }}
+              variant="destructive"
             >
               {disconnectMutation.isPending ? 'Disconnecting...' : 'Disconnect'}
             </Button>

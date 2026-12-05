@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import {
+  getActionStatus,
+  getComputerUseStatus,
+  grantComputerUsePermissions,
+  runToolsetPostSetup,
+  updateComputerUseSettings
+} from '@/beam'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -10,13 +17,6 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import {
-  getActionStatus,
-  getComputerUseStatus,
-  grantComputerUsePermissions,
-  runToolsetPostSetup,
-  updateComputerUseSettings
-} from '@/beam'
 import { useI18n } from '@/i18n'
 import { AlertTriangle, Check, ExternalLink, Loader2, RefreshCw, X } from '@/lib/icons'
 import { upsertDesktopActionTask } from '@/store/activity'
@@ -69,12 +69,13 @@ export function ComputerUsePanel({ onConfiguredChange }: ComputerUsePanelProps) 
   const [installDialogOpen, setInstallDialogOpen] = useState(false)
   const [installing, setInstalling] = useState(false)
   const [installProgress, setInstallProgress] = useState<ActionStatusResponse | null>(null)
-  const activeRef = useRef(false)
+  const activeRef = useRef(true)
 
   const refresh = useCallback(async () => {
     try {
       const res = await getComputerUseStatus()
       setStatus(res)
+
       // Missing-only install popup: opens automatically when driver is absent
       if (!res.installed && res.platform_supported) {
         setInstallDialogOpen(true)
@@ -88,8 +89,8 @@ export function ComputerUsePanel({ onConfiguredChange }: ComputerUsePanelProps) 
     }
   }, [])
 
+  // eslint-disable-next-line no-restricted-syntax -- unmount guard, not mirroring a reactive value
   useEffect(() => {
-    activeRef.current = true
     void refresh()
 
     return () => {
@@ -213,6 +214,7 @@ export function ComputerUsePanel({ onConfiguredChange }: ComputerUsePanelProps) 
       if (!status?.settings) {
         return
       }
+
       setStatus({
         ...status,
         settings: {
@@ -220,8 +222,10 @@ export function ComputerUsePanel({ onConfiguredChange }: ComputerUsePanelProps) 
           default_delivery_mode: mode
         }
       })
+
       try {
         const res = await updateComputerUseSettings({ default_delivery_mode: mode })
+
         if (res.ok && activeRef.current) {
           setStatus(prev => (prev ? { ...prev, settings: res.settings } : prev))
         }
@@ -238,6 +242,7 @@ export function ComputerUsePanel({ onConfiguredChange }: ComputerUsePanelProps) 
       if (!status?.settings) {
         return
       }
+
       setStatus({
         ...status,
         settings: {
@@ -245,8 +250,10 @@ export function ComputerUsePanel({ onConfiguredChange }: ComputerUsePanelProps) 
           hud_auto_open: enabled
         }
       })
+
       try {
         const res = await updateComputerUseSettings({ hud_auto_open: enabled })
+
         if (res.ok && activeRef.current) {
           setStatus(prev => (prev ? { ...prev, settings: res.settings } : prev))
         }
@@ -263,6 +270,7 @@ export function ComputerUsePanel({ onConfiguredChange }: ComputerUsePanelProps) 
       if (!status?.settings) {
         return
       }
+
       setStatus({
         ...status,
         settings: {
@@ -270,8 +278,10 @@ export function ComputerUsePanel({ onConfiguredChange }: ComputerUsePanelProps) 
           verify_after_actions: enabled
         }
       })
+
       try {
         const res = await updateComputerUseSettings({ verify_after_actions: enabled })
+
         if (res.ok && activeRef.current) {
           setStatus(prev => (prev ? { ...prev, settings: res.settings } : prev))
         }
@@ -288,6 +298,7 @@ export function ComputerUsePanel({ onConfiguredChange }: ComputerUsePanelProps) 
       if (!status?.settings) {
         return
       }
+
       setStatus({
         ...status,
         settings: {
@@ -295,8 +306,10 @@ export function ComputerUsePanel({ onConfiguredChange }: ComputerUsePanelProps) 
           audit_journal: enabled
         }
       })
+
       try {
         const res = await updateComputerUseSettings({ audit_journal: enabled })
+
         if (res.ok && activeRef.current) {
           setStatus(prev => (prev ? { ...prev, settings: res.settings } : prev))
         }
@@ -313,6 +326,7 @@ export function ComputerUsePanel({ onConfiguredChange }: ComputerUsePanelProps) 
       if (!status?.settings) {
         return
       }
+
       setStatus({
         ...status,
         settings: {
@@ -320,8 +334,10 @@ export function ComputerUsePanel({ onConfiguredChange }: ComputerUsePanelProps) 
           bcie_exec_enabled: enabled
         }
       })
+
       try {
         const res = await updateComputerUseSettings({ bcie_exec_enabled: enabled })
+
         if (res.ok && activeRef.current) {
           setStatus(prev => (prev ? { ...prev, settings: res.settings } : prev))
         }

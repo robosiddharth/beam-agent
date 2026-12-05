@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 
 import { MODE_OPTIONS } from '@/app/settings/constants'
 import { $chatLayoutPicked, assembleChatOnboarding, snapshotChatLayout } from '@/components/onboarding-chat/assembly'
-import { accentsFor, LAYOUTS, BEAM_ACCENT, orderConnectorPicks } from '@/components/onboarding-chat/options'
+import { accentsFor, BEAM_ACCENT, LAYOUTS, orderConnectorPicks } from '@/components/onboarding-chat/options'
 import type { LayoutNode } from '@/components/pane-shell/tree/model'
 import { registry } from '@/contrib/registry'
 import { useI18n } from '@/i18n'

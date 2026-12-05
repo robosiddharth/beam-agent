@@ -80,9 +80,10 @@ export function EventEditorDialog({ initial, isOpen, onClose }: EventEditorProps
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!isOpen) return
+    if (!isOpen) {return}
 
     const nextStart = initial?.start ?? snapMs(Date.now() + 3600000)
+
     const nextEnd = initial?.end ?? (
       typeof nextStart === 'number' ? nextStart + 3600000 : addDayKey(nextStart, 1)
     )

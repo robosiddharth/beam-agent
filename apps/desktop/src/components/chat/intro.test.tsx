@@ -1,10 +1,8 @@
-import { act, cleanup, fireEvent, render } from '@testing-library/react'
+import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
-import * as focusBus from '@/app/chat/composer/focus'
 import { I18nProvider, useI18n } from '@/i18n'
 import type { I18nContextValue } from '@/i18n'
-import * as projectsStore from '@/store/projects'
 
 import { Intro } from './intro'
 import stock from './intro-copy.jsonl?raw'

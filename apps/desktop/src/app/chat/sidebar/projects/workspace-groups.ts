@@ -1,5 +1,5 @@
-import type { BeamGitBranch, BeamGitWorktree } from '@/global'
 import type { ProjectInfo, SessionInfo } from '@/beam'
+import type { BeamGitBranch, BeamGitWorktree } from '@/global'
 import { normalize } from '@/lib/text'
 
 import { rankSessions } from '../order'

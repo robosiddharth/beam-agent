@@ -9,7 +9,7 @@ import type {
   ModelInfoResponse
 } from '@/types/beam'
 
-import { capabilityScoped, beamApi, type ProfileScope, profileScoped, STARTUP_REQUEST_TIMEOUT_MS } from './client'
+import { beamApi, capabilityScoped, type ProfileScope, profileScoped, STARTUP_REQUEST_TIMEOUT_MS } from './client'
 
 // /api/model/info resolves the live context window, which probes the configured
 // provider's /models endpoint. The backend bounds its internal provider probe to 5s

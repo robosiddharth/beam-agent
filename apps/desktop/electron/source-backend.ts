@@ -40,7 +40,9 @@ function installationPython(root: string, isWindows: boolean): string | null {
     : [path.join(root, 'venv', 'bin', 'python'), path.join(root, '.venv', 'bin', 'python')]
 
   const found = candidates.find(existsSync)
-  if (found) return found
+
+  if (found) {return found}
+
   // Sovereign local fallback: system Python (PATH lookup at probe time).
   // Return the bare name so execProbe resolves it locally; no download.
   return isWindows ? 'python' : process.platform === 'darwin' ? 'python3' : 'python3'

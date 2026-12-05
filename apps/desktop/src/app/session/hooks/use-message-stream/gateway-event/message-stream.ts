@@ -49,6 +49,7 @@ function surfaceBillingBlock(sessionId: string, raw: unknown): void {
   const ctaCopy = {
     addCredits: translateNow('billingBlock.addCredits')
   }
+
   const cta = billingCtaLabel(block, ctaCopy)
 
   notify({

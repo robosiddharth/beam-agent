@@ -120,7 +120,17 @@ from beam_cli.cli_render import (
     _wrap_panel_text_keep_ws,
 )
 from beam_cli.cli_single_query import _run_single_query_mode
-from beam_cli.worktree_ops import _prune_stale_worktrees, _setup_worktree
+from beam_cli.worktree_ops import (
+    _prune_stale_worktrees,
+    _repo_is_shallow,
+    _setup_worktree,
+    _worktree_has_unpushed_commits,
+    release_lsp_clients,
+)
+try:
+    from prompt_toolkit.patch_stdout import patch_stdout
+except ImportError:
+    patch_stdout = None  # type: ignore[assignment]
 from beam_cli.cli_shutdown import (
     _CLEANUP_STEPS,
     _arm_exit_watchdog,

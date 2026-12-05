@@ -119,6 +119,7 @@ export async function readSourceUpdate(probe: SourceUpdateProbe): Promise<Source
   if (viaCmd && [command, ...args].some((value: string): boolean => /["%&|<>^\r\n]/.test(value))) {
     throw new Error('The source check contains an unsafe Windows command argument.')
   }
+
   const result: { stdout: string; stderr: string } = await execute(
     viaCmd ? (process.env.ComSpec ?? 'cmd.exe') : command,
     viaCmd

@@ -10,8 +10,8 @@ import {
 } from '@beam/shared'
 import { atom } from 'nanostores'
 
-import type { BeamConnection } from '@/global'
 import { BeamGateway, setApiRequestConnection } from '@/beam'
+import type { BeamConnection } from '@/global'
 import { translateNow } from '@/i18n'
 import {
   decideLivenessForceClose,

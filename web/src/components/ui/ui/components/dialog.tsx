@@ -21,10 +21,10 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
   );
 }
 
-export function DialogContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+export function DialogContent({ className, role = "dialog", ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      role="dialog"
+      role={role}
       aria-modal="true"
       className={cn("w-full max-w-lg rounded-lg border border-border bg-background p-5 text-foreground shadow-xl", className)}
       {...props}

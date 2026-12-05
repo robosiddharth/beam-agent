@@ -12,10 +12,10 @@ import { type ComponentProps, lazy, memo, type ReactNode, Suspense, useEffect, u
 import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router'
 
 import { ErrorBoundary } from '@/components/error-boundary'
+import { revealTreePane } from '@/components/pane-shell/tree/store'
 import { Codicon } from '@/components/ui/codicon'
 import { ContribBoundary, ContribRender } from '@/contrib/react/boundary'
 import { useContributions } from '@/contrib/react/use-contributions'
-import { revealTreePane } from '@/components/pane-shell/tree/store'
 import { $activeConnectionId } from '@/store/connections'
 import { $gateway } from '@/store/gateway'
 import { $guideOpening } from '@/store/onboarding-gate'
@@ -132,6 +132,7 @@ function BotsRedirect() {
   useEffect(() => {
     revealTreePane('beam-bots:pane')
   }, [])
+
   return null
 }
 

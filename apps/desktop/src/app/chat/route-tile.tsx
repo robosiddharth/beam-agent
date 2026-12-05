@@ -83,6 +83,7 @@ function routeTitle(path: string): string {
 
   if (path.startsWith('/office/')) {
     const app = path.slice('/office/'.length)
+
     return app.charAt(0).toUpperCase() + app.slice(1)
   }
 
@@ -90,8 +91,10 @@ function routeTitle(path: string): string {
 }
 
 export function RouteTilePane({ path }: { path: string }) {
+  const contributions = useContributions(ROUTES_AREA)
   if (path.startsWith('/office/')) {
     const appId = path.slice('/office/'.length)
+
     return (
       <ContribBoundary id={path}>
         <Suspense fallback={null}>
@@ -106,7 +109,6 @@ export function RouteTilePane({ path }: { path: string }) {
   // Subscribe so a plugin page tile appears the moment its route registers.
   // The snapshot feeds the lookup: under React Compiler an independently
   // called contributedRoutes() can stay memoized across that registration.
-  const contributions = useContributions(ROUTES_AREA)
   const contrib = builtin ? null : contributedRoutes(contributions).find(r => r.path === path)
 
   if (builtin) {

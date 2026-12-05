@@ -10,7 +10,6 @@
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 
 import { app, ipcMain, net, protocol, session, shell } from 'electron'
 import { unzipSync } from 'fflate'
@@ -308,6 +307,7 @@ async function handleOfficePackProtocolRequest(request: Request): Promise<Respon
 
   try {
     const data = await fsp.readFile(filePath)
+
     return new Response(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), {
       status: 200,
       headers: {
@@ -347,6 +347,7 @@ export function setupOfficePackGuestSession(): void {
   } catch {
     // Session protocol already handled
   }
+
   guest.on('will-download', (_event, item) => {
     const settings = readOfficePackSettingsSync()
 
@@ -375,22 +376,27 @@ export function setupOfficePackGuestSession(): void {
   ipcMain.removeHandler('beam:office-pack:openExternal')
   ipcMain.handle('beam:office-pack:openExternal', async (_event, rawUrl: unknown) => {
     const safe = isAuditedExternalUrl(rawUrl)
-    if (!safe) return false
+
+    if (!safe) {return false}
     await shell.openExternal(safe).catch(() => {})
+
     return true
   })
 }
 
 export function isAuditedExternalUrl(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null
+  if (typeof raw !== 'string') {return null}
+
   try {
     const parsed = new URL(raw.trim())
+
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:' || parsed.protocol === 'mailto:') {
       return parsed.href
     }
   } catch {
     return null
   }
+
   return null
 }
 

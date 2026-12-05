@@ -176,10 +176,10 @@ export {
 } from './translucency'
 export { type UpdateDebt, updateDebt, type UpdateDebtReceipt, type UpdateDebtStep } from './update-debt'
 export {
+  type BeamWebSocketUrlOptions,
   buildBeamWebSocketUrl,
   type GatewayAuthMode,
   GatewayReauthRequiredError,
-  type BeamWebSocketUrlOptions,
   type GatewayWsConnection,
   type GatewayWsUrlResult,
   isGatewayReauthRequired,

@@ -213,6 +213,7 @@ function OfficeEditorHost({ app }: { app: string }) {
   const basePage = appEntry.page.endsWith('.html')
     ? appEntry.page
     : `${appEntry.page.replace(/\/?$/, '')}/index.html`
+
   const pagePath = basePage.includes('?') ? `${basePage}&new=1` : `${basePage}?new=1`
 
   return (

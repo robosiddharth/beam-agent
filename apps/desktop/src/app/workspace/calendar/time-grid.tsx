@@ -140,6 +140,7 @@ export function TimeGrid({ onSelectEvent, onCreateEvent }: TimeGridProps) {
   const tzLabel = useMemo(() => {
     try {
       const parts = new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' }).formatToParts(new Date())
+
       return parts.find(p => p.type === 'timeZoneName')?.value || 'Local'
     } catch {
       return 'Local'
@@ -207,6 +208,7 @@ export function TimeGrid({ onSelectEvent, onCreateEvent }: TimeGridProps) {
 
                 return (
                   <button
+                    aria-label={`${occ.event.title} (${occ.start} to ${occ.end})`}
                     className="absolute h-5 px-2 rounded text-[11px] font-medium text-white truncate text-left shadow-xs transition-opacity hover:opacity-90"
                     key={placed.id}
                     onClick={() => onSelectEvent(occ.event, occ.overrideOf ?? occ.start)}
@@ -216,7 +218,6 @@ export function TimeGrid({ onSelectEvent, onCreateEvent }: TimeGridProps) {
                       width: `calc(${widthPct}% - 4px)`,
                       backgroundColor: color
                     }}
-                    aria-label={`${occ.event.title} (${occ.start} to ${occ.end})`}
                     type="button"
                   >
                     {occ.event.title || '(No title)'}

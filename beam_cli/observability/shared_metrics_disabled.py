@@ -18,3 +18,9 @@ def recording_raw_config_write(
 
 def record_skill_removed(*args: Any, **kwargs: Any) -> None:
     return None
+
+
+def __getattr__(name: str) -> Any:
+    from beam_cli.observability import _NoOp
+
+    return _NoOp()

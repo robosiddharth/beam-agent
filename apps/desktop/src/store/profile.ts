@@ -1,8 +1,8 @@
 import { LOCAL_CONNECTION_ID, registryBackendScopeKey } from '@beam/shared'
 import { atom, batch, computed } from 'nanostores'
 
+import { beamApi, getProfiles, setApiRequestProfile, STARTUP_REQUEST_TIMEOUT_MS } from '@/beam'
 import type { BeamConnection } from '@/global'
-import { getProfiles, beamApi, setApiRequestProfile, STARTUP_REQUEST_TIMEOUT_MS } from '@/beam'
 import { sortByProfileOrder as sortProfilesByOrder } from '@/lib/profile-order'
 import { invalidateProfileScopedQueries } from '@/lib/query-client'
 import {

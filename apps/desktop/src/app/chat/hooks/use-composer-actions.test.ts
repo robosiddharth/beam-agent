@@ -8,9 +8,9 @@ import { droppedFileInlineRefs } from '../composer/inline-refs'
 
 import {
   attachmentPreviewDataUrl,
+  BEAM_PATHS_MIME,
   type DroppedFile,
   extractDroppedFiles,
-  BEAM_PATHS_MIME,
   partitionDroppedFiles,
   resolveImageAttachmentPreview,
   useComposerActions

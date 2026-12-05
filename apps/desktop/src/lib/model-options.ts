@@ -1,6 +1,6 @@
 import type { ModelCapabilities, ModelOptionProvider, ModelOptionsResult } from '@beam/shared'
 
-import { getGlobalModelOptions, type BeamGateway } from '@/beam'
+import { type BeamGateway, getGlobalModelOptions } from '@/beam'
 
 type CatalogProviderIdentity = Partial<Pick<ModelOptionProvider, 'aliases' | 'name'>> &
   Pick<ModelOptionProvider, 'slug'>

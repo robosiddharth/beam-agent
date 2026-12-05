@@ -116,6 +116,7 @@ export function WorkspaceHubPane() {
           </p>
         </div>
         <button
+          aria-label="Open in Separate Window"
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[rgba(242,237,228,0.06)] hover:bg-[rgba(242,237,228,0.12)] border border-[rgba(242,237,228,0.08)] text-xs font-medium text-(--beam-text-primary) transition-colors"
           onClick={() => {
             const dt = (window as any).beamDesktop
@@ -126,7 +127,6 @@ export function WorkspaceHubPane() {
               window.open('#/workspace', '_blank', 'width=1280,height=850')
             }
           }}
-          aria-label="Open in Separate Window"
           type="button"
         >
           <Codicon className="text-(--beam-accent)" name="empty-window" size="14px" />

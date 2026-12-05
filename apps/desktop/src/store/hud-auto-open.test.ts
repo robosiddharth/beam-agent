@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { $hudAutoOpen, handleHudAutoOpenOnToolStart, hudAutoOpenEnabled, setHudAutoOpen } from './hud-auto-open'
-import * as hudModule from './hud'
-import * as windowsModule from './windows'
 import * as toolsetsApi from '@/api/toolsets'
+
+import * as hudModule from './hud'
+import { $hudAutoOpen, handleHudAutoOpenOnToolStart, hudAutoOpenEnabled, setHudAutoOpen } from './hud-auto-open'
+import * as windowsModule from './windows'
 
 vi.mock('@/api/toolsets', () => ({
   updateComputerUseSettings: vi.fn().mockResolvedValue({ ok: true, settings: {} })

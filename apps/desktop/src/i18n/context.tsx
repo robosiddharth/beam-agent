@@ -2,7 +2,7 @@ import { applyDocumentLocale, isRecord } from '@beam/shared/i18n'
 import { useStore } from '@nanostores/react'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
-import { getBeamConfigRecord, type BeamConfigRecord, retainConfigReadOrigin, saveBeamConfig } from '@/beam'
+import { type BeamConfigRecord, getBeamConfigRecord, retainConfigReadOrigin, saveBeamConfig } from '@/beam'
 
 import { TRANSLATIONS } from './catalog'
 import {

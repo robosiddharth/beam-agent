@@ -99,25 +99,25 @@ export function HudControlBar({ onAskQuestion, onEmergencyStop }: HudControlBarP
         {busy && (
           <div className="flex items-center gap-1.5">
             <button
+              aria-label="Ask Beam what it is currently executing"
               className="px-2 py-0.5 rounded text-[11px] bg-[#272420] hover:bg-[#34302b] text-[#c4b9a3] hover:text-[#f3ede0] border border-[#3a352e] transition-colors cursor-pointer"
               onClick={() => onAskQuestion?.('What are you doing right now?')}
-              aria-label="Ask Beam what it is currently executing"
               type="button"
             >
               What are you doing?
             </button>
             <button
+              aria-label="Ask for estimated time remaining"
               className="px-2 py-0.5 rounded text-[11px] bg-[#272420] hover:bg-[#34302b] text-[#c4b9a3] hover:text-[#f3ede0] border border-[#3a352e] transition-colors cursor-pointer"
               onClick={() => onAskQuestion?.('How much time will this task take?')}
-              aria-label="Ask for estimated time remaining"
               type="button"
             >
               Time remaining?
             </button>
             <button
+              aria-label="Halt current computer use task immediately"
               className="flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-semibold bg-[#ef4444]/20 hover:bg-[#ef4444]/30 text-[#fca5a5] hover:text-[#ffffff] border border-[#ef4444]/50 transition-colors cursor-pointer"
               onClick={handleStop}
-              aria-label="Halt current computer use task immediately"
               type="button"
             >
               <span className="inline-block h-1.5 w-1.5 rounded-sm bg-[#ef4444]" />

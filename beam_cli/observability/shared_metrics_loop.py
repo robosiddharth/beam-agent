@@ -43,3 +43,9 @@ def finish_delegation_unit(*_args: Any, **_kwargs: Any) -> None:
 
 def unmetered_backend_calls():
     return nullcontext()
+
+
+def __getattr__(name: str) -> Any:
+    from beam_cli.observability import _NoOp
+
+    return _NoOp()

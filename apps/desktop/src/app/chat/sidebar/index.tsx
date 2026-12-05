@@ -1648,20 +1648,20 @@ export function ChatSidebar({
       <div className="flex h-11 w-full shrink-0 items-center justify-between px-3 pt-2 text-(--beam-text-secondary) border-b border-[rgba(242,237,228,0.06)] [-webkit-app-region:drag]">
         <div className="flex items-center gap-1.5 [-webkit-app-region:no-drag]">
           <button
+            aria-label="BEAM Workstation"
             className="flex size-7 items-center justify-center rounded-[6px] border border-[rgba(255,176,32,0.3)] bg-[rgba(255,176,32,0.12)] text-(--beam-accent) font-mono font-bold text-xs hover:border-(--beam-accent) hover:bg-[rgba(255,176,32,0.22)] transition-colors cursor-pointer"
             onClick={() => {
               $newChatProfile.set(null)
               navigate(NEW_CHAT_ROUTE)
             }}
-            aria-label="BEAM Workstation"
             type="button"
           >
             B
           </button>
           <button
+            aria-label="Toggle Sidebar"
             className="flex size-7 items-center justify-center rounded-[6px] text-(--beam-text-secondary) hover:bg-[rgba(255,255,255,0.06)] hover:text-(--beam-text-primary) transition-colors cursor-pointer"
             onClick={() => toggleLeftSide()}
-            aria-label="Toggle Sidebar"
             type="button"
           >
             <Codicon name="layout-sidebar-left" size="0.95rem" />
@@ -1670,25 +1670,25 @@ export function ChatSidebar({
 
         <div className="flex items-center gap-0.5 [-webkit-app-region:no-drag]">
           <button
+            aria-label="Back"
             className="flex size-7 items-center justify-center rounded-[6px] text-(--beam-text-secondary) hover:bg-[rgba(255,255,255,0.06)] hover:text-(--beam-text-primary) transition-colors cursor-pointer"
             onClick={() => navigate(-1)}
-            aria-label="Back"
             type="button"
           >
             <Codicon name="arrow-left" size="0.9rem" />
           </button>
           <button
+            aria-label="Forward"
             className="flex size-7 items-center justify-center rounded-[6px] text-(--beam-text-secondary) hover:bg-[rgba(255,255,255,0.06)] hover:text-(--beam-text-primary) transition-colors cursor-pointer"
             onClick={() => navigate(1)}
-            aria-label="Forward"
             type="button"
           >
             <Codicon name="arrow-right" size="0.9rem" />
           </button>
           <button
+            aria-label="Search Conversations (Ctrl+F)"
             className="flex size-7 items-center justify-center rounded-[6px] text-(--beam-text-secondary) hover:bg-[rgba(255,255,255,0.06)] hover:text-(--beam-text-primary) transition-colors cursor-pointer"
             onClick={() => searchInputRef.current?.focus()}
-            aria-label="Search Conversations (Ctrl+F)"
             type="button"
           >
             <Codicon name="search" size="0.9rem" />

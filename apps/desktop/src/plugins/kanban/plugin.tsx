@@ -12,9 +12,9 @@
 import './kanban.css'
 
 import {
+  type BeamPlugin,
   cn,
   Codicon,
-  type BeamPlugin,
   host,
   type KeybindContribution,
   KEYBINDS_AREA,

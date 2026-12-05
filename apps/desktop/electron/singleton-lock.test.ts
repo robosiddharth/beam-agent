@@ -54,8 +54,10 @@ test('removeStaleSingletonLock unlinks only a provably-dead owner', () => {
       if (err?.code === 'EPERM' && process.platform === 'win32') {
         return
       }
+
       throw err
     }
+
     assert.equal(
       removeStaleSingletonLock(root, { platform: 'linux', hostname: 'myhost', readProcState: () => 'S' }),
       null

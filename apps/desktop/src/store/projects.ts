@@ -9,8 +9,8 @@ import {
   projectOwnerBySessionId,
   type SidebarProjectTree
 } from '@/app/chat/sidebar/projects/workspace-groups'
+import { beamApi, type BeamGateway, getBeamConfig, type SessionInfo } from '@/beam'
 import type { BeamGitBaseBranch, BeamGitBranch } from '@/global'
-import { getBeamConfig, beamApi, type BeamGateway, type SessionInfo } from '@/beam'
 import { translateNow } from '@/i18n'
 import { desktopDefaultCwd, isDesktopFsRemoteMode, selectDesktopPaths, writeDesktopFileText } from '@/lib/desktop-fs'
 import { desktopGit } from '@/lib/desktop-git'

@@ -170,24 +170,24 @@ export function BeamWorkPane() {
                           <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                             {col.id !== 'backlog' && (
                               <button
+                                aria-label="Move left"
                                 className="hover:text-(--beam-accent)"
                                 onClick={e => {
                                   e.stopPropagation()
                                   handleMoveStatus(t.id, col.id === 'done' ? 'in_review' : col.id === 'in_review' ? 'in_progress' : 'backlog')
                                 }}
-                                aria-label="Move left"
                               >
                                 <Codicon name="arrow-left" size="12px" />
                               </button>
                             )}
                             {col.id !== 'done' && (
                               <button
+                                aria-label="Move right"
                                 className="hover:text-(--beam-accent)"
                                 onClick={e => {
                                   e.stopPropagation()
                                   handleMoveStatus(t.id, col.id === 'backlog' ? 'in_progress' : col.id === 'in_progress' ? 'in_review' : 'done')
                                 }}
-                                aria-label="Move right"
                               >
                                 <Codicon name="arrow-right" size="12px" />
                               </button>

@@ -1,4 +1,5 @@
 import { isMacPlatform } from '@/lib/platform'
+
 import { keybindActionAllowedInEditableTarget } from './actions'
 
 // Keybind combo normalization + display.

@@ -151,6 +151,7 @@ export function useVoiceRecorder({
 
     try {
       const res = await session.stop()
+
       return typeof res === 'string' ? res : null
     } catch {
       return null
@@ -213,6 +214,7 @@ export function useVoiceRecorder({
     const open = (sampleRate: number) => {
       opening = (async () => {
         const config = await fetchVoiceClientConfigFor(owner).catch(() => null)
+
         // Browser dictation is the 100% free / zero-key path: the recognizer owns the mic, so
         // this session consumes no PCM and never reaches the host's streaming socket.
         const opened =

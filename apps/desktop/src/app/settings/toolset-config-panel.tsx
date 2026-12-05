@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { SETTINGS_ROUTE } from '@/app/routes'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import {
   deleteEnvVar,
   getActionStatus,
@@ -18,6 +16,8 @@ import {
   setEnvVar,
   startOAuthLogin
 } from '@/beam'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
 import { Check, Loader2, Save, Terminal } from '@/lib/icons'
 import { cn } from '@/lib/utils'
@@ -33,13 +33,13 @@ import type {
   ToolsetModelsResponse
 } from '@/types/beam'
 
+import { BrowserRealProfilePanel } from './browser-real-profile-panel'
+import { ComputerUsePanel } from './computer-use-panel'
 import { EnvVarActionsMenu, EnvVarActionsTrigger, EnvVarContextMenu } from './env-var-actions-menu'
 import { prettyName } from './helpers'
 import { Pill } from './primitives'
-import { VoiceProviderFields } from './voice-provider-fields'
-import { BrowserRealProfilePanel } from './browser-real-profile-panel'
-import { ComputerUsePanel } from './computer-use-panel'
 import { TVAutomationPanel } from './tv-automation-panel'
+import { VoiceProviderFields } from './voice-provider-fields'
 
 interface ToolsetConfigPanelProps {
   toolset: string

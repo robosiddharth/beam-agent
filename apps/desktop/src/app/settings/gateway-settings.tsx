@@ -17,7 +17,6 @@ import type {
 } from '@/global'
 import { useI18n } from '@/i18n'
 import { reestablishCloudAgentSession } from '@/lib/cloud-agent-session'
-import { ExternalLink } from '@/lib/external-link'
 import {
   AlertCircle,
   Check,

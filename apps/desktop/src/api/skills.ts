@@ -9,7 +9,7 @@ import type {
 } from '@/types/beam'
 import type { ActionResponse } from '@/types/beam'
 
-import { capabilityScoped, beamApi, type ProfileScope, profileScoped } from './client'
+import { beamApi, capabilityScoped, type ProfileScope, profileScoped } from './client'
 
 export function getSkills(profile?: ProfileScope): Promise<SkillInfo[]> {
   return window.beamDesktop.api<SkillInfo[]>({

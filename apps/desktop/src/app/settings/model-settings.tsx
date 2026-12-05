@@ -3,12 +3,8 @@ import { DEFAULT_REASONING_EFFORT, REASONING_EFFORT_VALUES } from '@beam/shared'
 import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
+import { useNavigate } from 'react-router'
 
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Switch } from '@/components/ui/switch'
 import {
   getAuxiliaryModels,
   getEnvVars,
@@ -30,10 +26,14 @@ import type {
   ModelAssignmentRequest,
   StaleAuxAssignment
 } from '@/beam'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Switch } from '@/components/ui/switch'
 import { useI18n } from '@/i18n'
 import { isCodeSkewRestartRequired } from '@/lib/code-skew-error'
 import { AlertTriangle, ChevronRight, Cpu, Loader2 } from '@/lib/icons'
-import { useNavigate } from 'react-router'
 import { isSubmitEnter } from '@/lib/ime'
 import { catalogProviderMatches, findCatalogProvider } from '@/lib/model-options'
 import { composerServiceTier } from '@/lib/model-status-label'
@@ -400,9 +400,11 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
         // MOA has always been optional-on-failure; keep it out of the banner.
         const moaModels = moaModelsResult.status === 'fulfilled' ? moaModelsResult.value : null
         const envVarsData = settledValue(envVarsResult)
+
         if (envVarsData) {
           setEnvVars(envVarsData)
         }
+
         // The main assignment also lives in the auxiliary config read, so the
         // page still knows the current model when only the live probe failed.
         const resolvedMain = modelInfo ?? auxiliaryModels?.main ?? null
@@ -1089,6 +1091,7 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
                   
                   // Check real key presence if available
                   let isKeySaved = card.color === 'green'
+
                   if (card.keyEnv && envVars) {
                     if (envVars[card.keyEnv]?.is_set) {
                       isKeySaved = true
@@ -1100,15 +1103,15 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
 
                   return (
                     <button
-                      key={card.id}
-                      type="button"
-                      onClick={() => switchProvider(card.id === 'google' ? 'gemini' : card.id)}
                       className={cn(
                         'flex flex-col items-start justify-center p-3 rounded-lg border text-left transition-all',
                         isSelected
                           ? 'border-emerald-600/70 bg-emerald-500/10 shadow-xs'
                           : 'border-border bg-card/60 hover:bg-accent/40'
                       )}
+                      key={card.id}
+                      onClick={() => switchProvider(card.id === 'google' ? 'gemini' : card.id)}
+                      type="button"
                     >
                       <span className="text-sm font-semibold text-foreground">{card.name}</span>
                       <div className="flex items-center gap-1.5 mt-1">
@@ -1195,17 +1198,18 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
               <div className="flex max-w-sm rounded-lg border border-border p-1 bg-muted/40">
                 {(['low', 'medium', 'high'] as const).map(effort => {
                   const isEffortSelected = effortValue === effort || (!effortValue && effort === 'medium')
+
                   return (
                     <button
-                      key={effort}
-                      type="button"
-                      onClick={() => void writeAgentDefault('agent.reasoning_effort', effort)}
                       className={cn(
                         'flex-1 py-1.5 text-xs font-medium rounded-md capitalize transition-all',
                         isEffortSelected
                           ? 'bg-background text-foreground shadow-xs'
                           : 'text-muted-foreground hover:text-foreground'
                       )}
+                      key={effort}
+                      onClick={() => void writeAgentDefault('agent.reasoning_effort', effort)}
+                      type="button"
                     >
                       {effort}
                     </button>
@@ -1258,8 +1262,6 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
               </div>
               <div className="flex items-center gap-2">
                 <Button
-                  variant="ghost"
-                  size="sm"
                   className="text-xs text-neutral-300 hover:text-white hover:bg-neutral-800"
                   onClick={() => {
                     if (mainModel) {
@@ -1267,14 +1269,16 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
                       setSelectedModel(mainModel.model)
                     }
                   }}
+                  size="sm"
+                  variant="ghost"
                 >
                   Discard
                 </Button>
                 <Button
-                  size="sm"
+                  className="bg-neutral-700 hover:bg-neutral-600 text-white text-xs px-4"
                   disabled={!selectedProvider || !selectedModel || applying}
                   onClick={() => void applyMainModel()}
-                  className="bg-neutral-700 hover:bg-neutral-600 text-white text-xs px-4"
+                  size="sm"
                 >
                   {applying && <Loader2 className="size-3.5 animate-spin mr-1.5" />}
                   Apply
@@ -1337,15 +1341,16 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
                 { label: 'Memory & context', tab: 'config:memory' }
               ].map(item => (
                 <button
+                  className="w-full flex items-center justify-between p-2 rounded-md text-xs text-foreground hover:bg-accent/40 transition-colors text-left"
                   key={item.label}
-                  type="button"
                   onClick={() => {
                     const params = new URLSearchParams()
                     params.set('tab', item.tab)
-                    if (item.page) params.set('page', item.page)
+
+                    if (item.page) {params.set('page', item.page)}
                     navigate({ search: `?${params.toString()}` }, { replace: true })
                   }}
-                  className="w-full flex items-center justify-between p-2 rounded-md text-xs text-foreground hover:bg-accent/40 transition-colors text-left"
+                  type="button"
                 >
                   <span>{item.label}</span>
                   <ChevronRight className="size-3.5 text-muted-foreground" />
