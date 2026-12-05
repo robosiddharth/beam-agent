@@ -60,13 +60,9 @@ export async function resolveSourceInstallationBackend(
 
   const isWindows: boolean = options.isWindows ?? process.platform === 'win32'
   const baseEnv: NodeJS.ProcessEnv = buildDesktopBackendEnv({ currentEnv: options.env ?? process.env })
-  const hasVenv: boolean = (isWindows
-    ? [path.join(root, 'venv', 'Scripts', 'python.exe'), path.join(root, '.venv', 'Scripts', 'python.exe')]
-    : [path.join(root, 'venv', 'bin', 'python'), path.join(root, '.venv', 'bin', 'python')]
-  ).some(existsSync)
   const launcher: string | null = resolveInstallationLauncher(root, isWindows, options.beamHome)
 
-  if (hasVenv || !launcher) {
+  if (!launcher) {
     const python: string | null = installationPython(root, isWindows)
 
     if (python) {

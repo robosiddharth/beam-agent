@@ -163,6 +163,7 @@ if (process.env.HERMES_E2E_SOURCE_ROOT && process.env.HERMES_E2E_SOURCE_GIT) {
         return spawn.call(this, process.env.HERMES_E2E_SOURCE_REAL_GIT, [
           '-c', `url.${staged}.insteadOf=https://github.com/NousResearch/hermes-agent.git`,
           '-c', `url.${staged}.insteadOf=git@github.com:NousResearch/hermes-agent.git`,
+          '-c', `url.${staged}.insteadOf=https://example.invalid/Beam/beam-agent.git`,
           ...args,
         ], options)
       }
