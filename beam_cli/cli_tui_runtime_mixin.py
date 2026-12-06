@@ -142,6 +142,16 @@ class CLITuiRuntimeMixin:
         _seed, self._pending_agent_seed = self._pending_agent_seed, None
         return _seed or None
 
+    def _drain_interrupt_queue_to_pending_input(self) -> None:
+        """Re-queue any stray messages from _interrupt_queue into _pending_input."""
+        try:
+            while not self._interrupt_queue.empty():
+                msg = self._interrupt_queue.get_nowait()
+                if msg:
+                    self._pending_input.put(msg)
+        except Exception as exc:
+            logging.debug("Failed to drain interrupt queue: %s", exc)
+
     def _tui_after_turn(self):
         """Post-turn bookkeeping after chat() returns (normal, error, or interrupt)."""
         from cli import _DIM, _RST, _cprint

@@ -120,7 +120,9 @@ from beam_cli.cli_render import (
     _wrap_panel_text_keep_ws,
 )
 from beam_cli.cli_single_query import _run_single_query_mode
+import shutil
 from beam_cli.worktree_ops import (
+    _git_repo_root,
     _prune_stale_worktrees,
     _repo_is_shallow,
     _setup_worktree,
@@ -641,6 +643,8 @@ def _run_cleanup(notify_session_finalize: bool = True) -> None:
             logger.debug("session finalize failed", exc_info=True)
 
 
+_active_worktree: dict | None = None
+
 class BeamCLI(
     CLICommandsMixin,
     CLIInitMixin,
@@ -662,6 +666,37 @@ class BeamCLI(
     """The interactive Beam CLI (REPL + slash dispatch + TUI)."""
 
     disabled_toolsets: list[str] = []
+    _slash_metrics_surface: str | None = None
+
+    @classmethod
+    def _slash_handler(cls, name: str):
+        return cls._SLASH_DISPATCH.get(name)
+
+    def _claim_active_session(self, surface: str = "cli", *, stderr: bool = False) -> bool:
+        from beam_cli.active_sessions import try_acquire_active_session
+
+        lease, refusal = try_acquire_active_session(
+            session_id=getattr(self, "session_id", "") or "",
+            surface=surface,
+            config=CLI_CONFIG,
+        )
+        self._active_session_lease = lease
+        if refusal is not None:
+            msg = str(refusal)
+            if stderr:
+                print(msg, file=sys.stderr)
+            else:
+                self._console_print(f"[red]{msg}[/]")
+            return False
+        return True
+
+    def _release_active_session(self) -> None:
+        lease = getattr(self, "_active_session_lease", None)
+        if lease is not None:
+            try:
+                lease.release()
+            finally:
+                self._active_session_lease = None
 
     _SLASH_DISPATCH = {
         "quit": ("_cmd_exit", True),

@@ -510,6 +510,8 @@ class CLIModalMixin:
         except Exception:
             logger.debug("command palette prefill failed", exc_info=True)
 
+    _DESTRUCTIVE_SKIP_TOKENS = frozenset({"now", "--yes", "-y"})
+
     @classmethod
     def _split_destructive_skip(cls, cmd_text: Optional[str]) -> tuple[str, bool]:
         """Split inline-skip tokens out of a destructive slash command → ``(remainder, skip)``.

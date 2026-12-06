@@ -211,9 +211,11 @@ class CLIInitMixin:
 
     def _init_toolsets(self, toolsets):
         from cli import CLI_CONFIG, validate_toolset
-        self.enabled_toolsets = toolsets
         from agent.skill_utils import parse_config_string_list
 
+        if isinstance(toolsets, str):
+            toolsets = parse_config_string_list(toolsets)
+        self.enabled_toolsets = toolsets
         self.disabled_toolsets = parse_config_string_list(CLI_CONFIG["agent"].get("disabled_toolsets"))
 
         if toolsets and "all" not in toolsets and "*" not in toolsets:

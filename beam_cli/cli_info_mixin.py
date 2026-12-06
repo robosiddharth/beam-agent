@@ -1042,3 +1042,29 @@ class CLIInfoMixin:
             self._pending_skills_reload_note = "\n".join(sections)
         except Exception as e:
             print(f"  {t('gateway.reload_skills.failed', error=str(e))}")
+
+    def _show_tool_availability_warnings(self) -> None:
+        """Print startup notices for enabled toolsets that are unavailable."""
+        try:
+            from model_tools import check_tool_availability
+            from toolsets import resolve_toolset
+            from tools.terminal_tool import terminal_backend_unavailable_reason
+            from beam_cli.tool_availability_notices import (
+                current_terminal_backend,
+                filter_to_enabled_toolsets,
+                tool_availability_warning_lines,
+            )
+
+            unavailable = check_tool_availability() or []
+            filtered = filter_to_enabled_toolsets(
+                unavailable, getattr(self, "enabled_toolsets", None) or (), resolve_toolset
+            )
+            lines = tool_availability_warning_lines(
+                filtered,
+                terminal_reason=terminal_backend_unavailable_reason(),
+                terminal_backend=current_terminal_backend(),
+            )
+            for line in lines:
+                self._console_print(line)
+        except Exception:
+            logger.debug("tool availability warnings failed", exc_info=True)

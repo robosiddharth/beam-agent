@@ -111,6 +111,10 @@ class CLIStreamMixin:
         agent's clear callback is bound symmetrically with the show callback."""
         return
 
+    def _on_reasoning(self, reasoning_text: str) -> None:
+        """Render a buffered reasoning preview when verbose mode is active without streaming."""
+        self._emit_reasoning_preview(reasoning_text)
+
     def _current_reasoning_callback(self):
         """Return the active reasoning display callback for the current mode."""
         if self.show_reasoning and self.streaming_enabled:

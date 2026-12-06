@@ -1510,3 +1510,9 @@ def normalize_scope(scope: str | Path | None) -> str | None:
     """
     return beam_home_key(scope) if scope is not None else None
 
+
+def noninteractive_git_env(base=None) -> dict[str, str]:
+    """Re-export noninteractive_git_env from beam_cli._subprocess_compat."""
+    from beam_cli._subprocess_compat import noninteractive_git_env as _impl
+    return _impl(base)
+
