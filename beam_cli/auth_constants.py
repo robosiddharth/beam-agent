@@ -52,12 +52,12 @@ AUTH_STORE_VERSION = 1
 AUTH_LOCK_TIMEOUT_SECONDS = 15.0
 
 # Beam Portal defaults
-DEFAULT_BEAM_PORTAL_URL = ""
-DEFAULT_BEAM_INFERENCE_URL = ""
+DEFAULT_BEAM_PORTAL_URL = "https://portal.beam.com"
+DEFAULT_BEAM_INFERENCE_URL = "https://inference.beam.com"
 # The free tier's (anonymous account) inference host. NAS hands it to the client on every token
 # exchange (``inference_base_url``); this literal is the fallback when that field is absent or fails
 # the host allowlist, because the paid host cross-refuses an anonymous JWT with a 400.
-DEFAULT_BEAM_WELCOME_URL = ""
+DEFAULT_BEAM_WELCOME_URL = "https://welcome.beam.com"
 DEFAULT_BEAM_CLIENT_ID = "beam-cli"
 BEAM_INFERENCE_INVOKE_SCOPE = "inference:invoke"
 BEAM_BILLING_MANAGE_SCOPE = "billing:manage"

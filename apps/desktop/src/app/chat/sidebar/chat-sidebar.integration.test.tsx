@@ -66,7 +66,7 @@ const renderSidebar = (pathname: string, currentView: AppView, onRetrySessions: 
 const currentButtons = () =>
   screen
     .queryAllByRole('button')
-    .filter(button => button.classList.contains('bg-[color-mix(in_srgb,var(--ui-base)_7%,transparent)]'))
+    .filter(button => button.classList.contains('bg-[rgba(255,255,255,0.08)]'))
 
 const expectOnlyCurrent = (label: string | null) => {
   const button = label ? screen.getByRole('button', { name: label }) : null
@@ -151,10 +151,10 @@ describe('ChatSidebar navigation activity', () => {
     })
 
     for (const [pathname, currentView, label] of [
-      ['/capabilities', 'capabilities', 'Capabilities'],
-      ['/messaging', 'messaging', 'Messaging'],
+      ['/capabilities', 'capabilities', 'Customizations'],
+      ['/messaging', 'messaging', 'Channels'],
       ['/artifacts', 'artifacts', 'Artifacts'],
-      ['/cron', 'cron', 'Scheduled jobs']
+      ['/cron', 'cron', 'Automations']
     ] as const) {
       cleanup()
       focus('workspace-group')

@@ -270,9 +270,9 @@ def _print_parked_branch_kept_notice(current_branch: str, target_branch: str, un
 
 
 OFFICIAL_REPO_URLS = {
-    "docs/",
+    "https://github.com/robosiddharth/beam-agent.git",
 }
-OFFICIAL_REPO_URL = "docs/"
+OFFICIAL_REPO_URL = "https://github.com/robosiddharth/beam-agent.git"
 SKIP_UPSTREAM_PROMPT_FILE = ".skip_upstream_prompt"
 
 

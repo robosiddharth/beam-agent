@@ -159,7 +159,7 @@ def current_beam_state() -> Optional[dict]:
 
 
 def _portal_base_url() -> str:
-    return "docs/"
+    return "https://portal.beam.com"
 
 
 def _anon_headers() -> dict:

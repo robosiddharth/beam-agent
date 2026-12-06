@@ -14,6 +14,7 @@ import { describe, expect, it, vi } from 'vitest'
 // WINDOWS table. The fix passes isWindowsPlatform() instead, which is true
 // on Win32 regardless of glass support.
 vi.hoisted(() => {
+  Object.defineProperty(process, 'platform', { configurable: true, value: 'win32' })
   Object.defineProperty(globalThis.navigator, 'platform', { configurable: true, value: 'Win32' })
   Object.defineProperty(globalThis.window, 'beamDesktop', {
     configurable: true,

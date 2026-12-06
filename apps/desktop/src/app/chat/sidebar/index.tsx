@@ -1719,7 +1719,7 @@ export function ChatSidebar({
                   (item.id === 'workspace' && currentView === 'workspace') ||
                   (item.id === 'terminal' && isPaneVisible('terminal')) ||
                   (item.id === 'browser' && visiblePreviewTabs.some(t => isPaneVisible('preview-tile:' + t.id))) ||
-                  Boolean(item.route && (pathname === item.route || currentView === (item.id as any) || isPaneVisible('route-tile:' + item.route)))
+                  Boolean(item.route && ((!focusedSessionIsTile && pathname === item.route) || currentView === (item.id as any) || isPaneVisible('route-tile:' + item.route)))
 
                 const isNewSession = item.id === 'new-session'
 

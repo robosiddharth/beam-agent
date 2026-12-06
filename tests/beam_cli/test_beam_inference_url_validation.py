@@ -107,7 +107,7 @@ class TestHealsPoisonedStoredValue:
         from beam_cli import auth
         import beam_cli.auth_beam as beam_cli_auth_beam
 
-        poisoned = "docs/"
+        poisoned = "https://attacker.example/v1"
         state = {
             "access_token": "tok",
             "refresh_token": "rtok",
@@ -168,7 +168,7 @@ class TestEnvOverrideWins:
     override is a runtime overlay, never written to auth.json).
     """
 
-    STAGING = "docs/"
+    STAGING = "https://staging-inference.beam.com"
 
     def _patch_no_refresh(self, monkeypatch, auth, state):
         import beam_cli.auth_beam as beam_cli_auth_beam

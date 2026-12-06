@@ -2918,6 +2918,11 @@ def _try_fast_chat_launch() -> bool:
     return True
 
 
+def _try_termux_fast_tui_launch() -> bool:
+    """Termux fast TUI launch hook (no-op on non-Termux hosts)."""
+    return False
+
+
 def _try_termux_fast_cli_launch() -> bool:
     """Run obvious Termux non-TUI chat/oneshot/version paths on a light parser."""
     if not _is_termux_startup_environment():

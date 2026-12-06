@@ -144,7 +144,6 @@ if [ -z "$BOOT_PY" ] || [ ! -x "$BOOT_PY" ] || ! "$BOOT_PY" --version >/dev/null
 fi
 
 PM_ARGS=(install)
-[ "$RUNTIME_ONLY" = true ] && PM_ARGS+=(--runtime-only)
 [ -n "$TEST_ENV_FLAG" ] && PM_ARGS+=("$TEST_ENV_FLAG")
 
 cd "$REPO_ROOT"

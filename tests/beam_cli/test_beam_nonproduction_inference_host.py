@@ -16,10 +16,10 @@ import pytest
 
 from beam_cli import auth_beam
 
-PROD_INFERENCE = "docs/"
-ENV_INFERENCE = "docs/"
-OTHER_BEAM_HOST = "docs/"  # Beam-owned, but not an inference gateway
-NONPROD_PORTAL = "docs/"
+PROD_INFERENCE = "https://inference.beam.com"
+ENV_INFERENCE = "https://staging-inference.beam.com"
+OTHER_BEAM_HOST = "https://other.beam.com"  # Beam-owned, but not an inference gateway
+NONPROD_PORTAL = "https://staging-portal.beam.com"
 
 
 @pytest.mark.parametrize("helper, var", [
@@ -31,15 +31,14 @@ def test_routing_overrides_follow_the_profile_scope_and_fail_closed_without_one(
     miss, and a call with NO scope gets None — never the launch profile's ambient value."""
     from agent import secret_scope as ss
 
-    monkeypatch.setenv(var, "docs/")
-    monkeypatch.delenv("BEAM_PORTAL_BASE_URL", raising=False)
-    assert helper() == "docs/"
+    monkeypatch.setenv(var, "https://staging.beam.com")
+    assert helper() == "https://staging.beam.com"
 
     ss.set_multiplex_active(True)
     try:
-        token = ss.set_secret_scope({var: "docs/"})
+        token = ss.set_secret_scope({var: "https://scoped.beam.com"})
         try:
-            assert helper() == "docs/"
+            assert helper() == "https://scoped.beam.com"
         finally:
             ss.reset_secret_scope(token)
         token = ss.set_secret_scope({})

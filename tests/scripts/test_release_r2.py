@@ -67,7 +67,7 @@ def test_disposable_scope_streams_lists_and_never_touches_production(r2_server, 
     monkeypatch.setenv("R2_DISPOSABLE_RUN", "98765")
     monkeypatch.setenv("GITHUB_REPOSITORY_ID", "12345")
     scope = R2Scope.configured()
-    root = "docs/"
+    root = f"http://127.0.0.1:{r2_server.server_port}/beam-releases"
     monkeypatch.setenv("CLOUDFLARE_R2_PUBLIC_URL", root)
     key = "releases/channel-builds/" + "a" * 32 + "/payload.bin"
     r2_server.store[key] = (b"production sentinel", '"production"')
@@ -132,11 +132,11 @@ def test_disposable_scope_streams_lists_and_never_touches_production(r2_server, 
      '33399fd3d4a9d6104710c7c04005f7c959f8b1f8bf41b823587ed36b079e453f'),
     ('PUT', '/beam-releases/BeamBundled-0.28.0-win-x64.msix', {},
      '44ce7dd67c959e0d3524ffac1771dfbba87d2b6b4b4e99e42034a8b803f8b072', 'auto/s3',
-     '05ba50acfb54042fac330848af50877e5fb477c4f2063c2f77f9cc80855eb1e9'),
+     '58856693f718e6abfd6e8359691bd455ee1c527defcb06f2e095843b00bca002'),
     ('GET', '/beam-releases', {'list-type': '2', 'prefix': 'BeamBundled-0.28.0-', 'max-keys': '1000'},
-     EMPTY_SHA, 'auto/s3', '3ec423c452a318664c85fbcc25667ad07201aedce688e3bb6b345b4baaa39d90'),
+     EMPTY_SHA, 'auto/s3', '78d5227c101939e967b4292c1c2f5ae3083450e4dfa6515493a39f6bfbf1173e'),
     ('DELETE', '/beam-releases/BeamBundled-0.28.0+canary.20260818T000000Z-win-arm64.msix', {},
-     EMPTY_SHA, 'auto/s3', '40dba7bf7356837cf496d950605dfc2c62d82ca2b30aa45c8c0dc8dab7bc1bd1'),
+     EMPTY_SHA, 'auto/s3', '8c0dc971ca4360b4c58c754fa2c8508ff94fa6e3a2a949abc2cf3c7ef714a8e8'),
 ])
 def test_independent_sigv4_vectors(method, path, query, payload, scope, signature):
     host = 'example.com' if scope == 'us-east-1/service' else 'abc123.r2.cloudflarestorage.com'
@@ -205,7 +205,7 @@ def test_download_page_keys_and_public_urls():
     assert commit_page_key_for(commit) == f"releases/commit/{commit}/index.html"
     assert commit_prefix_for(commit) == f"releases/commit/{commit}/"
     assert public_url_for("https://cdn.example.com/", "releases/tag/v1/Beam-1-x64.msix") == (
-        "docs/"
+        "https://cdn.example.com/releases/tag/v1/Beam-1-x64.msix"
     )
     # Segment-wise encoding: spaces and non-ASCII survive a link.
     assert public_url_for("https://cdn.example.com", "a b/\u00fc.msix") == (
@@ -217,7 +217,7 @@ def test_public_base_url_precedence(monkeypatch):
     # Explicit value, then $CLOUDFLARE_R2_PUBLIC_URL, then the documented
     # production origin — so a local command always names a real page.
     monkeypatch.delenv("CLOUDFLARE_R2_PUBLIC_URL", raising=False)
-    assert public_base_url() == "docs/"
+    assert public_base_url() == "https://api.github.com"
     monkeypatch.setenv("CLOUDFLARE_R2_PUBLIC_URL", "https://cdn.example.com")
     assert public_base_url() == "https://cdn.example.com"
     assert public_base_url("https://explicit.example.com/") == "https://explicit.example.com"
@@ -229,7 +229,7 @@ def test_channel_public_base_defaults_to_production(monkeypatch):
     # secret, so a local command should not have to hand-set it.
     monkeypatch.delenv("CLOUDFLARE_R2_PUBLIC_URL", raising=False)
     monkeypatch.delenv("R2_DISPOSABLE_RUN", raising=False)
-    assert channel_public_base() == "docs/"
+    assert channel_public_base() == "https://api.github.com"
     monkeypatch.setenv("CLOUDFLARE_R2_PUBLIC_URL", "https://cdn.example.com")
     assert channel_public_base() == "https://cdn.example.com"
     assert channel_public_base("https://explicit.example.com/") == "https://explicit.example.com"
@@ -288,7 +288,7 @@ CANARY_FEED_XML = (
     '<AppInstaller Uri="https://r2.example/releases/win32/canary/canary.appinstaller" '
     'Version="0.27.2.9" xmlns="http://schemas.microsoft.com/appx/appinstaller/2017/2">\n'
     '  <MainPackage Name="Beam.BeamBundled" Publisher="CN=..." Version="0.27.2.9" '
-    'Uri="docs/" />\n'
+    'Uri="https://r2.example/releases/win32/canary/BeamBundled-0.27.2.9-win.msixbundle" />\n'
     "</AppInstaller>\n"
 )
 
@@ -301,13 +301,13 @@ def test_referenced_feed_bundle_filenames_reads_main_package_only():
     assert referenced_feed_bundle_filenames("") == []
     assert referenced_feed_bundle_filenames("<html>ServiceUnavailable</html>") == []
     # A bundle Uri OUTSIDE MainPackage/MainBundle is not a reference.
-    assert referenced_feed_bundle_filenames('<Foo Uri="docs/" />') == []
+    assert referenced_feed_bundle_filenames('<Foo Uri="https://r2.example/releases/win32/canary/BeamBundled-0.27.2.9-win.msixbundle" />') == []
 
 
 def test_feed_referenced_keys_protects_bundle_and_absolute_tag_uris():
     tag_feed = CANARY_FEED_XML.replace(
-        'Uri="docs/"',
-        'Uri="docs/"',
+        'Uri="https://r2.example/releases/win32/canary/BeamBundled-0.27.2.9-win.msixbundle"',
+        'Uri="https://r2.example/releases/tag/v0.27.2+canary.20260829T000000Z/BeamBundled-0.27.2-win-x64.msix"',
     )
     keys = feed_referenced_keys("releases/win32/canary", tag_feed)
     assert "releases/win32/canary/BeamBundled-0.27.2-win-x64.msix" in keys
@@ -737,7 +737,7 @@ def test_verify_remote_artifact_streams_without_buffering(r2_server, bounded_rea
     payload = os.urandom(3 * 1024 * 1024 + 7)
     key = "releases/tag/v0.28.0/stream-check.zip"
     r2_server.store[key] = (payload, '"e"')
-    url = "docs/"
+    url = f"http://127.0.0.1:{r2_server.server_port}/beam-releases/{key}"
     r2.verify_remote_artifact(
         url,
         {"access_key_id": AKID, "secret_key": SECRET},

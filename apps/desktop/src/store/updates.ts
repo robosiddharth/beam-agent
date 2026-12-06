@@ -6,6 +6,7 @@
 import { atom } from 'nanostores'
 
 import { connectionScoped, profileScoped } from '@/api/client'
+import { checkBeamUpdate, getActionStatus, updateBeam } from '@/beam'
 import type {
   BeamConnection,
   DesktopUpdateApplyOptions,
@@ -18,6 +19,7 @@ import type {
 import { translateNow } from '@/i18n'
 import { persistString, storedString } from '@/lib/storage'
 import { $connectionsRegistry, refreshConnectionsRegistry } from '@/store/connections'
+import { reconnectGateway } from '@/store/gateway-reconnect'
 import { dismissNotification, notify } from '@/store/notifications'
 import { $connection } from '@/store/session'
 import type { BackendUpdateCheckResponse } from '@/types/beam'
@@ -269,8 +271,50 @@ export function reportInstallMethodWarning(message: string | undefined): void {
  * target switcher, so a client-status toast that opened the backend overlay
  * showed the user a machine they weren't told about, with no way back.
  */
-export function maybeNotifyUpdateAvailable(_status: DesktopUpdateStatus | null, _target: UpdateTarget = 'client') {
-  return // sovereign local: no update toasts
+export function maybeNotifyUpdateAvailable(status: DesktopUpdateStatus | null, target: UpdateTarget = 'client') {
+  const hasUpdate =
+    Boolean(status?.updateAvailable) || (typeof status?.behind === 'number' && status.behind > 0)
+
+  if (!status || !status.supported || !hasUpdate || status.error) {
+    return
+  }
+
+  if (status.retirement?.state === 'discontinued') {
+    return
+  }
+
+  const hasTarget =
+    status.mechanism === 'microsoft-store' ||
+    status.mechanism === 'app-installer' ||
+    (status.mechanism === 'electron-updater' && Boolean(status.targetSha || status.latestTag)) ||
+    Boolean(status.targetSha)
+
+  if (!hasTarget || isUpdateToastSnoozed()) {
+    return
+  }
+
+  const message =
+    status.mechanism === 'app-installer'
+      ? translateNow('notifications.updateReadyMessageAppInstaller')
+      : typeof status.behind === 'number' && status.behind > 0
+        ? translateNow('notifications.updateReadyMessage', status.behind)
+        : translateNow('notifications.updateReadyMessageUnknown')
+
+  notify({
+    action: {
+      label: translateNow('notifications.seeWhatsNew'),
+      onClick: () => {
+        snoozeUpdateToast()
+        openUpdateOverlayFor(target)
+      }
+    },
+    durationMs: 0,
+    id: UPDATE_TOAST_ID,
+    kind: 'info',
+    message,
+    onDismiss: () => snoozeUpdateToast(),
+    title: translateNow('notifications.updateReadyTitle')
+  })
 }
 
 /** Which retired-channel revision the discontinued notice was dismissed for. */
@@ -450,8 +494,48 @@ export function localUpdateStatus(): DesktopUpdateStatus {
   }
 }
 
-export function mapBackendCheck(_res?: BackendUpdateCheckResponse): DesktopUpdateStatus {
-  return localUpdateStatus()
+export function mapBackendCheck(res?: BackendUpdateCheckResponse): DesktopUpdateStatus {
+  if (!res) {
+    return localUpdateStatus()
+  }
+
+  const behind = res.behind === -1 ? null : res.behind
+  const targetSha = res.update_available && res.current_version ? `backend:${res.current_version}` : undefined
+
+  if (!res.can_apply) {
+    return {
+      supported: false,
+      behind,
+      updateAvailable: Boolean(res.update_available),
+      message: res.message ?? undefined,
+      currentVersion: res.current_version,
+      commits: res.commits,
+      targetSha,
+      lastChecked: Date.now()
+    }
+  }
+
+  if (res.behind === null) {
+    return {
+      supported: true,
+      error: 'check-failed',
+      updateAvailable: false,
+      message: res.message ?? undefined,
+      currentVersion: res.current_version,
+      lastChecked: Date.now()
+    }
+  }
+
+  return {
+    supported: true,
+    behind,
+    updateAvailable: Boolean(res.update_available),
+    message: res.message ?? undefined,
+    currentVersion: res.current_version,
+    commits: res.commits,
+    targetSha,
+    lastChecked: Date.now()
+  }
 }
 
 /** Only explicit user checks and post-update refreshes bypass the caches. */
@@ -463,20 +547,106 @@ export interface UpdateCheckOptions {
 // (if any) clears — set when a check is requested while another is already
 // running for a different target, so that target isn't silently dropped.
 let backendCheckPendingKey: string | undefined
+let backendCheckInFlight = false
 
-export async function checkBackendUpdates(_opts: UpdateCheckOptions = {}): Promise<DesktopUpdateStatus | null> {
-  const status = localUpdateStatus()
-  $backendUpdateStatus.set(status)
+export async function checkBackendUpdates(opts: UpdateCheckOptions = {}): Promise<DesktopUpdateStatus | null> {
+  if (!isRemoteMode()) {
+    return null
+  }
 
-  return status
+  const key = connectionKey($connection.get())
+
+  if (backendCheckInFlight) {
+    backendCheckPendingKey = key
+
+    return $backendUpdateStatus.get()
+  }
+
+  backendCheckInFlight = true
+  $backendUpdateChecking.set(true)
+
+  try {
+    const res = await checkBeamUpdate(Boolean(opts.force))
+
+    if (connectionKey($connection.get()) !== key) {
+      return null
+    }
+
+    const status = mapBackendCheck(res)
+    $backendUpdateStatus.set(status)
+    maybeNotifyUpdateAvailable(status, 'backend')
+
+    return status
+  } catch (err) {
+    if (connectionKey($connection.get()) !== key) {
+      return null
+    }
+
+    const status: DesktopUpdateStatus = {
+      supported: true,
+      error: 'check-failed',
+      updateAvailable: false,
+      message: err instanceof Error ? err.message : String(err),
+      lastChecked: Date.now()
+    }
+
+    $backendUpdateStatus.set(status)
+
+    return status
+  } finally {
+    backendCheckInFlight = false
+    $backendUpdateChecking.set(false)
+
+    const pending = backendCheckPendingKey
+    backendCheckPendingKey = undefined
+
+    if (pending && pending === connectionKey($connection.get())) {
+      void checkBackendUpdates(opts)
+    }
+  }
 }
 
-export async function checkUpdates(_opts: UpdateCheckOptions = {}): Promise<DesktopUpdateStatus | null> {
-  const status = localUpdateStatus()
-  $updateStatus.set(status)
-  void refreshDesktopVersion()
+export async function checkUpdates(opts: UpdateCheckOptions = {}): Promise<DesktopUpdateStatus | null> {
+  const check = window.beamDesktop?.updates?.check
 
-  return status
+  if (!check) {
+    const status = localUpdateStatus()
+    $updateStatus.set(status)
+    void refreshDesktopVersion()
+
+    return status
+  }
+
+  $updateChecking.set(true)
+
+  try {
+    const status = await check({ force: Boolean(opts.force) })
+    $updateStatus.set(status)
+
+    if (status?.retirement?.state === 'discontinued') {
+      maybeNotifyDiscontinued(status.retirement)
+    } else {
+      maybeNotifyUpdateAvailable(status, 'client')
+    }
+
+    void refreshDesktopVersion()
+
+    return status
+  } catch (err) {
+    const status: DesktopUpdateStatus = {
+      supported: true,
+      error: 'check-failed',
+      updateAvailable: false,
+      message: err instanceof Error ? err.message : String(err),
+      lastChecked: Date.now()
+    }
+
+    $updateStatus.set(status)
+
+    return status
+  } finally {
+    $updateChecking.set(false)
+  }
 }
 
 export type SourceUpdateChannel = 'main' | 'stable'
@@ -543,16 +713,300 @@ export async function setUpdateChannel(channel: SourceUpdateChannel): Promise<De
   }
 }
 
-export async function applyUpdates(_opts: DesktopUpdateApplyOptions = {}): Promise<DesktopUpdateApplyResult> {
-  $updateApply.set(IDLE)
+export async function applyUpdates(opts: DesktopUpdateApplyOptions = {}): Promise<DesktopUpdateApplyResult> {
+  const currentStatus = $updateStatus.get()
 
-  return { ok: true, updateAvailable: false, message: LOCAL_UPDATE_STATUS_MESSAGE } as DesktopUpdateApplyResult
+  if (currentStatus?.retirement?.state === 'discontinued') {
+    const message = currentStatus.retirement.message || translateNow('updates.discontinuedBody')
+    $updateApply.set({
+      ...$updateApply.get(),
+      applying: false,
+      stage: 'error',
+      error: 'retirement-blocked',
+      message
+    })
+
+    return { ok: false, error: 'retirement-blocked', message }
+  }
+
+  const apply = window.beamDesktop?.updates?.apply
+
+  if (!apply) {
+    $updateApply.set(IDLE)
+
+    return { ok: true, updateAvailable: false, message: LOCAL_UPDATE_STATUS_MESSAGE } as DesktopUpdateApplyResult
+  }
+
+  $updateApply.set({
+    applying: true,
+    stage: 'prepare',
+    message: '',
+    percent: 0,
+    error: null,
+    command: null,
+    log: []
+  })
+
+  const unsub = window.beamDesktop?.updates?.onProgress?.(ingestProgress)
+
+  try {
+    const result = await apply(opts)
+
+    if (!result.ok) {
+      $updateApply.set({
+        ...$updateApply.get(),
+        applying: false,
+        stage: 'error',
+        error: result.error ?? result.message ?? 'Update failed',
+        message: result.message ?? ''
+      })
+
+      return result
+    }
+
+    if (result.guiSkew) {
+      $updateApply.set({
+        ...$updateApply.get(),
+        applying: false,
+        stage: 'guiSkew',
+        message: result.message ?? '',
+        error: null
+      })
+
+      return result
+    }
+
+    if (result.manual || result.manualRestart) {
+      $updateApply.set({
+        ...$updateApply.get(),
+        applying: false,
+        stage: 'manual',
+        command: result.command ?? null,
+        message: result.message ?? '',
+        error: null
+      })
+
+      return result
+    }
+
+    if (result.updateAvailable === false) {
+      $updateApply.set(IDLE)
+      $updateOverlayOpen.set(false)
+
+      return result
+    }
+
+    if (result.backendUpdated && !result.handedOff) {
+      $updateApply.set(IDLE)
+      $updateOverlayOpen.set(false)
+      notify({
+        kind: 'success',
+        title: translateNow('notifications.updateReadyTitle'),
+        message: result.message ?? ''
+      })
+
+      return result
+    }
+
+    $updateApply.set({
+      ...$updateApply.get(),
+      applying: Boolean(result.handedOff),
+      stage: 'restart',
+      message: result.message ?? '',
+      error: null
+    })
+
+    return result
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    $updateApply.set({
+      ...$updateApply.get(),
+      applying: false,
+      stage: 'error',
+      error: message,
+      message
+    })
+
+    return { ok: false, error: message, message }
+  } finally {
+    unsub?.()
+  }
 }
 
 async function runBackendUpdate(): Promise<DesktopUpdateApplyResult> {
-  $backendUpdateApply.set(IDLE)
+  $backendUpdateApply.set({
+    applying: true,
+    stage: 'pull',
+    message: '',
+    percent: null,
+    error: null,
+    command: null,
+    log: []
+  })
 
-  return { ok: true, updateAvailable: false, message: LOCAL_UPDATE_STATUS_MESSAGE } as DesktopUpdateApplyResult
+  try {
+    const res = (await updateBeam()) as Awaited<ReturnType<typeof updateBeam>> & {
+      update_command?: string | null
+      message?: string
+      error?: string
+    }
+
+    if (!res.ok) {
+      const cmd = res.update_command === '' ? null : (res.update_command ?? 'beam update')
+      $backendUpdateApply.set({
+        applying: false,
+        stage: 'manual',
+        message: res.message ?? '',
+        percent: null,
+        error: res.error ?? null,
+        command: cmd,
+        log: []
+      })
+
+      return {
+        ok: false,
+        manual: true,
+        command: cmd ?? undefined,
+        error: res.error,
+        message: res.message
+      }
+    }
+
+    const actionId = res.action_id
+    const actionName = res.name || 'update'
+    const deadline = Date.now() + 6 * 60 * 1000
+    const maxDisconnectMs = 180 * 1000
+    const beforeStatus = $backendUpdateStatus.get()
+    const beforeVersion = beforeStatus?.currentVersion ?? beforeStatus?.targetSha?.replace(/^backend:/, '')
+    const requestedSha = beforeStatus?.commits?.[0]?.sha
+    let disconnectStart: number | null = null
+    let seenLines = 0
+
+    while (Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 1500))
+
+      try {
+        const status = await getActionStatus(actionName, 2000)
+        disconnectStart = null
+
+        const lines = Array.isArray(status.lines) ? status.lines : []
+        const newLines = lines.slice(seenLines)
+        seenLines = lines.length
+
+        if (newLines.length > 0) {
+          const prev = $backendUpdateApply.get()
+          const appended = newLines.map(line => ({ stage: 'pull' as const, message: line, at: Date.now() }))
+          $backendUpdateApply.set({
+            ...prev,
+            message: newLines[newLines.length - 1] ?? prev.message,
+            log: [...prev.log, ...appended].slice(-50)
+          })
+        }
+
+        const ownReceipt =
+          status.receipt && (!actionId || status.receipt.action_id === actionId) ? status.receipt : null
+
+        const completedMarker = actionId ? `=== beam-update completed ${actionId} ===` : null
+
+        const hasReceipt =
+          (ownReceipt?.outcome === 'success') ||
+          (completedMarker ? lines.some(l => l.includes(completedMarker)) : false)
+
+        if (!status.running) {
+          if (typeof status.exit_code === 'number' && status.exit_code !== 0) {
+            let msg = `Update exited with code ${status.exit_code}`
+
+            if (ownReceipt?.user_action) {
+              msg = `${ownReceipt.user_action.step}: ${ownReceipt.user_action.reason}`
+            }
+
+            $backendUpdateApply.set({
+              ...$backendUpdateApply.get(),
+              applying: false,
+              stage: 'error',
+              error: 'apply-failed',
+              message: msg
+            })
+
+            return { ok: false, error: 'apply-failed', message: msg }
+          }
+
+          if (actionId ? (hasReceipt || status.exit_code === 0) : true) {
+            if (!actionId && status.exit_code === null) {
+              const checkRes = await checkBeamUpdate(true).catch(() => null)
+
+              if (!checkRes || checkRes.behind === null) {
+                continue
+              }
+
+              const versionChanged = Boolean(
+                beforeVersion && checkRes.current_version && checkRes.current_version !== beforeVersion
+              )
+
+              const shaGone = Boolean(requestedSha && !checkRes.commits?.some(c => c.sha === requestedSha))
+
+              if (checkRes.update_available && !versionChanged && !shaGone) {
+                continue
+              }
+            }
+
+            let message = ''
+
+            if (ownReceipt?.followups?.length) {
+              const summary = ownReceipt.followups.map(f => `${f.step} (${f.reason})`).join(', ')
+              message = `Follow-up needed: ${summary}`
+              notify({ kind: 'warning', title: translateNow('notifications.updateReadyTitle'), message })
+            }
+
+            await reconnectGateway().catch(() => undefined)
+            $backendUpdateApply.set(IDLE)
+            $updateOverlayOpen.set(false)
+            void checkBackendUpdates({ force: true })
+            void maybeNudgeClientAfterBackendUpdate()
+
+            return { ok: true, backendUpdated: true, message }
+          }
+        }
+      } catch {
+        if (disconnectStart === null) {
+          disconnectStart = Date.now()
+        } else if (Date.now() - disconnectStart >= maxDisconnectMs) {
+          const msg = 'Backend did not come back after update'
+          $backendUpdateApply.set({
+            ...$backendUpdateApply.get(),
+            applying: false,
+            stage: 'error',
+            error: 'apply-failed',
+            message: msg
+          })
+
+          return { ok: false, error: 'apply-failed', message: msg }
+        }
+      }
+    }
+
+    const timeoutMsg = 'Backend update timed out'
+    $backendUpdateApply.set({
+      ...$backendUpdateApply.get(),
+      applying: false,
+      stage: 'error',
+      error: 'apply-failed',
+      message: timeoutMsg
+    })
+
+    return { ok: false, error: 'apply-failed', message: timeoutMsg }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    $backendUpdateApply.set({
+      ...$backendUpdateApply.get(),
+      applying: false,
+      stage: 'error',
+      error: message,
+      message
+    })
+
+    return { ok: false, error: message, message }
+  }
 }
 
 let backendUpdateInFlight: Promise<DesktopUpdateApplyResult> | null = null
@@ -790,10 +1244,40 @@ function runPassiveChecks(): void {
 export function startUpdatePoller(): void {
   if (pollerStarted || typeof window === 'undefined') {return}
   pollerStarted = true
-  // Sovereign local: set status locally, no background fetch / interval / focus recheck.
-  $updateStatus.set(localUpdateStatus())
-  $backendUpdateStatus.set(localUpdateStatus())
+  lastConnectionKey = connectionKey($connection.get())
+  void checkUpdates({ force: false })
+
+  if (isRemoteMode()) {
+    void checkBackendUpdates({ force: false })
+  }
+
   void refreshDesktopVersion()
+
+  backgroundTimer = setInterval(() => {
+    void checkUpdates({ force: false })
+
+    if (isRemoteMode()) {
+      void checkBackendUpdates({ force: false })
+    }
+  }, BACKGROUND_UPDATE_CHECK_MS)
+
+  connectionUnsub = $connection.subscribe(conn => {
+    const next = connectionKey(conn)
+
+    if (lastConnectionKey !== undefined && next !== lastConnectionKey) {
+      $backendUpdateStatus.set(null)
+
+      if (conn?.mode === 'remote') {
+        void checkBackendUpdates({ force: false })
+      }
+    }
+
+    lastConnectionKey = next
+  })
+
+  window.addEventListener('focus', onFocus)
+  window.beamDesktop?.updates?.onProgress?.(ingestProgress)
+  persistString(FOCUS_RECHECK_KEY, String(Date.now()))
 }
 
 export function stopUpdatePoller(): void {

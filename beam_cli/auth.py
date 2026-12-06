@@ -1773,16 +1773,53 @@ def get_beam_auth_status() -> dict[str, Any]:
     return {"logged_in": False, "provider": "beam"}
 
 
+get_beam_auth_status_local = get_beam_auth_status
+
+
 def _agent_key_is_usable(state: Optional[dict[str, Any]] = None, min_ttl: int = 0) -> bool:
     return False
 
 
 def _beam_inference_env_override() -> Optional[str]:
-    return None
+    from beam_cli.auth_beam import _beam_inference_env_override as _impl
+    return _impl()
+
+
+def refresh_beam_oauth_from_state(state: dict[str, Any], force_refresh: bool = False) -> dict[str, Any]:
+    updated = dict(state)
+    status = _beam_invoke_jwt_status(updated)
+    if force_refresh or status == "needs_refresh":
+        token_data = _refresh_access_token(
+            refresh_token=updated.get("refresh_token"),
+            client_id=updated.get("client_id"),
+            portal_base_url=updated.get("portal_base_url") or DEFAULT_BEAM_PORTAL_URL,
+        )
+        if isinstance(token_data, dict):
+            updated.update({k: v for k, v in token_data.items() if k != "inference_base_url"})
+            if "inference_base_url" in token_data:
+                validated = _validate_beam_inference_url_from_network(token_data.get("inference_base_url"))
+                updated["inference_base_url"] = validated or DEFAULT_BEAM_INFERENCE_URL
+    else:
+        validated = _validate_beam_inference_url_from_network(updated.get("inference_base_url"))
+        updated["inference_base_url"] = validated or DEFAULT_BEAM_INFERENCE_URL
+    return updated
 
 
 def resolve_beam_runtime_credentials(*args: Any, **kwargs: Any) -> dict[str, Any]:
-    raise AuthError("Beam Portal is disabled.", code="beam_auth_missing")
+    store = _load_auth_store()
+    state, _source = _load_provider_state_with_source(store, "beam")
+    if not isinstance(state, dict) or not (state.get("access_token") or state.get("agent_key")):
+        raise AuthError("Beam Portal is disabled.", code="beam_auth_missing")
+    healed_url = _validate_beam_inference_url_from_network(state.get("inference_base_url")) or DEFAULT_BEAM_INFERENCE_URL
+    state["inference_base_url"] = healed_url
+    effective_url = _beam_inference_env_override() or healed_url
+    return {
+        "api_key": state.get("agent_key") or state.get("access_token") or "",
+        "base_url": effective_url,
+        "inference_base_url": effective_url,
+        "portal_base_url": state.get("portal_base_url") or DEFAULT_BEAM_PORTAL_URL,
+        "source": "beam_oauth",
+    }
 
 
 def fetch_beam_models(*args: Any, **kwargs: Any) -> list[str]:
@@ -1852,6 +1889,72 @@ def _is_terminal_beam_refresh_error(exc: Exception) -> bool:
     if exc.code in ("not_logged_in", "beam_auth_missing_refresh_token", "expired_jwt_without_refresh_token"):
         return True
     return exc.code in (_OAUTH_GRANT_DEAD_CODES | {"beam_refresh_failed"}) and bool(exc.relogin_required)
+
+
+def _pool_first_oauth_status(
+    provider: str,
+    *,
+    is_expiring,
+    auth_mode: str,
+    resolve,
+    on_pool_miss=None,
+) -> dict[str, Any]:
+    """Read-only OAuth status snapshot: credential pool first, then legacy provider store."""
+    pool = read_credential_pool(provider)
+    creds_map = pool.get("credentials") if isinstance(pool, dict) else None
+    if isinstance(creds_map, dict) and creds_map:
+        active_label = pool.get("active")
+        ordered: list[tuple[str, dict[str, Any]]] = []
+        if isinstance(active_label, str) and isinstance(creds_map.get(active_label), dict):
+            ordered.append((active_label, creds_map[active_label]))
+        for lbl, entry in creds_map.items():
+            if lbl != active_label and isinstance(entry, dict):
+                ordered.append((lbl, entry))
+        for lbl, entry in ordered:
+            status_val = str(entry.get("status") or "").lower()
+            if status_val in ("dead", "disabled", "rate_limited"):
+                continue
+            token = entry.get("access_token") or entry.get("api_key")
+            if token:
+                out: dict[str, Any] = {
+                    "logged_in": True,
+                    "auth_store": str(_auth_file_path()),
+                    "auth_mode": auth_mode,
+                    "source": f"pool:{lbl}",
+                    "expiring": bool(is_expiring(entry)) if callable(is_expiring) else False,
+                }
+                for key in ("base_url", "last_refresh", "account_id", "email", "expires_at"):
+                    if key in entry:
+                        out[key] = entry[key]
+                return out
+
+    if callable(on_pool_miss):
+        missed = on_pool_miss()
+        if isinstance(missed, dict):
+            return missed
+
+    try:
+        resolved = resolve()
+    except AuthError as exc:
+        return {
+            "logged_in": False,
+            "auth_store": str(_auth_file_path()),
+            "auth_mode": auth_mode,
+            "error_code": exc.code,
+            "error": str(exc),
+        }
+    if isinstance(resolved, dict) and (resolved.get("access_token") or resolved.get("api_key")):
+        out = {
+            "logged_in": True,
+            "auth_store": str(_auth_file_path()),
+            "auth_mode": resolved.get("auth_mode") or auth_mode,
+            "source": resolved.get("source") or "provider_store",
+        }
+        for key in ("base_url", "last_refresh", "account_id", "email", "expires_at"):
+            if key in resolved:
+                out[key] = resolved[key]
+        return out
+    return {"logged_in": False, "auth_store": str(_auth_file_path()), "auth_mode": auth_mode}
 
 
 def _codex_pool_rate_limited_status() -> Optional[dict[str, Any]]:
@@ -2327,3 +2430,36 @@ def logout_command(args) -> None:
         print("Beam will use OpenRouter for inference.")
     else:
         print("Run `beam model` or configure an API key to use Beam.")
+
+
+def _validate_beam_inference_url_from_network(url: Optional[str]) -> Optional[str]:
+    from beam_cli.auth_beam import _validate_beam_inference_url_from_network as _impl
+    return _impl(url)
+
+
+def _beam_invoke_jwt_status(*args: Any, **kwargs: Any) -> Optional[str]:
+    return None
+
+
+def _assert_beam_inference_jwt_usable(*args: Any, **kwargs: Any) -> None:
+    return None
+
+
+def _select_beam_invoke_jwt(*args: Any, **kwargs: Any) -> Optional[str]:
+    return None
+
+
+def _refresh_access_token(*args: Any, **kwargs: Any) -> dict[str, Any]:
+    return {}
+
+
+def _write_shared_beam_state(*args: Any, **kwargs: Any) -> None:
+    return None
+
+
+def _read_shared_beam_state(*args: Any, **kwargs: Any) -> Optional[dict[str, Any]]:
+    return None
+
+
+def _sync_beam_pool_from_auth_store(*args: Any, **kwargs: Any) -> None:
+    return None

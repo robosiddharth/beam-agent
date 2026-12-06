@@ -274,7 +274,7 @@ describe('CapabilitiesView toolset management', { timeout: 60_000 }, () => {
       window.dispatchEvent(
         new MessageEvent('message', {
           data: { type: 'beam-skill-pick', name: 'web-research', identifier: 'web-research' },
-          origin: 'docs/index.html'
+          origin: 'https://hermes-agent.nousresearch.com'
         })
       )
     })

@@ -40,6 +40,7 @@ import { cn } from '@/lib/utils'
 import { resolveVersionStatus } from '@/lib/version-status'
 import type { ApprovalModeRequester } from '@/store/approval-mode'
 import { copyFilePath, revealFile, shouldOfferLocalReveal } from '@/store/file-actions'
+import { $freeTierSignInOpen } from '@/store/free-tier'
 import { requestGatewayForProfile } from '@/store/gateway'
 import { revealFileInTree } from '@/store/layout'
 import { $activeGatewayProfile } from '@/store/profile'
@@ -140,6 +141,7 @@ export function useStatusbarItems({
   const primarySessionStartedAt = useStore($sessionStartedAt)
   const tileSessionFocusStartedAt = useStore($tileSessionFocusStartedAt)
   const primaryTurnStartedAt = useStore($turnStartedAt)
+  const freeTierSignInOpen = useStore($freeTierSignInOpen)
 
   // The indicator must speak the same scope as the Spawn-tree panel it opens:
   // running/queued from every session (never background system actions), plus
@@ -766,6 +768,14 @@ export function useStatusbarItems({
         toggleLabel: copy.toggleTerminal,
         variant: 'action'
       },
+      {
+        hidden: !freeTierSignInOpen,
+        id: 'free-tier',
+        label: 'Sign in',
+        lockedVisible: true,
+        to: `${SETTINGS_ROUTE}?tab=providers`,
+        variant: 'action'
+      },
       clientVersionItem,
       ...(backendVersionItem ? [backendVersionItem] : [])
     ],
@@ -775,6 +785,14 @@ export function useStatusbarItems({
       busy,
       cacheHit,
       chatOpen,
+      {
+        hidden: !freeTierSignInOpen,
+        id: 'free-tier',
+        label: 'Sign in',
+        lockedVisible: true,
+        to: `${SETTINGS_ROUTE}?tab=providers`,
+        variant: 'action'
+      },
       clientVersionItem,
       contextBar,
       contextBreakdown,
@@ -782,6 +800,7 @@ export function useStatusbarItems({
       contextUsage,
       copy,
       currentUsage.compressions,
+      freeTierSignInOpen,
       gaugeUsage,
       sessionStartedAt,
       gatewayState,

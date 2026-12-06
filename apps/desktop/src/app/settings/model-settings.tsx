@@ -399,7 +399,7 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
         const auxiliaryModels = settledValue(auxiliaryModelsResult)
         // MOA has always been optional-on-failure; keep it out of the banner.
         const moaModels = moaModelsResult.status === 'fulfilled' ? moaModelsResult.value : null
-        const envVarsData = settledValue(envVarsResult)
+        const envVarsData = envVarsResult.status === 'fulfilled' ? envVarsResult.value : null
 
         if (envVarsData) {
           setEnvVars(envVarsData)
@@ -1047,80 +1047,25 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
                 Where Beam sends requests. A green dot means a key is saved.
               </p>
 
-              {/* Provider Cards Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                {[
-                  {
-                    id: 'anthropic',
-                    name: 'Anthropic',
-                    status: 'Key saved',
-                    color: 'green',
-                    keyEnv: 'ANTHROPIC_API_KEY'
-                  },
-                  {
-                    id: 'openai',
-                    name: 'OpenAI',
-                    status: 'No key yet',
-                    color: 'amber',
-                    keyEnv: 'OPENAI_API_KEY'
-                  },
-                  {
-                    id: 'google',
-                    name: 'Google',
-                    status: 'No key yet',
-                    color: 'amber',
-                    keyEnv: 'GEMINI_API_KEY'
-                  },
-                  {
-                    id: 'openrouter',
-                    name: 'OpenRouter',
-                    status: 'Key saved',
-                    color: 'green',
-                    keyEnv: 'OPENROUTER_API_KEY'
-                  },
-                  {
-                    id: 'ollama',
-                    name: 'Ollama',
-                    status: 'Local, no key needed',
-                    color: 'green',
-                    keyEnv: null
-                  }
-                ].map(card => {
-                  const isSelected = (selectedProviderRow?.slug ?? selectedProvider) === card.id ||
-                    (card.id === 'google' && ((selectedProviderRow?.slug ?? selectedProvider) === 'gemini' || (selectedProviderRow?.slug ?? selectedProvider) === 'google'))
-                  
-                  // Check real key presence if available
-                  let isKeySaved = card.color === 'green'
+              <div className="flex flex-wrap items-center gap-2">
+                <Select onValueChange={switchProvider} value={selectedProviderRow?.slug || selectedProvider}>
+                  <SelectTrigger className={cn('min-w-48', CONTROL_TEXT)}>
+                    <SelectValue placeholder={m.provider} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {mainProviderOptions.map(p => (
+                      <SelectItem key={p.slug} value={p.slug}>
+                        {p.name || p.slug}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
 
-                  if (card.keyEnv && envVars) {
-                    if (envVars[card.keyEnv]?.is_set) {
-                      isKeySaved = true
-                    }
-                  }
-
-                  const dotColor = card.keyEnv === null ? 'bg-emerald-500' : isKeySaved ? 'bg-emerald-500' : 'bg-amber-500'
-                  const statusText = card.keyEnv === null ? 'Local, no key needed' : isKeySaved ? 'Key saved' : 'No key yet'
-
-                  return (
-                    <button
-                      className={cn(
-                        'flex flex-col items-start justify-center p-3 rounded-lg border text-left transition-all',
-                        isSelected
-                          ? 'border-emerald-600/70 bg-emerald-500/10 shadow-xs'
-                          : 'border-border bg-card/60 hover:bg-accent/40'
-                      )}
-                      key={card.id}
-                      onClick={() => switchProvider(card.id === 'google' ? 'gemini' : card.id)}
-                      type="button"
-                    >
-                      <span className="text-sm font-semibold text-foreground">{card.name}</span>
-                      <div className="flex items-center gap-1.5 mt-1">
-                        <span className={cn('size-1.5 rounded-full shrink-0', dotColor)} />
-                        <span className="text-[11px] text-muted-foreground">{statusText}</span>
-                      </div>
-                    </button>
-                  )
-                })}
+                {needsSetup && !setupIsApiKey && (
+                  <Button onClick={startProviderSetup} size="sm" variant="outline">
+                    {selectedProviderRow?.name ? `Set up ${selectedProviderRow.name}` : 'Set up provider'}
+                  </Button>
+                )}
               </div>
 
               {needsSetup && setupIsApiKey && (
@@ -1183,43 +1128,65 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
               )}
             </div>
 
-            {/* Step 3: Reasoning effort */}
-            <div className="space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="flex size-5 items-center justify-center rounded-full bg-foreground text-background text-xs font-bold">
-                  3
-                </span>
-                <h2 className="text-sm font-semibold text-foreground">Reasoning effort</h2>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                How much Beam thinks before it answers.
-              </p>
+            {/* Step 3: Reasoning effort & Speed */}
+            {(reasoningSupported || fastSupported) && (
+              <div className="space-y-3">
+                {reasoningSupported && (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <span className="flex size-5 items-center justify-center rounded-full bg-foreground text-background text-xs font-bold">
+                        3
+                      </span>
+                      <h2 className="text-sm font-semibold text-foreground">Reasoning effort</h2>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      How much Beam thinks before it answers.
+                    </p>
 
-              <div className="flex max-w-sm rounded-lg border border-border p-1 bg-muted/40">
-                {(['low', 'medium', 'high'] as const).map(effort => {
-                  const isEffortSelected = effortValue === effort || (!effortValue && effort === 'medium')
+                    <div className="flex max-w-sm rounded-lg border border-border p-1 bg-muted/40">
+                      {(['low', 'medium', 'high'] as const).map(effort => {
+                        const isEffortSelected = effortValue === effort || (!effortValue && effort === 'medium')
 
-                  return (
-                    <button
-                      className={cn(
-                        'flex-1 py-1.5 text-xs font-medium rounded-md capitalize transition-all',
-                        isEffortSelected
-                          ? 'bg-background text-foreground shadow-xs'
-                          : 'text-muted-foreground hover:text-foreground'
-                      )}
-                      key={effort}
-                      onClick={() => void writeAgentDefault('agent.reasoning_effort', effort)}
-                      type="button"
-                    >
-                      {effort}
-                    </button>
-                  )
-                })}
+                        return (
+                          <button
+                            className={cn(
+                              'flex-1 py-1.5 text-xs font-medium rounded-md capitalize transition-all',
+                              isEffortSelected
+                                ? 'bg-background text-foreground shadow-xs'
+                                : 'text-muted-foreground hover:text-foreground'
+                            )}
+                            key={effort}
+                            onClick={() => void writeAgentDefault('agent.reasoning_effort', effort)}
+                            type="button"
+                          >
+                            {effort}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <p className="text-[11.5px] text-muted-foreground">
+                      Balanced. A good default for everyday coding and research.
+                    </p>
+                  </>
+                )}
+
+                {fastSupported && (
+                  <div className="flex items-center justify-between p-3.5 rounded-lg border border-border bg-card/60">
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-medium text-foreground">Fast mode</div>
+                      <div className="text-[11px] text-muted-foreground">
+                        Prefer lower-latency priority processing when supported.
+                      </div>
+                    </div>
+                    <Switch
+                      aria-label="Fast mode"
+                      checked={fastOn}
+                      onCheckedChange={checked => void writeAgentDefault('agent.service_tier', checked ? 'fast' : 'normal')}
+                    />
+                  </div>
+                )}
               </div>
-              <p className="text-[11.5px] text-muted-foreground">
-                Balanced. A good default for everyday coding and research.
-              </p>
-            </div>
+            )}
 
             {/* Step 4: Context window */}
             <div className="space-y-3">
@@ -1234,16 +1201,26 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
                 Affects the main chat model only. Auxiliary models keep their own limits.
               </p>
 
-              <div className="flex items-center justify-between p-3.5 rounded-lg border border-border bg-card/60">
+              <div className="flex items-center justify-between gap-4 p-3.5 rounded-lg border border-border bg-card/60">
                 <div className="space-y-0.5">
                   <div className="text-xs font-medium text-foreground">Detect automatically</div>
                   <div className="text-[11px] text-muted-foreground">
                     Beam uses the limit reported by the model you pick.
                   </div>
                 </div>
-                <Switch
-                  checked={Number(getNested(config ?? {}, 'model_context_length') || 0) === 0}
-                  onCheckedChange={checked => void writeAgentDefault('model_context_length', checked ? 0 : 128000)}
+                <Input
+                  aria-label="Context length"
+                  className={cn('w-28', CONTROL_TEXT)}
+                  onChange={event => {
+                    const parsed = Number(event.target.value)
+
+                    if (Number.isFinite(parsed) && parsed >= 0) {
+                      void writeAgentDefault('model_context_length', parsed)
+                    }
+                  }}
+                  placeholder="Auto"
+                  type="number"
+                  value={Number(getNested(config ?? {}, 'model_context_length') || 0) || ''}
                 />
               </div>
             </div>
@@ -1309,12 +1286,10 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
               
               <div className="space-y-2.5 text-xs">
                 <div>
-                  <div className="text-[11px] text-muted-foreground">Provider</div>
-                  <div className="font-medium text-foreground">{mainModel?.provider ? mainModel.provider : 'Not set yet'}</div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-muted-foreground">Model</div>
-                  <div className="font-medium text-foreground">{mainModel?.model ? mainModel.model : 'Not set yet'}</div>
+                  <div className="text-[11px] text-muted-foreground">Active</div>
+                  <div className="font-medium text-foreground">
+                    {mainModel?.provider ? `${mainModel.provider} · ${mainModel.model}` : 'Not set yet'}
+                  </div>
                 </div>
                 <div>
                   <div className="text-[11px] text-muted-foreground">Reasoning</div>

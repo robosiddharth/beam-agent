@@ -67,7 +67,7 @@ def _fake_http_ok(payload: dict):
 
 
 class TestHappyPath:
-    def _run(self, *, args, account_token="tok_abc", portal="docs/",
+    def _run(self, *, args, account_token="tok_abc", portal="https://portal.beam.com",
              response=None, captured=None, existing_client_id=None):
         response = response or {
             "client_id": "agent:selfhost-1",
@@ -249,7 +249,7 @@ class TestCustomPortalPersistence:
         # No custom URL supplied, resolves to default → not written.
         saved = self._run(
             args=_ns(),
-            portal="docs/",
+            portal="https://portal.beam.com",
             existing_portal=None,
         )
         assert "BEAM_DASHBOARD_PORTAL_URL" not in saved
@@ -301,7 +301,7 @@ class TestPublicUrlPersistence:
         ), patch("beam_cli.config.is_managed", return_value=False), patch.dict(
             dr.os.environ, {}, clear=False
         ), patch.object(
-            dr, "_resolve_portal_base_url", return_value="docs/"
+            dr, "_resolve_portal_base_url", return_value="https://portal.beam.com"
         ), patch(
             "beam_cli.config.get_env_value", side_effect=fake_get_env_value
         ), patch(
@@ -340,7 +340,7 @@ class TestPublicUrlPersistence:
             "id": "selfhost-1",
             "name": "dreamy_tesla",
             "kind": "SELF_HOSTED",
-            "custom_redirect_uri": "docs/",
+            "custom_redirect_uri": "https://portal.beam.com",
             "created_at": "2026-06-04T12:00:00.000Z",
         }
         saved: dict = {}
@@ -365,11 +365,11 @@ class TestPublicUrlPersistence:
             dr.cmd_dashboard_register(
                 _ns(
                     portal_url="https://preview.example.com",
-                    redirect_uri="docs/",
+                    redirect_uri="https://portal.beam.com",
                 )
             )
         assert saved["BEAM_DASHBOARD_PORTAL_URL"] == "https://preview.example.com"
-        assert saved["BEAM_DASHBOARD_PUBLIC_URL"] == "docs/"
+        assert saved["BEAM_DASHBOARD_PUBLIC_URL"] == "https://portal.beam.com"
 
 
 class TestPortalResolution:
@@ -382,18 +382,18 @@ class TestPortalResolution:
     def test_falls_back_to_stored_login_portal(self):
         with patch(
             "beam_cli.auth.get_provider_auth_state",
-            return_value={"portal_base_url": "docs/"},
+            return_value={"portal_base_url": "https://portal.beam.com"},
         ):
             assert (
                 dr._resolve_portal_base_url(None)
-                == "docs/"
+                == "https://portal.beam.com"
             )
 
 
 class TestPortalErrors:
     def _run_http_error(self, code, body):
         err = urllib.error.HTTPError(
-            url="docs/",
+            url="https://portal.beam.com",
             code=code,
             msg="err",
             hdrs=None,
@@ -403,7 +403,7 @@ class TestPortalErrors:
         with patch(
             "beam_cli.auth.resolve_beam_access_token", return_value="tok"
         ), patch("beam_cli.config.is_managed", return_value=False), patch.object(
-            dr, "_resolve_portal_base_url", return_value="docs/"
+            dr, "_resolve_portal_base_url", return_value="https://portal.beam.com"
         ), patch.object(dr.urllib.request, "urlopen", side_effect=err):
             with pytest.raises(SystemExit) as exc:
                 dr.cmd_dashboard_register(_ns())

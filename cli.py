@@ -628,6 +628,8 @@ class BeamCLI(
 ):
     """The interactive Beam CLI (REPL + slash dispatch + TUI)."""
 
+    disabled_toolsets: list[str] = []
+
     _SLASH_DISPATCH = {
         "quit": ("_cmd_exit", True),
         "config": ("show_config", False),

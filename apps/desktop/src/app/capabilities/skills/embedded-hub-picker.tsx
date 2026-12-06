@@ -4,8 +4,7 @@ import { memo, type PointerEvent as ReactPointerEvent, useEffect, useRef, useSta
 import { beamApi, type ProfileScope } from '@/beam'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
-import { openExternalLink } from '@/lib/external-link'
-import { ExternalLink, Loader2, Search } from '@/lib/icons'
+import { Loader2, Search } from '@/lib/icons'
 import { useStoreSelector } from '@/lib/use-session-slice'
 import { cn } from '@/lib/utils'
 import {
@@ -212,7 +211,7 @@ export const EmbeddedHubPicker = memo(function EmbeddedHubPicker({
   const height = heightOverride ?? HUB_DEFAULT_PX
   const open = height > HUB_COLLAPSED_PX
   const [dragging, setDragging] = useState(false)
-  const [hubSource, setHubSource] = useState<'beam' | 'openclaw'>('openclaw')
+  const [hubSource, setHubSource] = useState<'beam' | 'openclaw'>('beam')
   const sectionRef = useRef<HTMLElement>(null)
 
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -381,27 +380,20 @@ export const EmbeddedHubPicker = memo(function EmbeddedHubPicker({
             }}
           >
             {hubSource === 'beam' ? (
-              <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-                <div className="max-w-md space-y-2">
-                  <p className="text-sm font-semibold text-(--ui-text-primary)">Beam Skills Hub</p>
-                  <p className="text-xs text-(--ui-text-secondary) leading-relaxed">
-                    Browse community skills directly using OpenClaw (ClawHub) or open the online Beam Marketplace in your browser.
-                  </p>
-                  <div className="pt-2 flex items-center justify-center gap-2">
-                    <Button
-                      onClick={() => openExternalLink(`${HUB_ORIGIN}/marketplace?kind=skills`)}
-                      size="sm"
-                      variant="outline"
-                    >
-                      <ExternalLink className="mr-1.5 size-3.5" />
-                      Open Marketplace
-                    </Button>
-                    <Button onClick={() => setHubSource('openclaw')} size="sm" variant="default">
-                      Browse OpenClaw (ClawHub)
-                    </Button>
-                  </div>
-                </div>
-              </div>
+              <iframe
+                allow="clipboard-write"
+                sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                src={HUB_PICKER_URL}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  height: '133.34%',
+                  transform: 'scale(0.75)',
+                  transformOrigin: 'top left',
+                  width: '133.34%'
+                }}
+                title="Beam Skills Hub"
+              />
             ) : (
               <ClawHubBrowser installedNames={installedNames} profile={profile} />
             )}
