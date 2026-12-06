@@ -45,7 +45,7 @@ def _generation(project):
 def _pm_source(project, home):
     root = Path(__file__).resolve().parents[2]
     for relative in (
-        "beam", "beam_bootstrap.py", "beam_constants.py", "beam_cli/__init__.py",
+        "beam_bootstrap.py", "beam_constants.py", "beam_cli/__init__.py",
         "pm/environments.py", "pm/filesystem.py", "beam_cli/runtime_state.py",
         "beam_cli/_early_recovery.py", "beam_cli/_parser.py",
         "beam_cli/venv_sync.py", "beam_cli/steward.py", "beam_cli/stderr_timestamp.py",

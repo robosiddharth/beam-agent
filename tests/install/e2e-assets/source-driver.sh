@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Source-only helpers: never search PATH for a different installation.
-source_hermes() {
+source_beam() {
   local root="$1" command="$1/.hermes/bin/hermes"
   if [ -e "$command" ] || [ -L "$command" ]; then
     [ -f "$command" ] && [ -x "$command" ] || {
@@ -47,14 +47,20 @@ accept_installer_marker() {
 # Deliberately NOT used for `--version` probes: those stay under
 # HERMES_DISABLE_LAZY_INSTALLS so a probe can never complete an unfinished
 # update. Only a real startup may heal.
+source_beam_for_startup() {
+  local root="$1" command
+  for command in "$1/.beam/bin/beam" "$1/.hermes/bin/hermes" "$root/venv/bin/beam" "$root/venv/bin/hermes"; do
+    if [ -f "$command" ] && [ -x "$command" ]; then
+      printf '%s\n' "$command"; return 0
+    fi
+  done
+  printf 'no installed Beam command under %s\n' "$root" >&2; return 1
+}
+
+source_hermes() {
+  source_beam "$@"
+}
+
 source_hermes_for_startup() {
-  local root="$1" command="$1/.hermes/bin/hermes"
-  if [ -f "$command" ] && [ -x "$command" ]; then
-    printf '%s\n' "$command"; return 0
-  fi
-  command="$root/venv/bin/hermes"
-  [ -f "$command" ] && [ -x "$command" ] || {
-    printf 'no installed Hermes command under %s\n' "$root" >&2; return 1
-  }
-  printf '%s\n' "$command"
+  source_beam_for_startup "$@"
 }

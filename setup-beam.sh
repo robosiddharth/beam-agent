@@ -133,6 +133,7 @@ fi
 PY_PIN="$(pin python version | cut -d+ -f1 | cut -d. -f1,2)"
 [ -n "$PY_PIN" ] || PY_PIN="3.14"
 
+UV_SYSTEM_PYTHON=1 UV_NO_PROJECT=1 "$UV_EXE" python install --no-bin --no-registry "$PY_PIN" >/dev/null 2>&1 || true
 BOOT_PY="$(UV_SYSTEM_PYTHON=1 UV_NO_PROJECT=1 "$UV_EXE" python find --managed-python "$PY_PIN" 2>/dev/null || true)"
 if [ -z "$BOOT_PY" ]; then
   BOOT_PY="$("$UV_EXE" python find --system --no-project "$PY_PIN" 2>/dev/null || true)"

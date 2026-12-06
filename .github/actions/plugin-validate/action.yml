@@ -24,7 +24,7 @@ runs:
         set -euo pipefail
         source=$(mktemp -d "$RUNNER_TEMP/beam-plugin-validator.XXXXXX")
         git init "$source"
-        git -C "$source" remote add origin https://github.com/beam-ai/beam-agent.git
+        git -C "$source" remote add origin https://github.com/robosiddharth/beam-agent.git
         git -C "$source" fetch --depth=1 -- origin "$_BEAM_REF"
         git -C "$source" checkout --detach FETCH_HEAD
         printf 'source=%s\n' "$source" >> "$GITHUB_OUTPUT"

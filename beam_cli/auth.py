@@ -2453,8 +2453,20 @@ def _refresh_access_token(*args: Any, **kwargs: Any) -> dict[str, Any]:
     return {}
 
 
-def _write_shared_beam_state(*args: Any, **kwargs: Any) -> None:
-    return None
+def _beam_shared_store_path() -> Path:
+    override = os.environ.get("BEAM_SHARED_AUTH_DIR", "").strip()
+    if override:
+        return Path(override) / "beam.json"
+    from beam_constants import get_default_beam_root
+    return get_default_beam_root() / "auth" / "beam.json"
+
+
+def _write_shared_beam_state(state: dict[str, Any], *args: Any, **kwargs: Any) -> None:
+    path = _beam_shared_store_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if os.name != "nt":
+        os.chmod(path.parent, 0o700)
+    atomic_json_write(path, state, mode=0o600)
 
 
 def _read_shared_beam_state(*args: Any, **kwargs: Any) -> Optional[dict[str, Any]]:

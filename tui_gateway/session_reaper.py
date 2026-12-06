@@ -7,6 +7,7 @@ knobs _SESSION_TTL_S, _REAPER_SCAN_S, _EXIT_FLUSH_BUDGET_S and _INCREMENTAL_FLUS
 from __future__ import annotations
 
 import contextlib
+import os
 import secrets
 import threading
 

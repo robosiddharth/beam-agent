@@ -100,9 +100,9 @@ export function isolatedElectronArgs(args, userData) {
 // it while removing driver activation, credentials and remote/backend overrides.
 /** @param {NodeJS.ProcessEnv} inherited @param {string} root @param {'source'|'bundled'} origin */
 export function updateWindowEnvironment(inherited, root, origin) {
-  const home = inherited.HERMES_HOME;
-  const userData = inherited.HERMES_DESKTOP_USER_DATA_DIR;
-  if (!home || !userData) throw new Error('Update chat requires isolated HERMES_HOME and HERMES_DESKTOP_USER_DATA_DIR');
+  const home = inherited.BEAM_HOME || inherited.HERMES_HOME;
+  const userData = inherited.BEAM_DESKTOP_USER_DATA_DIR || inherited.HERMES_DESKTOP_USER_DATA_DIR;
+  if (!home || !userData) throw new Error('Update chat requires isolated BEAM_HOME and BEAM_DESKTOP_USER_DATA_DIR');
   const env = smokeEnvironment(inherited, home, userData);
   // The detached source updater builds NEW in this environment too.
   for (const key of ['GITHUB_SHA', 'GITHUB_REF', 'GITHUB_REF_NAME', 'GITHUB_HEAD_REF', 'GITHUB_BASE_REF']) {
@@ -120,16 +120,20 @@ export function updateWindowEnvironment(inherited, root, origin) {
     fs.writeFileSync(file, JSON.stringify({ ...prior, ...local }), { mode: 0o600 });
   }
   if (origin === 'source') {
-    const editableRoot = inherited.HERMES_PYTHON_SRC_ROOT;
+    const editableRoot = inherited.BEAM_PYTHON_SRC_ROOT || inherited.HERMES_PYTHON_SRC_ROOT;
     if (editableRoot) {
       if (!path.isAbsolute(editableRoot) || fs.realpathSync(editableRoot) !== fs.realpathSync(root)) {
-        throw new Error('Captured HERMES_PYTHON_SRC_ROOT differs from the installed source');
+        throw new Error('Captured BEAM_PYTHON_SRC_ROOT differs from the installed source');
       }
-      env.HERMES_PYTHON_SRC_ROOT = editableRoot;
+      if (inherited.BEAM_PYTHON_SRC_ROOT) env.BEAM_PYTHON_SRC_ROOT = editableRoot;
+      if (inherited.HERMES_PYTHON_SRC_ROOT) env.HERMES_PYTHON_SRC_ROOT = editableRoot;
     }
-    for (const key of ['HERMES_DESKTOP_PYTHON', 'HERMES_DESKTOP_HERMES', 'HERMES_DESKTOP_HERMES_ROOT']) {
+    for (const key of [
+      'BEAM_DESKTOP_PYTHON', 'BEAM_DESKTOP_BEAM', 'BEAM_DESKTOP_BEAM_ROOT',
+      'HERMES_DESKTOP_PYTHON', 'HERMES_DESKTOP_HERMES', 'HERMES_DESKTOP_HERMES_ROOT',
+    ]) {
       if (inherited[key]) {
-        if (!path.isAbsolute(inherited[key]) || (key !== 'HERMES_DESKTOP_PYTHON' && !within(root, inherited[key]))) throw new Error(`Captured ${key} escapes the installed source`);
+        if (!path.isAbsolute(inherited[key]) || (!key.endsWith('_PYTHON') && !within(root, inherited[key]))) throw new Error(`Captured ${key} escapes the installed source`);
         fs.accessSync(inherited[key]);
         env[key] = inherited[key];
       }

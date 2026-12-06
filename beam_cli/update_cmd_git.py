@@ -27,7 +27,7 @@ _ORPHAN_RESCUE_REF_MAX_AGE_DAYS = 30
 _GIT_TEXT_KW = dict(capture_output=True, text=True, encoding="utf-8", errors="replace",
                    creationflags=windows_hide_flags())
 _BAR = "=" * 68
-_UPSTREAM_ADD_CMD = "git remote add upstream docs/"
+_UPSTREAM_ADD_CMD = "git remote add upstream https://github.com/robosiddharth/beam-agent.git"
 
 
 def _git_ok(git_cmd, args, cwd, **kw) -> bool:
@@ -358,7 +358,7 @@ def _offer_upstream_remote(git_cmd: list[str], cwd: Path, *, assume_yes: bool, i
     if not _add_upstream_remote(git_cmd, cwd):
         print("  ✗ Failed to add upstream remote. Skipping upstream sync.")
         return False
-    print("  ✓ Added upstream: docs/")
+    print("  ✓ Added upstream: https://github.com/robosiddharth/beam-agent.git")
     return True
 
 
@@ -517,7 +517,7 @@ _FETCH_FAILURE_RULES = (
     # key (or lack of one) was the cause (#82169).
     (lambda s: "Permission denied (publickey)" in s or "Host key verification failed" in s,
      "✗ SSH authentication failed — check your SSH key is added to GitHub, or switch"
-     " `origin` to HTTPS: `git remote set-url origin docs/"),
+     " `origin` to HTTPS: `git remote set-url origin https://github.com/robosiddharth/beam-agent.git`"),
 )
 
 
@@ -569,7 +569,11 @@ def _portable_git_candidates() -> list:
     from beam_constants import get_default_beam_root, get_beam_home
     candidates = []
     with suppress(Exception):
-        candidates += [root / "git" / "mingw64" / "libexec" / "git-core" / "git.exe" for root in (get_default_beam_root(), Path(get_beam_home()))]
+        candidates += [
+            root / "git" / arch / "libexec" / "git-core" / "git.exe"
+            for root in (get_default_beam_root(), Path(get_beam_home()))
+            for arch in ("ucrt64", "clangarm64", "mingw64", "mingw32")
+        ]
     return candidates
 
 
@@ -582,11 +586,18 @@ def _locate_real_git() -> Optional[Path]:
     re-exec git-core, while the real binary at ``mingw64\\libexec\\git-core\\git.exe`` (≈4.4MB) works when
     invoked directly (#87876).
     """
+    arches = ("ucrt64", "clangarm64", "mingw64", "mingw32")
     candidates = [
         Path(base) / "Git" / arch / "libexec" / "git-core" / "git.exe"
         for base in (r"C:\Program Files", r"C:\Program Files (x86)")
-        for arch in ("clangarm64", "mingw64", "mingw32")
+        for arch in arches
     ] + _portable_git_candidates()
+    import shutil
+
+    which_git = shutil.which("git")
+    if which_git:
+        git_root = Path(which_git).resolve().parent.parent
+        candidates += [git_root / arch / "libexec" / "git-core" / "git.exe" for arch in arches]
     return next((c for c in candidates if c.exists() and _probe_fork_bomb([str(c)]) is False), None)
 
 
