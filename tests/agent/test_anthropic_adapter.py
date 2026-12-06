@@ -87,7 +87,7 @@ class TestBuildAnthropicClient:
             )
             kwargs = mock_sdk.Anthropic.call_args[1]
             headers = kwargs["default_headers"]
-            assert headers["HTTP-Referer"] == "docs/"
+            assert headers["HTTP-Referer"] == "https://beam.eco"
             assert headers["X-Title"] == "Beam Agent"
             from beam_cli.version_info import get_version_info
             assert headers["User-Agent"] == f"BeamAgent/{get_version_info().base_version}"

@@ -136,8 +136,8 @@ class TestFireworksAuxiliary:
         client, _model, kwargs = self._resolve("fireworks")
         assert client is not None
         headers = kwargs.get("default_headers", {})
-        assert headers["HTTP-Referer"] == "docs/"
-        assert headers["X-Title"] == "Beam Agent"
+        assert headers["HTTP-Referer"] == "https://beam.eco"
+        assert headers["X-Title"] == "Beam"
         assert kwargs["base_url"] == "https://api.fireworks.ai/inference/v1"
 
     def test_client_sends_beam_user_agent(self, monkeypatch):

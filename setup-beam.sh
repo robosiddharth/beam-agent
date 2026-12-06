@@ -128,7 +128,7 @@ if [ ! -x "$UV_EXE" ]; then
   fi
 fi
 
-[ -x "$UV_EXE" ] || exit 73
+[ -x "$UV_EXE" ] && "$UV_EXE" --version >/dev/null 2>&1 || exit 73
 
 PY_PIN="$(pin python version | cut -d+ -f1 | cut -d. -f1,2)"
 [ -n "$PY_PIN" ] || PY_PIN="3.14"

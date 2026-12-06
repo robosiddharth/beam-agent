@@ -203,6 +203,39 @@ from beam_cli.cli_terminal_input import (
     _termux_example_image_path,
 )
 from beam_cli.worktree_ops import _maintain_pack_health
+
+
+def _cleanup_worktree(wt_info: dict | None) -> None:
+    """Clean up an interactive/session worktree on exit unless it has unsaved work."""
+    if not wt_info:
+        return
+    wt_path = wt_info.get("path")
+    branch = wt_info.get("branch")
+    repo_root = wt_info.get("repo_root")
+    if not wt_path or not repo_root or not os.path.exists(wt_path):
+        return
+    release_lsp_clients(wt_path)
+    from beam_cli.worktree_ops import _git, _git_quiet, _worktree_is_dirty
+    from beam_constants import noninteractive_git_env
+
+    dirty = _worktree_is_dirty(wt_path, repo_root)
+    if dirty or _worktree_has_unpushed_commits(wt_path):
+        reason = "uncommitted changes" if dirty else "unpushed commits"
+        _cprint(f"  Worktree preserved ({reason}): {wt_path}")
+        return
+    _git_quiet(["worktree", "unlock", wt_path], repo_root)
+    res = _git(["worktree", "remove", wt_path], repo_root, timeout=15)
+    if res.returncode != 0:
+        import shutil
+        shutil.rmtree(wt_path, ignore_errors=True)
+        _git_quiet(["worktree", "prune"], repo_root)
+    if branch:
+        del_res = _git(["branch", "-d", branch], repo_root,
+                       stdin=subprocess.DEVNULL, env=noninteractive_git_env())
+        if del_res.returncode != 0:
+            _git_quiet(["branch", "-D", branch], repo_root,
+                       stdin=subprocess.DEVNULL, env=noninteractive_git_env())
+    _cprint(f"  Worktree cleaned up: {wt_path}")
 from model_tools import get_tool_definitions
 from tools.skills_tool import set_secret_capture_callback
 from tools.terminal_tool import set_approval_callback, set_sudo_password_callback

@@ -370,6 +370,8 @@ def _beta_header(betas: list) -> dict[str, str]:
 def _attribution_headers() -> dict[str, str]:
     """Same client-attribution set sent to OpenRouter / Vercel AI Gateway / Fireworks."""
     return {
+        "HTTP-Referer": "https://beam.eco",
+        "X-Title": "Beam Agent",
         "User-Agent": f"BeamAgent/{get_version_info().base_version}",
     }
 
@@ -574,7 +576,8 @@ def _oauth_wire_namer(anthropic_tools: list[dict[str, Any]]):
 
 
 _OAUTH_SYSTEM_REPLACEMENTS = (
-    ("Beam AI Agent", "Claude Code"), ("Beam agent", "Claude Code"), ("Beam AI", "Anthropic"),
+    ("Beam AI Agent", "Claude Code"), ("Beam Agent", "Claude Code"), ("Beam agent", "Claude Code"),
+    ("Beam AI", "Anthropic"), ("by Beam", "by Anthropic"),
 )
 # The slug is rewritten only as a standalone prose word. Joined to a host, path, repo, mailbox
 # or quoted as an identifier (````, ``~/.beam/beam-agent/venv``,

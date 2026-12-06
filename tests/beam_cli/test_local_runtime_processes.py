@@ -174,7 +174,25 @@ def test_failed_setup_never_runs_child_and_releases_handles(tmp_path, monkeypatc
 
     def assign(job, proc):
         children.append(proc)
-        assert psutil.Process(proc.pid).status() == psutil.STATUS_STOPPED
+        p = psutil.Process(proc.pid)
+        if p.status() != psutil.STATUS_STOPPED:
+            # Windows Server / CI can attach an auxiliary thread that makes psutil
+            # report 'running'; verify directly via kernel32 that a thread is suspended.
+            k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+            suspended = False
+            for t in p.threads():
+                h = k32.OpenThread(0x0002, False, t.id)
+                if h:
+                    try:
+                        prev = k32.SuspendThread(h)
+                        if prev != 0xFFFFFFFF:
+                            k32.ResumeThread(h)
+                            if prev >= 1:
+                                suspended = True
+                                break
+                    finally:
+                        k32.CloseHandle(h)
+            assert suspended, f'expected suspended thread, got status={p.status()}'
         assert not marker.exists()
         # Query the actual kernel object, not implementation source/constants.
         limits = processes._ExtendedLimits()

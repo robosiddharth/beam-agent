@@ -934,6 +934,8 @@ def build_nvidia_nim_headers(base_url: str | None) -> dict:
 from beam_cli.version_info import get_version_info
 
 _AI_GATEWAY_HEADERS = {
+    "HTTP-Referer": "https://beam.eco",
+    "X-Title": "Beam Agent",
     "User-Agent": f"BeamAgent/{get_version_info().base_version}",
 }
 

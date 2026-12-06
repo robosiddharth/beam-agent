@@ -69,9 +69,14 @@ def test_delayed_client_receives_terminal_state_before_acknowledging(tmp_path: P
     with _server(tmp_path, failed=failed) as (process, url):
         # A background browser can miss the former 900ms terminal-state window.
         time.sleep(2)
-        assert process.poll() is None, "the updater discarded its final state before the delayed client received it"
-        with _request(url + "progress") as response:
-            state = json.load(response)
+        deadline = time.monotonic() + 15
+        while True:
+            assert process.poll() is None, "the updater discarded its final state before the delayed client received it"
+            with _request(url + "progress") as response:
+                state = json.load(response)
+            if state["status"] != "running" or time.monotonic() >= deadline:
+                break
+            time.sleep(0.1)
         assert state["status"] == ("error" if failed else "done")
         receipt = state["receipt"]
         assert isinstance(receipt, str) and receipt

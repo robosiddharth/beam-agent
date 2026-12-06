@@ -97,7 +97,7 @@ def canary(tmp_path, r2_server, monkeypatch):
     codesign = tools / "codesign"
     codesign.write_text('#!/bin/sh\nprintf "TeamIdentifier=ABCDEFGHIJ\\n" >&2\n')
     codesign.chmod(0o755)
-    base = f"http://127.0.0.1:{r2_server.server_port}"
+    base = f"http://127.0.0.1:{r2_server.server_port}/bucket"
     env = {**os.environ, "PATH": str(tools) + os.pathsep + os.environ["PATH"],
            "FIXTURE_RELEASE": str(release_state), "FIXTURE_WINDOWS_VERSION": windows_version, "GITHUB_ACTIONS": "true",
            "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_REPOSITORY": "Beam/beam-agent",

@@ -54,7 +54,9 @@ _KEY_URL = "https://www.perplexity.ai/account/api"
 # OpenCode, plus Perplexity's integration header. No per-user identifier and no separate
 # request; the call already carries the user's own API key.
 _HEADERS = {
-    "User-Agent": f"Beam AI Agent/{get_version_info().base_version}",
+    "HTTP-Referer": "https://beam.eco",
+    "X-Title": "Beam Agent",
+    "User-Agent": f"BeamAgent/{get_version_info().base_version}",
     "X-Pplx-Integration": "beam-agent",
 }
 

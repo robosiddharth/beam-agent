@@ -21,7 +21,7 @@ def _assert_beam_identity_headers(headers):
     plus Perplexity's integration header."""
     from beam_cli.version_info import get_version_info
 
-    assert headers["HTTP-Referer"] == "docs/"
+    assert headers["HTTP-Referer"] == "https://beam.eco"
     assert headers["X-Title"] == "Beam Agent"
     assert headers["User-Agent"] == f"BeamAgent/{get_version_info().base_version}"
     assert headers["X-Pplx-Integration"] == "beam-agent"
