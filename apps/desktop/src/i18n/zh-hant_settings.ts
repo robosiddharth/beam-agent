@@ -69,8 +69,7 @@ export const zhHantSettings = {
     plugins: {
       openFolder: '開啟桌面外掛資料夾',
       installModal: {
-        installUncertain:
-          'Beam 已停止等待安裝結果，但外掛可能仍在安裝中。請關閉此視窗，重新掃描外掛清單後再嘗試安裝。',
+        installUncertain: 'Beam 已停止等待安裝結果，但外掛可能仍在安裝中。請關閉此視窗，重新掃描外掛清單後再嘗試安裝。',
         installFromGit: '從 Git 安裝',
         reviewRepository: '檢查儲存庫',
         repoPlaceholder: 'https://github.com/owner/repo',
@@ -880,8 +879,7 @@ export const zhHantSettings = {
       localTitle: '本機閘道',
       localDesc: '在 localhost 啟動私有 Beam 後端。這是預設方式，可離線使用。',
       remoteTitle: '遠端閘道',
-      remoteDesc:
-        '將此桌面殼層連線至遠端 Beam 後端。託管閘道使用 OAuth 或帳號密碼；自託管閘道也可使用工作階段 Token。',
+      remoteDesc: '將此桌面殼層連線至遠端 Beam 後端。託管閘道使用 OAuth 或帳號密碼；自託管閘道也可使用工作階段 Token。',
       remoteUrlTitle: '遠端 URL',
       remoteUrlDesc: '遠端儀表板後端的基礎 URL。支援路徑前綴，例如 /beam。',
       probing: '正在檢查此閘道的驗證方式…',
@@ -966,8 +964,7 @@ export const zhHantSettings = {
       sshErrAuth:
         'SSH 驗證失敗。請將金鑰載入 ssh-agent（ssh-add），或在 ~/.ssh/config 中設定 IdentityFile——Beam 以非互動方式執行 ssh。',
       sshErrHostKey: '自上次連線以來主機金鑰已變更。請確認這是預期的，然後執行 ssh-keygen -R <host> 並重新連線。',
-      sshErrNotInstalled:
-        '遠端主機上未安裝 Beam。請在遠端安裝（curl -fsSL docs/index.html | sh）或設定 Beam 路徑。',
+      sshErrNotInstalled: '遠端主機上未安裝 Beam。請在遠端安裝（curl -fsSL docs/index.html | sh）或設定 Beam 路徑。',
       sshErrPlatform: '不支援的遠端平台。Beam 的 SSH 模式支援 Linux、macOS 和 Windows 遠端主機。',
       sshErrTimeout: 'SSH 連線逾時。主機可能無法存取或處於睡眠狀態。',
       sshErrUpdateRequired: '使用 Desktop SSH 連線前，請更新遠端主機上的 Beam。',

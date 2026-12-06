@@ -243,11 +243,7 @@ function FrozenLines({
   onRetryRules?: () => void
   preview: boolean
 }) {
-  return (
-    <>
-      {frozen && !preview ? <RulesLine appOffName={appOffName} onRetryRules={onRetryRules} /> : null}
-    </>
-  )
+  return <>{frozen && !preview ? <RulesLine appOffName={appOffName} onRetryRules={onRetryRules} /> : null}</>
 }
 
 function RulesLine({ appOffName, onRetryRules }: { appOffName?: string; onRetryRules?: () => void }) {

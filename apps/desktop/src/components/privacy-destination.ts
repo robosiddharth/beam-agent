@@ -9,12 +9,16 @@
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '0.0.0.0', '[::1]'])
 
 export function sanitizeDestinationHost(apiUrl: string | null | undefined): string {
-  if (!apiUrl?.trim()) {return ''}
+  if (!apiUrl?.trim()) {
+    return ''
+  }
 
   try {
     const parsed = new URL(apiUrl.trim())
 
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {return ''}
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return ''
+    }
     const host = parsed.hostname
 
     return host ?? ''
@@ -28,7 +32,9 @@ export type DestinationKind = 'local' | 'remote' | 'unknown'
 export function destinationKind(apiUrl: string | null | undefined): DestinationKind {
   const host = sanitizeDestinationHost(apiUrl)
 
-  if (!host) {return 'unknown'}
+  if (!host) {
+    return 'unknown'
+  }
 
   return LOOPBACK_HOSTS.has(host.toLowerCase()) ? 'local' : 'remote'
 }
@@ -37,11 +43,17 @@ export function describeDestination(apiUrl: string | null | undefined, providerL
   const kind = destinationKind(apiUrl)
   const host = sanitizeDestinationHost(apiUrl)
 
-  if (kind === 'local') {return 'a local endpoint on this machine'}
+  if (kind === 'local') {
+    return 'a local endpoint on this machine'
+  }
 
-  if (kind === 'remote') {return host}
+  if (kind === 'remote') {
+    return host
+  }
 
-  if (providerLabel?.trim()) {return `${providerLabel.trim()} (the endpoint you configured)`}
+  if (providerLabel?.trim()) {
+    return `${providerLabel.trim()} (the endpoint you configured)`
+  }
 
   return 'the endpoint you configured'
 }

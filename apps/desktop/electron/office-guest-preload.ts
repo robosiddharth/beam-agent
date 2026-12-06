@@ -43,9 +43,13 @@ const OWNED_OPTS: Record<(typeof APP_OPTS_KEYS)[number], (keyof OfficeGuestSeedS
 export function buildOfficeGuestSeed(settings: OfficeGuestSeedSettings): GuestSeedPair[] {
   const pairs: GuestSeedPair[] = []
 
-  if (settings.look) {pairs.push({ key: 'vibeoffice.look', value: settings.look })}
+  if (settings.look) {
+    pairs.push({ key: 'vibeoffice.look', value: settings.look })
+  }
 
-  if (settings.lang) {pairs.push({ key: 'vibeoffice.lang', value: settings.lang })}
+  if (settings.lang) {
+    pairs.push({ key: 'vibeoffice.lang', value: settings.lang })
+  }
 
   for (const app of APP_OPTS_KEYS) {
     const owned: Record<string, unknown> = { v: 2 }
@@ -56,12 +60,16 @@ export function buildOfficeGuestSeed(settings: OfficeGuestSeedSettings): GuestSe
 
       // Sentinels ('' / 0) mean "editor default" — and spell at its default
       // (on) is what the editors do anyway, so it contributes nothing.
-      if (value === '' || value === 0 || (field === 'spell' && value === true)) {continue}
+      if (value === '' || value === 0 || (field === 'spell' && value === true)) {
+        continue
+      }
       owned[field] = value
       has = true
     }
 
-    if (has) {pairs.push({ key: `${app}.opts`, value: JSON.stringify(owned) })}
+    if (has) {
+      pairs.push({ key: `${app}.opts`, value: JSON.stringify(owned) })
+    }
   }
 
   return pairs
@@ -70,9 +78,10 @@ export function buildOfficeGuestSeed(settings: OfficeGuestSeedSettings): GuestSe
 /** Merge Beam's owned opts keys OVER what the guest already stored, keeping
  *  every key Beam does not own. Non-object stored values are replaced. */
 export function mergeOwnedOpts(existing: unknown, owned: Record<string, unknown>): Record<string, unknown> {
-  const base = typeof existing === 'object' && existing !== null && !Array.isArray(existing)
-    ? { ...(existing as Record<string, unknown>) }
-    : {}
+  const base =
+    typeof existing === 'object' && existing !== null && !Array.isArray(existing)
+      ? { ...(existing as Record<string, unknown>) }
+      : {}
 
   return { ...base, ...owned }
 }

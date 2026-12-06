@@ -77,7 +77,8 @@ export const TV_CATALOG: TVCatalogItem[] = [
     osProtocol: 'samsung_tizen',
     osDisplayName: 'Samsung Tizen OS',
     pairingType: 'screen_prompt',
-    pairingInstructions: "A pop-up notification will appear at the top of your TV. Select 'Allow' using your Samsung physical remote.",
+    pairingInstructions:
+      "A pop-up notification will appear at the top of your TV. Select 'Allow' using your Samsung physical remote.",
     badgeColor: 'bg-blue-500/15 text-blue-400 border-blue-500/30',
     popularModels: [
       'Neo QLED (QN900, QN90, QN85)',
@@ -95,7 +96,8 @@ export const TV_CATALOG: TVCatalogItem[] = [
     osProtocol: 'lg_webos',
     osDisplayName: 'LG webOS',
     pairingType: 'screen_prompt',
-    pairingInstructions: "A prompt will appear: 'A device wants to connect to your TV'. Click 'Accept' with your LG Magic Remote.",
+    pairingInstructions:
+      "A prompt will appear: 'A device wants to connect to your TV'. Click 'Accept' with your LG Magic Remote.",
     badgeColor: 'bg-red-500/15 text-red-400 border-red-500/30',
     popularModels: [
       'LG OLED G-Series (G4, G3 Gallery Edition)',
@@ -113,7 +115,8 @@ export const TV_CATALOG: TVCatalogItem[] = [
     osProtocol: 'android_tv',
     osDisplayName: 'Google TV / Android TV',
     pairingType: 'pin',
-    pairingInstructions: 'A 6-character code will appear on your Sony screen. Enter it here in Beam to complete pairing.',
+    pairingInstructions:
+      'A 6-character code will appear on your Sony screen. Enter it here in Beam to complete pairing.',
     badgeColor: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
     popularModels: [
       'Sony Bravia 9 / 8 / 7 (2024 Flagship)',
@@ -148,13 +151,10 @@ export const TV_CATALOG: TVCatalogItem[] = [
     osProtocol: 'roku',
     osDisplayName: 'Roku OS',
     pairingType: 'instant',
-    pairingInstructions: "Connects instantly over your local Wi-Fi. (Ensure 'Settings → System → Advanced → Control by mobile apps' is enabled).",
+    pairingInstructions:
+      "Connects instantly over your local Wi-Fi. (Ensure 'Settings → System → Advanced → Control by mobile apps' is enabled).",
     badgeColor: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
-    popularModels: [
-      'TCL 6-Series Roku TV (R635)',
-      'TCL 5-Series Roku TV (S535)',
-      'TCL 4-Series Roku TV (S435, S425)'
-    ],
+    popularModels: ['TCL 6-Series Roku TV (R635)', 'TCL 5-Series Roku TV (S535)', 'TCL 4-Series Roku TV (S435, S425)'],
     keywords: ['tcl roku', 'roku tv', 'r635', 's535']
   },
   {
@@ -236,11 +236,7 @@ export const TV_CATALOG: TVCatalogItem[] = [
     pairingType: 'pin',
     pairingInstructions: 'Enter the 6-character PIN shown on your OnePlus TV screen.',
     badgeColor: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    popularModels: [
-      'OnePlus TV Q1 / Q1 Pro 4K QLED',
-      'OnePlus TV U1S Series (65, 55, 50)',
-      'OnePlus TV Y1S Pro 4K'
-    ],
+    popularModels: ['OnePlus TV Q1 / Q1 Pro 4K QLED', 'OnePlus TV U1S Series (65, 55, 50)', 'OnePlus TV Y1S Pro 4K'],
     keywords: ['oneplus', 'oneplus tv', 'q1', 'u1s', 'y1s']
   },
   {
@@ -268,11 +264,7 @@ export const TV_CATALOG: TVCatalogItem[] = [
     pairingType: 'pin',
     pairingInstructions: 'Enter the 6-character PIN shown on your Google TV screen.',
     badgeColor: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    popularModels: [
-      'Google TV Streamer 4K (2024)',
-      'Chromecast with Google TV (4K)',
-      'Chromecast with Google TV (HD)'
-    ],
+    popularModels: ['Google TV Streamer 4K (2024)', 'Chromecast with Google TV (4K)', 'Chromecast with Google TV (HD)'],
     keywords: ['google', 'chromecast', 'google tv streamer']
   },
   {
@@ -284,10 +276,7 @@ export const TV_CATALOG: TVCatalogItem[] = [
     pairingType: 'pin',
     pairingInstructions: 'Enter the 6-character PIN displayed on your Shield TV.',
     badgeColor: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    popularModels: [
-      'NVIDIA Shield TV Pro (4K HDR)',
-      'NVIDIA Shield TV (Tube)'
-    ],
+    popularModels: ['NVIDIA Shield TV Pro (4K HDR)', 'NVIDIA Shield TV (Tube)'],
     keywords: ['nvidia', 'shield', 'shield tv', 'shield pro']
   }
 ]
@@ -309,7 +298,12 @@ function mapCatalogEntry(entry: TvCatalogEntryDto): TVCatalogItem {
   }
 }
 
-function mapDeviceDto(dev: TvDeviceDto, catalog: TVCatalogItem[], activeId: string | null, isPaired: boolean): TVDeviceUI {
+function mapDeviceDto(
+  dev: TvDeviceDto,
+  catalog: TVCatalogItem[],
+  activeId: string | null,
+  isPaired: boolean
+): TVDeviceUI {
   const match = catalog.find(c => c.osProtocol === dev.brand)
 
   return {
@@ -364,12 +358,11 @@ export function TVAutomationPanel({ onConfiguredChange }: TVAutomationPanelProps
       setLoadError(null)
 
       try {
-        const [catalogRes, devicesRes] = await Promise.all([
-          getTvCatalog().catch(() => null),
-          listTvDevices()
-        ])
+        const [catalogRes, devicesRes] = await Promise.all([getTvCatalog().catch(() => null), listTvDevices()])
 
-        if (cancelled) {return}
+        if (cancelled) {
+          return
+        }
 
         const nextCatalog = catalogRes?.catalog?.length ? catalogRes.catalog.map(mapCatalogEntry) : TV_CATALOG
         setCatalog(nextCatalog)
@@ -396,7 +389,9 @@ export function TVAutomationPanel({ onConfiguredChange }: TVAutomationPanelProps
 
   // Filtered TV Catalog for search
   const filteredCatalog = useMemo(() => {
-    if (!catalogSearch.trim()) {return catalog}
+    if (!catalogSearch.trim()) {
+      return catalog
+    }
     const query = catalogSearch.toLowerCase()
 
     return catalog.filter(
@@ -623,12 +618,13 @@ export function TVAutomationPanel({ onConfiguredChange }: TVAutomationPanelProps
           <Pill tone="primary">Zero D-Pad Architecture</Pill>
         </div>
         <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-          High-level intent automation: deep-linking directly into movies, shows, in-app search, and Wake-on-LAN power routines.
-          Navigational arrow keys (<code className="text-[0.7rem] bg-background/50 px-1 py-0.5 rounded">UP</code>,{' '}
+          High-level intent automation: deep-linking directly into movies, shows, in-app search, and Wake-on-LAN power
+          routines. Navigational arrow keys (
+          <code className="text-[0.7rem] bg-background/50 px-1 py-0.5 rounded">UP</code>,{' '}
           <code className="text-[0.7rem] bg-background/50 px-1 py-0.5 rounded">DOWN</code>,{' '}
           <code className="text-[0.7rem] bg-background/50 px-1 py-0.5 rounded">LEFT</code>,{' '}
-          <code className="text-[0.7rem] bg-background/50 px-1 py-0.5 rounded">RIGHT</code>) are strictly excluded from the AI
-          context to prevent hallucinated navigation trees and guarantee instant, token-efficient execution.
+          <code className="text-[0.7rem] bg-background/50 px-1 py-0.5 rounded">RIGHT</code>) are strictly excluded from
+          the AI context to prevent hallucinated navigation trees and guarantee instant, token-efficient execution.
         </p>
       </div>
 
@@ -665,22 +661,11 @@ export function TVAutomationPanel({ onConfiguredChange }: TVAutomationPanelProps
         </div>
 
         <div className="flex items-center gap-1.5">
-          <Button
-            className="text-xs h-7"
-            disabled={scanning}
-            onClick={handleScan}
-            size="sm"
-            variant="outline"
-          >
+          <Button className="text-xs h-7" disabled={scanning} onClick={handleScan} size="sm" variant="outline">
             {scanning ? <Loader2 className="size-3 animate-spin mr-1" /> : <RefreshCw className="size-3 mr-1" />}
             Auto-Detect on Wi-Fi
           </Button>
-          <Button
-            className="text-xs h-7"
-            onClick={() => startPairingWizard(catalog[0])}
-            size="sm"
-            variant="default"
-          >
+          <Button className="text-xs h-7" onClick={() => startPairingWizard(catalog[0])} size="sm" variant="default">
             <Plus className="size-3 mr-1" />
             Connect New TV
           </Button>
@@ -688,8 +673,8 @@ export function TVAutomationPanel({ onConfiguredChange }: TVAutomationPanelProps
       </div>
 
       {/* MAIN VIEW: Registered Devices */}
-      {activeTab === 'devices' && (
-        loadingDevices ? (
+      {activeTab === 'devices' &&
+        (loadingDevices ? (
           <div className="flex items-center justify-center gap-2 rounded-xl border border-border/50 bg-background/30 p-8 text-xs text-muted-foreground">
             <Loader2 className="size-4 animate-spin" />
             Loading connected Smart TVs...
@@ -731,20 +716,22 @@ export function TVAutomationPanel({ onConfiguredChange }: TVAutomationPanelProps
               return (
                 <div
                   className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 transition ${
-                    isTarget
-                      ? 'border-primary/40 bg-primary/5'
-                      : 'border-border/40 bg-background/50 hover:bg-accent/30'
+                    isTarget ? 'border-primary/40 bg-primary/5' : 'border-border/40 bg-background/50 hover:bg-accent/30'
                   }`}
                   key={device.id}
                 >
                   <div className="flex items-center gap-3">
-                    <div className={`flex size-10 items-center justify-center rounded-lg border ${catalogItem.badgeColor}`}>
+                    <div
+                      className={`flex size-10 items-center justify-center rounded-lg border ${catalogItem.badgeColor}`}
+                    >
                       <Monitor className="size-5" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-sm font-medium text-foreground">{device.name}</span>
-                        <span className={`text-[0.65rem] px-1.5 py-0.5 rounded border font-medium ${catalogItem.badgeColor}`}>
+                        <span
+                          className={`text-[0.65rem] px-1.5 py-0.5 rounded border font-medium ${catalogItem.badgeColor}`}
+                        >
                           {catalogItem.displayTitle}
                         </span>
                         {device.isPaired ? (
@@ -766,7 +753,9 @@ export function TVAutomationPanel({ onConfiguredChange }: TVAutomationPanelProps
                         )}
                       </div>
                       <div className="mt-0.5 flex flex-wrap gap-3 text-[0.7rem] text-muted-foreground">
-                        <span>IP: <strong className="text-foreground">{device.ip}</strong></span>
+                        <span>
+                          IP: <strong className="text-foreground">{device.ip}</strong>
+                        </span>
                         {device.mac && <span>MAC (WoL): {device.mac}</span>}
                         {device.room && <span>Room: {device.room}</span>}
                         {device.modelSeries && <span>Model: {device.modelSeries}</span>}
@@ -809,8 +798,7 @@ export function TVAutomationPanel({ onConfiguredChange }: TVAutomationPanelProps
               )
             })}
           </div>
-        )
-      )}
+        ))}
 
       {/* MAIN VIEW: Smart TV Catalog (Non-Technical Brand Browser) */}
       {activeTab === 'catalog' && (
@@ -844,13 +832,16 @@ export function TVAutomationPanel({ onConfiguredChange }: TVAutomationPanelProps
                     </span>
                   </div>
                   <div className="mt-1 text-[0.68rem] text-muted-foreground">
-                    Pairing: <strong className="text-foreground capitalize">{item.pairingType.replace('_', ' ')}</strong>
+                    Pairing:{' '}
+                    <strong className="text-foreground capitalize">{item.pairingType.replace('_', ' ')}</strong>
                   </div>
                   <div className="mt-2">
                     <span className="text-[0.65rem] text-muted-foreground block font-medium">Popular Series:</span>
                     <ul className="mt-0.5 space-y-0.5 text-[0.65rem] text-muted-foreground/80 list-disc list-inside">
                       {item.popularModels.slice(0, 3).map((m, i) => (
-                        <li className="truncate" key={i}>{m}</li>
+                        <li className="truncate" key={i}>
+                          {m}
+                        </li>
                       ))}
                     </ul>
                   </div>
@@ -877,8 +868,7 @@ export function TVAutomationPanel({ onConfiguredChange }: TVAutomationPanelProps
       {activeTab === 'quick_test' && (
         <div className="grid gap-2.5">
           <div className="rounded-lg bg-background/50 p-2.5 text-xs text-muted-foreground">
-            Testing against active target:{' '}
-            <strong className="text-foreground">{activeDevice?.name || 'None'}</strong> (
+            Testing against active target: <strong className="text-foreground">{activeDevice?.name || 'None'}</strong> (
             {activeDevice ? activeDevice.brandName : 'None'}) at {activeDevice?.ip || 'N/A'}.
           </div>
 
@@ -1087,11 +1077,7 @@ export function TVAutomationPanel({ onConfiguredChange }: TVAutomationPanelProps
               <div className="grid gap-3 py-4 text-xs">
                 <div>
                   <label className="text-[0.7rem] text-muted-foreground block mb-1">TV Friendly Name</label>
-                  <Input
-                    className="h-8 text-xs"
-                    onChange={e => setPairingName(e.target.value)}
-                    value={pairingName}
-                  />
+                  <Input className="h-8 text-xs" onChange={e => setPairingName(e.target.value)} value={pairingName} />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -1155,8 +1141,8 @@ export function TVAutomationPanel({ onConfiguredChange }: TVAutomationPanelProps
                   <div>
                     <div className="font-medium text-xs mb-1">Enter On-Screen PIN</div>
                     <p className="text-[0.72rem] text-muted-foreground mb-3">
-                      A pairing prompt is currently being displayed on your {selectedCatalogItem.brandName} TV.
-                      Please enter the code shown on the screen:
+                      A pairing prompt is currently being displayed on your {selectedCatalogItem.brandName} TV. Please
+                      enter the code shown on the screen:
                     </p>
                     <Input
                       className="h-9 text-center font-mono text-sm tracking-widest uppercase"
@@ -1170,9 +1156,9 @@ export function TVAutomationPanel({ onConfiguredChange }: TVAutomationPanelProps
                     <MonitorPlay className="size-8 mx-auto text-primary mb-2 animate-pulse" />
                     <div className="font-semibold text-sm mb-1">Check Your TV Screen</div>
                     <p className="text-xs text-muted-foreground leading-relaxed">
-                      Your {selectedCatalogItem.brandName} TV is displaying a connection authorization pop-up.
-                      Click <strong className="text-foreground">'Allow'</strong> or <strong className="text-foreground">'Accept'</strong> with
-                      your physical TV remote control now.
+                      Your {selectedCatalogItem.brandName} TV is displaying a connection authorization pop-up. Click{' '}
+                      <strong className="text-foreground">'Allow'</strong> or{' '}
+                      <strong className="text-foreground">'Accept'</strong> with your physical TV remote control now.
                     </p>
                   </div>
                 )}
@@ -1203,8 +1189,8 @@ export function TVAutomationPanel({ onConfiguredChange }: TVAutomationPanelProps
                 </div>
                 <div className="font-semibold text-sm">Pairing Complete & Encrypted!</div>
                 <p className="text-xs text-muted-foreground">
-                  Credentials for <strong>{pairingName}</strong> are stored in the device vault.
-                  Beam AI agent can now issue deep-link commands and wake the TV silently.
+                  Credentials for <strong>{pairingName}</strong> are stored in the device vault. Beam AI agent can now
+                  issue deep-link commands and wake the TV silently.
                 </p>
 
                 <div className="pt-2">

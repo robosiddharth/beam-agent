@@ -1,13 +1,7 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useState } from 'react'
 
-import {
-  $searchQuery,
-  $viewMode,
-  jumpToday,
-  navigateNext,
-  navigatePrev
-} from '@/store/calendar'
+import { $searchQuery, $viewMode, jumpToday, navigateNext, navigatePrev } from '@/store/calendar'
 
 import type { CalendarEventData } from '../../../../electron/calendar-types'
 
@@ -114,7 +108,9 @@ export function CalendarPane() {
       }
     }
 
-    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {return}
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+      return
+    }
 
     window.addEventListener('keydown', handleKeyDown)
 

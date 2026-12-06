@@ -55,7 +55,11 @@ function allDayEvent(patch: Record<string, unknown> = {}): Parameters<typeof exp
 
 describe('iterateRuleStarts', () => {
   it('steps daily with INTERVAL', () => {
-    const starts = iterateRuleStarts({ freq: 'daily', interval: 3, byDay: [], count: 0, until: null }, noon('2026-11-10'), noon('2026-11-17'))
+    const starts = iterateRuleStarts(
+      { freq: 'daily', interval: 3, byDay: [], count: 0, until: null },
+      noon('2026-11-10'),
+      noon('2026-11-17')
+    )
 
     expect(starts.map(ms => dayKey(new Date(ms)))).toEqual(['2026-11-10', '2026-11-13', '2026-11-16'])
   })
@@ -68,19 +72,25 @@ describe('iterateRuleStarts', () => {
       noon('2026-11-30')
     )
 
-    expect(starts.map(ms => dayKey(new Date(ms)))).toEqual([
-      '2026-11-10', '2026-11-12', '2026-11-24', '2026-11-26'
-    ])
+    expect(starts.map(ms => dayKey(new Date(ms)))).toEqual(['2026-11-10', '2026-11-12', '2026-11-24', '2026-11-26'])
   })
 
   it('defaults weekly BYDAY to the master weekday', () => {
-    const starts = iterateRuleStarts({ freq: 'weekly', interval: 1, byDay: [], count: 0, until: null }, noon('2026-11-10'), noon('2026-11-25'))
+    const starts = iterateRuleStarts(
+      { freq: 'weekly', interval: 1, byDay: [], count: 0, until: null },
+      noon('2026-11-10'),
+      noon('2026-11-25')
+    )
 
     expect(starts.every(ms => new Date(ms).getDay() === 2)).toBe(true)
   })
 
   it('stops at COUNT', () => {
-    const starts = iterateRuleStarts({ freq: 'daily', interval: 1, byDay: [], count: 3, until: null }, noon('2026-11-10'), noon('2026-12-10'))
+    const starts = iterateRuleStarts(
+      { freq: 'daily', interval: 1, byDay: [], count: 3, until: null },
+      noon('2026-11-10'),
+      noon('2026-12-10')
+    )
 
     expect(starts).toHaveLength(3)
   })
@@ -107,7 +117,11 @@ describe('iterateRuleStarts', () => {
   })
 
   it('skips Feb 29 in non-leap years', () => {
-    const starts = iterateRuleStarts({ freq: 'yearly', interval: 1, byDay: [], count: 0, until: null }, noon('2028-02-29'), noon('2032-03-01'))
+    const starts = iterateRuleStarts(
+      { freq: 'yearly', interval: 1, byDay: [], count: 0, until: null },
+      noon('2028-02-29'),
+      noon('2032-03-01')
+    )
 
     expect(starts.map(ms => dayKey(new Date(ms)))).toEqual(['2028-02-29', '2032-02-29'])
   })
@@ -115,7 +129,11 @@ describe('iterateRuleStarts', () => {
   it('keeps the wall-clock hour through a DST change', () => {
     // Daily 9:00 across the US spring-forward (2026-03-08).
     const start = new Date(2026, 2, 7, 9).getTime()
-    const starts = iterateRuleStarts({ freq: 'daily', interval: 1, byDay: [], count: 0, until: null }, start, new Date(2026, 2, 10, 9).getTime())
+    const starts = iterateRuleStarts(
+      { freq: 'daily', interval: 1, byDay: [], count: 0, until: null },
+      start,
+      new Date(2026, 2, 10, 9).getTime()
+    )
 
     expect(starts.map(ms => new Date(ms).getHours())).toEqual([9, 9, 9])
   })
@@ -138,7 +156,11 @@ describe('expandTimedEvent', () => {
   })
 
   it('expands a weekly rule into the window with master duration', () => {
-    const out = expandTimedEvent(timedEvent({ recur: { freq: 'weekly', interval: 1, byDay: [2], count: 0, until: null } }), winStart, winEnd)
+    const out = expandTimedEvent(
+      timedEvent({ recur: { freq: 'weekly', interval: 1, byDay: [2], count: 0, until: null } }),
+      winStart,
+      winEnd
+    )
 
     expect(out.map(o => dayKey(new Date(o.start)))).toEqual(['2026-11-10'])
   })
@@ -217,7 +239,14 @@ describe('overrides', () => {
 
   it('keeps non-recurring masters working alongside their overrides', () => {
     const plain = timedEvent({ id: 'p', start: noon('2026-11-10'), end: noon('2026-11-10') + 3600000 })
-    const override = { ...plain, id: 'p-ov', masterId: 'p', overrideOf: noon('2026-11-10'), start: noon('2026-11-12'), end: noon('2026-11-12') + 3600000 }
+    const override = {
+      ...plain,
+      id: 'p-ov',
+      masterId: 'p',
+      overrideOf: noon('2026-11-10'),
+      start: noon('2026-11-12'),
+      end: noon('2026-11-12') + 3600000
+    }
     const out = expandTimed([plain, override], noon('2026-11-09'), noon('2026-11-16'))
 
     expect(out.filter(o => o.isOverride)).toHaveLength(1)
@@ -226,7 +255,13 @@ describe('overrides', () => {
 
   it('drops overrides that moved outside the window and restores nothing', () => {
     const raw = [{ start: noon('2026-11-11'), end: noon('2026-11-11') + 3600000 }]
-    const override = timedEvent({ id: 'ov', masterId: 'evt', overrideOf: noon('2026-11-11'), start: noon('2026-12-01'), end: noon('2026-12-01') + 3600000 })
+    const override = timedEvent({
+      id: 'ov',
+      masterId: 'evt',
+      overrideOf: noon('2026-11-11'),
+      start: noon('2026-12-01'),
+      end: noon('2026-12-01') + 3600000
+    })
     const out = mergeTimedOverrides(raw, [override], noon('2026-11-09'), noon('2026-11-16'))
 
     expect(out).toHaveLength(0) // replaced occurrence removed; override is elsewhere
@@ -236,7 +271,13 @@ describe('overrides', () => {
 describe('expandAllDay (multi-master)', () => {
   it('places overrides and skips their replaced occurrences', () => {
     const master = allDayEvent({ recur: { freq: 'daily', interval: 1, byDay: [], count: 0, until: null } })
-    const override = allDayEvent({ id: 'a-ov', masterId: 'evt', overrideOf: '2026-11-12', start: '2026-11-14', end: '2026-11-15' })
+    const override = allDayEvent({
+      id: 'a-ov',
+      masterId: 'evt',
+      overrideOf: '2026-11-12',
+      start: '2026-11-14',
+      end: '2026-11-15'
+    })
     const out = expandAllDay([master, override], '2026-11-09', '2026-11-16')
 
     const starts = out.map(o => o.start).sort()
@@ -250,12 +291,22 @@ describe('expandAllDay (multi-master)', () => {
   it('gives each master its own override set', () => {
     const a = allDayEvent({ id: 'a', recur: { freq: 'daily', interval: 1, byDay: [], count: 0, until: null } })
     const b = allDayEvent({ id: 'b', recur: { freq: 'daily', interval: 1, byDay: [], count: 0, until: null } })
-    const override = allDayEvent({ id: 'b-ov', masterId: 'b', overrideOf: '2026-11-11', start: '2026-11-11', end: '2026-11-12' })
+    const override = allDayEvent({
+      id: 'b-ov',
+      masterId: 'b',
+      overrideOf: '2026-11-11',
+      start: '2026-11-11',
+      end: '2026-11-12'
+    })
     const out = expandAllDay([a, b, override], '2026-11-10', '2026-11-13')
 
     // a expands daily; b's 11th is replaced by its override (same day here).
     expect(out.filter(o => !o.isOverride).map(o => [o.event.id, o.start])).toEqual([
-      ['a', '2026-11-10'], ['a', '2026-11-11'], ['a', '2026-11-12'], ['b', '2026-11-10'], ['b', '2026-11-12']
+      ['a', '2026-11-10'],
+      ['a', '2026-11-11'],
+      ['a', '2026-11-12'],
+      ['b', '2026-11-10'],
+      ['b', '2026-11-12']
     ])
     expect(out.filter(o => o.isOverride).map(o => o.event.id)).toEqual(['b-ov'])
   })
@@ -275,7 +326,13 @@ describe('window contract', () => {
 
     expect(new Set(out.map(o => o.start)).size).toBe(out.length)
     expect(out.every(o => o.start < winEnd && o.end > winStart)).toBe(true)
-    expect(out.map(o => dayKey(new Date(o.start)))).toEqual(['2026-11-10', '2026-11-11', '2026-11-13', '2026-11-14', '2026-11-15'])
+    expect(out.map(o => dayKey(new Date(o.start)))).toEqual([
+      '2026-11-10',
+      '2026-11-11',
+      '2026-11-13',
+      '2026-11-14',
+      '2026-11-15'
+    ])
   })
 })
 

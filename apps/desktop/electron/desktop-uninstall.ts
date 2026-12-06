@@ -102,28 +102,25 @@ export function registerDesktopUninstallIpc({
       await openAppsSettings()
     }
   })
-  ipcMain.handle(
-    'beam:uninstall:run',
-    async (_event: unknown, payload?: unknown): Promise<DesktopUninstallResult> => {
-      // Every cleanup mode can remove the bundle, including a hidden data request.
-      if (!codeRemovalAllowed) {
-        return {
-          ok: false,
-          error: 'externally-managed',
-          message: 'This desktop install must be removed through its installer or package manager.'
-        }
+  ipcMain.handle('beam:uninstall:run', async (_event: unknown, payload?: unknown): Promise<DesktopUninstallResult> => {
+    // Every cleanup mode can remove the bundle, including a hidden data request.
+    if (!codeRemovalAllowed) {
+      return {
+        ok: false,
+        error: 'externally-managed',
+        message: 'This desktop install must be removed through its installer or package manager.'
       }
-
-      const mode: unknown = payload && typeof payload === 'object' && 'mode' in payload ? payload.mode : payload
-      const requestedMode: string = String(mode || '')
-
-      if (!allowedUninstallModes(kind).includes(requestedMode)) {
-        return { ok: false, error: 'invalid-mode', message: `Unknown uninstall mode: ${requestedMode}` }
-      }
-
-      return runUninstall(requestedMode)
     }
-  )
+
+    const mode: unknown = payload && typeof payload === 'object' && 'mode' in payload ? payload.mode : payload
+    const requestedMode: string = String(mode || '')
+
+    if (!allowedUninstallModes(kind).includes(requestedMode)) {
+      return { ok: false, error: 'invalid-mode', message: `Unknown uninstall mode: ${requestedMode}` }
+    }
+
+    return runUninstall(requestedMode)
+  })
 }
 
 const UNINSTALL_MODES: string[] = ['gui', 'lite', 'full', 'data']
@@ -394,15 +391,7 @@ function buildPosixCleanupScript({ desktopPid, pythonExe, pythonPath, agentRoot,
  * Removal: even after the desktop PID is gone, Windows releases directory
  * handles lazily, so a single `rmdir /s /q` can half-fail — retry up to 10x.
  */
-function buildWindowsCleanupScript({
-  desktopPid,
-  pythonExe,
-  pythonPath,
-  agentRoot,
-  uninstallArgs,
-  appPath,
-  beamHome
-}) {
+function buildWindowsCleanupScript({ desktopPid, pythonExe, pythonPath, agentRoot, uninstallArgs, appPath, beamHome }) {
   const pid = Number(desktopPid) || 0
   // cmd.exe has no string escaping inside quotes; strip embedded quotes (paths
   // under %LOCALAPPDATA% never contain them). `&`/`^` in a path would still be

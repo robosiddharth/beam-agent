@@ -409,9 +409,7 @@ export function BoardSwitcher() {
           {/* `default` is the fallback every board reverts to — the backend
               refuses to remove it, so it never offers the action. */}
           {current && (
-            <DropdownMenuItem
-              onSelect={() => setBoardPinned(current.slug, !pinned.includes(current.slug))}
-            >
+            <DropdownMenuItem onSelect={() => setBoardPinned(current.slug, !pinned.includes(current.slug))}>
               <Codicon name="pin" size="0.8rem" />
               {pinned.includes(current.slug) ? 'Unpin board tab' : 'Pin board tab'}
             </DropdownMenuItem>

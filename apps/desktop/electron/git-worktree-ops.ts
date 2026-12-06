@@ -208,16 +208,7 @@ async function ensureGitRepo(gitBin, dir) {
     // Inline identity so the seed commit lands even with no global git config.
     await runGit(
       gitBin,
-      [
-        '-c',
-        'user.email=beam@localhost',
-        '-c',
-        'user.name=Beam',
-        'commit',
-        '--allow-empty',
-        '-m',
-        'Initial commit'
-      ],
+      ['-c', 'user.email=beam@localhost', '-c', 'user.name=Beam', 'commit', '--allow-empty', '-m', 'Initial commit'],
       dir
     )
   }

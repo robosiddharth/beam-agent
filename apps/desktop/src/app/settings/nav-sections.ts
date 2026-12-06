@@ -16,6 +16,16 @@ export const SETTINGS_NAV_SECTIONS: readonly SettingsNavSection[] = [
   },
   {
     labelKey: 'general', // APP
-    views: ['config:appearance', 'office-space', 'config:memory', 'config:voice', 'sessions', 'notifications', 'keybinds', 'config:advanced', 'about']
+    views: [
+      'config:appearance',
+      'office-space',
+      'config:memory',
+      'config:voice',
+      'sessions',
+      'notifications',
+      'keybinds',
+      'config:advanced',
+      'about'
+    ]
   }
 ]

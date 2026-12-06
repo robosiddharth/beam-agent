@@ -360,9 +360,7 @@ describe('BootFailureOverlay', () => {
       expect(screen.getByText(/reinstall the app to restore/i)).toBeTruthy()
 
       fireEvent.click(screen.getByRole('button', { name: /reinstall the app/i }))
-      await waitFor(() =>
-        expect(openExternal).toHaveBeenCalledWith('docs/index.html')
-      )
+      await waitFor(() => expect(openExternal).toHaveBeenCalledWith('docs/index.html'))
     } finally {
       restore()
     }

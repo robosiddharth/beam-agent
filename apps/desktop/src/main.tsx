@@ -51,7 +51,9 @@ if (typeof window !== 'undefined') {
         message: event.reason instanceof Error ? event.reason.message : String(event.reason),
         componentStack: event.reason instanceof Error && event.reason.stack ? event.reason.stack : ''
       })
-    } catch { /* ignore reporting failure */ }
+    } catch {
+      /* ignore reporting failure */
+    }
   })
 
   window.addEventListener('error', event => {
@@ -64,7 +66,9 @@ if (typeof window !== 'undefined') {
         message: event.error instanceof Error ? event.error.message : String(event.message),
         componentStack: event.error instanceof Error && event.error.stack ? event.error.stack : ''
       })
-    } catch { /* ignore reporting failure */ }
+    } catch {
+      /* ignore reporting failure */
+    }
   })
 }
 

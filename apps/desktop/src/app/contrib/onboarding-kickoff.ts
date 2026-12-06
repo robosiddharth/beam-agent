@@ -136,9 +136,7 @@ export function useOnboardingKickoff({ requestGateway, resumeSession, runSlashCo
     // Past the boot budget the start keeps waiting, and the starting screen offers a way out.
     const offerExit = window.setTimeout(
       () =>
-        $introStartExit.set(() =>
-          machine.stop(new KickoffSkipped('Setup was skipped while Beam was still starting.'))
-        ),
+        $introStartExit.set(() => machine.stop(new KickoffSkipped('Setup was skipped while Beam was still starting.'))),
       BACKEND_BOOT_WAIT_TIMEOUT_MS
     )
 

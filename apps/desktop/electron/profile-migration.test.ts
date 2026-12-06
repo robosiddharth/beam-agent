@@ -269,10 +269,7 @@ test('findRunningGatewayProfiles preserves order of allProfiles', () => {
   })
 
   const deps = { ...fs, isBeamProcess: () => true }
-  assert.deepEqual(findRunningGatewayProfiles('/home/u/.beam/profiles', ['coder', 'writer'], deps), [
-    'coder',
-    'writer'
-  ])
+  assert.deepEqual(findRunningGatewayProfiles('/home/u/.beam/profiles', ['coder', 'writer'], deps), ['coder', 'writer'])
 })
 
 // ---------------------------------------------------------------------------
@@ -536,10 +533,7 @@ test('profileStateDbPath puts default at beamHome, named under profilesRoot', ()
 })
 
 test('profileGatewayPidPath puts default at beamHome', () => {
-  assert.equal(
-    profileGatewayPidPath('default', '/home/u/.beam', '/home/u/.beam/profiles'),
-    '/home/u/.beam/gateway.pid'
-  )
+  assert.equal(profileGatewayPidPath('default', '/home/u/.beam', '/home/u/.beam/profiles'), '/home/u/.beam/gateway.pid')
   assert.equal(
     profileGatewayPidPath('coder', '/home/u/.beam', '/home/u/.beam/profiles'),
     '/home/u/.beam/profiles/coder/gateway.pid'

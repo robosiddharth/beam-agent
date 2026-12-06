@@ -1,14 +1,6 @@
 import { atom, computed } from 'nanostores'
 
-export type FileCategory =
-  | 'document'
-  | 'image'
-  | 'video'
-  | 'audio'
-  | 'code'
-  | 'archive'
-  | 'folder'
-  | 'other'
+export type FileCategory = 'document' | 'image' | 'video' | 'audio' | 'code' | 'archive' | 'folder' | 'other'
 
 export interface FileRelationship {
   targetId: string
@@ -81,12 +73,18 @@ export const $visibleStoreItems = computed(
 
       // Favorites filtering
       if (category === 'favorites') {
-        if (!item.isFavorite) {return false}
+        if (!item.isFavorite) {
+          return false
+        }
       } else if (category !== 'all') {
-        if (item.category !== category) {return false}
+        if (item.category !== category) {
+          return false
+        }
       } else if (!filter) {
         // In 'all' without search, enforce hierarchy
-        if (item.parentId !== folderId) {return false}
+        if (item.parentId !== folderId) {
+          return false
+        }
       }
 
       // Keyword / Semantic search
@@ -120,26 +118,20 @@ export const $storeStorageQuota = computed($storeItems, items => {
 // Store Operations
 export function toggleFavorite(itemId: string) {
   const items = $storeItems.get()
-  $storeItems.set(
-    items.map(item => (item.id === itemId ? { ...item, isFavorite: !item.isFavorite } : item))
-  )
+  $storeItems.set(items.map(item => (item.id === itemId ? { ...item, isFavorite: !item.isFavorite } : item)))
 }
 
 export function moveToTrash(itemIds: string[]) {
   const idSet = new Set(itemIds)
   const items = $storeItems.get()
-  $storeItems.set(
-    items.map(item => (idSet.has(item.id) ? { ...item, isTrash: true, trashedAt: Date.now() } : item))
-  )
+  $storeItems.set(items.map(item => (idSet.has(item.id) ? { ...item, isTrash: true, trashedAt: Date.now() } : item)))
   $selectedItemIds.set([])
 }
 
 export function restoreFromTrash(itemIds: string[]) {
   const idSet = new Set(itemIds)
   const items = $storeItems.get()
-  $storeItems.set(
-    items.map(item => (idSet.has(item.id) ? { ...item, isTrash: false, trashedAt: undefined } : item))
-  )
+  $storeItems.set(items.map(item => (idSet.has(item.id) ? { ...item, isTrash: false, trashedAt: undefined } : item)))
   $selectedItemIds.set([])
 }
 
@@ -174,19 +166,16 @@ export function createFolder(name: string, parentId: string | null = $currentFol
 
 export function renameItem(itemId: string, newName: string) {
   const items = $storeItems.get()
-  $storeItems.set(
-    items.map(item => (item.id === itemId ? { ...item, name: newName, updatedAt: Date.now() } : item))
-  )
+  $storeItems.set(items.map(item => (item.id === itemId ? { ...item, name: newName, updatedAt: Date.now() } : item)))
 }
 
-export function addRelationship(
-  itemId: string,
-  rel: Omit<FileRelationship, 'connectedAt'>
-) {
+export function addRelationship(itemId: string, rel: Omit<FileRelationship, 'connectedAt'>) {
   const items = $storeItems.get()
   $storeItems.set(
     items.map(item => {
-      if (item.id !== itemId) {return item}
+      if (item.id !== itemId) {
+        return item
+      }
 
       return {
         ...item,

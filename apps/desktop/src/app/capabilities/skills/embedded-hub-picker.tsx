@@ -44,13 +44,7 @@ interface ClawHubSkillItem {
   stats?: { downloads?: number; stars?: number; installs?: number }
 }
 
-function ClawHubBrowser({
-  installedNames,
-  profile
-}: {
-  installedNames: ReadonlySet<string>
-  profile?: ProfileScope
-}) {
+function ClawHubBrowser({ installedNames, profile }: { installedNames: ReadonlySet<string>; profile?: ProfileScope }) {
   const [search, setSearch] = useState('')
   const [skills, setSkills] = useState<ClawHubSkillItem[]>([])
   const [loading, setLoading] = useState(false)
@@ -71,10 +65,14 @@ function ClawHubBrowser({
 
         const res = await fetch(url)
 
-        if (!res.ok) {throw new Error(`HTTP ${res.status}`)}
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`)
+        }
         const json = await res.json()
 
-        if (!active) {return}
+        if (!active) {
+          return
+        }
 
         if (query && json.results && Array.isArray(json.results)) {
           setSkills(
@@ -91,9 +89,13 @@ function ClawHubBrowser({
           setSkills(json.items)
         }
       } catch (err) {
-        if (active) {setSkills([])}
+        if (active) {
+          setSkills([])
+        }
       } finally {
-        if (active) {setLoading(false)}
+        if (active) {
+          setLoading(false)
+        }
       }
     }, 250)
 
@@ -130,7 +132,9 @@ function ClawHubBrowser({
           type="text"
           value={search}
         />
-        {loading && <Loader2 className="absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 animate-spin text-(--ui-text-tertiary)" />}
+        {loading && (
+          <Loader2 className="absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 animate-spin text-(--ui-text-tertiary)" />
+        )}
       </div>
       <div className="flex-1 overflow-y-auto pr-1">
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
@@ -160,9 +164,7 @@ function ClawHubBrowser({
                     <p className="text-[0.65rem] text-(--ui-text-quaternary)">by @{item.ownerHandle}</p>
                   )}
                   {item.summary && (
-                    <p className="mt-1 line-clamp-2 text-[0.7rem] text-(--ui-text-secondary)">
-                      {item.summary}
-                    </p>
+                    <p className="mt-1 line-clamp-2 text-[0.7rem] text-(--ui-text-secondary)">{item.summary}</p>
                   )}
                 </div>
                 <div className="mt-3 flex items-center justify-between pt-2 border-t border-(--ui-stroke-secondary)/40">
@@ -176,7 +178,13 @@ function ClawHubBrowser({
                     size="xs"
                     variant={isInstalled ? 'outline' : 'default'}
                   >
-                    {isBusy ? <Loader2 className="size-3 animate-spin" /> : isInstalled ? 'Installed' : '+ Add to Agent'}
+                    {isBusy ? (
+                      <Loader2 className="size-3 animate-spin" />
+                    ) : isInstalled ? (
+                      'Installed'
+                    ) : (
+                      '+ Add to Agent'
+                    )}
                   </Button>
                 </div>
               </div>
@@ -269,7 +277,9 @@ export const EmbeddedHubPicker = memo(function EmbeddedHubPicker({
       }
 
       notify({ kind: 'success', title: h.installStarted(label), message: h.actionLog })
-      void installHubSkill(target, profile, 'beam').catch(err => notifyHubActionFailed(err, h.actionFailed, label, profile))
+      void installHubSkill(target, profile, 'beam').catch(err =>
+        notifyHubActionFailed(err, h.actionFailed, label, profile)
+      )
     }
 
     window.addEventListener('message', onMessage)

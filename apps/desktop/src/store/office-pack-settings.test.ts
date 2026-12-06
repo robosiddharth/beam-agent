@@ -33,9 +33,11 @@ function bridge(
     get: overrides.get ?? vi.fn().mockResolvedValue(SETTINGS),
     set:
       overrides.set ??
-      (vi.fn().mockImplementation((patch: Partial<OfficePackSettings>) =>
-        Promise.resolve({ ...SETTINGS, ...patch })
-      ) as (patch: Partial<OfficePackSettings>) => Promise<OfficePackSettings>),
+      (vi
+        .fn()
+        .mockImplementation((patch: Partial<OfficePackSettings>) => Promise.resolve({ ...SETTINGS, ...patch })) as (
+        patch: Partial<OfficePackSettings>
+      ) => Promise<OfficePackSettings>),
     pickSaveDir: vi.fn().mockResolvedValue(null)
   }
 

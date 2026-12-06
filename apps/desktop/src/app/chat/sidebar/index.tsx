@@ -1703,129 +1703,138 @@ export function ChatSidebar({
           <>
             <SidebarSearchPill onChange={setSearchQuery} value={searchQuery} />
 
-        <SidebarGroup className="shrink-0 p-0 pb-0 pt-1">
-          <SidebarGroupContent>
-            <SidebarMenu className="gap-1">
-              {navItems.map(item => {
-                const isInteractive = Boolean(item.action) || Boolean(item.route) || Boolean(item.customAction)
+            <SidebarGroup className="shrink-0 p-0 pb-0 pt-1">
+              <SidebarGroupContent>
+                <SidebarMenu className="gap-1">
+                  {navItems.map(item => {
+                    const isInteractive = Boolean(item.action) || Boolean(item.route) || Boolean(item.customAction)
 
-                const active =
-                  (item.id === 'capabilities' && currentView === 'capabilities') ||
-                  (item.id === 'messaging' && currentView === 'messaging') ||
-                  (item.id === 'artifacts' && currentView === 'artifacts') ||
-                  (item.id === 'cron' && (currentView === 'cron' || isPaneVisible('route-tile:' + item.route))) ||
-                  (item.id === 'bots' && botsSidebarOpen) ||
-                  (item.id === 'agents' && currentView === 'agents') ||
-                  (item.id === 'workspace' && currentView === 'workspace') ||
-                  (item.id === 'terminal' && isPaneVisible('terminal')) ||
-                  (item.id === 'browser' && visiblePreviewTabs.some(t => isPaneVisible('preview-tile:' + t.id))) ||
-                  Boolean(item.route && ((!focusedSessionIsTile && pathname === item.route) || currentView === (item.id as any) || isPaneVisible('route-tile:' + item.route)))
+                    const active =
+                      (item.id === 'capabilities' && currentView === 'capabilities') ||
+                      (item.id === 'messaging' && currentView === 'messaging') ||
+                      (item.id === 'artifacts' && currentView === 'artifacts') ||
+                      (item.id === 'cron' && (currentView === 'cron' || isPaneVisible('route-tile:' + item.route))) ||
+                      (item.id === 'bots' && botsSidebarOpen) ||
+                      (item.id === 'agents' && currentView === 'agents') ||
+                      (item.id === 'workspace' && currentView === 'workspace') ||
+                      (item.id === 'terminal' && isPaneVisible('terminal')) ||
+                      (item.id === 'browser' && visiblePreviewTabs.some(t => isPaneVisible('preview-tile:' + t.id))) ||
+                      Boolean(
+                        item.route &&
+                        ((!focusedSessionIsTile && pathname === item.route) ||
+                          currentView === (item.id as any) ||
+                          isPaneVisible('route-tile:' + item.route))
+                      )
 
-                const isNewSession = item.id === 'new-session'
+                    const isNewSession = item.id === 'new-session'
 
-                const button = (
-                  <SidebarMenuButton
-                    aria-disabled={!isInteractive}
-                    className={cn(
-                      // no-drag: these rows sit directly under the titlebar's
-                      // [-webkit-app-region:drag] strips (app-shell.tsx), with only
-                      // 6px of clearance. Drag regions win hit-testing over DOM
-                      // (pointer-events can't override), and on Linux/WSLg the
-                      // resolved region has been observed to swallow clicks on the
-                      // top rows. Same carve-out as USER_BUBBLE_BASE_CLASS in
-                      // thread.tsx.
-                      //
-                      // Destinations: 32px rows, secondary ink, a neutral wash on
-                      // hover and a slightly stronger one when current. The wash is
-                      // mixed from `--ui-base` rather than hardcoded white so it
-                      // flips with the theme instead of vanishing in light mode.
-                      // (`transition-*`: the shared shell animates width/height/
-                      // padding; a row that never resizes spends the same slot on
-                      // colour, and `.beam-transition` supplies the 120ms curve.)
-                      'flex h-8 w-full justify-start items-center gap-2.5 rounded-lg border border-transparent px-2.5 text-left text-[13px] font-medium text-(--beam-text-secondary) beam-transition transition-[background-color,border-color,color] [-webkit-app-region:no-drag] hover:bg-[rgba(255,255,255,0.05)] hover:text-(--beam-text-primary)',
-                      active && 'bg-[rgba(255,255,255,0.08)] border-[rgba(255,255,255,0.12)] text-white shadow-sm font-semibold',
-                      // "New run" is the primary ACTION in this column:
-                      // amber-tinted, cut-corner feel, distinct surface so
-                      // the eye finds it immediately.
-                      isNewSession &&
-                        cn(
-                          'h-[36px] rounded-full border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.04)] text-(--beam-text-primary) shadow-[0_1px_3px_rgba(0,0,0,0.3)]',
-                          'hover:border-[rgba(255,255,255,0.18)] hover:bg-[rgba(255,255,255,0.08)] hover:text-white',
-                          newSessionKbdFlash && 'border-[rgba(255,255,255,0.30)] bg-[rgba(255,255,255,0.12)]'
-                        ),
-                      !isInteractive &&
-                        'cursor-default hover:border-transparent hover:bg-transparent hover:text-inherit'
-                    )}
-                    // A tip anchored to the label points at the end of the
-                    // word; the row is what it's actually about.
-                    data-tip-region=""
-                    onClick={() => {
-                      if (item.customAction) {
-                        item.customAction()
+                    const button = (
+                      <SidebarMenuButton
+                        aria-disabled={!isInteractive}
+                        className={cn(
+                          // no-drag: these rows sit directly under the titlebar's
+                          // [-webkit-app-region:drag] strips (app-shell.tsx), with only
+                          // 6px of clearance. Drag regions win hit-testing over DOM
+                          // (pointer-events can't override), and on Linux/WSLg the
+                          // resolved region has been observed to swallow clicks on the
+                          // top rows. Same carve-out as USER_BUBBLE_BASE_CLASS in
+                          // thread.tsx.
+                          //
+                          // Destinations: 32px rows, secondary ink, a neutral wash on
+                          // hover and a slightly stronger one when current. The wash is
+                          // mixed from `--ui-base` rather than hardcoded white so it
+                          // flips with the theme instead of vanishing in light mode.
+                          // (`transition-*`: the shared shell animates width/height/
+                          // padding; a row that never resizes spends the same slot on
+                          // colour, and `.beam-transition` supplies the 120ms curve.)
+                          'flex h-8 w-full justify-start items-center gap-2.5 rounded-lg border border-transparent px-2.5 text-left text-[13px] font-medium text-(--beam-text-secondary) beam-transition transition-[background-color,border-color,color] [-webkit-app-region:no-drag] hover:bg-[rgba(255,255,255,0.05)] hover:text-(--beam-text-primary)',
+                          active &&
+                            'bg-[rgba(255,255,255,0.08)] border-[rgba(255,255,255,0.12)] text-white shadow-sm font-semibold',
+                          // "New run" is the primary ACTION in this column:
+                          // amber-tinted, cut-corner feel, distinct surface so
+                          // the eye finds it immediately.
+                          isNewSession &&
+                            cn(
+                              'h-[36px] rounded-full border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.04)] text-(--beam-text-primary) shadow-[0_1px_3px_rgba(0,0,0,0.3)]',
+                              'hover:border-[rgba(255,255,255,0.18)] hover:bg-[rgba(255,255,255,0.08)] hover:text-white',
+                              newSessionKbdFlash && 'border-[rgba(255,255,255,0.30)] bg-[rgba(255,255,255,0.12)]'
+                            ),
+                          !isInteractive &&
+                            'cursor-default hover:border-transparent hover:bg-transparent hover:text-inherit'
+                        )}
+                        // A tip anchored to the label points at the end of the
+                        // word; the row is what it's actually about.
+                        data-tip-region=""
+                        onClick={() => {
+                          if (item.customAction) {
+                            item.customAction()
 
-                        if (pathname !== NEW_CHAT_ROUTE && !routeSessionId(pathname)) {
-                          navigate(NEW_CHAT_ROUTE)
-                        }
+                            if (pathname !== NEW_CHAT_ROUTE && !routeSessionId(pathname)) {
+                              navigate(NEW_CHAT_ROUTE)
+                            }
 
-                        return
-                      }
-
-                      if (item.route) {
-                        if (pathname === item.route) {
-                          navigate(NEW_CHAT_ROUTE)
-                        } else {
-                          navigateToWorkspacePage(navigate, item.route)
-                        }
-
-                        return
-                      }
-
-                      // A plain new session lands in whatever profile the live
-                      // gateway is on (= the active switcher context). null →
-                      // no swap. The switcher header is the single place to
-                      // change which profile that is.
-                      if (isNewSession) {
-                        $newChatProfile.set(null)
-                      }
-
-                      if (item.keybindActionId) {
-                        recordAction(item.keybindActionId, 'click')
-                      }
-
-                      onNavigate(item)
-                    }}
-                    onPointerDown={event => {
-                      // The "New session" row is a drag source too: drag it onto
-                      // a chat zone's tab strip / edge / center to create the
-                      // session exactly there (stack / split). The pointer drag
-                      // session owns the gesture — a sub-threshold release falls
-                      // through to the onClick above (ordinary new session), and
-                      // an engaged drag suppresses that click so it never
-                      // double-creates. The create callback sets $newChatProfile
-                      // itself (the suppressed click can't), so a dragged new
-                      // session lands in the same profile a click would.
-                      if (!isNewSession) {
-                        return
-                      }
-
-                      startNewSessionDrag(placement => {
-                        $newChatProfile.set(null)
-                        onNewSessionSplit(placement.dir, { anchor: placement.anchor, before: placement.before })
-                      }, event)
-                    }}
-                    tooltip={
-                      item.keybindActionId
-                        ? {
-                            children: (
-                              <TipKeybindLabel actionId={item.keybindActionId} text={s.nav[item.id] ?? item.label} />
-                            )
+                            return
                           }
-                        : (s.nav[item.id] ?? item.label)
-                    }
-                    type="button"
-                  >
-                    <item.icon className="size-4 shrink-0 text-[color-mix(in_srgb,currentColor_72%,transparent)]" />
-                    {/* Shrink-to-fit, not flex-1: the label carries the row's
+
+                          if (item.route) {
+                            if (pathname === item.route) {
+                              navigate(NEW_CHAT_ROUTE)
+                            } else {
+                              navigateToWorkspacePage(navigate, item.route)
+                            }
+
+                            return
+                          }
+
+                          // A plain new session lands in whatever profile the live
+                          // gateway is on (= the active switcher context). null →
+                          // no swap. The switcher header is the single place to
+                          // change which profile that is.
+                          if (isNewSession) {
+                            $newChatProfile.set(null)
+                          }
+
+                          if (item.keybindActionId) {
+                            recordAction(item.keybindActionId, 'click')
+                          }
+
+                          onNavigate(item)
+                        }}
+                        onPointerDown={event => {
+                          // The "New session" row is a drag source too: drag it onto
+                          // a chat zone's tab strip / edge / center to create the
+                          // session exactly there (stack / split). The pointer drag
+                          // session owns the gesture — a sub-threshold release falls
+                          // through to the onClick above (ordinary new session), and
+                          // an engaged drag suppresses that click so it never
+                          // double-creates. The create callback sets $newChatProfile
+                          // itself (the suppressed click can't), so a dragged new
+                          // session lands in the same profile a click would.
+                          if (!isNewSession) {
+                            return
+                          }
+
+                          startNewSessionDrag(placement => {
+                            $newChatProfile.set(null)
+                            onNewSessionSplit(placement.dir, { anchor: placement.anchor, before: placement.before })
+                          }, event)
+                        }}
+                        tooltip={
+                          item.keybindActionId
+                            ? {
+                                children: (
+                                  <TipKeybindLabel
+                                    actionId={item.keybindActionId}
+                                    text={s.nav[item.id] ?? item.label}
+                                  />
+                                )
+                              }
+                            : (s.nav[item.id] ?? item.label)
+                        }
+                        type="button"
+                      >
+                        <item.icon className="size-4 shrink-0 text-[color-mix(in_srgb,currentColor_72%,transparent)]" />
+                        {/* Shrink-to-fit, not flex-1: the label carries the row's
                         `data-tour` handle, and anything anchored to it should
                         land at the end of the WORD, not out at the sidebar's
                         edge. Still truncates — `min-w-0` lets it shrink past
@@ -1834,250 +1843,250 @@ export function ChatSidebar({
                         `flex-1` looked like it was for.
                         Its own `sidebar-nav-` namespace: the overlay nav owns
                         `nav-<id>`, and both are on screen with Settings open. */}
-                    <span className="min-w-0 truncate" data-tip-arrow-only="" data-tour={`sidebar-nav-${item.id}`}>
-                      {s.nav[item.id] ?? item.label}
-                    </span>
-                    {isNewSession && newSessionKbd.length > 0 && (
-                      <KbdGroup className="ml-auto" keys={newSessionKbd} variant="keycap" />
-                    )}
-                  </SidebarMenuButton>
-                )
+                        <span className="min-w-0 truncate" data-tip-arrow-only="" data-tour={`sidebar-nav-${item.id}`}>
+                          {s.nav[item.id] ?? item.label}
+                        </span>
+                        {isNewSession && newSessionKbd.length > 0 && (
+                          <KbdGroup className="ml-auto" keys={newSessionKbd} variant="keycap" />
+                        )}
+                      </SidebarMenuButton>
+                    )
 
-                // New session + route-backed pages can open in a split —
-                // right-click for the directional "Open in split" submenu.
-                return (
-                  <SidebarMenuItem className={cn(isNewSession && 'mb-3')} key={item.id}>
-                    {isNewSession || item.route ? (
-                      <ContextMenu>
-                        <ContextMenuTrigger asChild>{button}</ContextMenuTrigger>
-                        <ContextMenuContent aria-label={s.nav[item.id] ?? item.label}>
-                          <SplitSubmenu
-                            kit={CONTEXT_SPLIT_KIT}
-                            label={s.row.openInSplit}
-                            onSplit={dir => {
-                              if (isNewSession) {
-                                onNewSessionSplit(dir)
-                              } else if (item.route) {
-                                openRouteTile(item.route, dir)
-                              }
-                            }}
-                          />
-                        </ContextMenuContent>
-                      </ContextMenu>
-                    ) : (
-                      button
-                    )}
-                  </SidebarMenuItem>
-                )
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+                    // New session + route-backed pages can open in a split —
+                    // right-click for the directional "Open in split" submenu.
+                    return (
+                      <SidebarMenuItem className={cn(isNewSession && 'mb-3')} key={item.id}>
+                        {isNewSession || item.route ? (
+                          <ContextMenu>
+                            <ContextMenuTrigger asChild>{button}</ContextMenuTrigger>
+                            <ContextMenuContent aria-label={s.nav[item.id] ?? item.label}>
+                              <SplitSubmenu
+                                kit={CONTEXT_SPLIT_KIT}
+                                label={s.row.openInSplit}
+                                onSplit={dir => {
+                                  if (isNewSession) {
+                                    onNewSessionSplit(dir)
+                                  } else if (item.route) {
+                                    openRouteTile(item.route, dir)
+                                  }
+                                }}
+                              />
+                            </ContextMenuContent>
+                          </ContextMenu>
+                        ) : (
+                          button
+                        )}
+                      </SidebarMenuItem>
+                    )
+                  })}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
 
-        {/* System views end here; session history begins below. The rule is what
+            {/* System views end here; session history begins below. The rule is what
             says the two halves answer different questions — without it the
             session list reads as five more destinations. */}
-        <SidebarStorageCorruptNotice />
+            <SidebarStorageCorruptNotice />
 
-        {showSessionSections && (
-          <>
-            <div aria-hidden="true" className="my-3 h-px shrink-0 bg-(--beam-border-subtle)" />
-            <div className="shrink-0 px-2 pb-1 pt-1">
-              <SearchField
-                aria-label={s.searchAria}
-                inputRef={searchInputRef}
-                onChange={setSearchQuery}
-                placeholder={s.searchPlaceholder}
-                value={searchQuery}
-              />
-            </div>
-          </>
-        )}
-
-        {showSessionSections && (
-          <div
-            className={cn('flex min-h-0 flex-1 flex-col pb-1.75', SCROLL_Y, SCROLL_GUTTER)}
-            data-sessions-mode={sessionsMode}
-            data-sessions-project={inProject ? (enteredProjectId ?? undefined) : undefined}
-          >
-            {trimmedQuery && (
-              <SidebarSessionsSection
-                activeSessionId={activeSidebarSessionId}
-                contentClassName={cn('flex min-h-0 flex-1 flex-col gap-px pb-1.75', SCROLL_Y)}
-                emptyState={
-                  searchPending ? (
-                    <SidebarSessionSkeletons />
-                  ) : (
-                    <div className="wrap-anywhere grid min-h-14 place-items-center rounded-lg px-2 text-center text-[12px] text-(--beam-text-muted)">
-                      {s.noMatch(trimmedQuery)}
-                    </div>
-                  )
-                }
-                label={s.results}
-                onArchiveSession={onArchiveSession}
-                onBranchSession={onBranchSession}
-                onDeleteSession={onDeleteSession}
-                onResumeSession={onResumeSession}
-                onToggle={() => undefined}
-                onTogglePin={pinSession}
-                onToggleUnread={toggleUnread}
-                open
-                pinned={false}
-                preserveOrder
-                rootClassName="min-h-32 flex-1 overflow-hidden p-0"
-                sessions={searchResults}
-                showProfileTags={showAllProfiles}
-              />
+            {showSessionSections && (
+              <>
+                <div aria-hidden="true" className="my-3 h-px shrink-0 bg-(--beam-border-subtle)" />
+                <div className="shrink-0 px-2 pb-1 pt-1">
+                  <SearchField
+                    aria-label={s.searchAria}
+                    inputRef={searchInputRef}
+                    onChange={setSearchQuery}
+                    placeholder={s.searchPlaceholder}
+                    value={searchQuery}
+                  />
+                </div>
+              </>
             )}
 
-            {!trimmedQuery && (
-              <SidebarSessionsSection
-                activeSessionId={activeSidebarSessionId}
-                // Inbox style rides whichever view is active — pinned rows
-                // included, so one column never mixes card and inline
-                // geometry at the section boundary.
-                card={cardRows}
-                contentClassName="flex flex-col gap-px rounded-lg pb-2 pt-1"
-                dndSensors={dndSensors}
-                emptyState={<SidebarPinnedEmptyState />}
-                label={s.pinned}
-                onArchiveSession={onArchiveSession}
-                onBranchSession={onBranchSession}
-                onDeleteSession={onDeleteSession}
-                onReorderSessions={reorderPinned}
-                onResumeSession={onResumeSession}
-                onToggle={() => setSidebarPinsOpen(!pinsOpen)}
-                onTogglePin={unpinSession}
-                onToggleUnread={toggleUnread}
-                open={pinsOpen}
-                pinned
-                rootClassName="shrink-0 p-0 pb-1"
-                sessions={pinnedSessions}
-                showProfileTags={showAllProfiles}
-                sortable={pinnedSessions.length > 1}
-              />
-            )}
-
-            {!trimmedQuery && inProject && projectLoadFailed && <SidebarLoadErrorState onRetry={retryProject} />}
-            {!trimmedQuery && (
-              <SidebarSessionsSection
-                activeProjectId={activeProjectId}
-                activeSessionId={activeSidebarSessionId}
-                // Inbox style is a render variant, not a grouping — it rides
-                // whichever view is active: flat recents, project lanes, and
-                // the overview previews all render the same card.
-                card={cardRows}
-                collapsible={!inProject}
-                contentClassName={cn(
-                  'flex min-h-0 flex-1 flex-col gap-px pb-1.75',
-                  // The section is the ONE authority on whether the virtual
-                  // list owns scrolling: it neutralizes this wrapper scroller
-                  // itself (overflow-visible) when it virtualizes. Gating
-                  // SCROLL_Y here on index's own parallel guess desynced the
-                  // two — a cached project tree flipped this side but not the
-                  // section's, leaving the list with no scroller at all and
-                  // the recents pane rendering blank under Updated grouping.
-                  SCROLL_Y,
-                  // Flatten into the single scroll when compact — unless this is the
-                  // virtualized long list, which must keep its own scroller.
-                  !recentsVirtualizes && COMPACT_FLAT
+            {showSessionSections && (
+              <div
+                className={cn('flex min-h-0 flex-1 flex-col pb-1.75', SCROLL_Y, SCROLL_GUTTER)}
+                data-sessions-mode={sessionsMode}
+                data-sessions-project={inProject ? (enteredProjectId ?? undefined) : undefined}
+              >
+                {trimmedQuery && (
+                  <SidebarSessionsSection
+                    activeSessionId={activeSidebarSessionId}
+                    contentClassName={cn('flex min-h-0 flex-1 flex-col gap-px pb-1.75', SCROLL_Y)}
+                    emptyState={
+                      searchPending ? (
+                        <SidebarSessionSkeletons />
+                      ) : (
+                        <div className="wrap-anywhere grid min-h-14 place-items-center rounded-lg px-2 text-center text-[12px] text-(--beam-text-muted)">
+                          {s.noMatch(trimmedQuery)}
+                        </div>
+                      )
+                    }
+                    label={s.results}
+                    onArchiveSession={onArchiveSession}
+                    onBranchSession={onBranchSession}
+                    onDeleteSession={onDeleteSession}
+                    onResumeSession={onResumeSession}
+                    onToggle={() => undefined}
+                    onTogglePin={pinSession}
+                    onToggleUnread={toggleUnread}
+                    open
+                    pinned={false}
+                    preserveOrder
+                    rootClassName="min-h-32 flex-1 overflow-hidden p-0"
+                    sessions={searchResults}
+                    showProfileTags={showAllProfiles}
+                  />
                 )}
-                dndSensors={dndSensors}
-                emptyState={
-                  inProject && projectLoadFailed ? null : showSessionSkeletons || (inProject && projectLoading) ? (
-                    <SidebarSessionSkeletons />
-                  ) : !inProject && sessionsLoadError ? (
-                    <SidebarLoadErrorState onRetry={() => void onRetrySessions()} />
-                  ) : (
-                    <div className="grid min-h-14 place-items-center rounded-lg px-2 text-center text-[12px] text-(--beam-text-muted)">
-                      {inProject
-                        ? s.projectEmpty
-                        : filtersActive
-                          ? s.noFilterMatches
-                          : pinnedSessions.length > 0
-                            ? s.allPinned
-                            : s.noSessions}
-                    </div>
-                  )
-                }
-                footer={
-                  // Hidden only when workspace-grouped — those groups page
-                  // themselves. Profile groups don't: this one footer fetches the
-                  // next page, which grows every profile at once.
-                  !agentsGrouped && !showSessionSkeletons && hasMoreSessions ? (
-                    <SidebarLoadMoreRow
-                      loading={sessionsLoading || recentsLoadMorePending}
-                      onClick={() => void onLoadMoreRecents()}
-                      // Recents are post-filtered to non-project sessions, so a
-                      // backend page size (50) is not a truthful "rows you'll
-                      // see" count. Use the generic label instead of a fake N.
-                      step={0}
-                    />
-                  ) : null
-                }
-                forceEmptyState={showSessionSkeletons}
-                // Archived is a plain list, and so is a magnitude-ranked one.
-                // Otherwise project lanes stay chronological whatever the flat
-                // list does — only the flat list can swap its dividers for
-                // WORKING / DONE.
-                grouping={showArchived || rankedGlobally ? 'none' : grouping === 'status' ? 'status' : 'date'}
-                groups={displayAgentGroups}
-                headerAction={
-                  // One cluster, not a fragment: the header is justify-between,
-                  // so two children (mark-all + the rest) park the check-all in
-                  // the middle as a blank 24px hole until hover.
-                  <div className="flex shrink-0 items-center gap-0.5">
-                    {unreadCount > 0 && (
-                      <Tip label={s.markAllRead}>
-                        <Button
-                          aria-label={s.markAllRead}
-                          className={HEADER_ACTION_BTN}
-                          onClick={event => {
-                            event.stopPropagation()
-                            markAllSessionsRead()
-                            // Ack the persisted layer too, or the next list
-                            // refresh repaints every dot just dismissed.
-                            ackAllSessionsRead()
-                          }}
-                          size="icon-xs"
-                          variant="ghost"
-                        >
-                          <Codicon name="check-all" size="0.75rem" />
-                        </Button>
-                      </Tip>
+
+                {!trimmedQuery && (
+                  <SidebarSessionsSection
+                    activeSessionId={activeSidebarSessionId}
+                    // Inbox style rides whichever view is active — pinned rows
+                    // included, so one column never mixes card and inline
+                    // geometry at the section boundary.
+                    card={cardRows}
+                    contentClassName="flex flex-col gap-px rounded-lg pb-2 pt-1"
+                    dndSensors={dndSensors}
+                    emptyState={<SidebarPinnedEmptyState />}
+                    label={s.pinned}
+                    onArchiveSession={onArchiveSession}
+                    onBranchSession={onBranchSession}
+                    onDeleteSession={onDeleteSession}
+                    onReorderSessions={reorderPinned}
+                    onResumeSession={onResumeSession}
+                    onToggle={() => setSidebarPinsOpen(!pinsOpen)}
+                    onTogglePin={unpinSession}
+                    onToggleUnread={toggleUnread}
+                    open={pinsOpen}
+                    pinned
+                    rootClassName="shrink-0 p-0 pb-1"
+                    sessions={pinnedSessions}
+                    showProfileTags={showAllProfiles}
+                    sortable={pinnedSessions.length > 1}
+                  />
+                )}
+
+                {!trimmedQuery && inProject && projectLoadFailed && <SidebarLoadErrorState onRetry={retryProject} />}
+                {!trimmedQuery && (
+                  <SidebarSessionsSection
+                    activeProjectId={activeProjectId}
+                    activeSessionId={activeSidebarSessionId}
+                    // Inbox style is a render variant, not a grouping — it rides
+                    // whichever view is active: flat recents, project lanes, and
+                    // the overview previews all render the same card.
+                    card={cardRows}
+                    collapsible={!inProject}
+                    contentClassName={cn(
+                      'flex min-h-0 flex-1 flex-col gap-px pb-1.75',
+                      // The section is the ONE authority on whether the virtual
+                      // list owns scrolling: it neutralizes this wrapper scroller
+                      // itself (overflow-visible) when it virtualizes. Gating
+                      // SCROLL_Y here on index's own parallel guess desynced the
+                      // two — a cached project tree flipped this side but not the
+                      // section's, leaving the list with no scroller at all and
+                      // the recents pane rendering blank under Updated grouping.
+                      SCROLL_Y,
+                      // Flatten into the single scroll when compact — unless this is the
+                      // virtualized long list, which must keep its own scroller.
+                      !recentsVirtualizes && COMPACT_FLAT
                     )}
-                    {inProject && enteredProject ? (
-                      <div className="group/workspace flex shrink-0 items-center gap-0.5">
-                        {enteredProject.path && <StartWorkButton repoPath={enteredProject.path} />}
-                        {/* Home has no folder and no record to rename, theme, or delete. */}
-                        {!enteredProject.isNoProject && (
-                          <ProjectMenu
-                            isActive={enteredProject.id === activeProjectId}
-                            onExitScope={exitProjectScope}
-                            project={enteredProject}
-                            scoped
-                          />
-                        )}
-                        <div className="grid size-6 place-items-center">
-                          <Tip label={s.showProjects}>
+                    dndSensors={dndSensors}
+                    emptyState={
+                      inProject && projectLoadFailed ? null : showSessionSkeletons || (inProject && projectLoading) ? (
+                        <SidebarSessionSkeletons />
+                      ) : !inProject && sessionsLoadError ? (
+                        <SidebarLoadErrorState onRetry={() => void onRetrySessions()} />
+                      ) : (
+                        <div className="grid min-h-14 place-items-center rounded-lg px-2 text-center text-[12px] text-(--beam-text-muted)">
+                          {inProject
+                            ? s.projectEmpty
+                            : filtersActive
+                              ? s.noFilterMatches
+                              : pinnedSessions.length > 0
+                                ? s.allPinned
+                                : s.noSessions}
+                        </div>
+                      )
+                    }
+                    footer={
+                      // Hidden only when workspace-grouped — those groups page
+                      // themselves. Profile groups don't: this one footer fetches the
+                      // next page, which grows every profile at once.
+                      !agentsGrouped && !showSessionSkeletons && hasMoreSessions ? (
+                        <SidebarLoadMoreRow
+                          loading={sessionsLoading || recentsLoadMorePending}
+                          onClick={() => void onLoadMoreRecents()}
+                          // Recents are post-filtered to non-project sessions, so a
+                          // backend page size (50) is not a truthful "rows you'll
+                          // see" count. Use the generic label instead of a fake N.
+                          step={0}
+                        />
+                      ) : null
+                    }
+                    forceEmptyState={showSessionSkeletons}
+                    // Archived is a plain list, and so is a magnitude-ranked one.
+                    // Otherwise project lanes stay chronological whatever the flat
+                    // list does — only the flat list can swap its dividers for
+                    // WORKING / DONE.
+                    grouping={showArchived || rankedGlobally ? 'none' : grouping === 'status' ? 'status' : 'date'}
+                    groups={displayAgentGroups}
+                    headerAction={
+                      // One cluster, not a fragment: the header is justify-between,
+                      // so two children (mark-all + the rest) park the check-all in
+                      // the middle as a blank 24px hole until hover.
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        {unreadCount > 0 && (
+                          <Tip label={s.markAllRead}>
                             <Button
-                              aria-label={s.showProjects}
-                              className={HEADER_NAV_BTN}
+                              aria-label={s.markAllRead}
+                              className={HEADER_ACTION_BTN}
                               onClick={event => {
                                 event.stopPropagation()
-                                exitProjectScope()
+                                markAllSessionsRead()
+                                // Ack the persisted layer too, or the next list
+                                // refresh repaints every dot just dismissed.
+                                ackAllSessionsRead()
                               }}
                               size="icon-xs"
                               variant="ghost"
                             >
-                              <Codicon name="list-unordered" size="0.75rem" />
+                              <Codicon name="check-all" size="0.75rem" />
                             </Button>
                           </Tip>
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        {/* The flat-list header "+" is a drag source too — the
+                        )}
+                        {inProject && enteredProject ? (
+                          <div className="group/workspace flex shrink-0 items-center gap-0.5">
+                            {enteredProject.path && <StartWorkButton repoPath={enteredProject.path} />}
+                            {/* Home has no folder and no record to rename, theme, or delete. */}
+                            {!enteredProject.isNoProject && (
+                              <ProjectMenu
+                                isActive={enteredProject.id === activeProjectId}
+                                onExitScope={exitProjectScope}
+                                project={enteredProject}
+                                scoped
+                              />
+                            )}
+                            <div className="grid size-6 place-items-center">
+                              <Tip label={s.showProjects}>
+                                <Button
+                                  aria-label={s.showProjects}
+                                  className={HEADER_NAV_BTN}
+                                  onClick={event => {
+                                    event.stopPropagation()
+                                    exitProjectScope()
+                                  }}
+                                  size="icon-xs"
+                                  variant="ghost"
+                                >
+                                  <Codicon name="list-unordered" size="0.75rem" />
+                                </Button>
+                              </Tip>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            {/* The flat-list header "+" is a drag source too — the
                             same gesture as the nav's "New session" row: drag
                             it onto a chat zone's tab strip / edge / center to
                             create the session exactly there. Project-overview
@@ -2085,150 +2094,153 @@ export function ChatSidebar({
                             the project-drag variant: a drop opens the SAME
                             project dialog, and the created project starts at
                             the dropped spot. */}
-                        <SidebarSectionAddButton
-                          ariaLabel={agentsGrouped ? s.projects.newButton : s.nav['new-session']}
-                          onNewProjectDrag={
-                            agentsGrouped
-                              ? {
-                                  // Dragging the "New project" + arms WHERE the
-                                  // project should start; the dialog flow consumes
-                                  // it on create (see $newProjectDropPlacement).
-                                  onArm: placement => $newProjectDropPlacement.set(placement)
+                            <SidebarSectionAddButton
+                              ariaLabel={agentsGrouped ? s.projects.newButton : s.nav['new-session']}
+                              onNewProjectDrag={
+                                agentsGrouped
+                                  ? {
+                                      // Dragging the "New project" + arms WHERE the
+                                      // project should start; the dialog flow consumes
+                                      // it on create (see $newProjectDropPlacement).
+                                      onArm: placement => $newProjectDropPlacement.set(placement)
+                                    }
+                                  : undefined
+                              }
+                              onNewSessionSplit={agentsGrouped ? undefined : onNewSessionSplit}
+                              onPlainClick={() => {
+                                if (agentsGrouped) {
+                                  openProjectCreate()
+                                } else {
+                                  onNewSessionInWorkspace(null)
                                 }
-                              : undefined
-                          }
-                          onNewSessionSplit={agentsGrouped ? undefined : onNewSessionSplit}
-                          onPlainClick={() => {
-                            if (agentsGrouped) {
-                              openProjectCreate()
-                            } else {
-                              onNewSessionInWorkspace(null)
-                            }
-                          }}
-                        />
-                        <div className="grid size-6 place-items-center">
-                          <SidebarFilterMenu className={HEADER_NAV_BTN} />
-                        </div>
-                      </>
-                    )}
-                  </div>
-                }
-                label={sessionsLabel}
-                labelMeta={
-                  worktreeGroupingActive ? (
-                    reposScanning && !projectsSkeletonVisible ? (
-                      <GlyphSpinner ariaLabel={s.loading} className="text-[0.6875rem] text-(--ui-text-quaternary)" />
-                    ) : undefined
-                  ) : undefined
-                }
-                liveSessions={inProject ? enteredProjectOverlaySessions : undefined}
-                manualOrderIds={agentOrderManual ? agentOrderIds : sortOrderIds}
-                onArchiveSession={onArchiveSession}
-                onBranchSession={onBranchSession}
-                onDeleteSession={onDeleteSession}
-                onEnterProject={onEnterProject}
-                onNewSessionInWorkspace={onNewSessionInWorkspace}
-                onNewSessionSplit={onNewSessionSplit}
-                onReorderProjects={showAllProfiles ? undefined : reorderProjects}
-                onReorderSessions={showAllProfiles ? undefined : reorderSessions}
-                onResumeSession={onResumeSession}
-                onToggle={() => setSidebarRecentsOpen(!agentsOpen)}
-                onTogglePin={pinSession}
-                onToggleUnread={toggleUnread}
-                open={agentsOpen}
-                pinned={false}
-                projectBackRow={
-                  inProject ? <ProjectBackRow label={s.projects.back} onClick={exitProjectScope} /> : undefined
-                }
-                projectContent={inProject ? enteredProjectContent : undefined}
-                projectOverview={projectOverview}
-                projectOverviewHidden={overviewHidden}
-                projectOverviewPreviews={overviewPreviews}
-                projectRepoWorktrees={inProject ? scopedRepoWorktrees : undefined}
-                projectsLoading={worktreeGroupingActive ? projectTreeLoading : false}
-                removedSessionIds={inProject ? removedSessionIds : undefined}
-                rootClassName={cn(
-                  'min-h-32 flex-1 overflow-hidden p-0',
-                  !recentsVirtualizes && 'compact:min-h-0 compact:flex-none compact:overflow-visible'
-                )}
-                sessions={displayAgentSessions}
-                sortable={!showAllProfiles && agentSessions.length > 1}
-              />
-            )}
-
-            {!trimmedQuery &&
-              !worktreeGroupingActive &&
-              messagingGroups.map(group => {
-                const visible = messagingVisible[group.sourceId] ?? NON_SESSION_INITIAL_ROWS
-                const shownSessions = group.sessions.slice(0, visible)
-                // More to show if rows are hidden behind the cap, or the backend
-                // still has older threads on disk.
-                const canRevealMore = visible < group.sessions.length || group.hasMore
-
-                // Group only what the cap lets through, so the footer's count
-                // and load-more stay about the platform, not one of its groups.
-                const ownerGroups = ownerGrouped
-                  ? scopeGatewaySessionGroups(
-                      buildGatewaySessionGroups(shownSessions, connectionsRegistry, profileColors),
-                      `messaging:${group.sourceId}`
-                    )
-                  : undefined
-
-                return (
-                  <SidebarSessionsSection
-                    activeSessionId={activeSidebarSessionId}
-                    contentClassName={cn('flex max-h-56 flex-col gap-px pb-1.75', GROUP_BODY)}
-                    embeddedGroups
-                    emptyState={null}
-                    footer={
-                      canRevealMore ? (
-                        <SidebarLoadMoreRow
-                          loading={Boolean(messagingLoadMorePending[group.sourceId])}
-                          onClick={() => revealMoreMessaging(group.sourceId, group.sessions.length, group.hasMore)}
-                          step={Math.min(NON_SESSION_LOAD_STEP, Math.max(0, group.total - shownSessions.length))}
-                        />
-                      ) : null
+                              }}
+                            />
+                            <div className="grid size-6 place-items-center">
+                              <SidebarFilterMenu className={HEADER_NAV_BTN} />
+                            </div>
+                          </>
+                        )}
+                      </div>
                     }
-                    groups={ownerGroups}
-                    key={group.sourceId}
-                    label={group.label}
-                    labelIcon={
-                      <PlatformAvatar
-                        className="size-4 rounded-[4px] text-[0.5625rem] [&_svg]:size-3"
-                        platformId={group.sourceId}
-                        platformName={group.label}
-                      />
+                    label={sessionsLabel}
+                    labelMeta={
+                      worktreeGroupingActive ? (
+                        reposScanning && !projectsSkeletonVisible ? (
+                          <GlyphSpinner
+                            ariaLabel={s.loading}
+                            className="text-[0.6875rem] text-(--ui-text-quaternary)"
+                          />
+                        ) : undefined
+                      ) : undefined
                     }
+                    liveSessions={inProject ? enteredProjectOverlaySessions : undefined}
+                    manualOrderIds={agentOrderManual ? agentOrderIds : sortOrderIds}
                     onArchiveSession={onArchiveSession}
+                    onBranchSession={onBranchSession}
                     onDeleteSession={onDeleteSession}
+                    onEnterProject={onEnterProject}
+                    onNewSessionInWorkspace={onNewSessionInWorkspace}
+                    onNewSessionSplit={onNewSessionSplit}
+                    onReorderProjects={showAllProfiles ? undefined : reorderProjects}
+                    onReorderSessions={showAllProfiles ? undefined : reorderSessions}
                     onResumeSession={onResumeSession}
-                    onToggle={() => toggleSidebarMessagingOpen(group.sourceId)}
+                    onToggle={() => setSidebarRecentsOpen(!agentsOpen)}
                     onTogglePin={pinSession}
                     onToggleUnread={toggleUnread}
-                    open={messagingOpenIds.includes(group.sourceId)}
+                    open={agentsOpen}
                     pinned={false}
-                    rootClassName="shrink-0 p-0"
-                    sessions={shownSessions}
-                    showProfileTags={showAllProfiles && !ownerGrouped}
+                    projectBackRow={
+                      inProject ? <ProjectBackRow label={s.projects.back} onClick={exitProjectScope} /> : undefined
+                    }
+                    projectContent={inProject ? enteredProjectContent : undefined}
+                    projectOverview={projectOverview}
+                    projectOverviewHidden={overviewHidden}
+                    projectOverviewPreviews={overviewPreviews}
+                    projectRepoWorktrees={inProject ? scopedRepoWorktrees : undefined}
+                    projectsLoading={worktreeGroupingActive ? projectTreeLoading : false}
+                    removedSessionIds={inProject ? removedSessionIds : undefined}
+                    rootClassName={cn(
+                      'min-h-32 flex-1 overflow-hidden p-0',
+                      !recentsVirtualizes && 'compact:min-h-0 compact:flex-none compact:overflow-visible'
+                    )}
+                    sessions={displayAgentSessions}
+                    sortable={!showAllProfiles && agentSessions.length > 1}
                   />
-                )
-              })}
+                )}
 
-            {!trimmedQuery && !worktreeGroupingActive && showsAdvancedChrome && cronJobs.length > 0 && (
-              <SidebarCronJobsSection
-                jobs={cronJobs}
-                label={s.cronJobs}
-                onManageJob={onManageCronJob}
-                onOpenRun={onResumeSession}
-                onToggle={() => setSidebarCronOpen(!cronOpen)}
-                onTriggerJob={onTriggerCronJob}
-                open={cronOpen}
-              />
+                {!trimmedQuery &&
+                  !worktreeGroupingActive &&
+                  messagingGroups.map(group => {
+                    const visible = messagingVisible[group.sourceId] ?? NON_SESSION_INITIAL_ROWS
+                    const shownSessions = group.sessions.slice(0, visible)
+                    // More to show if rows are hidden behind the cap, or the backend
+                    // still has older threads on disk.
+                    const canRevealMore = visible < group.sessions.length || group.hasMore
+
+                    // Group only what the cap lets through, so the footer's count
+                    // and load-more stay about the platform, not one of its groups.
+                    const ownerGroups = ownerGrouped
+                      ? scopeGatewaySessionGroups(
+                          buildGatewaySessionGroups(shownSessions, connectionsRegistry, profileColors),
+                          `messaging:${group.sourceId}`
+                        )
+                      : undefined
+
+                    return (
+                      <SidebarSessionsSection
+                        activeSessionId={activeSidebarSessionId}
+                        contentClassName={cn('flex max-h-56 flex-col gap-px pb-1.75', GROUP_BODY)}
+                        embeddedGroups
+                        emptyState={null}
+                        footer={
+                          canRevealMore ? (
+                            <SidebarLoadMoreRow
+                              loading={Boolean(messagingLoadMorePending[group.sourceId])}
+                              onClick={() => revealMoreMessaging(group.sourceId, group.sessions.length, group.hasMore)}
+                              step={Math.min(NON_SESSION_LOAD_STEP, Math.max(0, group.total - shownSessions.length))}
+                            />
+                          ) : null
+                        }
+                        groups={ownerGroups}
+                        key={group.sourceId}
+                        label={group.label}
+                        labelIcon={
+                          <PlatformAvatar
+                            className="size-4 rounded-[4px] text-[0.5625rem] [&_svg]:size-3"
+                            platformId={group.sourceId}
+                            platformName={group.label}
+                          />
+                        }
+                        onArchiveSession={onArchiveSession}
+                        onDeleteSession={onDeleteSession}
+                        onResumeSession={onResumeSession}
+                        onToggle={() => toggleSidebarMessagingOpen(group.sourceId)}
+                        onTogglePin={pinSession}
+                        onToggleUnread={toggleUnread}
+                        open={messagingOpenIds.includes(group.sourceId)}
+                        pinned={false}
+                        rootClassName="shrink-0 p-0"
+                        sessions={shownSessions}
+                        showProfileTags={showAllProfiles && !ownerGrouped}
+                      />
+                    )
+                  })}
+
+                {!trimmedQuery && !worktreeGroupingActive && showsAdvancedChrome && cronJobs.length > 0 && (
+                  <SidebarCronJobsSection
+                    jobs={cronJobs}
+                    label={s.cronJobs}
+                    onManageJob={onManageCronJob}
+                    onOpenRun={onResumeSession}
+                    onToggle={() => setSidebarCronOpen(!cronOpen)}
+                    onTriggerJob={onTriggerCronJob}
+                    open={cronOpen}
+                  />
+                )}
+              </div>
             )}
-          </div>
-        )}
 
-        {!showSessionSections && <SidebarBlankState onNewProject={openProjectCreate} />}
+            {!showSessionSections && <SidebarBlankState onNewProject={openProjectCreate} />}
           </>
         )}
 
@@ -2250,7 +2262,8 @@ export function ChatSidebar({
             <button
               className={cn(
                 'flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium text-(--beam-text-secondary) hover:bg-[rgba(255,255,255,0.06)] hover:text-(--beam-text-primary) transition-colors cursor-pointer',
-                isSettingsActive && 'bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.12)] text-white font-semibold'
+                isSettingsActive &&
+                  'bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.12)] text-white font-semibold'
               )}
               onClick={() => {
                 navigate(isSettingsActive ? NEW_CHAT_ROUTE : SETTINGS_ROUTE)

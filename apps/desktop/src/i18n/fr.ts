@@ -1549,8 +1549,7 @@ export const frOverrides = {
       deliveryModeHint:
         'Le premier plan place la fenêtre cible devant vous pour observer les actions. L’arrière-plan transmet directement les entrées sans lever la fenêtre.',
       hudAutoOpen: 'Ouvrir automatiquement le HUD pendant Computer Use',
-      hudAutoOpenHint:
-        'Ouvre automatiquement le HUD flottant lorsque l’agent commence à contrôler votre bureau.',
+      hudAutoOpenHint: 'Ouvre automatiquement le HUD flottant lorsque l’agent commence à contrôler votre bureau.',
       installDialogTitle: 'Installer le pilote Computer Use',
       installDialogMessage:
         'Le backend cua-driver est requis pour l’automatisation du bureau. L’installation s’effectue à l’échelle de la machine pour tous les utilisateurs.',
@@ -2613,8 +2612,7 @@ export const frOverrides = {
       catalogHint:
         'Utilisez « + Ajouter à cet agent » sur un plugin : les entrées vérifiées sont installées depuis leur commit épinglé dans le profil sélectionné.',
       alreadyInstalled: (name: string) => `${name} est déjà installé dans ce profil.`,
-      catalogProvenance: (sha: string) =>
-        `Installé depuis le catalogue Beam${sha ? ` au commit épinglé ${sha}` : ''}.`,
+      catalogProvenance: (sha: string) => `Installé depuis le catalogue Beam${sha ? ` au commit épinglé ${sha}` : ''}.`,
       pinnedProvenance: (sha: string) =>
         `Épinglé au commit ${sha}. Les mises à jour sont refusées tant qu’il n’est pas réinstallé avec un nouvel épinglage.`,
       pinnedBadge: (sha: string) => `épinglé @ ${sha}`,
@@ -3928,8 +3926,7 @@ export const frOverrides = {
       '/queue':
         'Mettre un prompt en file pour le prochain tour, ou lister/modifier/supprimer/déplacer/vider les prompts en file',
       '/steer': 'Injecter un message après le prochain appel d’outil sans interrompre',
-      '/goal':
-        'Définir un objectif permanent sur lequel Beam travaille au fil des tours jusqu’à ce qu’il soit atteint',
+      '/goal': 'Définir un objectif permanent sur lequel Beam travaille au fil des tours jusqu’à ce qu’il soit atteint',
       '/heartbeat': 'Définir un prompt récurrent qui revient dans cette session lorsqu’elle est inactive',
       '/refine': 'Passer en revue cette conversation maintenant et enregistrer les leçons en mémoire/skills',
       '/review': 'Lancer un sous-agent indépendant pour relire le travail qui vient d’être discuté (PR, code, docs)',
@@ -4358,8 +4355,7 @@ export const frOverrides = {
     manualBody:
       "Vous avez installé Beam depuis la ligne de commande, les mises à jour s'y effectuent donc aussi. Collez ceci dans votre terminal :",
     manualPickedUp: 'Beam prendra en compte la nouvelle version au prochain lancement.',
-    manualBodyBackend:
-      'Le backend Beam est géré en dehors de cette app. Exécutez ceci sur le serveur qui l’héberge :',
+    manualBodyBackend: 'Le backend Beam est géré en dehors de cette app. Exécutez ceci sur le serveur qui l’héberge :',
     manualPickedUpBackend: 'Le backend chargera la nouvelle version une fois la mise à jour terminée.',
     guiSkewTitle: "Mettre à jour l'application de bureau",
     guiSkewBody:

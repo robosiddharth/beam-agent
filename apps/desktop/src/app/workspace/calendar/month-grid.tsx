@@ -2,27 +2,9 @@ import { useStore } from '@nanostores/react'
 import { useState } from 'react'
 
 import { Codicon } from '@/components/ui/codicon'
-import {
-  addDayKey,
-  dayKey,
-  fmtTime,
-  isToday,
-  parseDayKey,
-  startOfWeek
-} from '@/lib/calendar/datetime'
-import {
-  type AllDayOccurrence,
-  expandAllDay,
-  expandTimed,
-  type TimedOccurrence
-} from '@/lib/calendar/recurrence'
-import {
-  $activeDate,
-  $calendarColors,
-  $calendarStore,
-  $searchQuery,
-  $visibleCalendars
-} from '@/store/calendar'
+import { addDayKey, dayKey, fmtTime, isToday, parseDayKey, startOfWeek } from '@/lib/calendar/datetime'
+import { type AllDayOccurrence, expandAllDay, expandTimed, type TimedOccurrence } from '@/lib/calendar/recurrence'
+import { $activeDate, $calendarColors, $calendarStore, $searchQuery, $visibleCalendars } from '@/store/calendar'
 
 import type { CalendarEventData } from '../../../../electron/calendar-types'
 
@@ -72,7 +54,9 @@ export function MonthGrid({ onSelectEvent, onCreateEvent }: MonthGridProps) {
 
   // Filter events
   const eligibleEvents = store.events.filter(ev => {
-    if (!visibleCalendars.has(ev.calendarId)) {return false}
+    if (!visibleCalendars.has(ev.calendarId)) {
+      return false
+    }
 
     if (searchQuery) {
       const match =
@@ -80,7 +64,9 @@ export function MonthGrid({ onSelectEvent, onCreateEvent }: MonthGridProps) {
         ev.notes.toLowerCase().includes(searchQuery) ||
         ev.location.toLowerCase().includes(searchQuery)
 
-      if (!match) {return false}
+      if (!match) {
+        return false
+      }
     }
 
     return true
@@ -121,10 +107,7 @@ export function MonthGrid({ onSelectEvent, onCreateEvent }: MonthGridProps) {
       </div>
 
       {/* Month Days Matrix */}
-      <div
-        className="flex-1 grid grid-cols-7"
-        style={{ gridTemplateRows: `repeat(${gridDays.length / 7}, 1fr)` }}
-      >
+      <div className="flex-1 grid grid-cols-7" style={{ gridTemplateRows: `repeat(${gridDays.length / 7}, 1fr)` }}>
         {gridDays.map((cellDate, idx) => {
           const currentDayKey = dayKey(cellDate)
           const inMonth = cellDate.getMonth() === month
@@ -150,11 +133,7 @@ export function MonthGrid({ onSelectEvent, onCreateEvent }: MonthGridProps) {
               <div className="flex items-center justify-between mb-1 px-1">
                 <span
                   className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
-                    today
-                      ? 'bg-blue-600 text-white shadow-sm'
-                      : inMonth
-                      ? 'text-neutral-200'
-                      : 'text-neutral-600'
+                    today ? 'bg-blue-600 text-white shadow-sm' : inMonth ? 'text-neutral-200' : 'text-neutral-600'
                   }`}
                 >
                   {cellDate.getDate()}
@@ -179,7 +158,11 @@ export function MonthGrid({ onSelectEvent, onCreateEvent }: MonthGridProps) {
                       key={itemIdx}
                       onClick={e => {
                         e.stopPropagation()
-                        onSelectEvent(ev, item.occ.overrideOf ?? (item.isAllDay ? (item.occ as AllDayOccurrence).start : (item.occ as TimedOccurrence).start))
+                        onSelectEvent(
+                          ev,
+                          item.occ.overrideOf ??
+                            (item.isAllDay ? (item.occ as AllDayOccurrence).start : (item.occ as TimedOccurrence).start)
+                        )
                       }}
                       style={{
                         backgroundColor: item.isAllDay ? color : `${color}25`,
@@ -194,9 +177,7 @@ export function MonthGrid({ onSelectEvent, onCreateEvent }: MonthGridProps) {
                         </span>
                       )}
                       <span className="truncate">{ev.title || '(No title)'}</span>
-                      {ev.recur && (
-                        <Codicon className="text-[9px] opacity-75 shrink-0 ml-auto" name="sync" />
-                      )}
+                      {ev.recur && <Codicon className="text-[9px] opacity-75 shrink-0 ml-auto" name="sync" />}
                     </button>
                   )
                 })}
@@ -230,9 +211,7 @@ export function MonthGrid({ onSelectEvent, onCreateEvent }: MonthGridProps) {
             onClick={e => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-neutral-800 pb-2">
-              <span className="font-semibold text-sm">
-                Events for {expandedDayKey}
-              </span>
+              <span className="font-semibold text-sm">Events for {expandedDayKey}</span>
               <button
                 className="p-1 rounded hover:bg-neutral-800 text-neutral-400"
                 onClick={() => setExpandedDayKey(null)}
@@ -253,7 +232,11 @@ export function MonthGrid({ onSelectEvent, onCreateEvent }: MonthGridProps) {
                     key={idx}
                     onClick={() => {
                       setExpandedDayKey(null)
-                      onSelectEvent(ev, item.occ.overrideOf ?? (item.isAllDay ? (item.occ as AllDayOccurrence).start : (item.occ as TimedOccurrence).start))
+                      onSelectEvent(
+                        ev,
+                        item.occ.overrideOf ??
+                          (item.isAllDay ? (item.occ as AllDayOccurrence).start : (item.occ as TimedOccurrence).start)
+                      )
                     }}
                     style={{ backgroundColor: color }}
                     type="button"

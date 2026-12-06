@@ -159,9 +159,7 @@ describe('DesktopInstallOverlay first-run setup', () => {
     const install = (await screen.findByText('Install Beam locally')).closest('button') as HTMLButtonElement
     fireEvent.click(install)
 
-    expect(
-      await screen.findByText('Local installation could not start. Restart Beam and try again.')
-    ).toBeTruthy()
+    expect(await screen.findByText('Local installation could not start. Restart Beam and try again.')).toBeTruthy()
     expect(install.disabled).toBe(false)
   })
 
@@ -209,9 +207,7 @@ describe('DesktopInstallOverlay first-run setup', () => {
     render(<DesktopInstallOverlay />)
 
     fireEvent.click((await screen.findByText('Install Beam locally')).closest('button') as HTMLButtonElement)
-    expect(
-      await screen.findByText('Local installation could not start. Restart Beam and try again.')
-    ).toBeTruthy()
+    expect(await screen.findByText('Local installation could not start. Restart Beam and try again.')).toBeTruthy()
 
     act(() => {
       desktop.emitBootstrapEvent({

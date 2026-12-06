@@ -38,10 +38,16 @@ import { paneMirror } from './pane-mirror'
 const CapabilitiesView = lazy(async () => ({ default: (await import('../capabilities')).CapabilitiesView }))
 const MessagingView = lazy(async () => ({ default: (await import('../messaging')).MessagingView }))
 const ArtifactsView = lazy(async () => ({ default: (await import('../artifacts')).ArtifactsView }))
-const WorkspaceHubPane = lazy(async () => ({ default: (await import('../workspace/workspace-hub-pane')).WorkspaceHubPane }))
-const BeamStoreRoomPane = lazy(async () => ({ default: (await import('../files/beam-storeroom-pane')).BeamStoreRoomPane }))
+const WorkspaceHubPane = lazy(async () => ({
+  default: (await import('../workspace/workspace-hub-pane')).WorkspaceHubPane
+}))
+const BeamStoreRoomPane = lazy(async () => ({
+  default: (await import('../files/beam-storeroom-pane')).BeamStoreRoomPane
+}))
 const BeamWorkPane = lazy(async () => ({ default: (await import('../workspace/beam-work-pane')).BeamWorkPane }))
-const BeamCalendarPane = lazy(async () => ({ default: (await import('../workspace/beam-calendar-pane')).BeamCalendarPane }))
+const BeamCalendarPane = lazy(async () => ({
+  default: (await import('../workspace/beam-calendar-pane')).BeamCalendarPane
+}))
 const OfficePackPane = lazy(async () => ({ default: (await import('../office/office-pack-pane')).OfficePackPane }))
 const CronView = lazy(async () => ({ default: (await import('../cron')).CronView }))
 const SettingsView = lazy(async () => ({ default: (await import('../settings')).SettingsView }))
@@ -61,7 +67,10 @@ const BUILTIN_PAGES: Record<string, { render: () => ReactNode; title: string }> 
   [SHEETS_ROUTE]: { render: () => <OfficePackPane focusApp="sheets" />, title: 'Sheets' },
   [SLIDES_ROUTE]: { render: () => <OfficePackPane focusApp="slides" />, title: 'Slides' },
   [CRON_ROUTE]: { render: () => <CronView onClose={() => closeRouteTile(CRON_ROUTE)} />, title: 'Automations' },
-  [SETTINGS_ROUTE]: { render: () => <SettingsView onClose={() => closeRouteTile(SETTINGS_ROUTE)} />, title: 'Settings' },
+  [SETTINGS_ROUTE]: {
+    render: () => <SettingsView onClose={() => closeRouteTile(SETTINGS_ROUTE)} />,
+    title: 'Settings'
+  },
   [AGENTS_ROUTE]: { render: () => <AgentsView onClose={() => closeRouteTile(AGENTS_ROUTE)} />, title: 'Agents' }
 }
 
@@ -92,6 +101,7 @@ function routeTitle(path: string): string {
 
 export function RouteTilePane({ path }: { path: string }) {
   const contributions = useContributions(ROUTES_AREA)
+
   if (path.startsWith('/office/')) {
     const appId = path.slice('/office/'.length)
 

@@ -29,7 +29,9 @@ export async function refreshOfficePackSettings(): Promise<void> {
 export async function saveOfficePackSettings(patch: Partial<OfficePackSettings>): Promise<void> {
   const bridge = window.beamDesktop?.officePackSettings
 
-  if (!bridge) {return}
+  if (!bridge) {
+    return
+  }
 
   $officePackSettings.set(await bridge.set(patch))
 }

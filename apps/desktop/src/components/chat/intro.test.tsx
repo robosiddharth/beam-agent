@@ -74,13 +74,9 @@ it('localizes the custom-personality fallback without translating its user-suppl
   const english = container.querySelector('[data-slot="aui_intro"] > p')!.textContent
   await act(() => i18n.setLocale('zh'))
   expect(container.querySelector('[data-slot="aui_intro"] > p')!.textContent).not.toBe(english)
-  expect(container.querySelector('[data-slot="aui_intro"] > p')!.textContent).toContain(
-    'My Custom Voice'
-  )
+  expect(container.querySelector('[data-slot="aui_intro"] > p')!.textContent).toContain('My Custom Voice')
   await act(() => i18n.setLocale('ja'))
-  expect(container.querySelector('[data-slot="aui_intro"] > p')!.textContent).toContain(
-    'My Custom Voice'
-  )
+  expect(container.querySelector('[data-slot="aui_intro"] > p')!.textContent).toContain('My Custom Voice')
 
   for (const locale of ['fr', 'de', 'es'] as const) {
     await act(() => i18n.setLocale(locale))

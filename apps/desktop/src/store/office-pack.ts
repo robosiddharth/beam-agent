@@ -66,7 +66,9 @@ export async function refreshOfficePackStatus(): Promise<void> {
 export async function installOfficePack(sourceUrl?: string): Promise<void> {
   const bridge = window.beamDesktop?.officePack
 
-  if (!bridge || $officePack.get().install.active) {return}
+  if (!bridge || $officePack.get().install.active) {
+    return
+  }
   $officePack.set({
     ...$officePack.get(),
     install: { active: true, phase: 'downloading', received: null, total: null, message: null }
@@ -75,7 +77,9 @@ export async function installOfficePack(sourceUrl?: string): Promise<void> {
   try {
     const status = await bridge.install(sourceUrl)
 
-    if (!status.installed) {throw new Error('Install ended without a verified pack')}
+    if (!status.installed) {
+      throw new Error('Install ended without a verified pack')
+    }
     $officePack.set({
       status: 'installed',
       manifest: status.manifest,
@@ -98,7 +102,9 @@ export async function installOfficePack(sourceUrl?: string): Promise<void> {
 export async function uninstallOfficePack(): Promise<void> {
   const bridge = window.beamDesktop?.officePack
 
-  if (!bridge) {return}
+  if (!bridge) {
+    return
+  }
   await bridge.uninstall()
   await refreshOfficePackStatus()
 }

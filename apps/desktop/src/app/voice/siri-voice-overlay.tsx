@@ -5,24 +5,9 @@ import { type CSSProperties, useCallback, useEffect, useRef } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Tip } from '@/components/ui/tooltip'
-import {
-  AudioLines,
-  ChevronDown,
-  iconSize,
-  Maximize,
-  Mic,
-  MicOff,
-  StopFilled,
-  Volume2,
-  X,
-  Zap
-} from '@/lib/icons'
+import { AudioLines, ChevronDown, iconSize, Maximize, Mic, MicOff, StopFilled, Volume2, X, Zap } from '@/lib/icons'
 import { cn } from '@/lib/utils'
-import {
-  $voiceOverlayState,
-  closeVoiceOverlay,
-  toggleVoiceOverlayMinimized
-} from '@/store/voice-overlay'
+import { $voiceOverlayState, closeVoiceOverlay, toggleVoiceOverlayMinimized } from '@/store/voice-overlay'
 
 export function SiriVoiceOverlay() {
   const state = useStore($voiceOverlayState)
@@ -41,7 +26,9 @@ export function SiriVoiceOverlay() {
 
   // Keyboard shortcut listener: Escape closes voice mode, Spacebar can toggle mute when focused
   useEffect(() => {
-    if (!state.open) {return}
+    if (!state.open) {
+      return
+    }
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -204,8 +191,11 @@ export function SiriVoiceOverlay() {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault()
 
-              if (state.status === 'speaking') {state.onInterrupt?.()}
-              else {state.onToggleMute?.()}
+              if (state.status === 'speaking') {
+                state.onInterrupt?.()
+              } else {
+                state.onToggleMute?.()
+              }
             }
           }}
           role="button"
@@ -278,9 +268,7 @@ export function SiriVoiceOverlay() {
                 <span className="text-[11px] font-semibold tracking-wider uppercase text-cyan-400 block mb-0.5">
                   You
                 </span>
-                <p className="text-base font-normal text-white/95 leading-relaxed">
-                  "{state.userTranscript}"
-                </p>
+                <p className="text-base font-normal text-white/95 leading-relaxed">"{state.userTranscript}"</p>
               </div>
             )}
 
@@ -289,9 +277,7 @@ export function SiriVoiceOverlay() {
                 <span className="text-[11px] font-semibold tracking-wider uppercase text-purple-400 block mb-0.5">
                   Beam
                 </span>
-                <p className="text-sm font-light text-white/85 leading-relaxed">
-                  {state.assistantTranscript}
-                </p>
+                <p className="text-sm font-light text-white/85 leading-relaxed">{state.assistantTranscript}</p>
               </div>
             )}
           </div>

@@ -62,9 +62,9 @@ export function OfficePackPane({ focusApp }: { focusApp?: string }) {
           </div>
           <h2 className="mb-1 text-sm font-semibold text-[var(--beam-text-primary,#f2ede4)]">Beam Office Pack</h2>
           <p className="mb-4 text-xs leading-relaxed text-[var(--beam-text-secondary,#a89f92)]">
-            Adds Write, Sheets and Slides — full document, spreadsheet and presentation editors that open and
-            save real .docx, .xlsx and .pptx files, completely offline. Nothing is bundled with Beam: the pack
-            downloads once (~14 MB on disk), and uninstalling removes it entirely.
+            Adds Write, Sheets and Slides — full document, spreadsheet and presentation editors that open and save real
+            .docx, .xlsx and .pptx files, completely offline. Nothing is bundled with Beam: the pack downloads once (~14
+            MB on disk), and uninstalling removes it entirely.
           </p>
 
           {state.install.active ? (
@@ -210,9 +210,7 @@ function OfficeEditorHost({ app }: { app: string }) {
     )
   }
 
-  const basePage = appEntry.page.endsWith('.html')
-    ? appEntry.page
-    : `${appEntry.page.replace(/\/?$/, '')}/index.html`
+  const basePage = appEntry.page.endsWith('.html') ? appEntry.page : `${appEntry.page.replace(/\/?$/, '')}/index.html`
 
   const pagePath = basePage.includes('?') ? `${basePage}&new=1` : `${basePage}?new=1`
 

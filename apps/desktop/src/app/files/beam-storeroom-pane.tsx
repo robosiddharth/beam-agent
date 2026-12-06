@@ -22,7 +22,9 @@ import {
 } from '@/store/storeroom'
 
 function formatBytes(bytes: number): string {
-  if (bytes === 0) {return '0 B'}
+  if (bytes === 0) {
+    return '0 B'
+  }
   const k = 1024
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))
@@ -31,19 +33,33 @@ function formatBytes(bytes: number): string {
 }
 
 function getFileIcon(item: StoreItem): string {
-  if (item.isDirectory) {return 'folder'}
+  if (item.isDirectory) {
+    return 'folder'
+  }
 
-  if (item.category === 'image') {return 'file-media'}
+  if (item.category === 'image') {
+    return 'file-media'
+  }
 
-  if (item.category === 'video') {return 'device-camera-video'}
+  if (item.category === 'video') {
+    return 'device-camera-video'
+  }
 
-  if (item.category === 'audio') {return 'unmute'}
+  if (item.category === 'audio') {
+    return 'unmute'
+  }
 
-  if (item.category === 'code') {return 'file-code'}
+  if (item.category === 'code') {
+    return 'file-code'
+  }
 
-  if (item.mimeType.includes('pdf')) {return 'file-pdf'}
+  if (item.mimeType.includes('pdf')) {
+    return 'file-pdf'
+  }
 
-  if (item.mimeType.includes('sheet') || item.mimeType.includes('excel')) {return 'table'}
+  if (item.mimeType.includes('sheet') || item.mimeType.includes('excel')) {
+    return 'table'
+  }
 
   return 'file'
 }
@@ -234,7 +250,10 @@ export function BeamStoreRoomPane() {
 
         {/* Folder Creation Input */}
         {isCreatingFolder && (
-          <form className="px-4 py-2 bg-[rgba(255,176,32,0.06)] flex items-center gap-2 border-b border-[rgba(255,176,32,0.2)]" onSubmit={handleCreateFolder}>
+          <form
+            className="px-4 py-2 bg-[rgba(255,176,32,0.06)] flex items-center gap-2 border-b border-[rgba(255,176,32,0.2)]"
+            onSubmit={handleCreateFolder}
+          >
             <Codicon className="text-(--beam-accent)" name="folder" size="14px" />
             <input
               autoFocus
@@ -334,7 +353,11 @@ export function BeamStoreRoomPane() {
                       onDoubleClick={() => handleDoubleClick(item)}
                     >
                       <td className="py-2 px-4 flex items-center gap-2">
-                        <Codicon className={item.isDirectory ? 'text-(--beam-accent)' : 'opacity-70'} name={getFileIcon(item)} size="14px" />
+                        <Codicon
+                          className={item.isDirectory ? 'text-(--beam-accent)' : 'opacity-70'}
+                          name={getFileIcon(item)}
+                          size="14px"
+                        />
                         <span className="truncate max-w-xs text-(--beam-text-primary) font-medium">{item.name}</span>
                       </td>
                       <td className="py-2 px-4 text-(--beam-text-muted) text-[11px]">
@@ -377,7 +400,9 @@ export function BeamStoreRoomPane() {
       {detailItem && (
         <div className="w-[280px] min-w-[260px] h-full border-l border-[var(--beam-border-hairline,rgba(242,237,228,0.08))] bg-[var(--beam-surface-sidebar,#1d1b18)] flex flex-col p-4 space-y-4 overflow-y-auto">
           <div className="flex items-center justify-between pb-2 border-b border-[var(--beam-border-hairline,rgba(242,237,228,0.08))]">
-            <span className="font-semibold text-xs tracking-wider uppercase text-(--beam-text-muted)">File Inspector</span>
+            <span className="font-semibold text-xs tracking-wider uppercase text-(--beam-text-muted)">
+              File Inspector
+            </span>
             <button
               className="text-(--beam-text-muted) hover:text-(--beam-text-primary) p-0.5"
               onClick={() => $activeDetailItemId.set(null)}
@@ -422,18 +447,16 @@ export function BeamStoreRoomPane() {
                           rel.targetKind === 'project'
                             ? 'project'
                             : rel.targetKind === 'task'
-                            ? 'checklist'
-                            : rel.targetKind === 'chat'
-                            ? 'comment'
-                            : 'organization'
+                              ? 'checklist'
+                              : rel.targetKind === 'chat'
+                                ? 'comment'
+                                : 'organization'
                         }
                         size="12px"
                       />
                       <span className="truncate">{rel.title}</span>
                     </div>
-                    <div className="text-[10px] text-(--beam-text-muted) capitalize">
-                      {rel.targetKind} connection
-                    </div>
+                    <div className="text-[10px] text-(--beam-text-muted) capitalize">{rel.targetKind} connection</div>
                   </div>
                 ))}
               </div>

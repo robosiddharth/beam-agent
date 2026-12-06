@@ -13,13 +13,7 @@ export function useBotsSidebarOpen(): boolean {
   return useStore($botsSidebarOpen)
 }
 
-export function SidebarSearchPill({
-  value,
-  onChange
-}: {
-  value: string
-  onChange: (next: string) => void
-}) {
+export function SidebarSearchPill({ value, onChange }: { value: string; onChange: (next: string) => void }) {
   return (
     <div className="relative mb-2.5 px-0.5">
       <Codicon

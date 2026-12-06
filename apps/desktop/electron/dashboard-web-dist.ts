@@ -49,9 +49,7 @@ function resolveDashboardWebDist(options: any = {}) {
     // <repo>/apps/desktop. Packaged layout can put APP_ROOT under resources/app.asar;
     // this candidate is harmless there and useful in tests/source checkouts.
     candidates.push(
-      ...ENGINE_DIRS.map((dir: string): string =>
-        path.resolve(options.appRoot, '..', '..', dir, 'web_dist')
-      )
+      ...ENGINE_DIRS.map((dir: string): string => path.resolve(options.appRoot, '..', '..', dir, 'web_dist'))
     )
   }
 

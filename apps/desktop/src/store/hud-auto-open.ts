@@ -34,11 +34,7 @@ export function syncHudAutoOpen(enabled: boolean): void {
  * Triggered on incoming live gateway events.
  * If tool.start is for computer_use, auto-open HUD when enabled.
  */
-export function handleHudAutoOpenOnToolStart(event: {
-  type: string
-  replayed?: boolean
-  payload?: unknown
-}): void {
+export function handleHudAutoOpenOnToolStart(event: { type: string; replayed?: boolean; payload?: unknown }): void {
   if (event.replayed || event.type !== 'tool.start') {
     return
   }

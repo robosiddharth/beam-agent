@@ -60,9 +60,7 @@ function mockBridge(overrides: Record<string, unknown> = {}) {
         events: MOCK_STORE.events.filter(e => e.id !== id)
       })
     ),
-    setCalendars: vi.fn().mockImplementation((cals: unknown) =>
-      Promise.resolve({ ...MOCK_STORE, calendars: cals })
-    ),
+    setCalendars: vi.fn().mockImplementation((cals: unknown) => Promise.resolve({ ...MOCK_STORE, calendars: cals })),
     exportIcs: vi.fn().mockResolvedValue({ ok: true, path: '/tmp/cal.ics' }),
     importIcs: vi.fn().mockResolvedValue({ imported: 5, skipped: 0, path: '/tmp/import.ics' }),
     ...overrides
@@ -145,9 +143,7 @@ describe('calendar store', () => {
     await refreshCalendar()
     await toggleCalendarVisibility('personal')
     expect(bridge.setCalendars).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        expect.objectContaining({ id: 'personal', visible: false })
-      ])
+      expect.arrayContaining([expect.objectContaining({ id: 'personal', visible: false })])
     )
   })
 

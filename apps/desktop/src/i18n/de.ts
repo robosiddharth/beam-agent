@@ -1473,8 +1473,7 @@ export const deOverrides = {
           title: 'Oberfläche + Agent deinstallieren, Daten behalten',
           description:
             'Entfernt die App und den Beam-Agent, behält aber Konfiguration, Chats und Geheimnisse für eine spätere Neuinstallation.',
-          consequence:
-            'die Chat-Oberfläche und den Beam-Agent (Konfiguration, Chats und Geheimnisse bleiben erhalten)'
+          consequence: 'die Chat-Oberfläche und den Beam-Agent (Konfiguration, Chats und Geheimnisse bleiben erhalten)'
         },
         full: {
           title: 'Alles deinstallieren',
@@ -1542,8 +1541,7 @@ export const deOverrides = {
       deliveryModeHint:
         'Der Vordergrundmodus bringt das Zielfenster nach vorne, damit Sie Aktionen beobachten können. Der Hintergrundmodus übermittelt Eingaben ohne Fensterwechsel.',
       hudAutoOpen: 'HUD während Computer Use automatisch öffnen',
-      hudAutoOpenHint:
-        'Öffnet automatisch das schwebende HUD-Overlay, sobald der Agent Ihren Desktop steuert.',
+      hudAutoOpenHint: 'Öffnet automatisch das schwebende HUD-Overlay, sobald der Agent Ihren Desktop steuert.',
       installDialogTitle: 'Computer Use Treiber installieren',
       installDialogMessage:
         'Das cua-driver-Backend ist für die Desktop-Automatisierung erforderlich. Die Installation erfolgt systemweit für alle Benutzer.',

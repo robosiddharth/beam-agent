@@ -64,9 +64,7 @@ const renderSidebar = (pathname: string, currentView: AppView, onRetrySessions: 
   )
 
 const currentButtons = () =>
-  screen
-    .queryAllByRole('button')
-    .filter(button => button.classList.contains('bg-[rgba(255,255,255,0.08)]'))
+  screen.queryAllByRole('button').filter(button => button.classList.contains('bg-[rgba(255,255,255,0.08)]'))
 
 const expectOnlyCurrent = (label: string | null) => {
   const button = label ? screen.getByRole('button', { name: label }) : null

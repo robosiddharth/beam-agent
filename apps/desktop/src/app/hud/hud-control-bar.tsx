@@ -139,13 +139,7 @@ export function HudControlBar({ onAskQuestion, onEmergencyStop }: HudControlBarP
         >
           {/* Signal Amber Ghost Pointer SVG */}
           <svg className="h-6 w-6 drop-shadow-[0_2px_8px_rgba(255,176,32,0.6)]" viewBox="0 0 24 24">
-            <path
-              d="M3 3l7 18 3-7 7-3L3 3z"
-              fill="#ffb020"
-              stroke="#151412"
-              strokeLinejoin="round"
-              strokeWidth="1.5"
-            />
+            <path d="M3 3l7 18 3-7 7-3L3 3z" fill="#ffb020" stroke="#151412" strokeLinejoin="round" strokeWidth="1.5" />
           </svg>
           <div className="absolute left-4 top-4 flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#1d1b18]/90 border border-[#ffb020]/60 text-[9px] font-mono font-bold text-[#ffb020] shadow-md whitespace-nowrap">
             <span>BEAM AI</span>

@@ -311,7 +311,8 @@ export function createBackendOwnership(deps: BackendOwnershipDeps) {
   }
 }
 
-export function backendCommandMatches(command: unknown): boolean {  // `beam` is the current runtime; the `beam` alternatives keep orphan
+export function backendCommandMatches(command: unknown): boolean {
+  // `beam` is the current runtime; the `beam` alternatives keep orphan
   // cleanup working for backends spawned by pre-rename builds.
   return /(?:^|[\s/\\"])(?:(?:beam|beam)(?:\.exe)?|(?:beam|beam)_cli\.main|(?:beam|beam)_cli[/\\]main\.py)"?(?:\s+(?:--profile|-p)\s+\S+)?\s+(?:serve|dashboard)(?:\s|$)/i.test(
     String(command ?? '')

@@ -187,8 +187,7 @@ export async function lookupPluginCatalogEntry(
     return { ok: false, error: 'invalid_name' }
   }
 
-  const normalized =
-    typeof options === 'function' ? { fetchImpl: options } : options
+  const normalized = typeof options === 'function' ? { fetchImpl: options } : options
 
   const fetchImpl = normalized.fetchImpl ?? ((...args) => fetch(...args))
   const request = normalized.request ?? activeProfileRequest

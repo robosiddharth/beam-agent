@@ -355,7 +355,9 @@ export function DesktopOnboardingOverlay({
   const rawReason = onboarding.reason?.trim() || null
 
   const reason =
-    rawReason && !isProviderSetupErrorMessage(rawReason) && rawReason !== DEFAULT_ONBOARDING_REASON &&
+    rawReason &&
+    !isProviderSetupErrorMessage(rawReason) &&
+    rawReason !== DEFAULT_ONBOARDING_REASON &&
     rawReason !== DEFAULT_MANUAL_ONBOARDING_REASON
       ? rawReason
       : null
@@ -663,7 +665,9 @@ export function ApiKeyForm({
   const { t } = useI18n()
 
   const safeOptions = options ?? API_KEY_OPTIONS
-  const [option, setOption] = useState<ApiKeyOption>(() => safeOptions.find(o => o.envKey === initialEnvKey) ?? safeOptions[0])
+  const [option, setOption] = useState<ApiKeyOption>(
+    () => safeOptions.find(o => o.envKey === initialEnvKey) ?? safeOptions[0]
+  )
 
   const [value, setValue] = useState('')
   // Optional endpoint API key, only used by the local / custom endpoint option

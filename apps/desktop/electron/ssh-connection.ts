@@ -1176,7 +1176,10 @@ class SshConnection {
         child.signalCode = signal
         onDown(
           `tunnel process exited with ${signal ? `signal ${signal}` : `code ${code}`}`,
-          Object.assign(new Error(`tunnel process exited with ${signal ? `signal ${signal}` : `code ${code}`}`), { code, signal })
+          Object.assign(new Error(`tunnel process exited with ${signal ? `signal ${signal}` : `code ${code}`}`), {
+            code,
+            signal
+          })
         )
       })
       child.on('close', (code: any, signal: any) => {
@@ -1184,7 +1187,10 @@ class SshConnection {
         child.signalCode = signal
         onDown(
           `tunnel process closed with ${signal ? `signal ${signal}` : `code ${code}`}`,
-          Object.assign(new Error(`tunnel process closed with ${signal ? `signal ${signal}` : `code ${code}`}`), { code, signal })
+          Object.assign(new Error(`tunnel process closed with ${signal ? `signal ${signal}` : `code ${code}`}`), {
+            code,
+            signal
+          })
         )
       })
     })

@@ -1,12 +1,7 @@
 import { useStore } from '@nanostores/react'
 
 import { Codicon } from '@/components/ui/codicon'
-import {
-  fmtDayHeading,
-  fmtMonthLabel,
-  MONTH_NAMES,
-  startOfWeek
-} from '@/lib/calendar/datetime'
+import { fmtDayHeading, fmtMonthLabel, MONTH_NAMES, startOfWeek } from '@/lib/calendar/datetime'
 import {
   $activeDate,
   $searchQuery,
@@ -77,19 +72,14 @@ export function CalendarHeader({ onOpenCreate }: CalendarHeaderProps) {
           </button>
         </div>
 
-        <h2 className="text-base font-semibold text-neutral-100 tracking-tight ml-2">
-          {getHeading()}
-        </h2>
+        <h2 className="text-base font-semibold text-neutral-100 tracking-tight ml-2">{getHeading()}</h2>
       </div>
 
       {/* Search & View Switcher */}
       <div className="flex items-center gap-3">
         {/* Search */}
         <div className="relative w-48">
-          <Codicon
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-500 text-xs"
-            name="search"
-          />
+          <Codicon className="absolute left-2.5 top-1/2 -translate-y-1/2 text-neutral-500 text-xs" name="search" />
           <input
             className="w-full pl-8 pr-3 py-1 text-xs bg-neutral-800/80 border border-neutral-700/80 rounded-lg text-neutral-200 placeholder-neutral-500 focus:outline-none focus:border-blue-500"
             onChange={e => $searchQuery.set(e.target.value)}

@@ -14,17 +14,8 @@ import {
   snapMs,
   startOfWeek
 } from '@/lib/calendar/datetime'
-import {
-  type AllDayInput,
-  layoutAllDayEvents,
-  layoutDayEvents,
-  type LayoutInput
-} from '@/lib/calendar/layout'
-import {
-  type AllDayOccurrence,
-  expandAllDay,
-  expandTimed
-} from '@/lib/calendar/recurrence'
+import { type AllDayInput, layoutAllDayEvents, layoutDayEvents, type LayoutInput } from '@/lib/calendar/layout'
+import { type AllDayOccurrence, expandAllDay, expandTimed } from '@/lib/calendar/recurrence'
 import {
   $activeDate,
   $calendarColors,
@@ -95,7 +86,9 @@ export function TimeGrid({ onSelectEvent, onCreateEvent }: TimeGridProps) {
 
   // Filter events by calendar visibility & search query
   const eligibleEvents = store.events.filter(ev => {
-    if (!visibleCalendars.has(ev.calendarId)) {return false}
+    if (!visibleCalendars.has(ev.calendarId)) {
+      return false
+    }
 
     if (searchQuery) {
       const match =
@@ -103,7 +96,9 @@ export function TimeGrid({ onSelectEvent, onCreateEvent }: TimeGridProps) {
         ev.notes.toLowerCase().includes(searchQuery) ||
         ev.location.toLowerCase().includes(searchQuery)
 
-      if (!match) {return false}
+      if (!match) {
+        return false
+      }
     }
 
     return true
@@ -175,9 +170,7 @@ export function TimeGrid({ onSelectEvent, onCreateEvent }: TimeGridProps) {
                   </div>
                   <div
                     className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-sm font-bold mt-0.5 ${
-                      today
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'text-neutral-200'
+                      today ? 'bg-blue-600 text-white shadow-sm' : 'text-neutral-200'
                     }`}
                   >
                     {colDate.getDate()}
@@ -194,14 +187,13 @@ export function TimeGrid({ onSelectEvent, onCreateEvent }: TimeGridProps) {
             <div className="w-16 shrink-0 border-r border-neutral-800/80 text-[10px] text-neutral-500 p-2 text-right font-medium">
               all-day
             </div>
-            <div
-              className="flex-1 relative"
-              style={{ height: `${allDayLaneHeight}px` }}
-            >
+            <div className="flex-1 relative" style={{ height: `${allDayLaneHeight}px` }}>
               {placedAllDay.map(placed => {
                 const occ = allDayMap.get(placed.id)
 
-                if (!occ) {return null}
+                if (!occ) {
+                  return null
+                }
                 const color = colors.get(occ.event.calendarId) ?? '#1a73e8'
                 const leftPct = (placed.startCol / dayCols.length) * 100
                 const widthPct = ((placed.endCol - placed.startCol) / dayCols.length) * 100
@@ -271,9 +263,7 @@ export function TimeGrid({ onSelectEvent, onCreateEvent }: TimeGridProps) {
             const colEndMs = colStartMs + 86400000
 
             // Filter timed occurrences for this day column
-            const dayOccurrences = timedOccurrences.filter(
-              occ => occ.start < colEndMs && occ.end > colStartMs
-            )
+            const dayOccurrences = timedOccurrences.filter(occ => occ.start < colEndMs && occ.end > colStartMs)
 
             // Convert to LayoutInput in minutes of the day
             const layoutInputs: LayoutInput[] = dayOccurrences.map(occ => {
@@ -321,7 +311,9 @@ export function TimeGrid({ onSelectEvent, onCreateEvent }: TimeGridProps) {
                 {positioned.map(pos => {
                   const occ = occMap.get(pos.id)
 
-                  if (!occ) {return null}
+                  if (!occ) {
+                    return null
+                  }
                   const color = colors.get(occ.event.calendarId) ?? '#1a73e8'
 
                   const topPx = (pos.start / MINUTES_IN_DAY) * TOTAL_GRID_HEIGHT
@@ -349,9 +341,7 @@ export function TimeGrid({ onSelectEvent, onCreateEvent }: TimeGridProps) {
                         <span className="font-semibold truncate text-[11px] leading-tight">
                           {occ.event.title || '(No title)'}
                         </span>
-                        {occ.event.recur && (
-                          <Codicon className="text-[10px] opacity-75 shrink-0" name="sync" />
-                        )}
+                        {occ.event.recur && <Codicon className="text-[10px] opacity-75 shrink-0" name="sync" />}
                       </div>
 
                       {heightPx > 36 && (

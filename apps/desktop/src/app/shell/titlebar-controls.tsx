@@ -404,14 +404,22 @@ export function TitlebarControls({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-52">
-              <DropdownMenuItem onClick={() => {
-                $newChatProfile.set(null)
-                navigate(NEW_CHAT_ROUTE)
-              }}>New run</DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  $newChatProfile.set(null)
+                  navigate(NEW_CHAT_ROUTE)
+                }}
+              >
+                New run
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={toggleBotsRoster}>Bots Roster</DropdownMenuItem>
               <DropdownMenuItem onClick={() => onOpenSettings()}>Settings...</DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => (window as any).beamDesktop?.windowControls?.close?.() ?? window.close()}>Quit</DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => (window as any).beamDesktop?.windowControls?.close?.() ?? window.close()}
+              >
+                Quit
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
 
@@ -422,22 +430,41 @@ export function TitlebarControls({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-64">
-              <DropdownMenuItem onClick={() => navigateToWorkspacePage(navigate, WORKSPACE_ROUTE)}>Open Workspace Hub</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => {
-                const dt = (window as any).beamDesktop
+              <DropdownMenuItem onClick={() => navigateToWorkspacePage(navigate, WORKSPACE_ROUTE)}>
+                Open Workspace Hub
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  const dt = (window as any).beamDesktop
 
-                if (dt?.openWorkspaceWindow) {dt.openWorkspaceWindow()}
-                else {window.open('#/workspace', '_blank', 'width=1280,height=850')}
-              }}>
+                  if (dt?.openWorkspaceWindow) {
+                    dt.openWorkspaceWindow()
+                  } else {
+                    window.open('#/workspace', '_blank', 'width=1280,height=850')
+                  }
+                }}
+              >
                 Open in Separate Window
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => navigateToWorkspacePage(navigate, WORK_ROUTE)}>#4 BEAM Work</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigateToWorkspacePage(navigate, CALENDAR_ROUTE)}>#5 BEAM Calendar</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigateToWorkspacePage(navigate, WRITE_ROUTE)}>#6 BEAM Write</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigateToWorkspacePage(navigate, SHEETS_ROUTE)}>#7 BEAM Sheets</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigateToWorkspacePage(navigate, SLIDES_ROUTE)}>#8 BEAM Slides</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigateToWorkspacePage(navigate, DRIVE_ROUTE)}>#9 BEAM Store room</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigateToWorkspacePage(navigate, WORK_ROUTE)}>
+                #4 BEAM Work
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigateToWorkspacePage(navigate, CALENDAR_ROUTE)}>
+                #5 BEAM Calendar
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigateToWorkspacePage(navigate, WRITE_ROUTE)}>
+                #6 BEAM Write
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigateToWorkspacePage(navigate, SHEETS_ROUTE)}>
+                #7 BEAM Sheets
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigateToWorkspacePage(navigate, SLIDES_ROUTE)}>
+                #8 BEAM Slides
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigateToWorkspacePage(navigate, DRIVE_ROUTE)}>
+                #9 BEAM Store room
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
 
@@ -463,12 +490,24 @@ export function TitlebarControls({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-56">
-              <DropdownMenuItem onClick={() => (window as any).beamDesktop?.openWindow?.()}>New Window</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => (window as any).beamDesktop?.openWorkspaceWindow?.()}>New Workspace Window</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => (window as any).beamDesktop?.openWindow?.()}>
+                New Window
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => (window as any).beamDesktop?.openWorkspaceWindow?.()}>
+                New Workspace Window
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => (window as any).beamDesktop?.windowControls?.minimize?.()}>Minimize</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => (window as any).beamDesktop?.windowControls?.toggleMaximize?.()}>Maximize / Restore</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => (window as any).beamDesktop?.windowControls?.close?.() ?? window.close()}>Close Window</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => (window as any).beamDesktop?.windowControls?.minimize?.()}>
+                Minimize
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => (window as any).beamDesktop?.windowControls?.toggleMaximize?.()}>
+                Maximize / Restore
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => (window as any).beamDesktop?.windowControls?.close?.() ?? window.close()}
+              >
+                Close Window
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

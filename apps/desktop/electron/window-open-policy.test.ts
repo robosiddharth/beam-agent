@@ -1,12 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  BEAM_HUB_ORIGIN,
-  isBeamHubClipboardWrite,
-  isBeamHubExternalUrl,
-  isBeamHubOrigin
-} from './hub-iframe-policy'
+import { BEAM_HUB_ORIGIN, isBeamHubClipboardWrite, isBeamHubExternalUrl, isBeamHubOrigin } from './hub-iframe-policy'
 import { createWindowOpenHandler, describeDeniedUrl } from './window-open-policy'
 
 describe('hub-iframe-policy predicates', () => {

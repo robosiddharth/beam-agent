@@ -44,7 +44,20 @@ test.skipIf(displayPrefix === null)(
       })
       const env: NodeJS.ProcessEnv = {}
 
-      for (const name of ['PATH', 'Path', 'SystemRoot', 'WINDIR', 'DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR', 'LOCALAPPDATA', 'APPDATA', 'USERPROFILE', 'TEMP', 'TMP']) {
+      for (const name of [
+        'PATH',
+        'Path',
+        'SystemRoot',
+        'WINDIR',
+        'DISPLAY',
+        'WAYLAND_DISPLAY',
+        'XDG_RUNTIME_DIR',
+        'LOCALAPPDATA',
+        'APPDATA',
+        'USERPROFILE',
+        'TEMP',
+        'TMP'
+      ]) {
         if (process.env[name]) {
           env[name] = process.env[name]
         }

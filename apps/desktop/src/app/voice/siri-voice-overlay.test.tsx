@@ -94,7 +94,9 @@ describe('SiriVoiceOverlay (Modern Siri / Apple Intelligence Voice GUI)', () => 
 
     expect(screen.getByTestId('siri-transcript-stream')).toBeDefined()
     expect(screen.getByText('"What is the speed of light?"')).toBeDefined()
-    expect(screen.getByText('The speed of light in vacuum is approximately 299,792 kilometers per second.')).toBeDefined()
+    expect(
+      screen.getByText('The speed of light in vacuum is approximately 299,792 kilometers per second.')
+    ).toBeDefined()
   })
 
   it('handles mute toggle, interrupt, and close actions', () => {

@@ -232,7 +232,7 @@ function cachedScriptPath(beamHome, cacheKey) {
 }
 
 function downloadInstallScript(ref, destPath) {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     fs.mkdirSync(path.dirname(destPath), { recursive: true })
     const localCandidate = resolveLocalInstallScript(null)
 
@@ -244,9 +244,10 @@ function downloadInstallScript(ref, destPath) {
     }
 
     // Sovereign offline stub: returns empty manifest or success, never requests remote GitHub
-    const stub = process.platform === 'win32'
-      ? 'param([switch]$Manifest, [string]$Stage, [switch]$NonInteractive)\nif ($Manifest) { Write-Output \'{"protocolVersion":1,"stages":[]}\'; exit 0 }\nWrite-Output \'{"status":"ok"}\'\nexit 0\n'
-      : '#!/bin/sh\nif [ "$1" = "--manifest" ]; then echo \'{"protocolVersion":1,"stages":[]}\'; exit 0; fi\necho \'{"status":"ok"}\'\nexit 0\n'
+    const stub =
+      process.platform === 'win32'
+        ? 'param([switch]$Manifest, [string]$Stage, [switch]$NonInteractive)\nif ($Manifest) { Write-Output \'{"protocolVersion":1,"stages":[]}\'; exit 0 }\nWrite-Output \'{"status":"ok"}\'\nexit 0\n'
+        : '#!/bin/sh\nif [ "$1" = "--manifest" ]; then echo \'{"protocolVersion":1,"stages":[]}\'; exit 0; fi\necho \'{"status":"ok"}\'\nexit 0\n'
 
     fs.writeFileSync(destPath, stub, { mode: 0o755 })
     resolve(destPath)

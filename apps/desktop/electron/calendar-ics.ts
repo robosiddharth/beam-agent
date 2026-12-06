@@ -20,7 +20,9 @@ const CRLF = '\r\n'
 export function foldLine(line: string): string {
   const bytes = Buffer.from(line, 'utf8')
 
-  if (bytes.byteLength <= 75) {return line}
+  if (bytes.byteLength <= 75) {
+    return line
+  }
 
   const parts: string[] = []
   let start = 0
@@ -30,7 +32,9 @@ export function foldLine(line: string): string {
     let end = Math.min(start + budget, bytes.byteLength)
 
     // A UTF-8 continuation byte (10xxxxxx) means we would cut mid-character.
-    while (end > start + 1 && end < bytes.byteLength && (bytes[end] & 0xc0) === 0x80) {end--}
+    while (end > start + 1 && end < bytes.byteLength && (bytes[end] & 0xc0) === 0x80) {
+      end--
+    }
     parts.push(bytes.subarray(start, end).toString('utf8'))
     start = end
     budget = 74
@@ -71,14 +75,18 @@ function utcDateNumber(ms: number): string {
 function parseUtcDateNumber(text: string): number {
   const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(text)
 
-  if (!m) {return NaN}
+  if (!m) {
+    return NaN
+  }
 
   return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6])
 }
 
 /** All-day dates are plain 'YYYY-MM-DD'. */
 function allDayDate(value: string | number): string {
-  if (typeof value === 'string') {return value.replace(/-/g, '')}
+  if (typeof value === 'string') {
+    return value.replace(/-/g, '')
+  }
   const d = new Date(value)
   const pad = (v: number): string => String(v).padStart(2, '0')
 
@@ -92,20 +100,26 @@ function padDate(digits: string): string {
 function rruleValue(rule: RecurRule): string {
   const parts = [`FREQ=${rule.freq.toUpperCase()}`]
 
-  if (rule.interval > 1) {parts.push(`INTERVAL=${rule.interval}`)}
+  if (rule.interval > 1) {
+    parts.push(`INTERVAL=${rule.interval}`)
+  }
 
   if (rule.byDay.length > 0) {
     const names = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
     parts.push(`BYDAY=${rule.byDay.map(day => names[day]).join(',')}`)
   }
 
-  if (rule.count > 0) {parts.push(`COUNT=${rule.count}`)}
+  if (rule.count > 0) {
+    parts.push(`COUNT=${rule.count}`)
+  }
 
   if (rule.until != null) {
     // UNTIL is a UTC date-time even when DTSTART is a DATE (RFC 5545 §3.3.10).
     const ms = typeof rule.until === 'string' ? Date.parse(`${rule.until}T23:59:59Z`) : rule.until
 
-    if (!Number.isNaN(ms)) {parts.push(`UNTIL=${utcDateNumber(ms)}`)}
+    if (!Number.isNaN(ms)) {
+      parts.push(`UNTIL=${utcDateNumber(ms)}`)
+    }
   }
 
   return parts.join(';')
@@ -117,12 +131,16 @@ function parseRrule(value: string): RecurRule | null {
   for (const piece of value.split(';')) {
     const eq = piece.indexOf('=')
 
-    if (eq > 0) {parts.set(piece.slice(0, eq).toUpperCase(), piece.slice(eq + 1))}
+    if (eq > 0) {
+      parts.set(piece.slice(0, eq).toUpperCase(), piece.slice(eq + 1))
+    }
   }
 
   const freq = (parts.get('FREQ') ?? '').toLowerCase()
 
-  if (!['daily', 'weekly', 'monthly', 'yearly'].includes(freq)) {return null}
+  if (!['daily', 'weekly', 'monthly', 'yearly'].includes(freq)) {
+    return null
+  }
 
   const names = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 } as Record<string, number>
 
@@ -149,12 +167,7 @@ function parseRrule(value: string): RecurRule | null {
 export function writeIcs(events: CalendarEventData[], calendars: CalendarDef[], now = Date.now()): string {
   const colorOf = new Map(calendars.map(cal => [cal.id, cal.color]))
 
-  const lines: string[] = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Beam//Calendar//EN',
-    'CALSCALE:GREGORIAN'
-  ]
+  const lines: string[] = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Beam//Calendar//EN', 'CALSCALE:GREGORIAN']
 
   for (const event of events) {
     lines.push('BEGIN:VEVENT')
@@ -162,9 +175,13 @@ export function writeIcs(events: CalendarEventData[], calendars: CalendarDef[], 
     lines.push(`DTSTAMP:${utcDateNumber(now)}`)
     lines.push(`SUMMARY:${escapeText(event.title || '(no title)')}`)
 
-    if (event.notes) {lines.push(`DESCRIPTION:${escapeText(event.notes)}`)}
+    if (event.notes) {
+      lines.push(`DESCRIPTION:${escapeText(event.notes)}`)
+    }
 
-    if (event.location) {lines.push(`LOCATION:${escapeText(event.location)}`)}
+    if (event.location) {
+      lines.push(`LOCATION:${escapeText(event.location)}`)
+    }
 
     if (event.allDay) {
       lines.push(`DTSTART;VALUE=DATE:${allDayDate(event.start)}`)
@@ -176,14 +193,18 @@ export function writeIcs(events: CalendarEventData[], calendars: CalendarDef[], 
       lines.push(`DTEND:${utcDateNumber(end)}`)
     }
 
-    if (event.recur) {lines.push(`RRULE:${rruleValue(event.recur)}`)}
+    if (event.recur) {
+      lines.push(`RRULE:${rruleValue(event.recur)}`)
+    }
 
     for (const ex of event.exdates) {
       const value = event.allDay ? allDayDate(ex) : utcDateNumber(ex as number)
       lines.push(`EXDATE${event.allDay ? ';VALUE=DATE' : ''}:${value}`)
     }
 
-    if (colorOf.get(event.calendarId)) {lines.push(`CATEGORIES:${colorOf.get(event.calendarId)}`)}
+    if (colorOf.get(event.calendarId)) {
+      lines.push(`CATEGORIES:${colorOf.get(event.calendarId)}`)
+    }
     lines.push('END:VEVENT')
   }
 
@@ -206,10 +227,14 @@ function unfoldAndSplit(raw: string): IcsLine[] {
   const lines: IcsLine[] = []
 
   for (const rawLine of unfolded.split(/\r\n|\n/)) {
-    if (!rawLine) {continue}
+    if (!rawLine) {
+      continue
+    }
     const colon = findUnquoted(rawLine, ':')
 
-    if (colon < 0) {continue}
+    if (colon < 0) {
+      continue
+    }
 
     const head = rawLine.slice(0, colon)
     const semi = findUnquoted(head, ';')
@@ -220,7 +245,9 @@ function unfoldAndSplit(raw: string): IcsLine[] {
       for (const pair of splitUnquoted(head.slice(semi + 1), ';')) {
         const eq = pair.indexOf('=')
 
-        if (eq > 0) {params.set(pair.slice(0, eq).toUpperCase(), pair.slice(eq + 1).replace(/^"|"$/g, ''))}
+        if (eq > 0) {
+          params.set(pair.slice(0, eq).toUpperCase(), pair.slice(eq + 1).replace(/^"|"$/g, ''))
+        }
       }
     }
 
@@ -234,8 +261,11 @@ function findUnquoted(text: string, ch: string): number {
   let quoted = false
 
   for (let i = 0; i < text.length; i++) {
-    if (text[i] === '"') {quoted = !quoted}
-    else if (text[i] === ch && !quoted) {return i}
+    if (text[i] === '"') {
+      quoted = !quoted
+    } else if (text[i] === ch && !quoted) {
+      return i
+    }
   }
 
   return -1
@@ -247,8 +277,9 @@ function splitUnquoted(text: string, ch: string): string[] {
   let quoted = false
 
   for (let i = 0; i < text.length; i++) {
-    if (text[i] === '"') {quoted = !quoted}
-    else if (text[i] === ch && !quoted) {
+    if (text[i] === '"') {
+      quoted = !quoted
+    } else if (text[i] === ch && !quoted) {
       out.push(text.slice(start, i))
       start = i + 1
     }
@@ -263,7 +294,9 @@ function splitUnquoted(text: string, ch: string): string[] {
 export function parseDurationMs(value: string): number {
   const m = /^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(value.trim().toUpperCase())
 
-  if (!m) {return NaN}
+  if (!m) {
+    return NaN
+  }
   const weeks = +(m[2] ?? 0) * 7 * 86400000
   const days = +(m[3] ?? 0) * 86400000
   const hours = +(m[4] ?? 0) * 3600000
@@ -288,11 +321,13 @@ export function parseIcs(raw: string): { events: CalendarEventData[]; skipped: n
   const lines = unfoldAndSplit(raw)
   const events: CalendarEventData[] = []
   let skipped = 0
-  let current: Partial<CalendarEventData> & { uid?: string; utcForms?: string[]; exdateTexts: string[] } | null = null
+  let current: (Partial<CalendarEventData> & { uid?: string; utcForms?: string[]; exdateTexts: string[] }) | null = null
   let inEvent = false
 
   const flush = (): void => {
-    if (!inEvent || !current) {return}
+    if (!inEvent || !current) {
+      return
+    }
 
     if (current.start === undefined) {
       skipped++
@@ -305,7 +340,7 @@ export function parseIcs(raw: string): { events: CalendarEventData[]; skipped: n
         location: current.location ?? '',
         allDay: current.allDay ?? false,
         start: current.start,
-        end: current.end ?? (current.allDay ? nextDay(current.start as string) : ((current.start as number) + 1800000)),
+        end: current.end ?? (current.allDay ? nextDay(current.start as string) : (current.start as number) + 1800000),
         recur: current.recur ?? null,
         exdates: current.exdateTexts.flatMap(parseExdate)
       })
@@ -324,31 +359,38 @@ export function parseIcs(raw: string): { events: CalendarEventData[]; skipped: n
       flush()
     } else if (inEvent && current) {
       switch (line.name) {
-        case 'UID': current.uid = line.value;
+        case 'UID':
+          current.uid = line.value
 
- break
+          break
 
-        case 'SUMMARY': current.title = unescapeText(line.value);
+        case 'SUMMARY':
+          current.title = unescapeText(line.value)
 
- break
+          break
 
-        case 'DESCRIPTION': current.notes = unescapeText(line.value);
+        case 'DESCRIPTION':
+          current.notes = unescapeText(line.value)
 
- break
+          break
 
-        case 'LOCATION': current.location = unescapeText(line.value);
+        case 'LOCATION':
+          current.location = unescapeText(line.value)
 
- break
+          break
         case 'RRULE': {
           // Multiple RRULEs are undefined behavior in RFC 5545 — keep the first.
-          if (!current.recur) {current.recur = parseRrule(line.value)}
+          if (!current.recur) {
+            current.recur = parseRrule(line.value)
+          }
 
           break
         }
 
-        case 'EXDATE': current.exdateTexts.push(line.value);
+        case 'EXDATE':
+          current.exdateTexts.push(line.value)
 
- break
+          break
         case 'DTSTART': {
           const parsed = parseDateTime(line)
           current.allDay = parsed.allDay
@@ -374,7 +416,8 @@ export function parseIcs(raw: string): { events: CalendarEventData[]; skipped: n
           break
         }
 
-        default: break
+        default:
+          break
       }
     }
   }
@@ -411,7 +454,9 @@ function parseDateTime(line: IcsLine): { allDay: boolean; value: string | number
   if (value.endsWith('Z')) {
     const ms = parseUtcDateNumber(value)
 
-    if (!Number.isNaN(ms)) {return { allDay: false, value: ms }}
+    if (!Number.isNaN(ms)) {
+      return { allDay: false, value: ms }
+    }
   }
 
   // Floating (and TZID-local, read as the same wall time — see file comment).

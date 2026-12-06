@@ -10,13 +10,7 @@ const CATCH_UP_LABELS: Record<CatchUpChoice, string> = {
 }
 
 /** Cron editor: what happens to the runs a job missed while Beam was not running. */
-export function CatchUpField({
-  onChange,
-  value
-}: {
-  onChange: (value: CatchUpChoice) => void
-  value: CatchUpChoice
-}) {
+export function CatchUpField({ onChange, value }: { onChange: (value: CatchUpChoice) => void; value: CatchUpChoice }) {
   return (
     <Field htmlFor="cron-catch-up" label="Missed runs">
       <Select onValueChange={next => onChange(next as CatchUpChoice)} value={value}>

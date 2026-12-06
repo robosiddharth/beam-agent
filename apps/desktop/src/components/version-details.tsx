@@ -79,7 +79,7 @@ export function VersionDetails({ version, channelAction }: { version: DesktopVer
           : null
 
   const ver = version.appVersion ? shortVersion(version.appVersion) : ''
-  const displayVersion = ver ? `v${ver}` : (version.commit ? `Dev (${version.commit.slice(0, 7)})` : u.versionUnavailable)
+  const displayVersion = ver ? `v${ver}` : version.commit ? `Dev (${version.commit.slice(0, 7)})` : u.versionUnavailable
 
   return (
     <dl className="grid gap-2 rounded-lg border border-border/70 bg-muted/20 px-3 py-3 text-sm">
@@ -96,7 +96,9 @@ export function VersionDetails({ version, channelAction }: { version: DesktopVer
           <dd className="break-all text-right">
             <button
               className="break-all font-mono text-xs underline-offset-2 hover:underline cursor-pointer"
-              onClick={() => void openExternalLink(`https://github.com/robosiddharth/beam-agent/commit/${version.commit}`)}
+              onClick={() =>
+                void openExternalLink(`https://github.com/robosiddharth/beam-agent/commit/${version.commit}`)
+              }
               type="button"
             >
               {version.commit.slice(0, 14)}

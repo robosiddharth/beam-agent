@@ -204,7 +204,6 @@ export function ListRow({
           </div>
         )}
       </div>
-
     </div>
   )
 }

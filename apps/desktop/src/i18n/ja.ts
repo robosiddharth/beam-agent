@@ -1368,7 +1368,8 @@ export const jaOverrides = {
       activeBackend: '使用中',
       activeBackendHint: 'これが現在アクティブなバックエンドです',
       useBackend: 'このバックエンドを使う',
-      beamIncluded: 'Beam AI サブスクリプションに含まれています。有効にするには Beam AI Portal にサインインしてください。',
+      beamIncluded:
+        'Beam AI サブスクリプションに含まれています。有効にするには Beam AI Portal にサインインしてください。',
       beamAuthNeededTitle: 'Beam AI Portal にサインイン',
       beamAuthNeededMessage: provider =>
         `${provider} は保存されましたが、Beam AI Portal にサインインするまで有効になりません。`,
@@ -2938,8 +2939,7 @@ export const jaOverrides = {
       'セッショントークンまたはブラウザーサインインでリモートバックエンドを使用します。ローカルインストールは開始されません。',
     installLocalTitle: 'Beam をローカルにインストール',
     installLocalDesc: 'Beam をダウンロードし、Python 環境を作成して、このコンピューターでバックエンドを実行します。',
-    localStartUnavailable:
-      'ローカルインストールを開始できません。Beam を再起動して、もう一度お試しください。',
+    localStartUnavailable: 'ローカルインストールを開始できません。Beam を再起動して、もう一度お試しください。',
     remoteSetupTitle: '既存の Beam に接続',
     remoteSetupDesc:
       'ゲートウェイ URL を入力してください。Beam がトークンとブラウザーサインインのどちらが必要かを検出します。',
@@ -3299,8 +3299,7 @@ export const jaOverrides = {
       address: 'アドレス',
       addressPlaceholder: 'アドレスを入力',
       blankPageBody: '上のアドレス欄に入力するか、Beam にページを開くよう頼んでください。',
-      finishedRestarting: message =>
-        `Beam がプレビューサーバーの再起動を完了しました${message ? `: ${message}` : ''}`,
+      finishedRestarting: message => `Beam がプレビューサーバーの再起動を完了しました${message ? `: ${message}` : ''}`,
       failedRestarting: message => `サーバーの再起動に失敗しました: ${message}`,
       unknownError: '不明なエラー',
       restartedTitle: 'プレビューサーバーが再起動しました',
@@ -3329,8 +3328,7 @@ export const jaOverrides = {
       'シンプルモードで設定されています。ここでの変更はこのセッション中のみ有効です。自分の設定にするには詳細モードに切り替えてください。',
     simple: {
       label: 'シンプル',
-      description:
-        'Beam と話すための表示。サイドバーとチャットのみ。ターミナル、ファイル、差分のペインは表示しません。'
+      description: 'Beam と話すための表示。サイドバーとチャットのみ。ターミナル、ファイル、差分のペインは表示しません。'
     },
     advanced: {
       label: '詳細',

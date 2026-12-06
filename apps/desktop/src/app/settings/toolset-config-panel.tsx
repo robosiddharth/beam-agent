@@ -810,15 +810,9 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
 
   return (
     <div className="grid gap-2">
-      {toolset === 'computer_use' && (
-        <ComputerUsePanel onConfiguredChange={onConfiguredChange} />
-      )}
-      {toolset === 'tv' && (
-        <TVAutomationPanel onConfiguredChange={onConfiguredChange} />
-      )}
-      {toolset === 'browser' && (
-        <BrowserRealProfilePanel profile={profile} />
-      )}
+      {toolset === 'computer_use' && <ComputerUsePanel onConfiguredChange={onConfiguredChange} />}
+      {toolset === 'tv' && <TVAutomationPanel onConfiguredChange={onConfiguredChange} />}
+      {toolset === 'browser' && <BrowserRealProfilePanel profile={profile} />}
       {toolset === 'web' && cfg.active_search_backend !== undefined && (
         // The runtime dispatches web_search and web_extract independently
         // (web.search_backend / web.extract_backend) — show which backend

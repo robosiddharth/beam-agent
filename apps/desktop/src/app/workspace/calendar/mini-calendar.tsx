@@ -2,15 +2,8 @@ import { useStore } from '@nanostores/react'
 import { useEffect, useState } from 'react'
 
 import { Codicon } from '@/components/ui/codicon'
-import {
-  dayKey,
-  isToday,
-  MONTH_NAMES,
-  startOfWeek
-} from '@/lib/calendar/datetime'
-import {
-  $activeDate
-} from '@/store/calendar'
+import { dayKey, isToday, MONTH_NAMES, startOfWeek } from '@/lib/calendar/datetime'
+import { $activeDate } from '@/store/calendar'
 
 export function MiniCalendar() {
   const activeDate = useStore($activeDate)
@@ -92,10 +85,10 @@ export function MiniCalendar() {
                 isSelected
                   ? 'bg-blue-600 font-bold text-white shadow-sm'
                   : today
-                  ? 'bg-blue-500/20 text-blue-400 font-bold'
-                  : inMonth
-                  ? 'text-neutral-200 hover:bg-neutral-800'
-                  : 'text-neutral-600 hover:bg-neutral-800/50'
+                    ? 'bg-blue-500/20 text-blue-400 font-bold'
+                    : inMonth
+                      ? 'text-neutral-200 hover:bg-neutral-800'
+                      : 'text-neutral-600 hover:bg-neutral-800/50'
               }`}
               key={i}
               onClick={() => {

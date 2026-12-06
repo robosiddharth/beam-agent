@@ -54,4 +54,3 @@ export const DEFAULT_CALENDAR_COLORS = [
   '#d500f9', // magenta
   '#616161' // gray
 ] as const
-

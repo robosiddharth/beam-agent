@@ -161,7 +161,9 @@ describe('retintTheme', () => {
   })
 
   it('accepts any hex form and ignores junk', () => {
-    expect(retintTheme(beamDarkTheme, '#0053FD').colors.primary).toBe(retintTheme(beamDarkTheme, '0053fd').colors.primary)
+    expect(retintTheme(beamDarkTheme, '#0053FD').colors.primary).toBe(
+      retintTheme(beamDarkTheme, '0053fd').colors.primary
+    )
     // A half-typed hex from a text input must not blow up the theme.
     expect(retintTheme(beamDarkTheme, '#00').colors).toEqual(beamDarkTheme.colors)
     expect(retintTheme(beamDarkTheme, 'nonsense').colors).toEqual(beamDarkTheme.colors)

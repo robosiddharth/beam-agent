@@ -75,11 +75,15 @@ function DraftInput({
       className={cn('h-8 w-full min-w-40 text-xs', CONTROL_TEXT)}
       disabled={disabled}
       onBlur={() => {
-        if (draft !== value) {commit(draft)}
+        if (draft !== value) {
+          commit(draft)
+        }
       }}
       onChange={event => setDraft(event.target.value)}
       onKeyDown={event => {
-        if (event.key === 'Enter') {event.currentTarget.blur()}
+        if (event.key === 'Enter') {
+          event.currentTarget.blur()
+        }
       }}
       placeholder={placeholder}
       value={draft}
@@ -116,7 +120,9 @@ export function OfficeSpaceSettings() {
   const pickSaveDir = async (): Promise<void> => {
     const dir = await window.beamDesktop.officePackSettings.pickSaveDir()
 
-    if (dir) {save({ saveDir: dir })}
+    if (dir) {
+      save({ saveDir: dir })
+    }
   }
 
   const langValue = settings.lang || 'auto'
@@ -159,7 +165,10 @@ export function OfficeSpaceSettings() {
       <SectionHeading icon={Save} title={copy.savingTitle} />
       <ListRow
         action={
-          <Select onValueChange={value => save({ saveMode: value as OfficePackSettings['saveMode'] })} value={settings.saveMode}>
+          <Select
+            onValueChange={value => save({ saveMode: value as OfficePackSettings['saveMode'] })}
+            value={settings.saveMode}
+          >
             <SelectTrigger aria-label={copy.saveMode} className={cn('min-w-48', CONTROL_TEXT)}>
               <SelectValue />
             </SelectTrigger>
@@ -192,7 +201,9 @@ export function OfficeSpaceSettings() {
             )}
           </>
         }
-        below={settings.saveDir ? <Caption className="mt-2 font-mono text-[10.5px]">{settings.saveDir}</Caption> : undefined}
+        below={
+          settings.saveDir ? <Caption className="mt-2 font-mono text-[10.5px]">{settings.saveDir}</Caption> : undefined
+        }
         description={copy.saveDirDesc}
         id={settingElementId(OFFICE_SPACE_IDS.saveDir)}
         title={copy.saveDir}

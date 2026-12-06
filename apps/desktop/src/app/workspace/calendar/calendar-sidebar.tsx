@@ -27,7 +27,9 @@ export function CalendarSidebar({ onOpenCreate }: CalendarSidebarProps) {
   const [statusMsg, setStatusMsg] = useState<string | null>(null)
 
   const handleAddCalendar = async () => {
-    if (!newCalName.trim()) {return}
+    if (!newCalName.trim()) {
+      return
+    }
     await addCalendar(newCalName.trim(), newCalColor)
     setNewCalName('')
     setShowAddCal(false)
@@ -71,9 +73,7 @@ export function CalendarSidebar({ onOpenCreate }: CalendarSidebarProps) {
       {/* Calendars List */}
       <div className="px-3 py-2 flex-1">
         <div className="flex items-center justify-between mb-2 px-1">
-          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
-            My calendars
-          </span>
+          <span className="text-xs font-semibold uppercase tracking-wider text-neutral-400">My calendars</span>
           <button
             aria-label="Add calendar"
             className="p-1 rounded hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition-colors"
@@ -92,9 +92,13 @@ export function CalendarSidebar({ onOpenCreate }: CalendarSidebarProps) {
               className="w-full px-2 py-1 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-200 focus:outline-none focus:border-blue-500"
               onChange={e => setNewCalName(e.target.value)}
               onKeyDown={e => {
-                if (e.key === 'Enter') {void handleAddCalendar()}
+                if (e.key === 'Enter') {
+                  void handleAddCalendar()
+                }
 
-                if (e.key === 'Escape') {setShowAddCal(false)}
+                if (e.key === 'Escape') {
+                  setShowAddCal(false)
+                }
               }}
               placeholder="Calendar name..."
               type="text"
@@ -147,9 +151,7 @@ export function CalendarSidebar({ onOpenCreate }: CalendarSidebarProps) {
                 >
                   {cal.visible && <Codicon className="text-[10px] text-white" name="check" />}
                 </span>
-                <span className={`truncate ${cal.visible ? 'text-neutral-200' : 'text-neutral-500'}`}>
-                  {cal.name}
-                </span>
+                <span className={`truncate ${cal.visible ? 'text-neutral-200' : 'text-neutral-500'}`}>{cal.name}</span>
               </label>
 
               {store.calendars.length > 1 && (

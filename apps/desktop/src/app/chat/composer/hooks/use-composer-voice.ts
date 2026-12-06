@@ -21,11 +21,7 @@ import { recordFeatureUse } from '@/store/desktop-metrics'
 import { $gateway } from '@/store/gateway'
 import { notify, notifyError } from '@/store/notifications'
 import { $voiceLiveStatus, refreshVoiceLiveStatus, selectedVoiceChatMode } from '@/store/voice-live'
-import {
-  closeVoiceOverlay,
-  openVoiceOverlay,
-  setVoiceOverlayTranscripts
-} from '@/store/voice-overlay'
+import { closeVoiceOverlay, openVoiceOverlay, setVoiceOverlayTranscripts } from '@/store/voice-overlay'
 import { $autoSpeakReplies, $voiceStopPhrase, setAutoSpeakReplies } from '@/store/voice-prefs'
 import { resumeWakeAfterVoice } from '@/store/wake-word'
 

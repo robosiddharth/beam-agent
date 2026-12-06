@@ -9,15 +9,7 @@
  */
 
 import * as sdk from '@beam/plugin-sdk'
-import {
-  Checkbox,
-  GlyphSpinner,
-  host,
-  Input,
-  queryClient,
-  surfaceModelSwitchConfirm,
-  Textarea
-} from '@beam/plugin-sdk'
+import { Checkbox, GlyphSpinner, host, Input, queryClient, surfaceModelSwitchConfirm, Textarea } from '@beam/plugin-sdk'
 import { useState } from 'react'
 
 import { $lastRoster, ROSTER_KEY } from './data'

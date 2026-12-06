@@ -4,15 +4,7 @@
  * Filesystem > Terminal > Native API > Windows UIA > Browser DOM > Vision > LLM
  */
 
-export type ExecutionRoute =
-  | 'filesystem'
-  | 'terminal'
-  | 'api'
-  | 'uia'
-  | 'dom'
-  | 'ocr'
-  | 'vision'
-  | 'model'
+export type ExecutionRoute = 'filesystem' | 'terminal' | 'api' | 'uia' | 'dom' | 'ocr' | 'vision' | 'model'
 
 export type RiskLevel = 'safe' | 'review' | 'sensitive'
 

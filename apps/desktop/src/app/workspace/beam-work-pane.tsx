@@ -31,7 +31,9 @@ export function BeamWorkPane() {
   const filteredTasks = tasks.filter(t => (filter === 'all' ? true : t.project === filter))
 
   const handleAddTask = () => {
-    if (!newTaskTitle.trim()) {return}
+    if (!newTaskTitle.trim()) {
+      return
+    }
 
     const newTask: TaskItem = {
       id: `TSK-${Math.floor(100 + Math.random() * 900)}`,
@@ -153,14 +155,16 @@ export function BeamWorkPane() {
                               t.priority === 'urgent'
                                 ? 'bg-red-900/40 text-red-300'
                                 : t.priority === 'high'
-                                ? 'bg-amber-900/40 text-amber-300'
-                                : 'bg-[rgba(242,237,228,0.08)] text-(--beam-text-muted)'
+                                  ? 'bg-amber-900/40 text-amber-300'
+                                  : 'bg-[rgba(242,237,228,0.08)] text-(--beam-text-muted)'
                             }`}
                           >
                             {t.priority}
                           </span>
                         </div>
-                        <h4 className="text-xs text-(--beam-text-primary) font-medium mb-2.5 leading-snug">{t.title}</h4>
+                        <h4 className="text-xs text-(--beam-text-primary) font-medium mb-2.5 leading-snug">
+                          {t.title}
+                        </h4>
                         <div className="flex items-center justify-between text-[11px] text-(--beam-text-muted) pt-2 border-t border-[rgba(242,237,228,0.04)]">
                           {t.assignee ? (
                             <span className="text-(--beam-accent)">{t.assignee}</span>
@@ -174,7 +178,10 @@ export function BeamWorkPane() {
                                 className="hover:text-(--beam-accent)"
                                 onClick={e => {
                                   e.stopPropagation()
-                                  handleMoveStatus(t.id, col.id === 'done' ? 'in_review' : col.id === 'in_review' ? 'in_progress' : 'backlog')
+                                  handleMoveStatus(
+                                    t.id,
+                                    col.id === 'done' ? 'in_review' : col.id === 'in_review' ? 'in_progress' : 'backlog'
+                                  )
                                 }}
                               >
                                 <Codicon name="arrow-left" size="12px" />
@@ -186,7 +193,14 @@ export function BeamWorkPane() {
                                 className="hover:text-(--beam-accent)"
                                 onClick={e => {
                                   e.stopPropagation()
-                                  handleMoveStatus(t.id, col.id === 'backlog' ? 'in_progress' : col.id === 'in_progress' ? 'in_review' : 'done')
+                                  handleMoveStatus(
+                                    t.id,
+                                    col.id === 'backlog'
+                                      ? 'in_progress'
+                                      : col.id === 'in_progress'
+                                        ? 'in_review'
+                                        : 'done'
+                                  )
                                 }}
                               >
                                 <Codicon name="arrow-right" size="12px" />
@@ -228,7 +242,9 @@ export function BeamWorkPane() {
                       <span className="text-(--beam-text-muted)/50 text-[11px]">Unassigned</span>
                     )}
                     {t.estimate ? <span className="font-mono">{t.estimate}</span> : null}
-                    <span className="capitalize px-2 py-0.5 rounded bg-[rgba(242,237,228,0.05)]">{t.status.replace('_', ' ')}</span>
+                    <span className="capitalize px-2 py-0.5 rounded bg-[rgba(242,237,228,0.05)]">
+                      {t.status.replace('_', ' ')}
+                    </span>
                   </div>
                 </div>
               ))

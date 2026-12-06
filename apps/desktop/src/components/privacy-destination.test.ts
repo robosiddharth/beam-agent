@@ -4,7 +4,9 @@ import { describeDestination, destinationKind, sanitizeDestinationHost } from '.
 
 describe('privacy destination helpers', () => {
   it('remote endpoint shows hostname only, strips credentials/query/fragment', () => {
-    expect(sanitizeDestinationHost('https://user:secret@api.example.com:8443/v1?token=abc#frag')).toBe('api.example.com')
+    expect(sanitizeDestinationHost('https://user:secret@api.example.com:8443/v1?token=abc#frag')).toBe(
+      'api.example.com'
+    )
     expect(describeDestination('https://api.example.com/v1?token=abc', 'OpenAI')).toBe('api.example.com')
   })
 

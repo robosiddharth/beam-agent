@@ -9,7 +9,7 @@ const TOOL_CLASSIFICATIONS: ReadonlyArray<{ name: string; kind: string; destinat
   { name: 'mcp_* (stdio)', kind: 'LOCAL', destination: '' },
   { name: 'mcp_* (http/sse)', kind: 'REMOTE', destination: 'the MCP server endpoint you configured' },
   { name: 'terminal (local)', kind: 'LOCAL', destination: '' },
-  { name: 'terminal (docker/ssh/cloud)', kind: 'MIXED', destination: 'the sandbox/cloud host you configured' },
+  { name: 'terminal (docker/ssh/cloud)', kind: 'MIXED', destination: 'the sandbox/cloud host you configured' }
 ]
 
 export function PrivacySettingsSection() {

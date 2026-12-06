@@ -76,7 +76,12 @@ const CONFIG_SUBPAGE_DEFINITIONS: Record<string, ConfigSubpageDefinition[]> = {
       prefixes: ['voice.gpt_live.']
     },
     { id: 'transcription', labelKey: 'voiceTranscription', prefixes: ['stt.'] },
-    { id: 'speech', labelKey: 'voiceSpeech', fields: ['voice.auto_tts', 'voice.active_pack', 'voice.online_free'], prefixes: ['tts.'] }
+    {
+      id: 'speech',
+      labelKey: 'voiceSpeech',
+      fields: ['voice.auto_tts', 'voice.active_pack', 'voice.online_free'],
+      prefixes: ['tts.']
+    }
   ],
   advanced: [
     { id: 'desktop', labelKey: 'advancedDesktop', prefixes: ['updates.'] },

@@ -231,7 +231,9 @@ export function OverlayNav({ footer, groups }: { footer?: ReactNode; groups: Ove
           </div>
           <div className="flex h-8 w-full items-center justify-between rounded-md border border-neutral-200 dark:border-neutral-800 bg-background/50 px-2 text-xs text-muted-foreground shadow-xs">
             <span className="truncate">Search settings</span>
-            <kbd className="pointer-events-none rounded border border-neutral-300 dark:border-neutral-700 bg-muted/60 px-1 py-0.5 text-[10px] font-mono text-muted-foreground">Ctrl K</kbd>
+            <kbd className="pointer-events-none rounded border border-neutral-300 dark:border-neutral-700 bg-muted/60 px-1 py-0.5 text-[10px] font-mono text-muted-foreground">
+              Ctrl K
+            </kbd>
           </div>
         </div>
 

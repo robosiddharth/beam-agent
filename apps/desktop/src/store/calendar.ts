@@ -20,12 +20,14 @@ export const $selectedEventId = atom<string | null>(null)
 export const $searchQuery = atom<string>('')
 
 // Filtered events: only visible calendars + optional title/notes query
-export const $visibleCalendars = computed($calendarStore, store =>
-  new Set(store.calendars.filter(cal => cal.visible).map(cal => cal.id))
+export const $visibleCalendars = computed(
+  $calendarStore,
+  store => new Set(store.calendars.filter(cal => cal.visible).map(cal => cal.id))
 )
 
-export const $calendarColors = computed($calendarStore, store =>
-  new Map(store.calendars.map(cal => [cal.id, cal.color]))
+export const $calendarColors = computed(
+  $calendarStore,
+  store => new Map(store.calendars.map(cal => [cal.id, cal.color]))
 )
 
 export function getCalendarBridge() {
@@ -52,7 +54,9 @@ export async function refreshCalendar(): Promise<void> {
 export async function createEvent(event: Omit<CalendarEventData, 'id'>): Promise<void> {
   const bridge = getCalendarBridge()
 
-  if (!bridge) {return}
+  if (!bridge) {
+    return
+  }
   const data = await bridge.create(event)
   $calendarStore.set(data)
 }
@@ -60,7 +64,9 @@ export async function createEvent(event: Omit<CalendarEventData, 'id'>): Promise
 export async function updateEvent(event: CalendarEventData): Promise<void> {
   const bridge = getCalendarBridge()
 
-  if (!bridge) {return}
+  if (!bridge) {
+    return
+  }
   const data = await bridge.update(event)
   $calendarStore.set(data)
 }
@@ -68,25 +74,28 @@ export async function updateEvent(event: CalendarEventData): Promise<void> {
 export async function deleteEvent(id: string): Promise<void> {
   const bridge = getCalendarBridge()
 
-  if (!bridge) {return}
+  if (!bridge) {
+    return
+  }
   const data = await bridge.delete(id)
   $calendarStore.set(data)
 
-  if ($selectedEventId.get() === id) {$selectedEventId.set(null)}
+  if ($selectedEventId.get() === id) {
+    $selectedEventId.set(null)
+  }
 }
 
 /**
  * Delete a single occurrence of a recurring series:
  * Adds the occurrence's start instant/date to the master event's exdates.
  */
-export async function deleteRecurringOccurrence(
-  masterId: string,
-  occurrenceStart: string | number
-): Promise<void> {
+export async function deleteRecurringOccurrence(masterId: string, occurrenceStart: string | number): Promise<void> {
   const store = $calendarStore.get()
   const master = store.events.find(ev => ev.id === masterId)
 
-  if (!master) {return}
+  if (!master) {
+    return
+  }
 
   const exdates = [...master.exdates, occurrenceStart]
   await updateEvent({ ...master, exdates })
@@ -106,7 +115,9 @@ export async function editRecurringOccurrence(
   const store = $calendarStore.get()
   const master = store.events.find(ev => ev.id === masterId)
 
-  if (!master) {return}
+  if (!master) {
+    return
+  }
 
   const overrideId = `ov-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
@@ -126,12 +137,12 @@ export async function editRecurringOccurrence(
 export async function toggleCalendarVisibility(calendarId: string): Promise<void> {
   const bridge = getCalendarBridge()
 
-  if (!bridge) {return}
+  if (!bridge) {
+    return
+  }
   const current = $calendarStore.get()
 
-  const updated = current.calendars.map(cal =>
-    cal.id === calendarId ? { ...cal, visible: !cal.visible } : cal
-  )
+  const updated = current.calendars.map(cal => (cal.id === calendarId ? { ...cal, visible: !cal.visible } : cal))
 
   const data = await bridge.setCalendars(updated)
   $calendarStore.set(data)
@@ -140,7 +151,9 @@ export async function toggleCalendarVisibility(calendarId: string): Promise<void
 export async function addCalendar(name: string, color: string): Promise<void> {
   const bridge = getCalendarBridge()
 
-  if (!bridge) {return}
+  if (!bridge) {
+    return
+  }
   const current = $calendarStore.get()
   const id = `cal-${Date.now().toString(36)}`
   const updated = [...current.calendars, { id, name, color, visible: true }]
@@ -151,7 +164,9 @@ export async function addCalendar(name: string, color: string): Promise<void> {
 export async function deleteCalendar(calendarId: string): Promise<void> {
   const bridge = getCalendarBridge()
 
-  if (!bridge) {return}
+  if (!bridge) {
+    return
+  }
   const current = $calendarStore.get()
   const updated = current.calendars.filter(cal => cal.id !== calendarId)
   const data = await bridge.setCalendars(updated)
@@ -161,7 +176,9 @@ export async function deleteCalendar(calendarId: string): Promise<void> {
 export async function exportIcs(): Promise<{ ok: boolean; path: string | null }> {
   const bridge = getCalendarBridge()
 
-  if (!bridge) {return { ok: false, path: null }}
+  if (!bridge) {
+    return { ok: false, path: null }
+  }
 
   return bridge.exportIcs()
 }
@@ -169,7 +186,9 @@ export async function exportIcs(): Promise<{ ok: boolean; path: string | null }>
 export async function importIcs(): Promise<{ imported: number; skipped: number; path: string | null }> {
   const bridge = getCalendarBridge()
 
-  if (!bridge) {return { imported: 0, skipped: 0, path: null }}
+  if (!bridge) {
+    return { imported: 0, skipped: 0, path: null }
+  }
   const res = await bridge.importIcs()
   await refreshCalendar()
 

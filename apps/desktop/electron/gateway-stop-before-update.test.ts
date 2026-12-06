@@ -119,5 +119,5 @@ test('the child drains the desktop-resolved home with a hidden console and gener
     stdio: 'ignore',
     encoding: 'utf8'
   })
-  assert.equal(env?.BEAM_HOME, HOME, 'without the pin the child drains Python\'s platform default, not the desktop home')
+  assert.equal(env?.BEAM_HOME, HOME, "without the pin the child drains Python's platform default, not the desktop home")
 })

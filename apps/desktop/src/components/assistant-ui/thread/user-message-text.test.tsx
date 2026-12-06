@@ -14,9 +14,7 @@ afterEach(cleanup)
  */
 describe('a sent reference renders as the chip the composer showed', () => {
   it('chips a backtick-quoted @url: instead of splitting it into code', () => {
-    render(
-      <UserMessageText text="@url:`https://github.com/beam/beam-agent/pull/12345` urls lose formatting" />
-    )
+    render(<UserMessageText text="@url:`https://github.com/beam/beam-agent/pull/12345` urls lose formatting" />)
 
     expect(screen.queryByTitle('https://github.com/beam/beam-agent/pull/12345')).not.toBeNull()
     // The whole reference is one node — no bare `@url:` text left behind.

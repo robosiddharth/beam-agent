@@ -167,7 +167,11 @@ export function WorkspaceHubPane() {
 
               <div className="pt-3 border-t border-[rgba(242,237,228,0.04)] flex items-center justify-between text-xs text-(--beam-text-muted)">
                 <span className="group-hover:text-(--beam-text-primary) transition-colors">Launch application</span>
-                <Codicon className="group-hover:text-(--beam-accent) group-hover:translate-x-0.5 transition-all" name="arrow-right" size="12px" />
+                <Codicon
+                  className="group-hover:text-(--beam-accent) group-hover:translate-x-0.5 transition-all"
+                  name="arrow-right"
+                  size="12px"
+                />
               </div>
             </div>
           ))}

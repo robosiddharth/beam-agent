@@ -32,7 +32,12 @@ describe('foldLine', () => {
       expect(line.length).toBeLessThanOrEqual(75)
     }
 
-    expect(folded.split('\r\n').slice(1).every(line => line.startsWith(' '))).toBe(true)
+    expect(
+      folded
+        .split('\r\n')
+        .slice(1)
+        .every(line => line.startsWith(' '))
+    ).toBe(true)
   })
 
   it('folds by bytes, never splitting a multi-byte UTF-8 character', () => {
@@ -106,7 +111,9 @@ describe('writeIcs → parseIcs round-trip', () => {
 
 describe('parseIcs quirks', () => {
   it('parses floating local date-times as wall time in this zone', () => {
-    const { events } = parseIcs('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261112T093000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n')
+    const { events } = parseIcs(
+      'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261112T093000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
+    )
 
     expect(events[0].start).toBe(new Date(2026, 10, 12, 9, 30).getTime())
   })
@@ -120,15 +127,21 @@ describe('parseIcs quirks', () => {
   })
 
   it('defaults an end-less timed event to 30 minutes and an all-day to one day', () => {
-    const timed = parseIcs('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261112T093000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n').events[0]
-    const allDay = parseIcs('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20261112\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n').events[0]
+    const timed = parseIcs(
+      'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261112T093000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
+    ).events[0]
+    const allDay = parseIcs(
+      'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART;VALUE=DATE:20261112\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
+    ).events[0]
 
     expect(timed.end).toBe((timed.start as number) + 1800000)
     expect(allDay.end).toBe('2026-11-13')
   })
 
   it('skips events without a DTSTART instead of crashing the import', () => {
-    const { events, skipped } = parseIcs('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:No time\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n')
+    const { events, skipped } = parseIcs(
+      'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:No time\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
+    )
 
     expect(events).toHaveLength(0)
     expect(skipped).toBe(1)
@@ -136,7 +149,11 @@ describe('parseIcs quirks', () => {
 
   it('unfolds continuation lines before parsing', () => {
     const { events } = parseIcs(
-      'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:' + 'a'.repeat(70) + '\r\n ' + 'b'.repeat(70) + '\r\nDTSTART:20261112T093000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
+      'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:' +
+        'a'.repeat(70) +
+        '\r\n ' +
+        'b'.repeat(70) +
+        '\r\nDTSTART:20261112T093000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
     )
 
     expect(events[0].title).toBe('a'.repeat(70) + 'b'.repeat(70))

@@ -131,10 +131,7 @@ export const useBeamConfigRecord = (profile?: ProfileScope) => {
 // gateway is active when the save happens — the same row its query reads.
 const writeBeamConfigCache =
   (keyFor: () => ReturnType<typeof beamConfigKey>) =>
-  (
-    next:
-      BeamConfigRecord | undefined | ((previous: BeamConfigRecord | undefined) => BeamConfigRecord | undefined)
-  ) =>
+  (next: BeamConfigRecord | undefined | ((previous: BeamConfigRecord | undefined) => BeamConfigRecord | undefined)) =>
     void queryClient.setQueryData<BeamConfigRecord>(keyFor(), previous => {
       const record = typeof next === 'function' ? next(previous) : next
 
@@ -147,8 +144,7 @@ const writeBeamConfigCache =
     })
 
 export const setBeamConfigCache = writeBeamConfigCache(() => beamConfigKey())
-export const beamConfigCacheWriter = (profile?: ProfileScope) =>
-  writeBeamConfigCache(() => beamConfigKey(profile))
+export const beamConfigCacheWriter = (profile?: ProfileScope) => writeBeamConfigCache(() => beamConfigKey(profile))
 
 export const invalidateBeamConfig = (profile?: ProfileScope) =>
   queryClient.invalidateQueries({ queryKey: beamConfigKey(profile) })

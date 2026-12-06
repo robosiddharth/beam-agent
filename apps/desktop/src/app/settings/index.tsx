@@ -407,9 +407,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: Set
         return entry ? [withSubpages(entry)] : []
       })
 
-      return views.map((view, index) =>
-        index === 0 ? { ...view, section: t.settings.nav[category.labelKey] } : view
-      )
+      return views.map((view, index) => (index === 0 ? { ...view, section: t.settings.nav[category.labelKey] } : view))
     })
   }, [
     activeView,

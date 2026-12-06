@@ -2,12 +2,7 @@ import { useStore } from '@nanostores/react'
 import { useEffect, useState } from 'react'
 
 import { Codicon } from '@/components/ui/codicon'
-import {
-  addDayKey,
-  dayKey,
-  parseDayKey,
-  snapMs
-} from '@/lib/calendar/datetime'
+import { addDayKey, dayKey, parseDayKey, snapMs } from '@/lib/calendar/datetime'
 import {
   $calendarStore,
   createEvent,
@@ -33,9 +28,8 @@ export function EventEditorDialog({ initial, isOpen, onClose }: EventEditorProps
 
   const defaultStart = initial?.start ?? snapMs(Date.now() + 3600000)
 
-  const defaultEnd = initial?.end ?? (
-    typeof defaultStart === 'number' ? defaultStart + 3600000 : addDayKey(defaultStart, 1)
-  )
+  const defaultEnd =
+    initial?.end ?? (typeof defaultStart === 'number' ? defaultStart + 3600000 : addDayKey(defaultStart, 1))
 
   const [title, setTitle] = useState(initial?.title ?? '')
   const [calendarId, setCalendarId] = useState(initial?.calendarId ?? store.calendars[0]?.id ?? 'personal')
@@ -80,13 +74,13 @@ export function EventEditorDialog({ initial, isOpen, onClose }: EventEditorProps
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!isOpen) {return}
+    if (!isOpen) {
+      return
+    }
 
     const nextStart = initial?.start ?? snapMs(Date.now() + 3600000)
 
-    const nextEnd = initial?.end ?? (
-      typeof nextStart === 'number' ? nextStart + 3600000 : addDayKey(nextStart, 1)
-    )
+    const nextEnd = initial?.end ?? (typeof nextStart === 'number' ? nextStart + 3600000 : addDayKey(nextStart, 1))
 
     setTitle(initial?.title ?? '')
     setCalendarId(initial?.calendarId ?? store.calendars[0]?.id ?? 'personal')
@@ -116,7 +110,9 @@ export function EventEditorDialog({ initial, isOpen, onClose }: EventEditorProps
     setSubmitting(false)
   }, [initial, isOpen, store.calendars])
 
-  if (!isOpen) {return null}
+  if (!isOpen) {
+    return null
+  }
 
   const buildTimedInstants = (): { start: number; end: number } => {
     const [sh, sm] = startTimeStr.split(':').map(Number)
@@ -131,13 +127,17 @@ export function EventEditorDialog({ initial, isOpen, onClose }: EventEditorProps
     let start = sDate.getTime()
     let end = eDate.getTime()
 
-    if (end <= start) {end = start + 1800000} // enforce 30m minimum
+    if (end <= start) {
+      end = start + 1800000
+    } // enforce 30m minimum
 
     return { start, end }
   }
 
   const buildRecurRule = (): RecurRule | null => {
-    if (recurFreq === 'none') {return null}
+    if (recurFreq === 'none') {
+      return null
+    }
 
     return {
       freq: recurFreq as RecurRule['freq'],
@@ -149,7 +149,9 @@ export function EventEditorDialog({ initial, isOpen, onClose }: EventEditorProps
   }
 
   const handleSave = async (scope: 'all' | 'single' = 'all') => {
-    if (submitting) {return}
+    if (submitting) {
+      return
+    }
     setSubmitting(true)
     setError(null)
     const finalTitle = title.trim() || '(No title)'
@@ -158,7 +160,9 @@ export function EventEditorDialog({ initial, isOpen, onClose }: EventEditorProps
       if (allDay) {
         let endDay = endDateStr
 
-        if (endDay <= startDateStr) {endDay = addDayKey(startDateStr, 1)}
+        if (endDay <= startDateStr) {
+          endDay = addDayKey(startDateStr, 1)
+        }
 
         const payload = {
           calendarId,
@@ -216,7 +220,9 @@ export function EventEditorDialog({ initial, isOpen, onClose }: EventEditorProps
   }
 
   const handleDelete = async (scope: 'all' | 'single' = 'all') => {
-    if (!initial?.id || submitting) {return}
+    if (!initial?.id || submitting) {
+      return
+    }
     setSubmitting(true)
     setError(null)
 
@@ -240,9 +246,7 @@ export function EventEditorDialog({ initial, isOpen, onClose }: EventEditorProps
       <div className="w-full max-w-lg bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col text-neutral-200 animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="px-5 py-4 border-b border-neutral-800 flex items-center justify-between">
-          <h3 className="text-base font-semibold text-neutral-100">
-            {isExisting ? 'Edit event' : 'New event'}
-          </h3>
+          <h3 className="text-base font-semibold text-neutral-100">{isExisting ? 'Edit event' : 'New event'}</h3>
           <button
             className="p-1 rounded-lg hover:bg-neutral-800 text-neutral-400 hover:text-neutral-200 transition-colors"
             onClick={onClose}
@@ -363,10 +367,10 @@ export function EventEditorDialog({ initial, isOpen, onClose }: EventEditorProps
                   {recurFreq === 'daily'
                     ? 'day(s)'
                     : recurFreq === 'weekly'
-                    ? 'week(s)'
-                    : recurFreq === 'monthly'
-                    ? 'month(s)'
-                    : 'year(s)'}
+                      ? 'week(s)'
+                      : recurFreq === 'monthly'
+                        ? 'month(s)'
+                        : 'year(s)'}
                 </span>
               </div>
             )}
@@ -397,7 +401,10 @@ export function EventEditorDialog({ initial, isOpen, onClose }: EventEditorProps
           </div>
 
           {error && (
-            <div className="rounded-lg border border-red-800/50 bg-red-950/40 px-3 py-2 text-xs text-red-300" role="alert">
+            <div
+              className="rounded-lg border border-red-800/50 bg-red-950/40 px-3 py-2 text-xs text-red-300"
+              role="alert"
+            >
               {error}
             </div>
           )}

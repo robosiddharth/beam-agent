@@ -103,7 +103,10 @@ export const VOICE_PACK_PREVIEW_TEXT = 'Hi! This is a Beam voice preview.'
 
 /** The backend endpoint for a pack id; null for unknown ids. */
 export function voicePackEndpoint(packId: string): VoicePackId | null {
-  return packId === 'beam-pack' || packId === 'online-free' || packId === 'offline-lightweight' || packId === 'offline-studio'
+  return packId === 'beam-pack' ||
+    packId === 'online-free' ||
+    packId === 'offline-lightweight' ||
+    packId === 'offline-studio'
     ? packId
     : null
 }
@@ -133,7 +136,12 @@ export async function selectVoicePack(
   packId: string,
   owner?: OwnerScope
 ): Promise<{ ok: boolean; active_pack: string; applied: Record<string, unknown> }> {
-  return beamApi({ ...ownerScoped(owner), method: 'POST', path: '/api/audio/voice-packs/select', body: JSON.stringify({ pack_id: packId }) })
+  return beamApi({
+    ...ownerScoped(owner),
+    method: 'POST',
+    path: '/api/audio/voice-packs/select',
+    body: JSON.stringify({ pack_id: packId })
+  })
 }
 
 /** Synthesize one preview line with the ACTIVE backend engine; null on failure. */
@@ -158,7 +166,7 @@ export function downloadSpeedMbps(elapsedMs: number, downloadedDeltaBytes: numbe
     return null
   }
 
-  return (downloadedDeltaBytes / 1024 / 1024) / (elapsedMs / 1000)
+  return downloadedDeltaBytes / 1024 / 1024 / (elapsedMs / 1000)
 }
 
 export function formatDownloadSpeed(mbps: number | null): string {
@@ -200,7 +208,10 @@ export function voiceEmotionLabel(emotion: VoiceEmotion): string {
  * survive (or a backend returns an emotion envelope prop) this extracts it.
  */
 export function parseVoiceEmotion(text: string): { clean: string; emotion: VoiceEmotion | null } {
-  const clean = text.replace(/<\|[^|]*\|>/g, ' ').replace(/\s+/g, ' ').trim()
+  const clean = text
+    .replace(/<\|[^|]*\|>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
   const tagged = /<\|(happy|sad|angry|neutral|thoughtful)\|>/i.exec(text)
 
   if (tagged) {

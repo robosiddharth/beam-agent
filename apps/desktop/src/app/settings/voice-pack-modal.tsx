@@ -2,7 +2,14 @@ import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
 import { triggerHaptic } from '@/lib/haptics'
 import { CheckCircle2, Cloud, Download, Loader2, Mic, Package, Play, ShieldLock, X } from '@/lib/icons'
@@ -218,7 +225,8 @@ export function VoicePackModal() {
         <DialogHeader>
           <DialogTitle>Choose your voice engine</DialogTitle>
           <DialogDescription>
-            Start free right away, or download a private offline pack. You can switch engines any time in Settings → Voice.
+            Start free right away, or download a private offline pack. You can switch engines any time in Settings →
+            Voice.
           </DialogDescription>
         </DialogHeader>
 
@@ -277,7 +285,15 @@ export function VoicePackModal() {
                     size="sm"
                     variant={isActive ? 'secondary' : 'default'}
                   >
-                    {isBusy ? <Loader2 className="animate-spin" /> : isActive ? <CheckCircle2 /> : installed ? <Mic /> : <Download />}
+                    {isBusy ? (
+                      <Loader2 className="animate-spin" />
+                    ) : isActive ? (
+                      <CheckCircle2 />
+                    ) : installed ? (
+                      <Mic />
+                    ) : (
+                      <Download />
+                    )}
                     {isActive
                       ? 'Current engine'
                       : downloading

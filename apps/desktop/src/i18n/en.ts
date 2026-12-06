@@ -1206,8 +1206,7 @@ export const en: Translations = {
       deliveryModeHint:
         'Foreground brings the target window to the front so you can watch actions. Background delivers input directly without raising.',
       hudAutoOpen: 'Auto-open HUD during computer use',
-      hudAutoOpenHint:
-        'Automatically open the floating HUD overlay when the agent starts driving your desktop.',
+      hudAutoOpenHint: 'Automatically open the floating HUD overlay when the agent starts driving your desktop.',
       installDialogTitle: 'Install Computer Use Driver',
       installDialogMessage:
         'The cua-driver backend is required for desktop automation. Installation is machine-wide for all users.',

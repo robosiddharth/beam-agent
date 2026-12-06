@@ -44,7 +44,11 @@ function hangingTreeFixture() {
   )
 
   if (process.platform === 'win32') {
-    const python = execFileSync(process.platform === 'win32' ? 'python' : 'python3', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' }).trim()
+    const python = execFileSync(
+      process.platform === 'win32' ? 'python' : 'python3',
+      ['-c', 'import sys; print(sys.executable)'],
+      { encoding: 'utf8' }
+    ).trim()
     vi.stubEnv('BEAM_DESKTOP_PYTHON', python)
   }
 

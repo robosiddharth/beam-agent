@@ -95,9 +95,9 @@ describe('skillTouchedInMessages', () => {
   })
 
   it('matches qualified skill names (category/name, plugin:name)', () => {
-    expect(
-      skillTouchedInMessages('beam-agent-dev', [toolCall('skill_view', { name: 'github/beam-agent-dev' })])
-    ).toBe(true)
+    expect(skillTouchedInMessages('beam-agent-dev', [toolCall('skill_view', { name: 'github/beam-agent-dev' })])).toBe(
+      true
+    )
     expect(
       skillTouchedInMessages('writing-plans', [toolCall('skill_view', { name: 'superpowers:writing-plans' })])
     ).toBe(true)

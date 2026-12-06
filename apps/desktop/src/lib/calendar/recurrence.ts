@@ -36,8 +36,13 @@ function plusDays(date: Date, days: number): Date {
  *  (Jan 31 + 1mo → Feb 28); callers detect the clamp and skip the month. */
 function plusMonths(date: Date, months: number): Date {
   const target = new Date(
-    date.getFullYear(), date.getMonth() + months, 1,
-    date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds()
+    date.getFullYear(),
+    date.getMonth() + months,
+    1,
+    date.getHours(),
+    date.getMinutes(),
+    date.getSeconds(),
+    date.getMilliseconds()
   )
 
   target.setDate(Math.min(date.getDate(), daysInMonth(target.getFullYear(), target.getMonth())))
@@ -60,8 +65,13 @@ function daysInMonth(year: number, month: number): number {
  *  master's wall-clock time so BYDAY occurrences land at the event's hour. */
 function startOfRfcWeek(date: Date): Date {
   const out = new Date(
-    date.getFullYear(), date.getMonth(), date.getDate(),
-    date.getHours(), date.getMinutes(), date.getSeconds(), date.getMilliseconds()
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+    date.getHours(),
+    date.getMinutes(),
+    date.getSeconds(),
+    date.getMilliseconds()
   )
 
   out.setDate(out.getDate() - ((out.getDay() + 6) % 7))
@@ -86,20 +96,28 @@ export function iterateRuleStarts(rule: RecurRule, masterStart: number, stopMs: 
   const byDay = ruleByDay(rule, masterStart)
 
   const push = (start: number): boolean => {
-    if (start > until) {return false}
+    if (start > until) {
+      return false
+    }
 
-    if (start >= stopMs) {return false}
+    if (start >= stopMs) {
+      return false
+    }
 
-    if (start >= masterStart) {starts.push(start)}
+    if (start >= masterStart) {
+      starts.push(start)
+    }
 
     return true
   }
 
   const advance = (k: number, freq: RecurRule['freq']): Date | null => {
     switch (freq) {
-      case 'daily': return plusDays(master, k * rule.interval)
+      case 'daily':
+        return plusDays(master, k * rule.interval)
 
-      case 'weekly': return plusDays(master, k * rule.interval * 7)
+      case 'weekly':
+        return plusDays(master, k * rule.interval * 7)
       case 'monthly': {
         const candidate = plusMonths(master, k * rule.interval)
 
@@ -111,9 +129,7 @@ export function iterateRuleStarts(rule: RecurRule, masterStart: number, stopMs: 
         const candidate = plusYears(master, k * rule.interval)
 
         // Feb 29 recurs only in leap years.
-        return candidate.getDate() === master.getDate() && candidate.getMonth() === master.getMonth()
-          ? candidate
-          : null
+        return candidate.getDate() === master.getDate() && candidate.getMonth() === master.getMonth() ? candidate : null
       }
     }
   }
@@ -123,12 +139,18 @@ export function iterateRuleStarts(rule: RecurRule, masterStart: number, stopMs: 
     for (let k = 0; starts.length < countLimit && k < MAX_GENERATED; k++) {
       const candidate = advance(k, rule.freq)
 
-      if (!candidate) {continue}
+      if (!candidate) {
+        continue
+      }
       const start = candidate.getTime()
 
-      if (start >= stopMs) {break}
+      if (start >= stopMs) {
+        break
+      }
 
-      if (!push(start)) {break}
+      if (!push(start)) {
+        break
+      }
     }
 
     return starts
@@ -144,7 +166,9 @@ export function iterateRuleStarts(rule: RecurRule, masterStart: number, stopMs: 
     let weekExhausted = false
 
     for (const offset of dayOffsets) {
-      if (starts.length >= countLimit) {break}
+      if (starts.length >= countLimit) {
+        break
+      }
       const start = plusDays(weekStart, offset).getTime()
 
       if (start >= stopMs) {
@@ -162,7 +186,9 @@ export function iterateRuleStarts(rule: RecurRule, masterStart: number, stopMs: 
 
     // The week anchor is monotonic, so once a week's last candidate passes
     // stopMs, no later week can produce an in-window start.
-    if (weekExhausted) {break}
+    if (weekExhausted) {
+      break
+    }
   }
 
   return starts
@@ -205,7 +231,9 @@ export function expandTimedEvent(
   winStart: number,
   winEnd: number
 ): { start: number; end: number; overrideOf?: number }[] {
-  if (typeof event.start !== 'number' || typeof event.end !== 'number') {return []}
+  if (typeof event.start !== 'number' || typeof event.end !== 'number') {
+    return []
+  }
 
   const exdates = new Set(event.exdates.filter((ex): ex is number => typeof ex === 'number'))
 
@@ -229,7 +257,9 @@ export function expandAllDayEvent(
   winStart: DayKey,
   winEnd: DayKey
 ): { start: DayKey; end: DayKey; overrideOf?: DayKey }[] {
-  if (typeof event.start !== 'string' || typeof event.end !== 'string') {return []}
+  if (typeof event.start !== 'string' || typeof event.end !== 'string') {
+    return []
+  }
 
   const exdates = new Set(event.exdates.filter((ex): ex is DayKey => typeof ex === 'string'))
   const durationDays = Math.max(1, dayDiff(event.start, event.end))
@@ -243,7 +273,9 @@ export function expandAllDayEvent(
   }
 
   if (!event.recur) {
-    if (!intersectsAllDay(event.start, event.end, winStart, winEnd) || exdates.has(event.start)) {return []}
+    if (!intersectsAllDay(event.start, event.end, winStart, winEnd) || exdates.has(event.start)) {
+      return []
+    }
 
     return [{ start: event.start, end: event.end }]
   }
@@ -318,23 +350,21 @@ export function mergeAllDayOverrides(
 
 /** Top-level helpers the store calls: expand every event of a master set and
  *  wire each occurrence back to the event that produced it. */
-export function expandTimed(
-  events: CalendarEventData[],
-  winStart: number,
-  winEnd: number
-): TimedOccurrence[] {
+export function expandTimed(events: CalendarEventData[], winStart: number, winEnd: number): TimedOccurrence[] {
   const out: TimedOccurrence[] = []
 
   for (const event of events) {
-    if (event.masterId) {continue} // overrides are placed with their master
+    if (event.masterId) {
+      continue
+    } // overrides are placed with their master
 
-    if (event.allDay) {continue}
+    if (event.allDay) {
+      continue
+    }
 
     const raw = expandTimedEvent(event, winStart, winEnd)
 
-    const overrides = events.filter(
-      candidate => candidate.masterId === event.id && !candidate.allDay
-    )
+    const overrides = events.filter(candidate => candidate.masterId === event.id && !candidate.allDay)
 
     const merged = mergeTimedOverrides(raw, overrides, winStart, winEnd)
 
@@ -344,23 +374,21 @@ export function expandTimed(
   return out
 }
 
-export function expandAllDay(
-  events: CalendarEventData[],
-  winStart: DayKey,
-  winEnd: DayKey
-): AllDayOccurrence[] {
+export function expandAllDay(events: CalendarEventData[], winStart: DayKey, winEnd: DayKey): AllDayOccurrence[] {
   const out: AllDayOccurrence[] = []
 
   for (const event of events) {
-    if (event.masterId) {continue}
+    if (event.masterId) {
+      continue
+    }
 
-    if (!event.allDay) {continue}
+    if (!event.allDay) {
+      continue
+    }
 
     const raw = expandAllDayEvent(event, winStart, winEnd)
 
-    const overrides = events.filter(
-      candidate => candidate.masterId === event.id && candidate.allDay
-    )
+    const overrides = events.filter(candidate => candidate.masterId === event.id && candidate.allDay)
 
     const merged = mergeAllDayOverrides(raw, overrides, winStart, winEnd)
 

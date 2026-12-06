@@ -195,10 +195,13 @@ describe('useMicRecorder level meter', () => {
 
     ;(track as { stop: () => void }).stop = vi.fn()
 
-    vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockImplementation(async () => ({
-      getTracks: () => [{ stop: vi.fn() }],
-      getAudioTracks: () => [track]
-    } as unknown as MediaStream))
+    vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockImplementation(
+      async () =>
+        ({
+          getTracks: () => [{ stop: vi.fn() }],
+          getAudioTracks: () => [track]
+        }) as unknown as MediaStream
+    )
 
     const { result } = renderHook(() => useMicRecorder(copy))
 

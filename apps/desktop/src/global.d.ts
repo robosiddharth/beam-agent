@@ -181,8 +181,24 @@ declare global {
         onCursor: (callback: (point: { x: number; y: number } | null) => void) => () => void
         onGameOverlay: (callback: (state: { active: boolean; app: string }) => void) => () => void
         stopRun?: () => Promise<{ ok: boolean }>
-        onVirtualMouse?: (callback: (event: { action: string; x: number; y: number; button?: string; delta?: number; behind_overlay?: boolean }) => void) => () => void
-        emitVirtualMouse?: (event: { action: string; x: number; y: number; button?: string; delta?: number; behind_overlay?: boolean }) => void
+        onVirtualMouse?: (
+          callback: (event: {
+            action: string
+            x: number
+            y: number
+            button?: string
+            delta?: number
+            behind_overlay?: boolean
+          }) => void
+        ) => () => void
+        emitVirtualMouse?: (event: {
+          action: string
+          x: number
+          y: number
+          button?: string
+          delta?: number
+          behind_overlay?: boolean
+        }) => void
         onCancelRun?: (callback: () => void) => () => void
       }
       // macOS native screenshot gesture; absent on other platforms.

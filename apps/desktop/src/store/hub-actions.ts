@@ -169,11 +169,7 @@ async function runHubAction(
   }
 }
 
-export function installHubSkill(
-  identifier: string,
-  profile?: ProfileScope,
-  category?: string
-): Promise<void> {
+export function installHubSkill(identifier: string, profile?: ProfileScope, category?: string): Promise<void> {
   return runHubAction(identifier, 'install', () => installSkillFromHub(identifier, profile, category), profile)
 }
 

@@ -78,10 +78,15 @@ test.runIf(process.platform === 'win32')(
     const marker = path.join(root, '.beam-update-in-progress')
 
     const run = (command: string) => {
-      const match = /^(\S+)\s+(-NoProfile\s+-NonInteractive\s+-ExecutionPolicy\s+Bypass\s+-EncodedCommand)\s+(\S+)$/.exec(command)
+      const match =
+        /^(\S+)\s+(-NoProfile\s+-NonInteractive\s+-ExecutionPolicy\s+Bypass\s+-EncodedCommand)\s+(\S+)$/.exec(command)
 
       if (match) {
-        return promisify(execFile)(match[1], ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', match[3]], { timeout: 30_000 })
+        return promisify(execFile)(
+          match[1],
+          ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', match[3]],
+          { timeout: 30_000 }
+        )
       }
 
       return promisify(execCallback)(command, { timeout: 30_000 })
@@ -711,9 +716,7 @@ test('platform detection preserves typed Windows probe failures', async () => {
 })
 
 test('helper command uses the fixed remote Python entry point and quotes path data', () => {
-  const command = helperCommand({ python: "C:\\Program Files\\Beam's\\python.exe" }, 'inspect', [
-    'C:\\x y\\beam.exe'
-  ])
+  const command = helperCommand({ python: "C:\\Program Files\\Beam's\\python.exe" }, 'inspect', ['C:\\x y\\beam.exe'])
 
   const encoded = command.split(' ').pop()!
   const script = Buffer.from(encoded, 'base64').toString('utf16le')

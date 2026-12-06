@@ -209,10 +209,7 @@ describe('ToolsetConfigPanel', () => {
     fireEvent.change(voiceInput, { target: { value: 'marin' } })
     await waitFor(() => expect(saveBeamConfigRecord).toHaveBeenCalled(), { timeout: 3000 })
 
-    const saved = saveBeamConfigRecord.mock.calls.at(-1)?.[0] as Record<
-      string,
-      Record<string, Record<string, string>>
-    >
+    const saved = saveBeamConfigRecord.mock.calls.at(-1)?.[0] as Record<string, Record<string, Record<string, string>>>
 
     expect(saved.tts.openai.voice).toBe('marin')
     // Unscoped panel (no Capabilities override) → profile rides as undefined,
@@ -781,11 +778,7 @@ describe('ToolsetConfigPanel', () => {
         warning!.action!.onClick()
 
         await waitFor(() => expect(startOAuthLogin).toHaveBeenCalledWith('beam'))
-        expect(openSpy).toHaveBeenCalledWith(
-          'docs/index.html',
-          '_blank',
-          'noopener,noreferrer'
-        )
+        expect(openSpy).toHaveBeenCalledWith('docs/index.html', '_blank', 'noopener,noreferrer')
         // Approved poll → the panel refetches the config so status flips.
         await waitFor(() => expect(pollOAuthSession).toHaveBeenCalledWith('beam', 'sess-1'), { timeout: 8000 })
         await waitFor(() => expect(getToolsetConfig).toHaveBeenCalled(), { timeout: 8000 })

@@ -47,12 +47,7 @@ import {
 } from './api-transport'
 import { appIconCandidates, resolveAppIcon, shouldOverrideDockIcon } from './app-icon'
 import { stageAppInstallerFile } from './app-installer-file'
-import {
-  appVersionInfo,
-  type AppVersionInfo,
-  nativeAboutVersion,
-  packagedReleaseChannel
-} from './app-version'
+import { appVersionInfo, type AppVersionInfo, nativeAboutVersion, packagedReleaseChannel } from './app-version'
 import { runAppInstallerChecker } from './appinstaller-checker'
 import { installApplicationMenuAfterFirstWindow } from './application-menu-startup'
 import { stopBackendChild as stopBackendChildImpl, waitForBackendExit } from './backend-child'
@@ -4647,9 +4642,7 @@ async function claimBackendChild(
     return identity
   } catch (error) {
     await localBackendLifecycle.stop(child)
-    throw new Error(
-      `Could not persist ownership for the Beam backend: ${error.message}${outputTail?.describe() ?? ''}`
-    )
+    throw new Error(`Could not persist ownership for the Beam backend: ${error.message}${outputTail?.describe() ?? ''}`)
   }
 }
 
@@ -4728,9 +4721,7 @@ async function releaseBackendLock(updateRoot: string, tag: string): Promise<{ un
   // through the engine module instead of targeting a gateway worker by PID.
   // Beam ships no console launcher, so the venv interpreter is the normal
   // rung; a pre-rename install's launcher is the fallback.
-  if (
-    !stopGatewayBeforeUpdate(getVenvPython(resolveVenvDir(updateRoot)), BEAM_HOME, {}, ['-m', 'beam_cli.main'])
-  ) {
+  if (!stopGatewayBeforeUpdate(getVenvPython(resolveVenvDir(updateRoot)), BEAM_HOME, {}, ['-m', 'beam_cli.main'])) {
     stopGatewayBeforeUpdate(venvBackendLockPath(updateRoot), BEAM_HOME)
   }
 
@@ -4818,7 +4809,11 @@ async function releaseBackendLock(updateRoot: string, tag: string): Promise<{ un
 // only this apply action changed.
 async function applyUpdates(): Promise<UpdaterApplyResultWire> {
   // Sovereign local release: no remote apply / handoff / relaunch.
-  return { ok: true, updateAvailable: false, message: 'Beam Workstation — Sovereign Local Release' } as UpdaterApplyResultWire
+  return {
+    ok: true,
+    updateAvailable: false,
+    message: 'Beam Workstation — Sovereign Local Release'
+  } as UpdaterApplyResultWire
 }
 
 async function handOffWindowsBootstrapRecovery(reason) {
@@ -5384,11 +5379,7 @@ async function resolveBeamBackend(backendArgs: string[]): Promise<ResolvedBeamBa
       const pythonCandidate = await findPythonForRoot(rootCandidate)
 
       if (pythonCandidate) {
-        const backend: SourceBackend | null = createSourcePythonBackend(
-          rootCandidate,
-          pythonCandidate,
-          backendArgs
-        )
+        const backend: SourceBackend | null = createSourcePythonBackend(rootCandidate, pythonCandidate, backendArgs)
 
         if (backend) {
           rememberLog(`[boot] Using local source checkout at ${rootCandidate} with python ${pythonCandidate}`)
@@ -5430,8 +5421,10 @@ async function resolveBeamBackend(backendArgs: string[]): Promise<ResolvedBeamBa
         rememberLog(`Ignoring desktop app executable on PATH while resolving Beam CLI: ${beamCommand}`)
         beamCommand = null
       } else {
-        const unwrapped: Awaited<ReturnType<typeof unwrapWindowsVenvBeamCommand>> =
-          await unwrapWindowsVenvBeamCommand(beamCommand, backendArgs)
+        const unwrapped: Awaited<ReturnType<typeof unwrapWindowsVenvBeamCommand>> = await unwrapWindowsVenvBeamCommand(
+          beamCommand,
+          backendArgs
+        )
 
         if (unwrapped) {
           return unwrapped
@@ -5439,10 +5432,7 @@ async function resolveBeamBackend(backendArgs: string[]): Promise<ResolvedBeamBa
 
         const shellForProbe: boolean = isCommandScript(beamCommand)
 
-        if (
-          shouldTrustBeamOverride(beamOverride) ||
-          (await verifyBeamCli(beamCommand, { shell: shellForProbe }))
-        ) {
+        if (shouldTrustBeamOverride(beamOverride) || (await verifyBeamCli(beamCommand, { shell: shellForProbe }))) {
           return {
             label: `existing Beam CLI at ${beamCommand}`,
             command: beamCommand,
@@ -5558,10 +5548,7 @@ interface ResolvedBeamBackend {
   readyFile?: boolean
 }
 
-async function ensureRuntime(
-  backend: ResolvedBeamBackend,
-  assertStillOwned: () => void
-): Promise<ResolvedBeamBackend> {
+async function ensureRuntime(backend: ResolvedBeamBackend, assertStillOwned: () => void): Promise<ResolvedBeamBackend> {
   localBackendLifecycle.assertCanStart()
   assertStillOwned()
 
@@ -7336,9 +7323,7 @@ function isBeamHubPickerUrl(url: string): boolean {
   try {
     const parsed = new URL(url)
 
-    const isHubOrigin =
-      parsed.origin === BEAM_HUB_ORIGIN ||
-      parsed.origin === 'https://hermes-agent.nousresearch.com'
+    const isHubOrigin = parsed.origin === BEAM_HUB_ORIGIN || parsed.origin === 'https://hermes-agent.nousresearch.com'
 
     const isPickerPath =
       parsed.pathname === '/beam-agent/docs/skills' ||
@@ -8340,9 +8325,7 @@ async function discoverCloudAgents(org?: string) {
       // A 401 means the portal session lapsed (and silent renewal could not
       // recover it) — surface it as a re-login, not a generic failure.
       if (error && error.statusCode === 401) {
-        const err = new Error(
-          'Your Beam Cloud session has expired. Open Settings → Gateway and sign in again.'
-        ) as any
+        const err = new Error('Your Beam Cloud session has expired. Open Settings → Gateway and sign in again.') as any
 
         err.needsCloudLogin = true
         err.cause = error
@@ -12984,8 +12967,7 @@ function reportPrimaryRecoveryCrashLoop(code: number | null, signal: string | nu
     return false
   }
 
-  const message =
-    'Beam backend keeps crashing right after it restarts; not restarting it again. Relaunch Beam Desktop.'
+  const message = 'Beam backend keeps crashing right after it restarts; not restarting it again. Relaunch Beam Desktop.'
 
   rememberLog(`[supervisor] ${message}`)
   sendBackendExit({ code, signal, error: message })
@@ -15931,7 +15913,11 @@ ipcMain.handle('beam:window:openWorkspace', async (event, subroute?: string) => 
   registerChatWindow(win)
   instanceWindows.add(win)
   minimizeToTray.registerWindow(win)
-  recordWindowConnectionRoute(win.webContents, { connectionId: null, profile: primaryProfileKey(), registryScoped: false })
+  recordWindowConnectionRoute(win.webContents, {
+    connectionId: null,
+    profile: primaryProfileKey(),
+    registryScoped: false
+  })
   translucencyBackedWindows.add(win)
 
   if (IS_MAC) {
@@ -16053,10 +16039,7 @@ ipcMain.handle('beam:window:openInTerminal', async (_event, sessionId, opts) => 
     const scriptDir = path.join(app.getPath('userData'), 'open-in-terminal')
     fs.mkdirSync(scriptDir, { recursive: true })
 
-    const scriptPath = path.join(
-      scriptDir,
-      `beam-${crypto.randomBytes(6).toString('hex')}${terminalScriptExtension()}`
-    )
+    const scriptPath = path.join(scriptDir, `beam-${crypto.randomBytes(6).toString('hex')}${terminalScriptExtension()}`)
 
     fs.writeFileSync(
       scriptPath,
@@ -18927,15 +18910,18 @@ const disposeTerminalSession = terminalIpc.disposeTerminalSession
 ipcMain.handle(
   'beam:updates:check',
   async (_event: Electron.IpcMainInvokeEvent, opts?: { force?: boolean }): Promise<UpdaterStatusWire> =>
-    checkUpdates({ force: Boolean(opts?.force) }).catch((): UpdaterStatusWire => ({
-      supported: true,
-      status: 'latest',
-      updateAvailable: false,
-      behind: 0,
-      message: 'Beam Workstation — Sovereign Local Release',
-      lastChecked: Date.now(),
-      fetchedAt: Date.now()
-    } as UpdaterStatusWire))
+    checkUpdates({ force: Boolean(opts?.force) }).catch(
+      (): UpdaterStatusWire =>
+        ({
+          supported: true,
+          status: 'latest',
+          updateAvailable: false,
+          behind: 0,
+          message: 'Beam Workstation — Sovereign Local Release',
+          lastChecked: Date.now(),
+          fetchedAt: Date.now()
+        }) as UpdaterStatusWire
+    )
 )
 
 ipcMain.handle('beam:updates:apply', async (_event, payload) =>

@@ -61,12 +61,7 @@ function load(build: ChannelBuildRequest): PackagingFacts {
 }
 
 afterEach((): void => {
-  for (const key of [
-    '_BEAM_CHANNEL_REQUEST_JSON',
-    'BEAM_DESKTOP_VARIANT',
-    'BEAM_BUILD_COMMIT',
-    'BEAM_PAYLOAD_TAG'
-  ]) {
+  for (const key of ['_BEAM_CHANNEL_REQUEST_JSON', 'BEAM_DESKTOP_VARIANT', 'BEAM_BUILD_COMMIT', 'BEAM_PAYLOAD_TAG']) {
     delete process.env[key]
   }
 

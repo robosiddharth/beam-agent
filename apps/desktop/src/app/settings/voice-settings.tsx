@@ -153,9 +153,7 @@ export function VoiceSettingsPanel({ profile }: { profile?: ProfileScope }) {
     return 'online-free'
   }, [activeTier, activePack])
 
-  const packInstalled =
-    packForTier === 'online-free' ||
-    Boolean(packs.find(p => p.pack_id === packForTier)?.installed)
+  const packInstalled = packForTier === 'online-free' || Boolean(packs.find(p => p.pack_id === packForTier)?.installed)
 
   const onTierChange = (next: VoiceProviderTier) => {
     triggerHaptic('selection')
@@ -244,13 +242,7 @@ export function VoiceSettingsPanel({ profile }: { profile?: ProfileScope }) {
   return (
     <SettingsSection icon={Mic} title="Voice engine">
       <ListRow
-        action={
-          <SegmentedControl
-            onChange={onTierChange}
-            options={TIER_OPTIONS}
-            value={activeTier}
-          />
-        }
+        action={<SegmentedControl onChange={onTierChange} options={TIER_OPTIONS} value={activeTier} />}
         description="Choose your voice provider tier: Beam Pack (Flagship full-duplex under 1GB RAM), Local Models (offline modular), or Cloud Providers."
         title="Provider tier"
       />
@@ -266,11 +258,21 @@ export function VoiceSettingsPanel({ profile }: { profile?: ProfileScope }) {
             Ultra-low RAM (&lt;1 GB Max, 380&ndash;600 MB typical) with sub-400ms turn-taking latency. Zero PyTorch.
           </p>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            <span className="rounded bg-background px-2 py-0.5 text-[10px] font-medium border border-border">WebRTC AEC3 Echo Cancellation</span>
-            <span className="rounded bg-background px-2 py-0.5 text-[10px] font-medium border border-border">Causal Neural Denoising</span>
-            <span className="rounded bg-background px-2 py-0.5 text-[10px] font-medium border border-border">Silero VAD + Smart Turn v3</span>
-            <span className="rounded bg-background px-2 py-0.5 text-[10px] font-medium border border-border">Sub-60ms Barge-In</span>
-            <span className="rounded bg-background px-2 py-0.5 text-[10px] font-medium border border-border">Honest Context Ledger</span>
+            <span className="rounded bg-background px-2 py-0.5 text-[10px] font-medium border border-border">
+              WebRTC AEC3 Echo Cancellation
+            </span>
+            <span className="rounded bg-background px-2 py-0.5 text-[10px] font-medium border border-border">
+              Causal Neural Denoising
+            </span>
+            <span className="rounded bg-background px-2 py-0.5 text-[10px] font-medium border border-border">
+              Silero VAD + Smart Turn v3
+            </span>
+            <span className="rounded bg-background px-2 py-0.5 text-[10px] font-medium border border-border">
+              Sub-60ms Barge-In
+            </span>
+            <span className="rounded bg-background px-2 py-0.5 text-[10px] font-medium border border-border">
+              Honest Context Ledger
+            </span>
           </div>
         </div>
       )}
@@ -399,7 +401,9 @@ export function VoiceSettingsPanel({ profile }: { profile?: ProfileScope }) {
                 step={0.05}
                 value={draftSpeed}
               />
-              <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">{draftSpeed.toFixed(2)}×</span>
+              <span className="w-10 text-right text-xs text-muted-foreground tabular-nums">
+                {draftSpeed.toFixed(2)}×
+              </span>
             </div>
           }
           description="How fast replies are spoken."

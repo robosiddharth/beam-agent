@@ -31,7 +31,10 @@ test('default data roots append the suffix literally on each platform', (): void
 
       assert.equal(platformDefaultBeamHome(home, env, platform), base + suffix)
       assert.equal(resolveDesktopUserData(userData, env), userData + suffix)
-      assert.equal(resolveDesktopBeamHome({ home, env, platform, directoryExists: (): boolean => false }), base + suffix)
+      assert.equal(
+        resolveDesktopBeamHome({ home, env, platform, directoryExists: (): boolean => false }),
+        base + suffix
+      )
     }
   }
 })

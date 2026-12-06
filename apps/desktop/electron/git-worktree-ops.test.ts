@@ -11,8 +11,11 @@ beforeAll(() => {
   process.env.GIT_CEILING_DIRECTORIES = os.tmpdir()
 })
 afterAll(() => {
-  if (PREV_CEILING === undefined) {delete process.env.GIT_CEILING_DIRECTORIES}
-  else {process.env.GIT_CEILING_DIRECTORIES = PREV_CEILING}
+  if (PREV_CEILING === undefined) {
+    delete process.env.GIT_CEILING_DIRECTORIES
+  } else {
+    process.env.GIT_CEILING_DIRECTORIES = PREV_CEILING
+  }
 })
 
 import {

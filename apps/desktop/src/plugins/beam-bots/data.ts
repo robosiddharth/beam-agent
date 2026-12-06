@@ -1298,8 +1298,7 @@ export function newBotChat(bot: RosterRow) {
   if (typeof host.newChat !== 'function') {
     host.notify?.({
       kind: 'error',
-      message:
-        getPluginCtx()?.i18n?.t('bot.openAnotherChatUnsupported') ?? 'Update Beam to open another Bot chat.'
+      message: getPluginCtx()?.i18n?.t('bot.openAnotherChatUnsupported') ?? 'Update Beam to open another Bot chat.'
     })
 
     return
@@ -1310,8 +1309,7 @@ export function newBotChat(bot: RosterRow) {
   if (!route) {
     host.notify?.({
       kind: 'error',
-      message:
-        getPluginCtx()?.i18n?.t('bot.openAnotherChatUnsupported') ?? 'Update Beam to open another Bot chat.'
+      message: getPluginCtx()?.i18n?.t('bot.openAnotherChatUnsupported') ?? 'Update Beam to open another Bot chat.'
     })
 
     return

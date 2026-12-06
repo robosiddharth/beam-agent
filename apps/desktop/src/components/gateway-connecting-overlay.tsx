@@ -119,9 +119,7 @@ function PreflightRow({
           <div className="text-[11px] font-mono text-[#A89F92]">{detail}</div>
         </div>
       </div>
-      <div className="text-[11px] font-mono text-[#6B6459]">
-        {done ? 'READY' : running ? 'CHECKING...' : 'QUEUED'}
-      </div>
+      <div className="text-[11px] font-mono text-[#6B6459]">{done ? 'READY' : running ? 'CHECKING...' : 'QUEUED'}</div>
     </div>
   )
 }
@@ -168,8 +166,18 @@ function ConnectingOverlayView({ hostLabel, onExit, phase }: ConnectingOverlayVi
             </div>
             <PreflightRow detail="Desktop Native Named Pipe IPC Bridge" done name="Local Daemon" running={false} />
             <PreflightRow detail="IPC protocol initialized" done name="Gateway Handshake" running={false} />
-            <PreflightRow detail="Configured endpoints and local weights verified" done name="Model Providers" running={false} />
-            <PreflightRow detail="Local storage and project roots verified" done name="Workspace Isolation" running={false} />
+            <PreflightRow
+              detail="Configured endpoints and local weights verified"
+              done
+              name="Model Providers"
+              running={false}
+            />
+            <PreflightRow
+              detail="Local storage and project roots verified"
+              done
+              name="Workspace Isolation"
+              running={false}
+            />
             <PreflightRow detail="Mounting sovereign Beam workstation" done name="Desktop UI Surface" running={false} />
           </div>
         </div>
@@ -306,11 +314,5 @@ export function GatewayConnectingOverlay() {
     return null
   }
 
-  return (
-    <ConnectingOverlayView
-      hostLabel={hostLabel}
-      onExit={introHolds ? introStartExit : null}
-      phase={phase}
-    />
-  )
+  return <ConnectingOverlayView hostLabel={hostLabel} onExit={introHolds ? introStartExit : null} phase={phase} />
 }

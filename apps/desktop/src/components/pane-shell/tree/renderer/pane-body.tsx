@@ -44,9 +44,7 @@ export function PaneBody({ wrap, hidden, children }: PaneBodyProps) {
       ref={ref}
       style={hidden ? { position: 'absolute', visibility: 'hidden', pointerEvents: 'none', ...size } : undefined}
     >
-      <ErrorBoundary label="pane-body">
-        {children}
-      </ErrorBoundary>
+      <ErrorBoundary label="pane-body">{children}</ErrorBoundary>
     </div>
   )
 

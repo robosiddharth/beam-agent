@@ -8,12 +8,7 @@ import { bindConfigReadOrigin, getBeamConfigRecord } from '@/beam'
 import { queryClient } from '@/lib/query-client'
 import { $connection } from '@/store/session'
 
-import {
-  BEAM_CONFIG_KEY,
-  beamConfigCacheWriter,
-  setBeamConfigCache,
-  useBeamConfigRecord
-} from './use-config-record'
+import { BEAM_CONFIG_KEY, beamConfigCacheWriter, setBeamConfigCache, useBeamConfigRecord } from './use-config-record'
 
 vi.mock('@/beam', async importOriginal => ({
   ...(await importOriginal<typeof BeamApi>()),

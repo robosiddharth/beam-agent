@@ -41,14 +41,18 @@ export function layoutDayEvents(events: LayoutInput[]): Positioned[] {
   let clusterEnd = -Infinity
 
   const flush = (): void => {
-    if (cluster.length === 0) {return}
+    if (cluster.length === 0) {
+      return
+    }
     out.push(...layoutCluster(cluster))
     cluster = []
     clusterEnd = -Infinity
   }
 
   for (const event of sorted) {
-    if (cluster.length > 0 && event.start >= clusterEnd) {flush()}
+    if (cluster.length > 0 && event.start >= clusterEnd) {
+      flush()
+    }
     cluster.push(event)
     clusterEnd = Math.max(clusterEnd, event.end)
   }
@@ -59,7 +63,9 @@ export function layoutDayEvents(events: LayoutInput[]): Positioned[] {
 }
 
 function layoutCluster(cluster: LayoutInput[]): Positioned[] {
-  if (cluster.length === 0) {return []}
+  if (cluster.length === 0) {
+    return []
+  }
 
   // 2. Greedy columns: each event takes the first column whose last event
   //    ended (or is ending) by this event's start.

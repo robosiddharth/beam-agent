@@ -370,13 +370,14 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
         // hits the configured provider, which can be unreachable) must not
         // block the config-backed sections — auxiliary and MOA are fast
         // config-file reads — behind a single all-or-nothing Promise.all.
-        const [modelInfoResult, modelOptionsResult, auxiliaryModelsResult, moaModelsResult, envVarsResult] = await Promise.allSettled([
-          getGlobalModelInfo(scopeProfile),
-          getGlobalModelOptions(undefined, scopeProfile),
-          getAuxiliaryModels(scopeProfile),
-          getMoaModels(scopeProfile),
-          getEnvVars(scopeProfile)
-        ])
+        const [modelInfoResult, modelOptionsResult, auxiliaryModelsResult, moaModelsResult, envVarsResult] =
+          await Promise.allSettled([
+            getGlobalModelInfo(scopeProfile),
+            getGlobalModelOptions(undefined, scopeProfile),
+            getAuxiliaryModels(scopeProfile),
+            getMoaModels(scopeProfile),
+            getEnvVars(scopeProfile)
+          ])
 
         if (profileEpoch.current !== epoch) {
           return
@@ -1012,12 +1013,11 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
           <div className="flex-1 min-w-0 max-w-2xl space-y-6">
             {/* Header category and title */}
             <div>
-              <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase mb-1">
-                AGENT
-              </div>
+              <div className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase mb-1">AGENT</div>
               <h1 className="text-2xl font-bold tracking-tight text-foreground">Model</h1>
               <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
-                Pick the model Beam uses when you start a new session. Sessions already running keep theirs; swap it mid-chat from the model picker in the composer.
+                Pick the model Beam uses when you start a new session. Sessions already running keep theirs; swap it
+                mid-chat from the model picker in the composer.
               </p>
             </div>
 
@@ -1026,7 +1026,9 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
               <div className="flex items-center gap-2 mb-2 text-xs font-semibold text-amber-600 dark:text-amber-400">
                 <span className="size-2 rounded-full bg-amber-500 inline-block" />
                 <span>Setup needed</span>
-                <span className="font-normal text-amber-700 dark:text-amber-300">Choose a provider and model before you start a session.</span>
+                <span className="font-normal text-amber-700 dark:text-amber-300">
+                  Choose a provider and model before you start a session.
+                </span>
               </div>
               <div className="flex items-center justify-between border-t border-amber-300/30 pt-2 text-xs text-amber-700/80 dark:text-amber-300/80 font-medium px-1">
                 <span>Provider</span>
@@ -1070,7 +1072,9 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
 
               {needsSetup && setupIsApiKey && (
                 <div className="mt-3 p-3 rounded-lg border border-border bg-card/60 space-y-2">
-                  <div className="text-xs text-muted-foreground">Enter API key for {selectedProviderRow?.name ?? selectedProvider}</div>
+                  <div className="text-xs text-muted-foreground">
+                    Enter API key for {selectedProviderRow?.name ?? selectedProvider}
+                  </div>
                   <div className="flex items-center gap-2">
                     <Input
                       autoComplete="off"
@@ -1106,11 +1110,9 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
                 </span>
                 <h2 className="text-sm font-semibold text-foreground">Model</h2>
               </div>
-              <p className="text-xs text-muted-foreground">
-                The model that runs your sessions.
-              </p>
+              <p className="text-xs text-muted-foreground">The model that runs your sessions.</p>
 
-              {(!selectedProvider || needsSetup) ? (
+              {!selectedProvider || needsSetup ? (
                 <div className="flex items-center justify-center p-4 rounded-lg border border-dashed border-border bg-muted/20 text-xs text-muted-foreground">
                   Choose a provider first.
                 </div>
@@ -1139,9 +1141,7 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
                       </span>
                       <h2 className="text-sm font-semibold text-foreground">Reasoning effort</h2>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      How much Beam thinks before it answers.
-                    </p>
+                    <p className="text-xs text-muted-foreground">How much Beam thinks before it answers.</p>
 
                     <div className="flex max-w-sm rounded-lg border border-border p-1 bg-muted/40">
                       {(['low', 'medium', 'high'] as const).map(effort => {
@@ -1181,7 +1181,9 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
                     <Switch
                       aria-label="Fast mode"
                       checked={fastOn}
-                      onCheckedChange={checked => void writeAgentDefault('agent.service_tier', checked ? 'fast' : 'normal')}
+                      onCheckedChange={checked =>
+                        void writeAgentDefault('agent.service_tier', checked ? 'fast' : 'normal')
+                      }
                     />
                   </div>
                 )}
@@ -1195,7 +1197,9 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
                   4
                 </span>
                 <h2 className="text-sm font-semibold text-foreground">Context window</h2>
-                <span className="rounded border border-border bg-muted/50 px-1.5 py-0.5 text-[10px] text-muted-foreground">Optional</span>
+                <span className="rounded border border-border bg-muted/50 px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                  Optional
+                </span>
               </div>
               <p className="text-xs text-muted-foreground">
                 Affects the main chat model only. Auxiliary models keep their own limits.
@@ -1283,7 +1287,7 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
               <div className="text-[10.5px] font-semibold tracking-wider text-muted-foreground uppercase">
                 NEW SESSIONS WILL USE
               </div>
-              
+
               <div className="space-y-2.5 text-xs">
                 <div>
                   <div className="text-[11px] text-muted-foreground">Active</div>
@@ -1298,7 +1302,9 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
                 <div>
                   <div className="text-[11px] text-muted-foreground">Context window</div>
                   <div className="font-medium text-foreground">
-                    {Number(getNested(config ?? {}, 'model_context_length') || 0) === 0 ? 'Auto-detected' : `${getNested(config ?? {}, 'model_context_length')} tokens`}
+                    {Number(getNested(config ?? {}, 'model_context_length') || 0) === 0
+                      ? 'Auto-detected'
+                      : `${getNested(config ?? {}, 'model_context_length')} tokens`}
                   </div>
                 </div>
               </div>
@@ -1322,7 +1328,9 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
                     const params = new URLSearchParams()
                     params.set('tab', item.tab)
 
-                    if (item.page) {params.set('page', item.page)}
+                    if (item.page) {
+                      params.set('page', item.page)
+                    }
                     navigate({ search: `?${params.toString()}` }, { replace: true })
                   }}
                   type="button"

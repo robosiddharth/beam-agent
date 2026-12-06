@@ -47,9 +47,7 @@ export interface OfficePackManifest {
   apps: OfficePackApp[]
 }
 
-export type OfficePackStatus =
-  | { installed: false }
-  | { installed: true; manifest: OfficePackManifest; root: string }
+export type OfficePackStatus = { installed: false } | { installed: true; manifest: OfficePackManifest; root: string }
 
 export type OfficePackProgress =
   | { phase: 'downloading'; received: number; total: number | null }
@@ -109,7 +107,9 @@ async function fetchPackZip(sourceUrl: string, onProgress: (p: OfficePackProgres
   for (;;) {
     const { done, value } = await reader.read()
 
-    if (done) {break}
+    if (done) {
+      break
+    }
 
     if (value) {
       chunks.push(value)
@@ -151,7 +151,9 @@ async function extractPack(
   let manifest: OfficePackManifest | null = null
 
   for (const [name, data] of Object.entries(entries)) {
-    if (!name.startsWith(prefix) || name === prefix) {continue}
+    if (!name.startsWith(prefix) || name === prefix) {
+      continue
+    }
     const rel = name.slice(prefix.length)
     const target = path.join(stagingDir, rel)
 
@@ -234,7 +236,9 @@ export function registerOfficePackIpc(): void {
   ipcMain.handle('beam:office-pack:status', (): Promise<OfficePackStatus> => status())
   ipcMain.handle('beam:office-pack:install', async (event, sourceUrl?: string) => {
     const onProgress = (p: OfficePackProgress): void => {
-      if (!event.sender.isDestroyed()) {event.sender.send('beam:office-pack:progress', p)}
+      if (!event.sender.isDestroyed()) {
+        event.sender.send('beam:office-pack:progress', p)
+      }
     }
 
     return install(sourceUrl, onProgress)
@@ -353,8 +357,7 @@ export function setupOfficePackGuestSession(): void {
 
     // A configured folder that no longer exists falls back to Beam's own
     // folder — the save never disappears.
-    const dir =
-      settings.saveDir && fs.existsSync(settings.saveDir) ? settings.saveDir : officePackFilesRoot()
+    const dir = settings.saveDir && fs.existsSync(settings.saveDir) ? settings.saveDir : officePackFilesRoot()
 
     const safe = item.getFilename().replace(/[\\/:*?"<>|]/g, '_')
 
@@ -377,7 +380,9 @@ export function setupOfficePackGuestSession(): void {
   ipcMain.handle('beam:office-pack:openExternal', async (_event, rawUrl: unknown) => {
     const safe = isAuditedExternalUrl(rawUrl)
 
-    if (!safe) {return false}
+    if (!safe) {
+      return false
+    }
     await shell.openExternal(safe).catch(() => {})
 
     return true
@@ -385,7 +390,9 @@ export function setupOfficePackGuestSession(): void {
 }
 
 export function isAuditedExternalUrl(raw: unknown): string | null {
-  if (typeof raw !== 'string') {return null}
+  if (typeof raw !== 'string') {
+    return null
+  }
 
   try {
     const parsed = new URL(raw.trim())

@@ -1751,8 +1751,7 @@ export const esOverrides = {
     gateway: {
       loading: 'Cargando ajustes del gateway...',
       unavailableTitle: 'Ajustes del gateway no disponibles',
-      unavailableDesc:
-        'Los ajustes de conexión solo se pueden cambiar desde la app Beam en el equipo que la ejecuta.',
+      unavailableDesc: 'Los ajustes de conexión solo se pueden cambiar desde la app Beam en el equipo que la ejecuta.',
       title: 'Conexión del gateway',
       envOverride: 'anulación de entorno',
       intro:
@@ -1762,8 +1761,7 @@ export const esOverrides = {
         'Un ajuste de inicio externo a la app eligió esta conexión, así que las opciones de abajo son de solo lectura. Reinicia Beam sin ese ajuste (o pregunta a quien lo configuró) para cambiarla aquí.',
       modeTitle: 'Modo de conexión',
       localTitle: 'Gateway local',
-      localDesc:
-        'Inicia un backend privado de Beam en localhost. Es el valor predeterminado y funciona sin conexión.',
+      localDesc: 'Inicia un backend privado de Beam en localhost. Es el valor predeterminado y funciona sin conexión.',
       remoteTitle: 'Gateway remoto',
       remoteDesc: 'Conecta esta shell de escritorio a un backend remoto de Beam.',
       remoteAuthHint:
@@ -3745,8 +3743,7 @@ export const esOverrides = {
       title: 'La base de datos de sesiones está dañada',
       body: (profiles: string) =>
         `Beam no puede leer todo el historial de sesiones de ${profiles}. Los chats que faltan en esta lista no se eliminaron; el archivo donde se guardan está dañado.`,
-      action:
-        'Sal de Beam en este perfil y luego inspecciona el archivo sin modificarlo, o restaura una instantánea:',
+      action: 'Sal de Beam en este perfil y luego inspecciona el archivo sin modificarlo, o restaura una instantánea:',
       guide: 'Guía de recuperación'
     },
     noFilterMatches: 'Ninguna sesión coincide con estos filtros',
@@ -4351,8 +4348,7 @@ export const esOverrides = {
     copy: 'Copiar',
     copied: 'Copiado',
     done: 'Listo',
-    applyingBody:
-      'El actualizador de Beam tomará el control en su propia ventana y volverá a abrir Beam al terminar.',
+    applyingBody: 'El actualizador de Beam tomará el control en su propia ventana y volverá a abrir Beam al terminar.',
     applyingBodyBackend:
       'El backend remoto está aplicando la actualización y se reiniciará. Beam se reconectará automáticamente cuando vuelva a estar disponible.',
     applyingClose: 'Beam se cerrará para aplicar la actualización.',
@@ -4867,8 +4863,7 @@ export const esOverrides = {
       askRestart: 'Pedir a Beam que reinicie el servidor',
       lookingRestart: taskId => `Beam está buscando un servidor de vista previa para reiniciar (${taskId})`,
       restartingTitle: 'Reiniciando servidor de vista previa',
-      restartingMessage:
-        'Beam está trabajando en segundo plano. Mira la consola de vista previa para ver el progreso.',
+      restartingMessage: 'Beam está trabajando en segundo plano. Mira la consola de vista previa para ver el progreso.',
       startRestartFailed: message => `No se pudo iniciar el reinicio del servidor: ${message}`,
       restartFailed: 'Falló el reinicio del servidor',
       hideConsole: 'Ocultar consola de vista previa',

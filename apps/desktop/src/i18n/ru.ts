@@ -190,8 +190,7 @@ export const ruOverrides = {
       elevenLabsRejectedKey: 'ElevenLabs отклонил API-ключ (401).',
       diskFull: 'Диск заполнен — освободите место и повторите.',
       gatewayAuthFailed: 'Аутентификация шлюза не удалась — проверьте API_SERVER_KEY.',
-      methodNotAllowed:
-        'Бэкенд приложения отклонил запрос (405 Method Not Allowed). Попробуйте перезапустить Beam.',
+      methodNotAllowed: 'Бэкенд приложения отклонил запрос (405 Method Not Allowed). Попробуйте перезапустить Beam.',
       microphonePermission: 'Доступ к микрофону запрещён.',
       openaiRejectedApiKey: 'OpenAI отклонил API-ключ.',
       openaiTtsNeedsKey: 'Для TTS OpenAI нужен VOICE_TOOLS_OPENAI_KEY или OPENAI_API_KEY.'
@@ -1498,7 +1497,8 @@ export const ruOverrides = {
       useBackend: 'Использовать этот бэкенд',
       beamIncluded: 'Входит в подписку Beam AI — войдите в Beam AI Portal, чтобы активировать.',
       beamAuthNeededTitle: 'Войдите в Beam AI Portal',
-      beamAuthNeededMessage: provider => `${provider} сохранён, но не активируется, пока вы не войдёте в Beam AI Portal.`,
+      beamAuthNeededMessage: provider =>
+        `${provider} сохранён, но не активируется, пока вы не войдёте в Beam AI Portal.`,
       beamAuthSignIn: 'Войти',
       beamAuthDoneTitle: 'Beam AI Portal подключён',
       beamAuthDoneMessage: 'Ваши бэкенды по подписке теперь активны.',
@@ -2026,8 +2026,7 @@ export const ruOverrides = {
     restartFailedManual: 'Не удалось перезапустить шлюз — перезапустите его вручную и проверьте журналы.',
     telegramQr: {
       title: 'Выберите способ подключения Telegram-бота',
-      subtitle:
-        'Оба способа подключают бота под вашим контролем и сохраняют его данные только в этой установке Beam.',
+      subtitle: 'Оба способа подключают бота под вашим контролем и сохраняют его данные только в этой установке Beam.',
       quickSetup: 'Быстрая настройка',
       recommended: 'Рекомендуется',
       quickHelp:

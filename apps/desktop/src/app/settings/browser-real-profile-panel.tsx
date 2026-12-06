@@ -99,12 +99,18 @@ export function BrowserRealProfilePanel({ profile }: BrowserRealProfilePanelProp
               Default
             </span>
           </div>
-          <span className={cn('text-xs font-mono', !enabled ? 'text-[#6FD18B] font-semibold' : 'text-[var(--beam-text-muted,#6b6459)]')}>
+          <span
+            className={cn(
+              'text-xs font-mono',
+              !enabled ? 'text-[#6FD18B] font-semibold' : 'text-[var(--beam-text-muted,#6b6459)]'
+            )}
+          >
             {!enabled ? '● Active' : 'Off'}
           </span>
         </div>
         <p className="text-[12px] leading-relaxed text-[var(--beam-text-secondary,#a89f92)] mb-3">
-          Beam operates in an ephemeral, completely sandboxed Chromium session with zero saved logins, isolated cookies, and no access to your host browser profiles.
+          Beam operates in an ephemeral, completely sandboxed Chromium session with zero saved logins, isolated cookies,
+          and no access to your host browser profiles.
         </p>
         <div className="flex items-center justify-between border-t border-[var(--beam-border-hairline,rgba(242,237,228,0.05))] pt-2.5 text-[10.5px] font-mono text-[var(--beam-text-muted,#6b6459)]">
           <span>Boundary: Zero state persisted</span>
@@ -123,9 +129,7 @@ export function BrowserRealProfilePanel({ profile }: BrowserRealProfilePanelProp
       >
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <span className="text-[13.5px] font-semibold text-[var(--beam-text-primary,#f2ede4)]">
-              {copy.label}
-            </span>
+            <span className="text-[13.5px] font-semibold text-[var(--beam-text-primary,#f2ede4)]">{copy.label}</span>
             <span className="rounded border border-[rgba(255,107,94,0.30)] bg-[rgba(255,107,94,0.12)] px-1.5 py-0.5 text-[10px] font-mono font-medium text-[#FF6B5E]">
               Sensitive
             </span>
@@ -140,9 +144,7 @@ export function BrowserRealProfilePanel({ profile }: BrowserRealProfilePanelProp
             onCheckedChange={on => void toggle(on)}
           />
         </div>
-        <p className="text-[12px] leading-relaxed text-[var(--beam-text-secondary,#a89f92)] mb-3">
-          {copy.description}
-        </p>
+        <p className="text-[12px] leading-relaxed text-[var(--beam-text-secondary,#a89f92)] mb-3">{copy.description}</p>
         <div className="rounded-[4px] bg-[rgba(0,0,0,0.2)] p-2.5 text-[11px] font-mono text-[var(--beam-text-secondary,#a89f92)] space-y-1 mb-3">
           <div>• Copied: Cookies, authenticated sessions, local preferences</div>
           <div>• Isolation: Managed snapshot; host browser is never touched directly</div>

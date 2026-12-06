@@ -67,8 +67,7 @@ export function officePackSettingsPath(): string {
 function sanitize(raw: unknown): OfficePackSettings {
   const value = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
 
-  const str = (key: keyof OfficePackSettings): string =>
-    typeof value[key] === 'string' ? (value[key] as string) : ''
+  const str = (key: keyof OfficePackSettings): string => (typeof value[key] === 'string' ? (value[key] as string) : '')
 
   const lang = str('lang')
   const look = str('look')

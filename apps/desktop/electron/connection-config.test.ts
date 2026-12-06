@@ -121,10 +121,7 @@ test('normalizeRemoteHeaders sanitizes plaintext values at ingest', () => {
 
 test('remoteRequestMatchesBaseUrl treats HTTPS and WSS as the same gateway origin', () => {
   assert.equal(
-    remoteRequestMatchesBaseUrl(
-      'wss://beam.example.com/gateway/api/ws?ticket=abc',
-      'https://beam.example.com/gateway'
-    ),
+    remoteRequestMatchesBaseUrl('wss://beam.example.com/gateway/api/ws?ticket=abc', 'https://beam.example.com/gateway'),
     true
   )
   assert.equal(remoteRequestMatchesBaseUrl('ws://beam.example.com/api/ws', 'http://beam.example.com'), true)

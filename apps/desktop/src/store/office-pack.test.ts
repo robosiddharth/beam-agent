@@ -25,7 +25,13 @@ const INSTALLED: Extract<StatusResult, { installed: true }> = {
   root: 'C:\\pack'
 }
 
-function mockBridge(overrides: Partial<{ status: () => Promise<StatusResult>; install: (url?: string) => Promise<StatusResult>; onProgress?: never }> = {}) {
+function mockBridge(
+  overrides: Partial<{
+    status: () => Promise<StatusResult>
+    install: (url?: string) => Promise<StatusResult>
+    onProgress?: never
+  }> = {}
+) {
   const listeners: ((payload: unknown) => void)[] = []
 
   const bridge = {
@@ -44,7 +50,9 @@ function mockBridge(overrides: Partial<{ status: () => Promise<StatusResult>; in
       return () => {
         const index = listeners.indexOf(callback)
 
-        if (index >= 0) {listeners.splice(index, 1)}
+        if (index >= 0) {
+          listeners.splice(index, 1)
+        }
       }
     }
   }

@@ -41,11 +41,17 @@ import type { SidebarActions, WiringActions } from './types'
 // full-page views the workspace route table mounts live here; overlay views
 // (agents/settings/…) are the controller's and stay in wiring.tsx.
 const ArtifactsView = lazy(async () => ({ default: (await import('../artifacts')).ArtifactsView }))
-const BeamStoreRoomPane = lazy(async () => ({ default: (await import('../files/beam-storeroom-pane')).BeamStoreRoomPane }))
+const BeamStoreRoomPane = lazy(async () => ({
+  default: (await import('../files/beam-storeroom-pane')).BeamStoreRoomPane
+}))
 const BeamWorkPane = lazy(async () => ({ default: (await import('../workspace/beam-work-pane')).BeamWorkPane }))
-const BeamCalendarPane = lazy(async () => ({ default: (await import('../workspace/beam-calendar-pane')).BeamCalendarPane }))
+const BeamCalendarPane = lazy(async () => ({
+  default: (await import('../workspace/beam-calendar-pane')).BeamCalendarPane
+}))
 const OfficePackPane = lazy(async () => ({ default: (await import('../office/office-pack-pane')).OfficePackPane }))
-const WorkspaceHubPane = lazy(async () => ({ default: (await import('../workspace/workspace-hub-pane')).WorkspaceHubPane }))
+const WorkspaceHubPane = lazy(async () => ({
+  default: (await import('../workspace/workspace-hub-pane')).WorkspaceHubPane
+}))
 const MessagingView = lazy(async () => ({ default: (await import('../messaging')).MessagingView }))
 const CapabilitiesView = lazy(async () => ({ default: (await import('../capabilities')).CapabilitiesView }))
 
@@ -187,16 +193,16 @@ export const ChatRoutesSurface = memo(function ChatRoutesSurface({
 
   const chatView = (
     <ErrorBoundary label="chat">
-    <ChatView
-      gateway={gateway}
-      maxVoiceRecordingSeconds={maxVoiceRecordingSeconds}
-      modelMenuContent={modelMenuContent}
-      modelOptionsOwnerConnectionId={activeConnectionId || undefined}
-      modelOptionsProfile={activeGatewayProfile}
-      reasoningMenuContent={reasoningMenuContent}
-      requestModelOptionsForOwner={actions.requestGateway}
-      {...chatActions}
-    />
+      <ChatView
+        gateway={gateway}
+        maxVoiceRecordingSeconds={maxVoiceRecordingSeconds}
+        modelMenuContent={modelMenuContent}
+        modelOptionsOwnerConnectionId={activeConnectionId || undefined}
+        modelOptionsProfile={activeGatewayProfile}
+        reasoningMenuContent={reasoningMenuContent}
+        requestModelOptionsForOwner={actions.requestGateway}
+        {...chatActions}
+      />
     </ErrorBoundary>
   )
 
@@ -218,7 +224,9 @@ export const ChatRoutesSurface = memo(function ChatRoutesSurface({
           <Codicon name="arrow-left" size="13px" />
           <span>← Back to Chat</span>
         </button>
-        {title && <span className="text-xs font-semibold tracking-wide text-[var(--beam-text-primary,#f2ede4)]">{title}</span>}
+        {title && (
+          <span className="text-xs font-semibold tracking-wide text-[var(--beam-text-primary,#f2ede4)]">{title}</span>
+        )}
         <div className="w-16" />
       </div>
       <div className="flex-1 min-h-0 overflow-hidden">
@@ -233,12 +241,22 @@ export const ChatRoutesSurface = memo(function ChatRoutesSurface({
     <Routes>
       <Route element={chatView} index />
       <Route element={chatView} path=":sessionId" />
-      <Route element={page(<CapabilitiesView setStatusbarItemGroup={setStatusbarItemGroup} />, 'Capabilities')} path="capabilities" />
-      <Route element={page(<MessagingView setStatusbarItemGroup={setStatusbarItemGroup} />, 'Messaging')} path="messaging" />
-      <Route element={page(<ArtifactsView setStatusbarItemGroup={setStatusbarItemGroup} />, 'Artifacts')} path="artifacts" />
+      <Route
+        element={page(<CapabilitiesView setStatusbarItemGroup={setStatusbarItemGroup} />, 'Capabilities')}
+        path="capabilities"
+      />
+      <Route
+        element={page(<MessagingView setStatusbarItemGroup={setStatusbarItemGroup} />, 'Messaging')}
+        path="messaging"
+      />
+      <Route
+        element={page(<ArtifactsView setStatusbarItemGroup={setStatusbarItemGroup} />, 'Artifacts')}
+        path="artifacts"
+      />
       <Route element={page(<BeamStoreRoomPane />, 'Store room (Drive)')} path="drive" />
       <Route element={page(<BeamStoreRoomPane />, 'Store room (Drive)')} path="files" />
-      <Route element={page(<BeamStoreRoomPane />, 'Store room (Drive)')} path="storeroom" />      <Route element={page(<BeamWorkPane />, 'Work')} path="work" />
+      <Route element={page(<BeamStoreRoomPane />, 'Store room (Drive)')} path="storeroom" />{' '}
+      <Route element={page(<BeamWorkPane />, 'Work')} path="work" />
       <Route element={page(<BeamCalendarPane />, 'Calendar')} path="calendar" />
       <Route element={page(<OfficePackPane focusApp="write" />, 'Write')} path="write" />
       <Route element={page(<OfficePackPane focusApp="sheets" />, 'Sheets')} path="sheets" />

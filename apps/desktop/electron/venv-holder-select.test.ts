@@ -79,10 +79,7 @@ test('matches the dashboard scheduled task (python -m beam_cli / -m beam)', () =
     ),
     true
   )
-  assert.equal(
-    isExternalVenvHolder('C:\\Beam\\venv\\Scripts\\pythonw.exe', 'pythonw.exe -m beam serve', SCRIPTS),
-    true
-  )
+  assert.equal(isExternalVenvHolder('C:\\Beam\\venv\\Scripts\\pythonw.exe', 'pythonw.exe -m beam serve', SCRIPTS), true)
 })
 
 test('matches the rebranded launcher and engine module (beam)', () => {

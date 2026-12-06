@@ -88,8 +88,7 @@ export const deBoot = {
         `Das Update (Prozess ${pid}) wurde beendet, aber ein von ihm gestarteter Prozess hält die Beam-Installation noch fest.`,
       heldUnknown:
         'Ein Update wurde beendet, aber ein von ihm gestarteter Prozess hält die Beam-Installation noch fest.',
-      unverified:
-        'Der Update-Helfer konnte gerade nicht prüfen, wem die Beam-Installation gehört. Beam prüft weiter.',
+      unverified: 'Der Update-Helfer konnte gerade nicht prüfen, wem die Beam-Installation gehört. Beam prüft weiter.',
       since: time => `Wartet seit ${time}`,
       lastChecked: time => `Zuletzt geprüft ${time}`,
       recoveryHint:

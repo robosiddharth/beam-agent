@@ -563,10 +563,14 @@ function NativePluginCatalogBrowser({
         }
       })
       .catch(() => {
-        if (active) {setEntries([])}
+        if (active) {
+          setEntries([])
+        }
       })
       .finally(() => {
-        if (active) {setLoading(false)}
+        if (active) {
+          setLoading(false)
+        }
       })
 
     return () => {
@@ -578,7 +582,9 @@ function NativePluginCatalogBrowser({
     const set = new Set<string>()
 
     for (const e of entries) {
-      if (e.category) {set.add(e.category)}
+      if (e.category) {
+        set.add(e.category)
+      }
     }
 
     return ['all', ...Array.from(set).sort()]
@@ -592,7 +598,9 @@ function NativePluginCatalogBrowser({
         return false
       }
 
-      if (!q) {return true}
+      if (!q) {
+        return true
+      }
 
       return (
         e.name.toLowerCase().includes(q) ||
@@ -650,9 +658,7 @@ function NativePluginCatalogBrowser({
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
           {filtered.map(entry => {
             const isInstalled =
-              entry.installed ||
-              installedNames.has(entry.name) ||
-              installedNames.has(`beam-${entry.name}`)
+              entry.installed || installedNames.has(entry.name) || installedNames.has(`beam-${entry.name}`)
 
             return (
               <div
@@ -661,9 +667,7 @@ function NativePluginCatalogBrowser({
               >
                 <div>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="font-mono text-xs font-semibold text-(--ui-text-primary)">
-                      {entry.name}
-                    </span>
+                    <span className="font-mono text-xs font-semibold text-(--ui-text-primary)">{entry.name}</span>
                     <div className="flex items-center gap-1">
                       {entry.category && (
                         <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[0.6rem] font-medium text-primary">
@@ -671,9 +675,7 @@ function NativePluginCatalogBrowser({
                         </span>
                       )}
                       {entry.version && (
-                        <span className="text-[0.6rem] text-(--ui-text-quaternary)">
-                          v{entry.version}
-                        </span>
+                        <span className="text-[0.6rem] text-(--ui-text-quaternary)">v{entry.version}</span>
                       )}
                     </div>
                   </div>
@@ -830,7 +832,12 @@ export const PluginsTab = memo(function PluginsTab({
 
       const data = event.data as null | PluginPickMessage
 
-      if (!data || (data.type !== 'beam-plugin-pick' && data.type !== 'hermes-plugin-pick') || !data.name || !data.repo) {
+      if (
+        !data ||
+        (data.type !== 'beam-plugin-pick' && data.type !== 'hermes-plugin-pick') ||
+        !data.name ||
+        !data.repo
+      ) {
         return
       }
 

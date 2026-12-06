@@ -140,8 +140,7 @@ function ConfigSettingsInner({
   } = useQuery({
     // Base key when following the active profile (matches every pre-existing
     // consumer); suffixed only for an explicit scope override.
-    queryKey:
-      scopeProfile == null ? ['beam-config-schema'] : ['beam-config-schema', normalizeProfileKey(scopeProfile)],
+    queryKey: scopeProfile == null ? ['beam-config-schema'] : ['beam-config-schema', normalizeProfileKey(scopeProfile)],
     queryFn: () => getBeamConfigSchema(scopeProfile),
     staleTime: 5 * 60 * 1000
   })

@@ -272,8 +272,7 @@ export function reportInstallMethodWarning(message: string | undefined): void {
  * showed the user a machine they weren't told about, with no way back.
  */
 export function maybeNotifyUpdateAvailable(status: DesktopUpdateStatus | null, target: UpdateTarget = 'client') {
-  const hasUpdate =
-    Boolean(status?.updateAvailable) || (typeof status?.behind === 'number' && status.behind > 0)
+  const hasUpdate = Boolean(status?.updateAvailable) || (typeof status?.behind === 'number' && status.behind > 0)
 
   if (!status || !status.supported || !hasUpdate || status.error) {
     return
@@ -909,8 +908,7 @@ async function runBackendUpdate(): Promise<DesktopUpdateApplyResult> {
         const completedMarker = actionId ? `=== beam-update completed ${actionId} ===` : null
 
         const hasReceipt =
-          (ownReceipt?.outcome === 'success') ||
-          (completedMarker ? lines.some(l => l.includes(completedMarker)) : false)
+          ownReceipt?.outcome === 'success' || (completedMarker ? lines.some(l => l.includes(completedMarker)) : false)
 
         if (!status.running) {
           if (typeof status.exit_code === 'number' && status.exit_code !== 0) {
@@ -931,7 +929,7 @@ async function runBackendUpdate(): Promise<DesktopUpdateApplyResult> {
             return { ok: false, error: 'apply-failed', message: msg }
           }
 
-          if (actionId ? (hasReceipt || status.exit_code === 0) : true) {
+          if (actionId ? hasReceipt || status.exit_code === 0 : true) {
             if (!actionId && status.exit_code === null) {
               const checkRes = await checkBeamUpdate(true).catch(() => null)
 
@@ -1242,7 +1240,9 @@ function runPassiveChecks(): void {
 
 /** Wire up background polling + progress streaming. Idempotent. */
 export function startUpdatePoller(): void {
-  if (pollerStarted || typeof window === 'undefined') {return}
+  if (pollerStarted || typeof window === 'undefined') {
+    return
+  }
   pollerStarted = true
   lastConnectionKey = connectionKey($connection.get())
   void checkUpdates({ force: false })

@@ -13,12 +13,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import {
-  applyOfficeGuestSeed,
-  buildOfficeGuestSeed,
-  type GuestSeedPair,
-  mergeOwnedOpts
-} from './office-guest-preload'
+import { applyOfficeGuestSeed, buildOfficeGuestSeed, type GuestSeedPair, mergeOwnedOpts } from './office-guest-preload'
 
 const FULL = {
   userName: 'Ada Lovelace',
@@ -49,7 +44,15 @@ function fakeStorage(initial: Record<string, string> = {}): {
 describe('buildOfficeGuestSeed', () => {
   it('seeds nothing when every value is at "editor default"', () => {
     expect(
-      buildOfficeGuestSeed({ userName: '', userInitials: '', lang: '', look: '', defaultFont: '', defaultFontSize: 0, spell: true })
+      buildOfficeGuestSeed({
+        userName: '',
+        userInitials: '',
+        lang: '',
+        look: '',
+        defaultFont: '',
+        defaultFontSize: 0,
+        spell: true
+      })
     ).toEqual([])
   })
 
@@ -72,14 +75,21 @@ describe('buildOfficeGuestSeed', () => {
   })
 
   it('spell at its default contributes no opts pair', () => {
-    const pairs = buildOfficeGuestSeed({ ...FULL, spell: true, userName: '', userInitials: '', defaultFont: '', defaultFontSize: 0 })
+    const pairs = buildOfficeGuestSeed({
+      ...FULL,
+      spell: true,
+      userName: '',
+      userInitials: '',
+      defaultFont: '',
+      defaultFontSize: 0
+    })
 
     expect(pairs.some(p => p.key === 'quire.opts')).toBe(false)
   })
 })
 
 describe('applyOfficeGuestSeed', () => {
-  it('merges Beam-owned opts keys over the guest\'s stored blob', () => {
+  it("merges Beam-owned opts keys over the guest's stored blob", () => {
     const storage = fakeStorage({
       'quire.opts': JSON.stringify({ v: 2, unit: 'cm', statusBar: true, userName: 'Old Name' })
     })
