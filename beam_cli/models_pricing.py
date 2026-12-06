@@ -348,7 +348,17 @@ def _fetch_beam_pricing(api_key: str, base_url: str, *, force_refresh: bool) -> 
 
 
 def beam_policy_allowed_ids(*, force_refresh: bool = False) -> Optional[set[str]]:
-    return None
+    from beam_cli.beam_account import beam_policy_present
+
+    if beam_policy_present() is not True:
+        return None
+    api_key, base_url = _resolve_beam_pricing_credentials()
+    if not api_key:
+        return None
+    pricing = fetch_models_with_pricing(api_key=api_key, base_url=base_url, force_refresh=force_refresh)
+    if not isinstance(pricing, dict) or not pricing:
+        return None
+    return set(pricing.keys())
 
 
 # Past this size an allowed set reads as a whole catalog rather than an allowlist, and is not

@@ -26,7 +26,10 @@ it('keeps the desktop toggle local across config refreshes', async () => {
       localStorage.clear()
       vi.resetModules()
       const prefs = await import('./voice-prefs')
-      const write = vi.spyOn(Object.getPrototypeOf(localStorage), 'setItem')
+      const storageTarget = Object.prototype.hasOwnProperty.call(window.localStorage, 'setItem')
+        ? window.localStorage
+        : Object.getPrototypeOf(window.localStorage)
+      const write = vi.spyOn(storageTarget, 'setItem')
 
       if (fails) {
         write.mockImplementation(() => {
@@ -55,7 +58,10 @@ it('migrates the legacy preference once, not on every refresh', async () => {
       localStorage.clear()
       vi.resetModules()
       const prefs = await import('./voice-prefs')
-      const write = vi.spyOn(Object.getPrototypeOf(localStorage), 'setItem')
+      const storageTarget = Object.prototype.hasOwnProperty.call(window.localStorage, 'setItem')
+        ? window.localStorage
+        : Object.getPrototypeOf(window.localStorage)
+      const write = vi.spyOn(storageTarget, 'setItem')
 
       if (fails) {
         write.mockImplementation(() => {

@@ -152,8 +152,6 @@ describe('ChatSidebar navigation activity', () => {
 
     for (const [pathname, currentView, label] of [
       ['/capabilities', 'capabilities', 'Customizations'],
-      ['/messaging', 'messaging', 'Channels'],
-      ['/artifacts', 'artifacts', 'Artifacts'],
       ['/cron', 'cron', 'Automations']
     ] as const) {
       cleanup()

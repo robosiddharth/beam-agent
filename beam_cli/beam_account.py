@@ -184,7 +184,35 @@ def beam_portal_topup_url(portal_base_url=None, org_slug=None, org_id=None):
     return f"{base}/billing?topup=open"
 
 def beam_policy_present(info=None):
-    return False
+    try:
+        from beam_cli import auth as auth_mod
+        state = auth_mod.get_provider_auth_state("beam")
+    except Exception:
+        return None
+    if not isinstance(state, dict):
+        return None
+    token = state.get("access_token")
+    if not isinstance(token, str) or token.count(".") < 2:
+        return None
+    try:
+        import base64
+        import json
+
+        part = token.split(".")[1]
+        part += "=" * (-len(part) % 4)
+        claims = json.loads(base64.urlsafe_b64decode(part))
+    except Exception:
+        return None
+    if not isinstance(claims, dict):
+        return None
+    val = claims.get("policy_present")
+    return val if isinstance(val, bool) else None
+
+
+def beam_policy_notice(removed: bool = True) -> str:
+    if not removed or beam_policy_present() is not True:
+        return ""
+    return "Model list filtered by your organisation's policy."
 
 def format_beam_portal_entitlement_message(info, capability="", in_chat=False):
     if info is None:

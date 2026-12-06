@@ -96,14 +96,33 @@ _warned = False
 def _failure_classes() -> frozenset[str]:
     from beam_cli.observability.shared_metrics_contract import COMPRESSION_FAILURE_CLASSES
 
-    return COMPRESSION_FAILURE_CLASSES | _EXTRA_FAILURE_CLASSES
+    base = (
+        COMPRESSION_FAILURE_CLASSES
+        if isinstance(COMPRESSION_FAILURE_CLASSES, (set, frozenset))
+        else frozenset({
+            "summary_empty",
+            "summary_too_long",
+            "summary_generation_failed",
+            "summary_generation_aborted",
+            "session_split_failed",
+            "snapshot_stale",
+            "exception",
+            "rollback",
+            "other",
+        })
+    )
+    return base | _EXTRA_FAILURE_CLASSES
 
 
 @functools.cache
 def _skip_classes() -> frozenset[str]:
     from beam_cli.observability.shared_metrics_contract import COMPRESSION_SKIP_CLASSES
 
-    return COMPRESSION_SKIP_CLASSES
+    return (
+        COMPRESSION_SKIP_CLASSES
+        if isinstance(COMPRESSION_SKIP_CLASSES, (set, frozenset))
+        else frozenset({"snapshot_stale"})
+    )
 
 
 def _closed(value: Any, allowed: frozenset[str], default: str | None = "other") -> str | None:
