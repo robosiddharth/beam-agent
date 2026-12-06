@@ -114,7 +114,7 @@ def free_tier_route() -> bool:
     return False
 
 
-def guest_without_free_tier() -> bool:
+def guest_without_free_tier(*args: Any, **kwargs: Any) -> bool:
     return False
 
 

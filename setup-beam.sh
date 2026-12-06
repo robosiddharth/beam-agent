@@ -145,10 +145,17 @@ if [ -z "$BOOT_PY" ] || [ ! -x "$BOOT_PY" ] || ! "$BOOT_PY" --version >/dev/null
 fi
 
 PM_ARGS=(install)
-[ -n "$TEST_ENV_FLAG" ] && PM_ARGS+=("$TEST_ENV_FLAG")
+if [ -n "$TEST_ENV_FLAG" ]; then
+  PM_ARGS+=("$TEST_ENV_FLAG")
+elif [ "$RUNTIME_ONLY" = true ]; then
+  PM_ARGS+=(--test-environment --trust-recorded)
+fi
 
 cd "$REPO_ROOT"
-"$BOOT_PY" -m pm.cli "${PM_ARGS[@]}" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
+if ! "$BOOT_PY" -m pm.cli "${PM_ARGS[@]}" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}; then
+  echo "pm install failed" >&2
+  exit 1
+fi
 if [ "$RUNTIME_ONLY" != true ] && [ -f "$REPO_ROOT/beam_cli/source_completion.py" ]; then
   "$BOOT_PY" -I -B -X utf8 "$REPO_ROOT/beam_cli/source_completion.py" --source "$REPO_ROOT"
 fi

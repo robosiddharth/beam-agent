@@ -104,7 +104,7 @@ try {
     # 1. Same path for both: refused, before any download.
     $r = Invoke-ResolvedPaths @('-BeamHome', $home1, '-InstallDir', $home1)
     Assert-True ($r.ExitCode -ne 0) 'same BeamHome and InstallDir is refused (non-zero exit)'
-    Assert-True (($r.All -replace '\s+', ' ') -match 'tool store would land inside the checkout') 'refusal names the tool-store cause'
+    Assert-True ((($r.All -replace '\x1b\[[0-9;]*[A-Za-z]', '') -replace '\s+', ' ') -match 'tool store would land inside the checkout') 'refusal names the tool-store cause'
 
     # 2. BeamHome nested inside InstallDir: refused for the same reason.
     $r = Invoke-ResolvedPaths @('-BeamHome', $insideHome, '-InstallDir', $insideDir)

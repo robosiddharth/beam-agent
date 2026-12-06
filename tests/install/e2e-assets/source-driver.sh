@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Source-only helpers: never search PATH for a different installation.
 source_beam() {
-  local root="$1" command="$1/.hermes/bin/hermes"
+  local root="$1" command="$1/.beam/bin/beam"
+  if [ ! -e "$command" ] && [ ! -L "$command" ] && [ -e "$1/.hermes/bin/hermes" ]; then
+    command="$1/.hermes/bin/hermes"
+  fi
   if [ -e "$command" ] || [ -L "$command" ]; then
     [ -f "$command" ] && [ -x "$command" ] || {
       printf 'invalid published launcher: %s\n' "$command" >&2; return 1;
@@ -12,9 +15,12 @@ source_beam() {
     [ ! -f "$root/pm/lock.json" ] || {
       printf 'missing published launcher: %s\n' "$command" >&2; return 1;
     }
-    command="$root/venv/bin/hermes"
+    command="$root/venv/bin/beam"
+    if [ ! -f "$command" ] && [ -f "$root/venv/bin/hermes" ]; then
+      command="$root/venv/bin/hermes"
+    fi
     [ -f "$command" ] && [ -x "$command" ] || {
-      printf 'no installed Hermes command under %s\n' "$root" >&2; return 1;
+      printf 'no installed Beam command under %s\n' "$root" >&2; return 1;
     }
   fi
   printf '%s\n' "$command"
