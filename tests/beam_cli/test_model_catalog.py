@@ -138,9 +138,9 @@ class TestFallbackChain:
     releases (opus 4.8, etc.) never reach the picker.
     """
 
-    PRIMARY = "docs/"
+    PRIMARY = "https://beam.eco/docs/api/model-catalog.json"
     FALLBACK = (
-        "docs/"
+        "https://raw.githubusercontent.com/robosiddharth/beam-agent"
         "/main/website/static/api/model-catalog.json"
     )
 

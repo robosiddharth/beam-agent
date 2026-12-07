@@ -49,8 +49,8 @@ class TestDiscordToolPreviewFormatting:
         from agent.display import ToolPreview
 
         adapter = _make_discord_adapter()
-        url = "docs/"
-        visible = "docs/"
+        url = "https://beam.eco/docs/gateway/discord/tool-progress"
+        visible = "https://beam-agent.beamresearch..."
 
         out = adapter.format_tool_preview(ToolPreview(visible, truncated=True, url=url))
 
@@ -89,7 +89,7 @@ class TestDiscordToolPreviewFormatting:
         from gateway.stream_events import ToolCallChunk
 
         adapter = _make_discord_adapter()
-        url = "docs/"
+        url = "https://beam.eco/docs/gateway/discord/tool-progress"
         visible = url[:37] + "..."
 
         out = adapter.format_tool_event(

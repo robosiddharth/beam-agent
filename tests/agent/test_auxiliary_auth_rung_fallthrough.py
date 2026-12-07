@@ -43,7 +43,7 @@ import agent.auxiliary_client as aux
 
 AUX_MODEL = "z-ai/glm-5.3-flash"
 FALLBACK_MODEL = "fallback-model"
-BEAM_HOST = "docs/"
+BEAM_HOST = "inference-api.beam.eco"
 
 
 class _ApiError(Exception):
@@ -66,7 +66,7 @@ def _credit_error():
 
 class _FakeClient:
     api_key = "sk-test"
-    base_url = "docs/"
+    base_url = "https://{BEAM_HOST}/v1"
 
 
 class _ExplicitProviderClient:
@@ -74,7 +74,7 @@ class _ExplicitProviderClient:
     base_url = "https://vertex.example/v1"
 
 
-def _ladder(base_info=("docs/"), resolved_provider="beam"):
+def _ladder(base_info=("https://{BEAM_HOST}/v1"), resolved_provider="beam"):
     return aux._aux_recovery_ladder(
         _auth_error(),
         client=_FakeClient(),
@@ -121,7 +121,7 @@ def test_post_refresh_retry_owns_the_ladder_outcome(
     if rung == "beam":
         monkeypatch.setattr(aux, "_refresh_beam_auxiliary_client",
                             lambda **kwargs: (_FakeClient(), AUX_MODEL))
-        expected_step, expected_base = "call", ("docs/")
+        expected_step, expected_base = "call", ("https://{BEAM_HOST}/v1")
     else:
         monkeypatch.setattr(aux, "_auth_refresh_provider_for_route",
                             lambda *a, **kw: "codex")
@@ -326,7 +326,7 @@ def beam_ladder_endpoint(monkeypatch):
     )
     thread.start()
     try:
-        yield 'docs/', requests
+        yield 'http://{BEAM_HOST}:{server.server_port:d}', requests
     finally:
         aux.shutdown_cached_clients()
         server.shutdown()

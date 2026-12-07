@@ -780,7 +780,7 @@ class BeamCLI(
     def _dispatch_to_target(self, canonical: str, cmd_original: str) -> bool:
         import inspect
 
-        entry = type(self)._SLASH_DISPATCH.get(canonical)
+        entry = getattr(type(self), "_SLASH_DISPATCH", BeamCLI._SLASH_DISPATCH).get(canonical)
         if entry is not None:
             method_name = entry[0]
         elif callable(getattr(self, f"_cmd_{canonical}", None)):
@@ -856,7 +856,9 @@ class BeamCLI(
             )
         except Exception:
             pass
-        return self._dispatch_to_target(canonical, cmd_original)
+        if hasattr(self, "_dispatch_to_target"):
+            return self._dispatch_to_target(canonical, cmd_original)
+        return BeamCLI._dispatch_to_target(self, canonical, cmd_original)
 
     def _prefix_match_or_ambiguous(self, typed: str, cmd_original: str):
         """Resolve a typed prefix to a canonical name ('__skill__' / None when handled)."""

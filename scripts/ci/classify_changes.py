@@ -411,6 +411,7 @@ _E2E_LANES: dict[str, tuple[str, ...]] = {
         "beam_cli/install_",
         "beam_cli/_install_",
         "beam_cli/main_install",
+        "beam_cli/observability/shared_metrics_update.py",
         *_UPDATE_PIPELINE,
         *_UPDATE_ENTRY_POINTS,
         *_UPDATE_DEPENDENCIES,

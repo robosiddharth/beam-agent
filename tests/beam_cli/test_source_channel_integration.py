@@ -71,7 +71,7 @@ def reader_result(source, name, destination=None, repository="Beam/beam-agent"):
         "schema": 1, "request": {"buildId": "build-fixture", "channel": terminal["name"],
         "sequence": 1, "repository": repository, "commit": source.commits[1],
         "sourceVersion": "1.2.3", "version": "0.0.1", "identity": {}, "bundleEnv": {},
-        "publicBase": "docs/"}, "packages": []})
+        "publicBase": "https://beam-assets.beam.eco"}, "packages": []})
 
 
 def install_reader(monkeypatch, result):
@@ -408,7 +408,7 @@ def test_tagless_zip_apply_uses_pinned_source_archive(source, monkeypatch, dirty
         assert (source.root / "notes.txt").read_text() == "do not remove"
     else:
         update_cmd._cmd_update_impl(source.parser.parse_args(["update"]), False)
-        assert urls == ["docs/"]
+        assert urls == ["https://github.com/BeamResearch/beam-agent/archive/{source.commits[1]}.zip"]
         assert (source.root / "content.txt").read_text() == "published"
         assert completed[0]["expected_sha"] == source.commits[1]
         assert completed[0]["channel_retirement"]["destination"] == "stable"

@@ -33,7 +33,7 @@ def _mint(priv, claims):
     return jwt.encode(claims, priv, algorithm="RS256")
 
 AUD = "agent:inst-123"
-ISS = "docs/"
+ISS = "https://portal.beam.eco"
 
 def _base_claims(**over):
     now = int(time.time())
@@ -164,7 +164,7 @@ def test_jwks_client_sends_explicit_http_headers(monkeypatch):
     monkeypatch.setattr("jwt.PyJWKClient", FakeJWKClient)
     monkeypatch.setattr(verify_mod, "_JWK_CLIENTS", {})
 
-    url = "docs/"
+    url = "https://portal.beam.eco/.well-known/jwks.json"
     verify_mod._get_jwk_client(url)
 
     assert captured["url"] == url

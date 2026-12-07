@@ -1815,7 +1815,7 @@ def anthropic_prompt_cache_policy(
     is_kimi = _model_name_is_kimi_family(eff_model) or "moonshot" in model_lower
     is_openrouter = base_url_host_matches(eff_base_url, "openrouter.ai")
     # Beam Portal proxies to OpenRouter; treat as OpenRouter-equivalent for cache layout.
-    is_beam_portal = base_url_host_matches(eff_base_url, "")
+    is_beam_portal = base_url_host_matches(eff_base_url, "beam.eco")
     is_anthropic_wire = eff_api_mode == "anthropic_messages"
     is_native_anthropic = is_anthropic_wire and (
         eff_provider == "anthropic" or base_url_hostname(eff_base_url) == "api.anthropic.com"

@@ -38,7 +38,7 @@ def _wire(provider, base_url, model="m", rejected=()):
     ("custom", "https://api.cerebras.ai/v1", "m", set()),
     ("fireworks", "https://api.fireworks.ai/inference/v1", "m", {"reasoning_content"}),
     # OpenRouter-format gateways, incl. the Portal (#118182 does not reproduce)
-    ("beam", "docs/", "z-ai/glm-5.3",
+    ("beam", "https://inference-api.beam.eco/v1", "z-ai/glm-5.3",
      {"reasoning_content", "reasoning", "reasoning_details"}),
     ("kilocode", "https://api.kilo.ai/api/gateway", "m", {"reasoning_content", "reasoning", "reasoning_details"}),
     ("novita", "https://api.novita.ai/openai/v1", "m", {"reasoning_content", "reasoning_details"}),
@@ -76,7 +76,7 @@ class _Rejection(Exception):
 
 def _agent(model, db=None):
     return SimpleNamespace(
-        provider="beam", model=model, base_url="docs/",
+        provider="beam", model=model, base_url="https://inference-api.beam.eco/v1",
         api_mode="chat_completions", _force_ascii_payload=False, _image_rejecting_models=set(),
         log_prefix="", _vprint=lambda *a, **k: None, session_id="s1" if db else None, _session_db=db,
     )
@@ -105,7 +105,7 @@ def test_named_field_rejection_strips_once_per_model_and_never_loops(tmp_path):
     assert not rejected_reasoning_carriers(lane)
 
     assert _recover(lane, body, sent) is True
-    rejected = lane._reasoning_rejecting_routes[("beam", "docs/", "z-ai/glm-5.3-flash:US")]
+    rejected = lane._reasoning_rejecting_routes[("beam", "inference-api.beam.eco", "z-ai/glm-5.3-flash:US")]
     assert rejected == {"reasoning", "reasoning_details"}
     # The retry re-shapes the same api_messages for the narrowed route: reasoning_content survives.
     route = reasoning_replay_route("chat_completions", "beam", lane.model, lane.base_url, rejected=rejected)

@@ -109,7 +109,7 @@ def _is_beam_portal_endpoint(base_url: str | None) -> bool:
     thinking-signature replay). Trusted hosts only: prod ``inference-api.`` or the
     operator-set ``BEAM_INFERENCE_BASE_URL`` host (exact hostname equality, so neither lookalike
     domains nor sibling hosts of the override match)."""
-    if base_url_host_matches(base_url or "", "inference-api."):
+    if base_url_host_matches(base_url or "", "inference-api.beam.eco"):
         return True
     try:
         from beam_cli.auth import _beam_inference_env_override

@@ -14,7 +14,7 @@ import pytest
 import agent.auxiliary_client as ac
 
 
-BEAM_BASE_URL = "docs/"
+BEAM_BASE_URL = "https://inference-api.beam.eco/v1"
 
 
 @pytest.fixture(autouse=True)

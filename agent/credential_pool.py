@@ -1933,8 +1933,12 @@ class CredentialPool(CredentialPoolAdminMixin, CredentialPoolModelCooldownMixin)
                 }
                 store_refresh = str(state.get("refresh_token") or "").strip()
                 if not store_refresh or store_refresh == str(entry.refresh_token or "").strip():
-                    auth_mod._quarantine_beam_oauth_state(state, exc, reason="credential_pool_refresh_failure")
-                    auth_mod._quarantine_beam_pool_entries(auth_store, exc, reason="credential_pool_refresh_failure")
+                    if hasattr(auth_mod, "_quarantine_beam_oauth_state"):
+                        auth_mod._quarantine_beam_oauth_state(state, exc, reason="credential_pool_refresh_failure")
+                    elif hasattr(auth_mod, "_quarantine_flat_oauth_state"):
+                        auth_mod._quarantine_flat_oauth_state(state, "beam", exc)
+                    if hasattr(auth_mod, "_quarantine_beam_pool_entries"):
+                        auth_mod._quarantine_beam_pool_entries(auth_store, exc, reason="credential_pool_refresh_failure")
                     _save_provider_state(auth_store, "beam", state)
                     _save_auth_store(auth_store)
         except Exception as clear_exc:

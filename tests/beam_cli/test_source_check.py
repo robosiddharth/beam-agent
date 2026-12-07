@@ -89,7 +89,7 @@ def installation(tmp_path, monkeypatch):
 
     def local(request, *args, **kwargs):
         url = urlsplit(request.full_url)
-        assert url.hostname in {"api.github.com", "docs/"}
+        assert url.hostname in {"api.github.com", "beam-assets.beam.eco"}
         rewritten = urllib.request.Request(
             f"http://127.0.0.1:{server.server_port}{url.path}" + (f"?{url.query}" if url.query else ""),
             headers=dict(request.header_items()))
@@ -493,7 +493,7 @@ def test_official_ssh_healing_uses_public_https_without_retargeting_forks(instal
     from beam_cli.update_channel import set_install_channel
     root, linked, home, _base, head, responses, _requests, git = installation
     git("remote", "set-url", "origin", f"git@github.com:{repository}.git")
-    git("config", f"url.{root.as_uri()}.insteadOf", "docs/")
+    git("config", f"url.{root.as_uri()}.insteadOf", "https://github.com/BeamResearch/beam-agent.git")
     # The branch heal is a main-channel concern; an official checkout's default is stable.
     set_install_channel("main", linked)
     monkeypatch.setenv("GIT_SSH_COMMAND", "false")

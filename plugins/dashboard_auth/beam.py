@@ -21,7 +21,7 @@ from beam_cli.dashboard_auth import (
 
 logger = logging.getLogger(__name__)
 _TAG = "dashboard-auth-beam"
-DEFAULT_PORTAL_URL = "docs/"
+DEFAULT_PORTAL_URL = "https://inference-api.beam.eco/v1"
 LAST_SKIP_REASON: str = ""
 
 

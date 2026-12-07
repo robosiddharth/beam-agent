@@ -58,7 +58,7 @@ def test_beam_adapter_never_waits_on_a_free_tier_challenge_under_its_lock(tmp_pa
     def resolve(**_kwargs):
         seen.append(anon_challenge._background.get())
         return {"api_key": "k", "expires_at": "2099-01-01T00:00:00Z",
-                "base_url": "docs/"}
+                "base_url": "https://inference-api.beam.eco/v1"}
 
     with patch("beam_cli.proxy.adapters.beam_portal.resolve_beam_runtime_credentials", side_effect=resolve):
         NousPortalAdapter().get_credential()
@@ -95,7 +95,7 @@ def test_beam_adapter_concurrent_refresh_serialized(tmp_path, monkeypatch):
             return {
                 "api_key": f"key-{idx}",
                 "expires_at": "2099-01-01T00:00:00Z",
-                "base_url": "docs/",
+                "base_url": "https://inference-api.beam.eco/v1",
             }
         finally:
             in_flight.clear()

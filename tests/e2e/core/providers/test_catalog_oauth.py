@@ -35,7 +35,7 @@ from tests.fakes.providers.catalog_oauth import BEAM_INVOKE_SCOPE, OAuthFake, ma
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX harness")
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-PROD_BEAM_INFERENCE = "docs/"
+PROD_BEAM_INFERENCE = "https://inference-api.beam.eco/v1"
 TURN_TIMEOUT = 120.0
 # Public, credential-free model-metadata catalog (pricing/context lookups); never carries a vendor token.
 CREDENTIAL_FREE_HOSTS = frozenset({"models.dev:443"})

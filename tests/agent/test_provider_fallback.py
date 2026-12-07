@@ -203,7 +203,7 @@ class TestFallbackChainAdvancement:
         """
         from beam_cli import providers as _providers
         monkeypatch.setattr(_providers, "_beam_anthropic_wire", lambda: "native")
-        portal = "docs/"
+        portal = "https://inference-api.beam.eco/v1"
         fbs = [
             {
                 "provider": "beam",
@@ -252,7 +252,7 @@ class TestFallbackChainAdvancement:
         assert agent._anthropic_client is not None
 
     def test_beam_non_anthropic_fallback_stays_on_chat_completions(self):
-        portal = "docs/"
+        portal = "https://inference-api.beam.eco/v1"
         fbs = [{"provider": "beam", "model": "beam-4-405b"}]
         agent = _make_agent(fallback_model=fbs)
         with (

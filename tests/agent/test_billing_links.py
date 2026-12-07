@@ -13,7 +13,7 @@ from agent.billing_links import (
 
 def test_is_beam_inference_route_helper():
     assert is_beam_inference_route("beam", "") is False
-    assert is_beam_inference_route("", "docs/") is False
+    assert is_beam_inference_route("", "https://inference-api.beam.eco/v1") is False
     assert is_beam_inference_route("openai", "https://api.openai.com/v1") is False
 
 def test_known_provider_by_slug_resolves_label_and_url():

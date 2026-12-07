@@ -1067,4 +1067,4 @@ class CLIInfoMixin:
             for line in lines:
                 self._console_print(line)
         except Exception:
-            logger.debug("tool availability warnings failed", exc_info=True)
+            logging.getLogger(__name__).debug("tool availability warnings failed", exc_info=True)

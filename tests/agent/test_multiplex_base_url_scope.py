@@ -59,8 +59,8 @@ def test_unscoped_single_profile_reads_keep_environ(monkeypatch):
     token = secret_scope.set_secret_scope(None)
     try:
         monkeypatch.setenv("GATEWAY_PROXY_URL", "https://proxy.mine.example/")
-        monkeypatch.setenv("BEAM_INFERENCE_BASE_URL", "docs/")
+        monkeypatch.setenv("BEAM_INFERENCE_BASE_URL", "https://beam.mine.example/v1/")
         assert GatewayTurnMixin._get_proxy_url(GatewayTurnMixin.__new__(GatewayTurnMixin)) == "https://proxy.mine.example"
-        assert auth_beam._beam_inference_env_override() == "docs/"
+        assert auth_beam._beam_inference_env_override() == "https://beam.mine.example/v1"
     finally:
         secret_scope.reset_secret_scope(token)

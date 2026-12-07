@@ -48,8 +48,8 @@ class TestCreatePairing:
             "pairing_id": "abcdefghijklmnop",
             "poll_token": "secret-token",
             "suggested_username": "beam_abcdefghijklmnop_bot",
-            "deep_link": "docs/",
-            "qr_payload": "docs/",
+            "deep_link": "https://t.me/newbot/BeamSetupBot/beam_abcdefghijklmnop_bot?name=Beam+Agent",
+            "qr_payload": "https://t.me/newbot/BeamSetupBot/beam_abcdefghijklmnop_bot?name=Beam+Agent",
             "expires_at": "2026-05-18T00:00:00.000Z",
         }
 
@@ -62,8 +62,8 @@ class TestCreatePairing:
             pairing_id="abcdefghijklmnop",
             poll_token="secret-token",
             suggested_username="beam_abcdefghijklmnop_bot",
-            deep_link="docs/",
-            qr_payload="docs/",
+            deep_link="https://t.me/newbot/BeamSetupBot/beam_abcdefghijklmnop_bot?name=Beam+Agent",
+            qr_payload="https://t.me/newbot/BeamSetupBot/beam_abcdefghijklmnop_bot?name=Beam+Agent",
             expires_at="2026-05-18T00:00:00.000Z",
         )
         post.assert_called_once_with(
@@ -98,8 +98,8 @@ class TestPollForToken:
             pairing_id="abcdefghijklmnop",
             poll_token="secret-token",
             suggested_username="beam_abcdefghijklmnop_bot",
-            deep_link="docs/",
-            qr_payload="docs/",
+            deep_link="https://t.me/newbot/BeamSetupBot/beam_abcdefghijklmnop_bot",
+            qr_payload="https://t.me/newbot/BeamSetupBot/beam_abcdefghijklmnop_bot",
         )
 
     def test_immediate_success(self):

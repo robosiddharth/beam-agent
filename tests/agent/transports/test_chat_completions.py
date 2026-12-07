@@ -701,7 +701,7 @@ class TestChatCompletionsGeminiNativeExtraBodyStrip:
             [{"role": "user", "content": "hi"}],
             None,
             provider_profile=self._beam_profile(),
-            base_url="docs/",
+            base_url="https://inference.beam.eco/v1",
             session_id="s1",
             max_tokens=None,
         )

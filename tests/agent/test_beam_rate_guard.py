@@ -152,7 +152,7 @@ class TestAuxiliaryClientIntegration:
         import agent.auxiliary_client as aux
         monkeypatch.setattr(aux, "_read_beam_auth", lambda: {
             "access_token": "test-token",
-            "inference_base_url": "docs/",
+            "inference_base_url": "https://api.beam.test/v1",
         })
 
         monkeypatch.setattr(aux, "_resolve_beam_runtime_api", lambda **kw: None)
@@ -200,7 +200,7 @@ class TestIsGenuineNousRateLimit:
         record_beam_rate_limit(headers=headers)
         assert beam_rate_limit_remaining() > 0
         verdict, _buffered, statuses = TestWelcomeRouteCopy._drive_guard(
-            "docs/", monkeypatch
+            "https://welcome-api.beam.eco/v1", monkeypatch
         )
         assert verdict.action == "return"
         assert "/login" in statuses[0]
@@ -284,7 +284,7 @@ class TestWelcomeRouteCopy:
         from beam_cli import anon_auth
 
         verdict, buffered, statuses = self._drive_guard(
-            "docs/", monkeypatch
+            "https://welcome-api.beam.eco/v1", monkeypatch
         )
 
         expected = anon_auth.FREE_TIER_RATE_LIMIT_CHAT.format(reset=anon_auth.friendly_wait(600))

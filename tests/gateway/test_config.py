@@ -562,9 +562,9 @@ class TestLoadGatewayConfig:
 
         config = load_gateway_config()
 
-        assert config.room_link_url == "docs/"
+        assert config.room_link_url == "https://peer.example.test/beam"
         assert GatewayConfig.from_dict(config.to_dict()).room_link_url == (
-            "docs/"
+            "https://peer.example.test/beam"
         )
 
 

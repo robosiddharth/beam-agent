@@ -50,9 +50,9 @@ def _fake_beam_device_data():
     return {
         "device_code": "device-code",
         "user_code": "BEAM-1234",
-        "verification_uri": "docs/",
+        "verification_uri": "https://portal.beam.eco/device",
         "verification_uri_complete": (
-            "docs/"
+            "https://portal.beam.eco/device?user_code=BEAM-1234"
         ),
         "expires_in": 600,
         "interval": 5,
@@ -60,7 +60,7 @@ def _fake_beam_device_data():
 
 
 def _invoke_scope_refusal():
-    request = httpx.Request("POST", "docs/")
+    request = httpx.Request("POST", "https://portal.beam.eco/oauth/device/code")
     response = httpx.Response(
         400,
         json={

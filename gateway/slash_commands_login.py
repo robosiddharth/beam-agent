@@ -14,6 +14,9 @@ from uuid import uuid4
 
 from agent.i18n import t
 from gateway.run_agent_cache import _first_agent
+from gateway.slash_access import policy_for_runner_source
+
+logger = logging.getLogger("gateway.run")
 try:
     from beam_cli import anon_auth
 except ImportError:

@@ -838,7 +838,7 @@ async def test_session_model_lock_endpoint_then_chat_reuses_persisted_lock_and_p
     assert captured["provider"] == "beam"
     assert captured["model"] == "x-ai/grok-4.5"
     assert captured["api_key"] == "sk-beam"
-    assert captured["base_url"] == "docs/"
+    assert captured["base_url"] == "https://beam.example/v1"
     assert payload["runtime"]["provider"] == "beam"
     assert payload["runtime"]["model"] == "x-ai/grok-4.5"
     assert payload["runtime"]["requested"] == {

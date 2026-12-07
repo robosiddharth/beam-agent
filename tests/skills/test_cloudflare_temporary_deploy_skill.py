@@ -120,7 +120,7 @@ class TestRealWorldOutput:
 
     def test_all_fields_from_real_output(self):
         r = pdo.parse(self.REAL)
-        assert r["live_url"] == "docs/"
+        assert r["live_url"] == "https://beam-temp-hello.serene-temple.workers.dev"
         assert r["claim_url"].endswith("claimToken=fxLzyAD-vlTzMQmClpg")
         assert r["expires_minutes"] == 60
         assert r["deployed"] is True

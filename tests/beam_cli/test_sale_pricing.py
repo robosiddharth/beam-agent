@@ -104,14 +104,14 @@ def test_resolve_beam_pricing_credentials_normalizes_either_suffix(monkeypatch):
         "beam_cli.auth.resolve_beam_runtime_credentials", lambda: None
     )
     for override in (
-        "docs/",
-        "docs/",
-        "docs/",
-        "docs/",
+        "https://stg-inference-api.beam.eco",
+        "https://stg-inference-api.beam.eco/",
+        "https://stg-inference-api.beam.eco/v1",
+        "https://stg-inference-api.beam.eco/v1/",
     ):
         monkeypatch.setenv("BEAM_INFERENCE_BASE_URL", override)
         assert models_pricing._resolve_beam_pricing_credentials()[1] == (
-            "docs/"
+            "https://stg-inference-api.beam.eco"
         )
 
 

@@ -9,8 +9,8 @@ from tests.beam_cli.anon_portal import make_jwt
 from agent.error_surface import build_error_surface_from_result
 from agent.turn_recovery import max_retries_exhausted_result, nonretryable_client_error_result
 
-WELCOME = "docs/"
-NAMED = "docs/"
+WELCOME = "https://welcome-api.beam.eco/v1"
+NAMED = "https://inference-api.beam.eco/v1"
 
 
 def agent_for(api_key, base_url):

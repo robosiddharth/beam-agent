@@ -99,15 +99,15 @@ def test_room_link_endpoint_reads_supported_config_with_env_override(
     monkeypatch.delenv("BEAM_ROOM_LINK_URL", raising=False)
     assert local_room_link_endpoint() == {
         "available": True,
-        "url": "docs/",
+        "url": "https://configured.example.test/beam",
         "transport_security": "tls",
     }
 
     monkeypatch.setenv(
-        "BEAM_ROOM_LINK_URL", "docs/"
+        "BEAM_ROOM_LINK_URL", "https://override.example.test/beam"
     )
     assert local_room_link_endpoint()["url"] == (
-        "docs/"
+        "https://override.example.test/beam"
     )
 
 
@@ -127,7 +127,7 @@ def test_named_profile_inherits_gateway_room_link_endpoint(tmp_path, monkeypatch
     try:
         assert local_room_link_endpoint() == {
             "available": True,
-            "url": "docs/",
+            "url": "https://gateway.example.test/beam",
             "transport_security": "tls",
         }
     finally:
@@ -154,7 +154,7 @@ def test_named_profile_room_link_override_wins_over_gateway_root(
     token = set_beam_home_override(profile)
     try:
         assert local_room_link_endpoint()["url"] == (
-            "docs/"
+            "https://profile.example.test/beam"
         )
     finally:
         reset_beam_home_override(token)

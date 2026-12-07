@@ -274,7 +274,7 @@ class TestResolveVisionMainFirst:
         """
         beam_client = MagicMock()
         beam_client.api_key = "jwt-test"
-        beam_client.base_url = "docs/"
+        beam_client.base_url = "https://inference-api.beam.eco/v1"
 
         def fake_try_beam(vision=False):
             seen["vision"] = vision

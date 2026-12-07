@@ -13,7 +13,7 @@ from agent.beam_rate_guard import is_long_welcome_rate_limit, welcome_refusal_fr
 from agent.turn_recovery import max_retries_exhausted_result, nonretryable_client_error_result
 from tests.beam_cli.anon_portal import make_jwt
 
-WELCOME = "docs/"
+WELCOME = "https://welcome-api.beam.eco/v1"
 MODEL = "beam/welcome"
 
 
@@ -92,7 +92,7 @@ def test_named_account_same_response_is_not_a_free_tier_refusal(case_id, status,
 
 
 def test_anonymous_402_off_the_welcome_host_keeps_ordinary_402_handling():
-    paid = "docs/"
+    paid = "https://inference-api.beam.eco/v1"
     error = _error(402, {"error": {"message": "payment required"}})
     classified = classify_api_error(error, provider="beam", model=MODEL, base_url=paid, api_key=make_jwt())
     assert "welcome_refusal" not in classified.error_context

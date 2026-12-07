@@ -348,7 +348,7 @@ class TestIsFreeTierModel:
                 raise RuntimeError("boom")
 
         monkeypatch.setattr(models_pricing, "_pricing_cache", _Exploding())
-        assert is_free_tier_model("some/model", "docs/") is False
+        assert is_free_tier_model("some/model", "https://inference-api.beam.eco") is False
 
     def test_stealth_prefix_detected_as_free(self):
         """Stealth-preview SKUs (stealth/...) are free-tier but carry no
@@ -358,7 +358,7 @@ class TestIsFreeTierModel:
 
         # No base_url needed — stealth/ is a zero-network signal, same as :free.
         assert is_free_tier_model("stealth/ox-alpha", "") is True
-        assert is_free_tier_model("stealth/ox-alpha", "docs/") is True
+        assert is_free_tier_model("stealth/ox-alpha", "https://inference-api.beam.eco/v1") is True
         # Non-stealth model without :free suffix → not free (without pricing cache).
         assert is_free_tier_model("some/paid-model", "") is False
 

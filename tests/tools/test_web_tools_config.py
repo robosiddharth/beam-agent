@@ -74,14 +74,14 @@ class TestFirecrawlClientConfig:
 
     def test_tool_gateway_domain_builds_firecrawl_gateway_origin(self):
         """Shared gateway domain should derive the Firecrawl vendor hostname."""
-        with patch.dict(os.environ, {"TOOL_GATEWAY_DOMAIN": "docs/"}):
+        with patch.dict(os.environ, {"TOOL_GATEWAY_DOMAIN": "beam.eco"}):
             with patch("tools.managed_tool_gateway.read_beam_access_token", return_value="beam-token"):
                 with patch("plugins.web.firecrawl.provider.Firecrawl") as mock_fc:
                     from plugins.web.firecrawl.provider import _get_firecrawl_client
                     result = _get_firecrawl_client()
                     mock_fc.assert_called_once_with(
                         api_key="beam-token",
-                        api_url="docs/",
+                        api_url="https://firecrawl-gateway.beam.eco",
                     )
                     assert result is mock_fc.return_value
 

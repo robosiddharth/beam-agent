@@ -85,10 +85,10 @@ def test_local_endpoint_hostname_detection():
 def test_beam_portal_host_detection():
     from utils import base_url_host_matches
 
-    assert base_url_host_matches("docs/", "docs/")
-    assert base_url_host_matches("docs/", "docs/")
-    assert not base_url_host_matches("docs/", "docs/")
-    assert not base_url_host_matches("docs/", "docs/")
+    assert base_url_host_matches("https://inference-api.beam.eco/v1", "beam.eco")
+    assert base_url_host_matches("https://portal.beam.eco", "beam.eco")
+    assert not base_url_host_matches("https://beam.eco.evil.io/v1", "beam.eco")
+    assert not base_url_host_matches("https://proxy.example/beam.eco/v1", "beam.eco")
 
 
 # ── Widened class coverage (follow-up to #85737) ─────────────────────────────

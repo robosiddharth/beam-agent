@@ -547,7 +547,7 @@ def test_streamable_http_translates_to_native_remote_config(tmp_path: Path) -> N
         "https://example.test/mcp#fragment",
         "http://example.test/mcp",  # non-loopback plain HTTP
         "http://10.0.0.5/mcp",
-        "docs/",  # empty host
+        "https:///mcp",  # empty host
     ],
 )
 def test_streamable_http_rejects_invalid_urls(tmp_path: Path, url: str) -> None:

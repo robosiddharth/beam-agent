@@ -519,7 +519,7 @@ class TestNestedDictModelDefaultPairing:
                 },
                 "providers": {
                     "beam": {
-                        "base_url": "docs/",
+                        "base_url": "https://inference-api.beam.eco/v1",
                     },
                 },
             },

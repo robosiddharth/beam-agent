@@ -69,7 +69,7 @@ def test_canary_tag_order_and_remote_selection(release_repo):
 def test_github_repo_parsed_from_ssh_and_https_urls(tmp_path, release_repo):
     urls = {
         "fork": "git@github.com:ethernet8023/beam-agent.git",
-        "origin": "docs/",
+        "origin": "https://github.com/BeamResearch/beam-agent",
         "gitlab": "git@gitlab.com:someone/elsewhere.git",
     }
     for name, url in urls.items():
@@ -79,7 +79,7 @@ def test_github_repo_parsed_from_ssh_and_https_urls(tmp_path, release_repo):
     assert release.remote_github_repo("origin") == "Beam/beam-agent"
     assert release.remote_github_repo("gitlab") is None
     subprocess.run(['git', 'config', 'url.https://github.com/fork/.pushInsteadOf',
-                    'docs/'], cwd=tmp_path, check=True)
+                    'https://github.com/BeamResearch/'], cwd=tmp_path, check=True)
     assert release.remote_github_repo('origin') == 'fork/beam-agent'
     subprocess.run(['git', 'config', 'remote.origin.pushurl', 'ssh://git@github.com:22/other/repo.git'],
                    cwd=tmp_path, check=True)

@@ -151,7 +151,7 @@ if ($LASTEXITCODE) { exit $LASTEXITCODE }
         assert not overrides.keys() & child.keys()
         assert child["GIT_CONFIG_GLOBAL"] == env["GIT_CONFIG_GLOBAL"]
         redirect = subprocess.run(["git", "ls-remote", "--get-url",
-                                   "docs/"], env=child,
+                                   "https://github.com/BeamResearch/beam-agent.git"], env=child,
                                   cwd=tmp_path, check=True, capture_output=True, text=True, timeout=30)
         assert redirect.stdout.strip() == "file:///staged/serve.git"
         assert child["BEAM_HOME"] == env["BEAM_HOME"]

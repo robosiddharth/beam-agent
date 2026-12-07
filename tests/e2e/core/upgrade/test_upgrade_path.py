@@ -92,7 +92,7 @@ def _real_uv() -> str | None:
     return cand if cand and Path(cand).exists() else None
 
 
-OFFICIAL_URL = "docs/"
+OFFICIAL_URL = "https://github.com/BeamResearch/beam-agent.git"
 
 
 class _Refs(NamedTuple):

@@ -199,7 +199,7 @@ class TestUsageAccountSection:
         runner._session_db = AsyncSessionDB(MagicMock())
         runner._session_db._db.get_session.return_value = {
             "billing_provider": "beam",
-            "billing_base_url": "docs/",
+            "billing_base_url": "https://inference-api.beam.eco/v1/",
         }
         runner._session_db._db.get_recent_session_model_route.return_value = {
             "model": "z-ai/glm-5.2",

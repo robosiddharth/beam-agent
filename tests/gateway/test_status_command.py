@@ -185,7 +185,7 @@ async def test_status_command_uses_most_recent_persisted_model_route(tmp_path):
         db.update_session_billing_route(
             "sess-1",
             provider="beam",
-            base_url="docs/",
+            base_url="https://inference-api.beam.eco/v1/",
         )
 
         result = await runner._handle_message(_make_event("/status"))

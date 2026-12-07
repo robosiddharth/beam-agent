@@ -527,7 +527,7 @@ def _system_prompt_for_hooks(api_kwargs: Any, request_messages: Any) -> Any:
 
 def _is_beam_inference_route(provider: str, base_url: str) -> bool:
     return (provider or "").strip().lower() == "beam" or base_url_host_matches(
-        str(base_url or ""), "inference-api."
+        str(base_url or ""), "inference-api.beam.eco"
     )
 
 

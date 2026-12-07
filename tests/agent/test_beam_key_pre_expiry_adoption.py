@@ -20,7 +20,7 @@ def _jwt(exp: float, sub: str = "acct-A") -> str:
 
 class _Agent(ClientLifecycleMixin):
     def __init__(self, key):
-        self.provider, self.api_mode, self.api_key, self.base_url = "beam", "chat_completions", key, "docs/"
+        self.provider, self.api_mode, self.api_key, self.base_url = "beam", "chat_completions", key, "https://inference-api.beam.eco/v1"
         self._client_kwargs, self.adopted = {}, []
 
     def _adopt_openai_credentials(self, api_key, base_url, *, reason):
@@ -88,7 +88,7 @@ def test_keepalive_thread_starts_when_an_agent_routes_to_beam(monkeypatch, tmp_p
     monkeypatch.setattr("model_tools.get_tool_definitions", lambda *a, **k: [])
     monkeypatch.setattr("model_tools.check_toolset_requirements", lambda *a, **k: {})
     monkeypatch.setattr("agent.process_bootstrap.OpenAI", MagicMock())
-    AIAgent(api_key="k", base_url="docs/", provider="beam",
+    AIAgent(api_key="k", base_url="https://inference-api.beam.eco/v1", provider="beam",
             model="anthropic/claude-fable-5.1", quiet_mode=True, skip_context_files=True, skip_memory=True)
     assert started == [1]
     AIAgent(api_key="k", base_url="https://openrouter.ai/api/v1", provider="openrouter",

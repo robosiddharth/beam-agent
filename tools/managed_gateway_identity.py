@@ -24,9 +24,9 @@ __all__ = [
     "user_agent",
 ]
 
-SESSION_HEADER = "x-beam-beam-session"
-TURN_HEADER = "x-beam-beam-turn"
-TOOL_CALL_HEADER = "x-beam-beam-tool-call"
+SESSION_HEADER = "x-corr-session"
+TURN_HEADER = "x-corr-turn"
+TOOL_CALL_HEADER = "x-corr-tool-call"
 REQUEST_ID_HEADER = "x-request-id"
 
 # sys.platform -> the shared-metrics OS family.

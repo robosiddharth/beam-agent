@@ -350,7 +350,7 @@ class TestBuildApiKwargsNousPortal:
         agent = _make_agent(
             monkeypatch,
             "beam",
-            base_url="docs/",
+            base_url="https://inference-api.beam.eco/v1",
             model="gpt-5",
         )
         messages = [{"role": "user", "content": "hi"}]

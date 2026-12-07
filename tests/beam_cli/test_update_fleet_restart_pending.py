@@ -113,7 +113,7 @@ def _patch_update_deps(monkeypatch, tmp_path, run_side_effect):
     monkeypatch.setattr(
         beam_main,
         "_get_origin_url",
-        lambda *a, **k: "docs/",
+        lambda *a, **k: "https://github.com/BeamResearch/beam-agent.git",
     )
     monkeypatch.setattr(update_cmd, "_is_fork", lambda *a, **k: False)
     monkeypatch.setattr(

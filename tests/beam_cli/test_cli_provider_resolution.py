@@ -774,8 +774,8 @@ def test_cmd_model_forwards_beam_login_tls_options(monkeypatch):
 
     beam_main.cmd_model(
         SimpleNamespace(
-            portal_url="docs/",
-            inference_url="docs/",
+            portal_url="https://portal.beam.eco",
+            inference_url="https://inference.beam.eco/v1",
             client_id="beam-local",
             scope="openid profile",
             no_browser=True,
@@ -786,8 +786,8 @@ def test_cmd_model_forwards_beam_login_tls_options(monkeypatch):
     )
 
     assert captured == {
-        "portal_url": "docs/",
-        "inference_url": "docs/",
+        "portal_url": "https://portal.beam.eco",
+        "inference_url": "https://inference.beam.eco/v1",
         "client_id": "beam-local",
         "scope": "openid profile",
         "no_browser": True,

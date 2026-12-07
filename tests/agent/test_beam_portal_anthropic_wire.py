@@ -33,7 +33,7 @@ def _native_wire_selected(monkeypatch):
     ``test_beam_anthropic_wire_default.py``."""
     monkeypatch.setattr(_providers, "_beam_anthropic_wire", lambda: "native")
 
-PORTAL_URL = "docs/"
+PORTAL_URL = "https://inference-api.beam.eco/v1"
 # Staging / preview hosts used via BEAM_INFERENCE_BASE_URL — not the prod
 # hostname, so Portal behaviour must key off provider=beam.
 STAGING_URL = "https://ai.wildebeest-newton.ts.net/v1"
@@ -184,7 +184,7 @@ class TestClientShape:
         Bearer token. Hostname matching must reject it."""
         from agent.anthropic_endpoints import _is_beam_portal_endpoint, _requires_bearer_auth
 
-        spoofed = "docs/"
+        spoofed = "https://inference-api.beam.eco.attacker.test/v1"
         assert not _is_beam_portal_endpoint(spoofed)
         assert not _requires_bearer_auth(spoofed)
 

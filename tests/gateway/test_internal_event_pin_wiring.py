@@ -432,7 +432,7 @@ async def test_internal_event_never_reuses_prompt_pin_from_another_privacy_polic
 # config reads are substituted), not the ``_capture`` stub above.
 # ---------------------------------------------------------------------------
 
-_WELCOME = "docs/"
+_WELCOME = "https://welcome-api.beam.eco/v1"
 
 
 class _TurnAgent:

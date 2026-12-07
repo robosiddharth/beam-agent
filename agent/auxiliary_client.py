@@ -957,7 +957,7 @@ auxiliary_is_beam: bool = False
 # are honored untouched (_warn_paid_lane_once fires).
 _OPENROUTER_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
 _BEAM_MODEL = "google/gemini-3.6-flash"
-_BEAM_DEFAULT_BASE_URL = "https://inference-api./v1"
+_BEAM_DEFAULT_BASE_URL = "https://inference-api.beam.eco/v1"
 _ANTHROPIC_DEFAULT_BASE_URL = "https://api.anthropic.com"
 _AUTH_JSON_PATH = get_beam_home() / "auth.json"
 _AUTH_JSON_PATH_AT_IMPORT = _AUTH_JSON_PATH

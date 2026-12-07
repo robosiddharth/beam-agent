@@ -72,8 +72,8 @@ UPDATE_TIMEOUT = 1200.0
 CMD_TIMEOUT = 300.0
 GATEWAY_READY_TIMEOUT = 240.0
 CANONICAL_URLS = (
-    "docs/",
-    "docs/",
+    "https://github.com/BeamResearch/beam-agent.git",
+    "https://github.com/BeamResearch/beam-agent",
     "docs/",
 )
 NEXT_MARKER = ".beam-e2e-next"

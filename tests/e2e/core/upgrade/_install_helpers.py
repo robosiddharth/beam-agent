@@ -25,7 +25,7 @@ from pathlib import Path
 
 from tests.e2e.core.upgrade import _helpers as H
 
-OFFICIAL_HTTPS = "docs/"
+OFFICIAL_HTTPS = "https://github.com/BeamResearch/beam-agent.git"
 OFFICIAL_SSH = "docs/"
 TRACEBACK = "Traceback (most recent call last)"
 FAKE_KEY = "sk-fake-e2e-install-update"

@@ -2720,7 +2720,8 @@ class Migrator:
                         continue
                     self._set_env_var(env_key, str(val), f"channels.{ch_name}.{oc_key}")
 
-        # Map Discord-specific settings to beam config discord_cfg = channels.get("discord") or {}
+        # Map Discord-specific settings to beam config
+        discord_cfg = channels.get("discord") or {}
         if discord_cfg:
             beam_cfg_path = self.target_root / "config.yaml"
             beam_cfg = load_yaml_file(beam_cfg_path)

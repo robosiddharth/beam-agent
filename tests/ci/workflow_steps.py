@@ -25,6 +25,7 @@ record() {
 }
 source() { [[ "$1" == .venv/bin/activate ]]; }
 scripts/run_tests.sh() { record pytest "$@"; }
+bash() { [[ "$1" == scripts/run_tests.sh ]] && { shift; record pytest "$@"; } || command bash "$@"; }
 npx() { record npx "$@"; }
 xvfb-run() { shift 2; "$@"; }
 sleep() { return 1; }

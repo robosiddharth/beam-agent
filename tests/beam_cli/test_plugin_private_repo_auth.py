@@ -91,7 +91,7 @@ def test_public_clone_attempts_anonymously_when_credential_resolves(tmp_path, mo
 
     clone_calls: list[list[str]] = []
     real_run = subprocess.run
-    target_url = "docs/"
+    target_url = "https://github.com/robbyczgw-cla/beam-web-search-plus.git"
     origin = "https://github.com"
 
     def spy_run(argv, *a, **kw):

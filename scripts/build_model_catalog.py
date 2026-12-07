@@ -64,7 +64,7 @@ def build_catalog() -> dict:
         "updated_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "metadata": {
             "source": "beam-agent repo",
-            "docs": "docs/",
+            "docs": "https://beam.eco/docs",
         },
         "providers": {
             "openrouter": {

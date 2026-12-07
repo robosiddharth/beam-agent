@@ -179,7 +179,7 @@ def test_offer_first_run_setup_routes_into_shared_picker(monkeypatch):
         lambda **kw: {
             "provider": "beam",
             "api_key": "portal-token",
-            "base_url": "docs/",
+            "base_url": "https://inference-api.beam.eco/v1",
             "source": "oauth",
         },
     )
