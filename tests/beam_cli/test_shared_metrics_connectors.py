@@ -18,6 +18,11 @@ from tests.beam_cli import test_relay_shared_metrics_runtime as runtime_tests
 
 _RESOURCE = {"architecture": "x86_64", "beam_version": "0.0.0", "install_method": "git", "os_family": "linux"}
 _ROUTE = {"model": "m", "provider": "openrouter"}
+@pytest.fixture(autouse=True)
+def _bypass_tool_disclosure(monkeypatch):
+    monkeypatch.setattr("tools.tool_disclosure.needs_tool_disclosure", lambda *a, **kw: False)
+
+
 @pytest.fixture
 def fake_relay(tmp_path, monkeypatch):
     """The runtime tests' fake Relay, so lifecycle hooks drive the real metrics runtime."""

@@ -3,11 +3,17 @@
 import json
 from unittest.mock import patch
 
+import pytest
 
 from model_tools import (
     handle_function_call,
     _AGENT_LOOP_TOOLS,
 )
+
+
+@pytest.fixture(autouse=True)
+def _bypass_tool_disclosure(monkeypatch):
+    monkeypatch.setattr("tools.tool_disclosure.needs_tool_disclosure", lambda *a, **kw: False)
 
 
 # =========================================================================
