@@ -377,7 +377,7 @@ def test_refusal_names_the_run_and_both_ways_out(source, capsys):
         return json.dumps([
             {"databaseId": 98, "url": "https://github.com/example/beam-agent/actions/runs/99",
              "headBranch": "rc.1-v0.21.5", "headSha": "0" * 40, "status": "completed"},
-            {"databaseId": 99, "url": "docs/",
+            {"databaseId": 99, "url": "https://github.com/example/beam-agent/actions/runs/99",
              "headBranch": "rc.1-v0.21.5", "headSha": blocked, "status": "completed"},
         ])
 

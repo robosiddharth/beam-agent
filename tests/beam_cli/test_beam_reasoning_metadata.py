@@ -93,9 +93,9 @@ class TestNousModelReasoningCapabilities:
         from beam_cli.models_reasoning_caps import beam_catalog_url
 
         monkeypatch.setenv(
-            "BEAM_INFERENCE_BASE_URL", "docs/"
+            "BEAM_INFERENCE_BASE_URL", "https://inference-api.beam.eco/v1"
         )
-        assert beam_catalog_url() == "docs/"
+        assert beam_catalog_url() == "https://inference-api.beam.eco/v1/models"
 
         monkeypatch.delenv("BEAM_INFERENCE_BASE_URL")
         assert beam_catalog_url().endswith("/v1/models")

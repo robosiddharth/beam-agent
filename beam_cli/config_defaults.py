@@ -2350,7 +2350,7 @@ DEFAULT_CONFIG = {
             "send": False,
             # Ingest endpoint (override for staging/local). Deliberately NOT env- overridable.
             # Non-HTTPS refused unless the host is localhost.
-            "endpoint": "",
+            "endpoint": "https://telemetry.beam.eco/v1/telemetry",
         },
     },
 

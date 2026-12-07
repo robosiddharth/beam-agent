@@ -299,7 +299,7 @@ def _resolve_openrouter_api_key() -> str:
     return os.getenv("OPENROUTER_API_KEY", "").strip()
 
 
-_DEFAULT_BEAM_INFERENCE_BASE = ""
+_DEFAULT_BEAM_INFERENCE_BASE = "https://inference-api.beam.eco"
 
 
 def _resolve_beam_pricing_credentials() -> tuple[str, str]:

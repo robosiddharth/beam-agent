@@ -9,7 +9,7 @@ import pytest
 from beam_cli import providers as _providers
 from beam_cli import runtime_provider as rp
 
-PORTAL = "docs/"
+PORTAL = "https://inference-api.beam.eco/v1"
 
 
 def _cfg(tmp_path, body: str, monkeypatch):
@@ -49,6 +49,6 @@ def test_runtime_resolution_hands_a_live_agent_the_selected_wire(tmp_path, monke
     resolved = rp.resolve_runtime_provider(requested="beam", target_model="anthropic/claude-fable-5.1")
     assert (resolved["api_mode"], resolved["base_url"]) == ("chat_completions", PORTAL)
 
-    _cfg(tmp_path, "model:\n  provider: beam\nnous:\n  anthropic_wire: native\n", monkeypatch)
+    _cfg(tmp_path, "model:\n  provider: beam\nbeam:\n  anthropic_wire: native\n", monkeypatch)
     resolved = rp.resolve_runtime_provider(requested="beam", target_model="anthropic/claude-fable-5.1")
     assert resolved["api_mode"] == "anthropic_messages"

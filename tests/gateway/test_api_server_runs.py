@@ -1994,7 +1994,7 @@ class TestHostedRoomRuns:
     ):
         monkeypatch.setenv("BEAM_DESKTOP", "1")
         monkeypatch.setenv(
-            "BEAM_ROOM_LINK_URL", "docs/"
+            "BEAM_ROOM_LINK_URL", "https://beam.eco/room"
         )
         app = _create_runs_app(auth_adapter)
         async with TestClient(TestServer(app)) as cli:
@@ -2015,7 +2015,7 @@ class TestHostedRoomRuns:
         assert body["catalog"]["link_modes"] == ["direct"]
         assert body["catalog"]["endpoint"] == {
             "available": True,
-            "url": "docs/",
+            "url": "https://beam.eco/room",
             "transport_security": "tls",
         }
         assert body["expires_at"] == body["status_expires_at"]

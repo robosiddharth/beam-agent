@@ -176,7 +176,7 @@ async def test_status_command_uses_most_recent_persisted_model_route(tmp_path):
             "sess-1",
             model="upstage/solar-pro4:free",
             billing_provider="beam",
-            billing_base_url="docs/",
+            billing_base_url="https://portal.beam.eco",
             input_tokens=60,
             api_call_count=6,
         )

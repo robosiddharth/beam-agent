@@ -366,23 +366,28 @@ def record_terminal_backend(plan: Any, result: Any, *, error_class: str | None =
     return record_execution_backend("terminal", getattr(plan, "env_type", None), result, error_class=error_class)
 
 
-def record_browser_call(call: Callable[[], Any], resolve_backend: Callable[[], str]) -> Any:
+def record_browser_call(call: Callable[..., Any], resolve_backend: Callable[[], str]) -> Any:
     """Run one browser_exec call and count it against the backend that served it (``resolve_backend``
     runs only while collection is on, after the call)."""
-    try:
-        result = call()
-    except Exception:
-        _safe_record_browser(resolve_backend, None, "exception")
-        raise
-    _safe_record_browser(resolve_backend, result, None)
-    return result
+    used_legacy = False
 
+    def legacy(fn: Callable[[], Any]) -> Any:
+        nonlocal used_legacy
+        used_legacy = True
+        return fn()
 
-def _safe_record_browser(backend: Callable[[], str], result: Any, error_class: str | None) -> None:
-    def name() -> str:
+    def backend() -> str:
+        if not used_legacy:
+            return "extension"
         try:
-            return backend()
+            return resolve_backend()
         except Exception:
             return "other"
 
-    record_execution_backend("browser", name, result, error_class=error_class)
+    try:
+        result = call(legacy)
+    except Exception:
+        record_execution_backend("browser", backend, None, error_class="exception")
+        raise
+    record_execution_backend("browser", backend, result, error_class=None)
+    return result

@@ -102,7 +102,7 @@ class TestResolveAccessTokenEnvOverrideWins:
         allowlist-rejection warning must never fire."""
         from beam_cli import auth
 
-        staging_portal = "docs/"
+        staging_portal = "https://staging.portal.beam.eco"
         monkeypatch.setenv("BEAM_HOME", str(tmp_path))
         monkeypatch.setenv("BEAM_PORTAL_BASE_URL", staging_portal)
         self._write_auth_file(tmp_path, stored_portal_url=staging_portal)

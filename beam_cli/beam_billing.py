@@ -98,9 +98,6 @@ def _raise_for_billing_status(status: int, body: dict | None = None, headers=Non
     raise BillingError(f"Billing error: {msg}", status=status, error=err)
 
 
-_raise_for_error = _raise_for_billing_status
-
-
 def _raise_local() -> None:
     raise BillingError(_REMOVED)
 

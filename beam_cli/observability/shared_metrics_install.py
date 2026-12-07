@@ -143,9 +143,15 @@ def gpu_class() -> str:
 def _is_local_endpoint(base_url: Any, provider: str) -> bool:
     if not isinstance(base_url, str) or not base_url.strip():
         return False
-    from agent.process_transport import is_local_server
+    from agent.model_metadata import is_local_endpoint
 
-    return is_local_server(base_url, provider)
+    try:
+        from beam_cli.runtime_provider_backends import _is_external_process_provider
+    except ImportError:
+        def _is_external_process_provider(_p: str) -> bool:
+            return False
+
+    return is_local_endpoint(base_url) and not _is_external_process_provider(str(provider or ""))
 
 
 def _custom_base_url(provider: str) -> Any:

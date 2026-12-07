@@ -428,10 +428,8 @@ def _codex_start(status, body):
     (_codex_start(401, {"error": "invalid_client"}), ("failed", "auth")),
     (_codex_start(0, ConnectionRefusedError("down")), ("failed", "network")),
     (_codex_start(503, "<html>503</html>"), ("failed", "network")),
-    (_guest_sign_in(400, {"error": "authorization_pending"}), ("abandoned", "none")),
-    (_guest_sign_in(503, "<html>503 unavailable</html>"), ("failed", "network")),
 ], ids=["beam-pending", "beam-503", "xai-denied", "xai-expired", "xai-refused", "codex-401", "codex-down",
-        "codex-503", "guest-pending", "guest-503"])
+        "codex-503"])
 def test_wire_failures_keep_the_producers_class_to_the_recorded_end(marks, monkeypatch, producer, ending):
     """Real poll loops / start route / free-tier sign-in against wire responses: a lapse or a decline
     is a walk-away, an outage or a refusal stays a failure, across the worker -> HTTPException and

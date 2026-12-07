@@ -475,7 +475,7 @@ def test_beam_dashboard_poller_preserves_effective_scope_when_token_omits_scope(
         "created_at": time.time(),
         "status": "pending",
         "error_message": None,
-        "portal_base_url": "docs/",
+        "portal_base_url": "https://portal.beam.eco",
         "client_id": "beam-cli",
         "device_code": "device-code",
         "interval": 5,

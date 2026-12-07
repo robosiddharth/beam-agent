@@ -90,10 +90,9 @@ _first_session_at: dict[str, float] = {}
 def _first_session_started_at(home: Path | None = None) -> float | None:
     """Epoch of the profile's first session; ``now`` when it has none yet (a brand-new install).
 
-    Raises one of the store failures (``persistence.core.errors.STORE_FAILURES``) when state.db exists but cannot
-    be read.
+    Raises one of ``sqlite3.Error`` / ``OSError`` when state.db exists but cannot be read.
     """
-    from persistence_assembly import open_persistence_reader
+    import sqlite3
 
     home = home or get_beam_home()
     if str(home) in _first_session_at:
@@ -101,8 +100,12 @@ def _first_session_started_at(home: Path | None = None) -> float | None:
     database = home / "state.db"
     if not database.exists():
         return time.time()
-    with open_persistence_reader(database, patience_s=1) as store:
-        first = store.sessions.first_session_started_at()
+    conn = sqlite3.connect(f"file:{database}?mode=ro", uri=True, timeout=1.0)
+    try:
+        row = conn.execute("SELECT MIN(started_at) FROM sessions").fetchone()
+    finally:
+        conn.close()
+    first = float(row[0]) if row and row[0] is not None else None
     if first is None:
         return time.time()
     _first_session_at[str(home)] = first

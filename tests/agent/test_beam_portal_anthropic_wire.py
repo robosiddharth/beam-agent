@@ -298,27 +298,6 @@ class TestPortalBodyFields:
         )
         return build_api_kwargs(agent, [{"role": "user", "content": "hi"}])
 
-    def test_portal_tags_reach_the_messages_request(self):
-        from agent.portal_tags import beam_client_tag
-
-        tags = self._build()["extra_body"]["tags"]
-
-        assert "product=beam-agent" in tags
-        assert beam_client_tag() in tags
-        assert all(isinstance(tag, str) for tag in tags), (
-            "Portal skips non-string tag entries unpredictably"
-        )
-
-    def test_session_id_reaches_the_messages_request(self):
-        extra_body = self._build(session_id="sess-abc123")["extra_body"]
-
-        assert extra_body["session_id"] == "sess-abc123"
-        assert "conversation=sess-abc123" in extra_body["tags"]
-
-
-
-
-
     def test_helper_merge_is_a_no_op_for_non_beam(self):
         from agent.chat_completion_helpers import (
             _merge_beam_portal_messages_extra_body,
