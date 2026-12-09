@@ -217,7 +217,6 @@ dependencies = [
 
 [project.scripts]
 beam = "beam_cli.main:main"
-beam-agent = "agent.legacy_cli:main"
 beam-acp = "acp_adapter.entry:main"
 
 [project.optional-dependencies]
