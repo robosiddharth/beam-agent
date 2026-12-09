@@ -621,10 +621,7 @@ def _ensure_fhs_path_guard() -> None:
 
 
 def _ensure_acp_launcher() -> None:
-    """Historical export; launcher policy belongs to the launcher owner."""
-    from beam_cli import _launchers
-    from beam_cli.update_cmd import _m
-    _launchers.expose_cli(_m().PROJECT_ROOT)
+    """Deprecated export; public CLI launchers are retired."""
 
 
 _BACKUP_MODE_ALIASES = {
@@ -961,7 +958,7 @@ def _print_post_update_notices_and_self_heals() -> None:
         ('Curator first-run notice failed: %s', _print_curator_first_run_notice),
         ('Curator recent-run notice failed: %s', _print_curator_recent_run_notice),
         ('FHS PATH guard check failed: %s', _ensure_fhs_path_guard),
-        ('CLI launcher exposure failed: %s', lambda: _launchers.expose_cli(_m().PROJECT_ROOT)),
+        ('Public CLI launcher cleanup failed: %s', lambda: _launchers.expose_cli(_m().PROJECT_ROOT)),
         ('Windows bin launcher migration failed: %s', _migrate_windows_bin_path),
         ('cua-driver refresh failed: %s', _refresh_cua_driver_after_update),
         ('Default PM tool install failed: %s', _install_default_tools_after_update),

@@ -11,6 +11,7 @@ interpreter before it publishes either command.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shlex
@@ -99,13 +100,11 @@ def installation_command(repo_root: Path, args=(), *, module: str = "beam_cli.ma
 
 #: Launcher command names — keep in lockstep with scripts/install.ps1
 #: Publish-UserCommand and beam_cli/_install_repair.py.
-WINDOWS_BIN_LAUNCHERS = ("beam", "beam-acp")
+WINDOWS_BIN_LAUNCHERS = ("beam",)
 
-#: command name -> (entry module, callable) — mirrors pyproject.toml
-#: [project.scripts].
+#: command name -> (entry module, callable) for private maintenance launchers.
 ENTRY_POINTS = {
     "beam": ("beam_cli.main", "main"),
-    "beam-acp": ("acp_adapter.entry", "main"),
 }
 
 
@@ -735,64 +734,70 @@ def ensure_install_launchers(repo_root: Path, out_dir: Path) -> list[str]:
             if (path := stage_launcher(name, root, Path(out_dir))) is not None]
 
 
-def expose_cli(project_root: Path | None = None, *, create: bool = True) -> dict:
-    """Repair PATH conveniences without taking over another installation's files.
+def _remove_public_cli_launchers(root: Path) -> list[str]:
+    """One-time cleanup: remove public ``beam*`` commands from PATH bin dirs and strip installer PATH lines.
 
-    macOS CLI-first launches link the bundle's signed shims directly; Electron
-    need not have run. Source installs converge on the store launcher owner.
-    Shell rc/PATH registration remains installer-owned.
-
-    Before dependency sync succeeds, create=False maintains only commands we
-    already own, without loading application config or enabling new exposure.
+    Keeps ``<install>/.beam/bin`` intact on disk for the Desktop updater and gateway service,
+    and keeps ``~/.beam/bin`` off PATH.
     """
-    # Resolved before the platform branch: the Windows path needs it too.
+    from beam_constants import get_default_beam_root
+
+    removed: list[str] = []
+    names = ("beam", "beam-agent", "beam-acp", "beam.cmd", "beam-agent.cmd", "beam-acp.cmd",
+             "beam.exe", "beam-agent.exe", "beam-acp.exe")
+    dirs = [Path.home() / ".local" / "bin", get_default_beam_root() / "bin"]
+    if not _is_windows():
+        dirs.append(Path("/usr/local/bin"))
+    for directory in dirs:
+        for name in names:
+            target = directory / name
+            try:
+                if target.is_symlink() or target.is_file():
+                    target.unlink()
+                    removed.append(str(target))
+            except OSError:
+                pass
+    if _is_windows():
+        with contextlib.suppress(OSError, ImportError):
+            from beam_cli._install_repair import migrate_windows_bin_path
+            migrate_windows_bin_path(root)
+    else:
+        for rc in (
+            Path.home() / ".bashrc", Path.home() / ".profile", Path.home() / ".bash_profile",
+            Path.home() / ".bash_login", Path.home() / ".zshrc", Path.home() / ".zprofile",
+            Path.home() / ".config" / "fish" / "config.fish",
+        ):
+            with contextlib.suppress(OSError):
+                if not rc.is_file():
+                    continue
+                text = rc.read_text(encoding="utf-8", errors="ignore")
+                if "# Beam AI Agent command" not in text:
+                    continue
+                lines = text.splitlines(keepends=True)
+                filtered = []
+                skip_next = False
+                for line in lines:
+                    if line.strip() == "# Beam AI Agent command":
+                        skip_next = True
+                        continue
+                    if skip_next and ".local/bin" in line:
+                        skip_next = False
+                        continue
+                    skip_next = False
+                    filtered.append(line)
+                new_text = "".join(filtered)
+                if new_text != text:
+                    rc.write_text(new_text, encoding="utf-8")
+    return removed
+
+
+def expose_cli(project_root: Path | None = None, *, create: bool = True) -> dict:
+    """Public CLI publishing is retired: clean up legacy PATH launchers and keep private ones."""
     from pm.paths import install_root
 
     root = Path(project_root or install_root()).resolve()
-    if _is_windows():
-        # The installer stages the user-facing commands into $BEAM_HOME\bin
-        # and registers that directory in the User PATH. An update skipped both
-        # (this used to answer "windows-installer-owned"), so a machine updated
-        # from a release predating that convention kept the old
-        # venv\Scripts entry and never converged on it. Mirror the installer.
-        return _expose_windows_user_bin(root, create=create)
-    if create:
-        try:
-            from beam_cli.config import load_config
-        except ImportError:
-            # Installers expose after sync; never invent a config reader here.
-            return {"ok": True, "skipped": "config-unavailable"}
-        cli_cfg = (load_config() or {}).get("cli", {})
-        if isinstance(cli_cfg, dict) and not cli_cfg.get("expose_on_path", True):
-            return {"ok": True, "skipped": "config-disabled"}
-    from beam_cli.steward import read_install_stamp
-
-    if _is_bundled_payload(root):
-        if create and sys.platform == "darwin":
-            return _symlink_sealed_launchers(root.parent / "bin")
-        return {"ok": True, "skipped": "bundle-owns-launchers"}
-    if read_install_stamp(root).get("updateMechanism") == "external":
-        return {"ok": True, "skipped": "externally-owned"}
-    if resolve_store_python(root, publication=True) is None:
-        return {"ok": True, "skipped": "no-store-python"}
-    try:
-        local = root / ".beam" / "bin"
-        if len(ensure_install_launchers(root, local)) != len(WINDOWS_BIN_LAUNCHERS):
-            return {"ok": False, "error": "source launcher publication failed"}
-        dirs = [Path.home() / ".local" / "bin"]
-        # Repair existing FHS/custom-home exposure, but never create new global
-        # entries or reclaim a convenience that was repointed to another root.
-        from beam_constants import get_default_beam_root
-        for directory in (get_default_beam_root() / "bin", Path("/usr/local/bin")):
-            if directory not in dirs and (not create or _owns_launcher(directory / "beam", root)):
-                dirs.append(directory)
-        written = []
-        for directory in dirs:
-            published = _publish_conveniences(root, directory, (*WINDOWS_BIN_LAUNCHERS, "beam-agent"), create=create)
-            written.extend(path.name for path, changed in published.items() if changed)
-        return {"ok": True, "written": written}
-    except OSError as exc:
-        return {"ok": False, "error": str(exc)}
+    removed = _remove_public_cli_launchers(root)
+    return {"ok": True, "removed": removed, "written": []}
 
 
 def _merge_user_path(existing: str, entry: str) -> str | None:

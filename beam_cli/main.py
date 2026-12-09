@@ -539,14 +539,6 @@ if sys.argv[1:2] == ["pm"]:
 # resolving in every new terminal (venv\Scripts itself must stay off PATH — it shadows the user's
 # ``python``, #83797). Costs a few stat calls when healthy; gates fail toward inaction so source checkouts
 # are untouched.
-if sys.platform == "win32":
-    try:
-        from beam_cli import _install_repair as _install_repair_mod
-
-        _install_repair_mod.ensure_windows_bin_launchers(_bootstrap_root)
-    except Exception:
-        pass
-
 # Load .env from ~/.beam/.env first, then project root as dev fallback.
 # User-managed env files should override stale shell exports on restart.
 from beam_cli.config import get_beam_home
@@ -1575,10 +1567,9 @@ _CHAT_PASSTHROUGH = (
 
 def cmd_chat(args):
     """Beam AI is a native Desktop GUI application."""
-    print("Beam AI is a Desktop GUI application. Terminal CLI mode has been removed.")
-    print("Please launch Beam Desktop.")
-    import sys
-    sys.exit(0)
+    print("Beam AI is a Desktop GUI application. Terminal CLI mode has been removed.", file=sys.stderr)
+    print("Please launch Beam Desktop.", file=sys.stderr)
+    sys.exit(2)
 
 def cmd_gateway(args):
     """Gateway management commands."""
@@ -2768,43 +2759,6 @@ def _set_chat_arg_defaults(args) -> None:
             setattr(args, attr, default)
 
 
-def _run_oneshot_from_args(args) -> None:
-    """Top-level --oneshot / -z: single-shot mode, stdout = final response only.
-
-    Bypasses cli.py entirely; _run_and_exit_oneshot never returns.
-    """
-    _confirm_startup_expensive_model_override(args)
-    # -z honors --resume/-c/--in exactly like chat (#105892): normalize BEFORE the
-    # oneshot exit path takes over, else the flags parse fine but silently do nothing
-    # and the turn starts a fresh session (every wire request loses all history).
-    _resolve_chat_session_args(args, use_tui=False)
-    _run_and_exit_oneshot(
-        args.oneshot,
-        model=getattr(args, "model", None),
-        provider=getattr(args, "provider", None),
-        toolsets=getattr(args, "toolsets", None),
-        skills=getattr(args, "skills", None),
-        usage_file=getattr(args, "usage_file", None),
-        resume=getattr(args, "resume", None),
-        reasoning=getattr(args, "reasoning", None),
-    )
-
-
-def _light_chat_parser():
-    """Top-level + chat parser only (no subcommand tree); chat dispatches to cmd_chat."""
-    from beam_cli._parser import build_top_level_parser
-
-    parser, _subparsers, chat_parser = build_top_level_parser()
-    chat_parser.set_defaults(func=cmd_chat)
-    return parser
-
-
-def _promote_top_level_resume(args) -> None:
-    """Top-level --resume/--continue with no subcommand is a chat shortcut."""
-    if (args.resume or args.continue_last) and args.command is None:
-        args.command = "chat"
-
-
 def _try_fast_serve_launch() -> bool:
     """Dispatch an unambiguous built-in ``serve`` without the full CLI tree.
 
@@ -2855,113 +2809,6 @@ def _try_fast_serve_launch() -> bool:
     return True
 
 
-def _try_fast_chat_launch() -> bool:
-    """Fast path for unambiguous interactive chat launches (all hosts).
-
-    Building all ~40 subcommand parsers costs ~140ms the chat path never
-    uses. Bails out (False) whenever the invocation is not certainly a chat
-    launch — subcommand positional, ``--help``, unknown flags. Mirrors
-    ``_try_termux_fast_cli_launch`` minus the Termux deferred startup; kept
-    separate so phone-tuned behavior doesn't leak to desktops.
-    """
-    if os.environ.get("BEAM_DISABLE_FAST_CHAT_LAUNCH") == "1":
-        return False
-    argv = sys.argv[1:]
-    if "-h" in argv or "--help" in argv:
-        return False
-    # Container routing must win: NixOS container mode forwards EVERY invocation.
-    try:
-        from beam_cli.config import get_container_exec_info
-        if get_container_exec_info():
-            return False
-    except Exception:
-        return False
-    if _first_positional_argv() not in {None, "chat"}:
-        return False
-
-    parser = _light_chat_parser()
-    try:
-        args, unknown = parser.parse_known_args(_coalesce_session_name_args(argv))
-    except SystemExit:
-        return False
-    if unknown:  # plugin subcommand or full-parser-only flag → full dispatch
-        return False
-    if getattr(args, "version", False):
-        return False
-    if getattr(args, "command", None) not in {None, "chat"}:
-        return False
-
-    if getattr(args, "yolo", False):
-        os.environ["BEAM_YOLO_MODE"] = "1"
-    _prepare_agent_startup(args)
-
-    if getattr(args, "oneshot", None):
-        _run_oneshot_from_args(args)
-
-    _promote_top_level_resume(args)
-    _set_chat_arg_defaults(args)
-    cmd_chat(args)
-    return True
-
-
-def _try_termux_fast_tui_launch() -> bool:
-    """Termux fast TUI launch hook (no-op on non-Termux hosts)."""
-    return False
-
-
-def _try_termux_fast_cli_launch() -> bool:
-    """Run obvious Termux non-TUI chat/oneshot/version paths on a light parser."""
-    if not _is_termux_startup_environment():
-        return False
-    if os.environ.get("BEAM_TERMUX_DISABLE_FAST_CLI") == "1":
-        return False
-
-    argv = sys.argv[1:]
-    if "-h" in argv or "--help" in argv:
-        return False
-
-    if _startup_fast.is_global_fast_version_argv(argv):
-        _print_version_info(check_updates=True)
-        return True
-
-    first = _first_positional_argv()
-    has_oneshot = any(
-        arg == "-z" or arg == "--oneshot" or arg.startswith("--oneshot=")
-        for arg in argv
-    )
-    if not has_oneshot and first not in {None, "chat"}:
-        return False
-
-    parser = _light_chat_parser()
-    args = parser.parse_args(_coalesce_session_name_args(argv))
-
-    if getattr(args, "version", False):
-        _print_version_info(check_updates=True)
-        return True
-
-    if getattr(args, "oneshot", None):
-        _prepare_agent_startup(args)
-        _run_oneshot_from_args(args)
-
-    _promote_top_level_resume(args)
-    if args.command in {None, "chat"}:
-        _set_chat_arg_defaults(args)
-        interactive_prompt = not getattr(args, "query", None) and not getattr(args, "image", None)
-        if interactive_prompt:
-            # Reach the prompt first; agent-only discovery on the first turn.
-            args.compact = True
-            os.environ["BEAM_DEFER_AGENT_STARTUP"] = "1"
-            os.environ["BEAM_FAST_STARTUP_BANNER"] = "1"
-            if getattr(args, "accept_hooks", False):
-                os.environ["BEAM_ACCEPT_HOOKS"] = "1"
-        else:
-            _prepare_agent_startup(args)
-        cmd_chat(args)
-        return True
-
-    return False
-
-
 def _advertise_agent_env() -> None:
     """Advertise the agent harness to child processes.
 
@@ -2976,48 +2823,6 @@ def _advertise_agent_env() -> None:
     """
     os.environ.setdefault("AI_AGENT", "beam-agent")
     os.environ.setdefault("BEAM_AGENT", "true")
-
-
-def _attach_plugin_cli_command(subparsers, cmd_info) -> None:
-    """Register one plugin-provided top-level command from its descriptor."""
-    plugin_parser = subparsers.add_parser(
-        cmd_info["name"],
-        help=cmd_info["help"],
-        description=cmd_info.get("description", ""),
-        formatter_class=__import__("argparse").RawDescriptionHelpFormatter,
-    )
-    cmd_info["setup_fn"](plugin_parser)
-    if cmd_info.get("handler_fn") is not None:
-        plugin_parser.set_defaults(func=cmd_info["handler_fn"])
-
-
-def _register_plugin_cli_commands(subparsers) -> None:
-    """Register plugin-provided top-level commands (each plugin builds its own argparse tree).
-
-    Skipped when the invocation targets a known built-in — eagerly importing
-    every bundled plugin module costs 500-650ms.
-    """
-    if not _plugin_cli_discovery_needed():
-        return
-    try:
-        from plugins.memory import discover_plugin_cli_commands
-        from beam_cli.plugins import discover_plugins, get_plugin_manager
-
-        seen_plugin_commands = set()
-        for cmd_info in discover_plugin_cli_commands():
-            _attach_plugin_cli_command(subparsers, cmd_info)
-            seen_plugin_commands.add(cmd_info["name"])
-
-        discover_plugins()
-        # The invoked platform may still be a deferred entry; import it so its
-        # register_cli_command side effect runs before we read _cli_commands.
-        # See #54678.
-        _resolve_deferred_platform_cli_command(_first_positional_argv())
-        for cmd_info in get_plugin_manager()._cli_commands.values():
-            if cmd_info["name"] not in seen_plugin_commands:
-                _attach_plugin_cli_command(subparsers, cmd_info)
-    except Exception as _exc:
-        logging.getLogger(__name__).debug("Plugin CLI discovery failed: %s", _exc)
 
 
 def _build_cli_parser():
@@ -3137,8 +2942,6 @@ def _build_cli_parser():
     build_bundles_parser(subparsers)
     build_plugins_parser(subparsers, cmd_plugins=cmd_plugins)
 
-    _register_plugin_cli_commands(subparsers)
-
     build_memory_parser(subparsers, cmd_memory=cmd_memory)
     build_tools_parser(subparsers, cmd_tools=cmd_tools)
     build_computer_use_parser(subparsers)
@@ -3200,13 +3003,6 @@ def _parse_cli_args(parser, subparsers, argv):
     return args
 
 
-def _default_to_chat(args) -> None:
-    """No subcommand given: run chat."""
-    _promote_top_level_resume(args)
-    _set_chat_arg_defaults(args)
-    cmd_chat(args)
-
-
 def main():
     """Main entry point for beam CLI."""
     _set_process_title()
@@ -3263,11 +3059,7 @@ def main():
 
         logging.getLogger(__name__).debug("pm startup check failed", exc_info=True)
 
-    if _try_termux_fast_cli_launch():
-        return
     if _try_fast_serve_launch():
-        return
-    if _try_fast_chat_launch():
         return
 
     parser, subparsers = _build_cli_parser()
@@ -3300,13 +3092,8 @@ def main():
     # trigger no consent prompts for hooks the user is still inspecting.
     _prepare_agent_startup(args)
 
-    if getattr(args, "oneshot", None):
-        _run_oneshot_from_args(args)
-
-
-    # No subcommand (optionally with top-level --resume / --continue) → chat.
-    if args.command is None:
-        _default_to_chat(args)
+    if getattr(args, "oneshot", None) or args.command is None:
+        cmd_chat(args)
         return
 
     # A handler's int return code becomes the exit code (None = success).
