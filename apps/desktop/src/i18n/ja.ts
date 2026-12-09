@@ -2350,7 +2350,6 @@ export const jaOverrides = {
       archive: 'アーカイブ',
       unarchive: 'アーカイブを解除',
       newWindow: '新しいウィンドウ',
-      openInTerminal: 'ターミナルで開く',
       copyIdFailed: 'セッション ID をコピーできませんでした',
 
       sessionActions: 'セッションアクション',

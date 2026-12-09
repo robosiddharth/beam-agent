@@ -53,7 +53,6 @@ contextBridge.exposeInMainWorld('beamDesktop', {
   // Union agent roster across every registered connection.
   getAgentRoster: () => ipcRenderer.invoke('beam:agents:roster'),
   openSessionWindow: (sessionId, opts) => ipcRenderer.invoke('beam:window:openSession', sessionId, opts),
-  openSessionInTerminal: (sessionId, opts) => ipcRenderer.invoke('beam:window:openInTerminal', sessionId, opts),
   openWindow: (options?: DesktopProfileRoute) => ipcRenderer.invoke('beam:window:openInstance', options),
   openWorkspaceWindow: (subroute?: string) => ipcRenderer.invoke('beam:window:openWorkspace', subroute),
   openBrowserWindow: tabId => ipcRenderer.invoke('beam:window:openBrowser', tabId),

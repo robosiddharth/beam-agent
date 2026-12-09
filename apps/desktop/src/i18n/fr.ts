@@ -3785,7 +3785,6 @@ export const frOverrides = {
       archive: 'Archiver',
       unarchive: 'Restaurer',
       newWindow: 'Nouvelle fenêtre',
-      openInTerminal: 'Ouvrir dans le terminal',
       hideTabBar: "Masquer la barre d'onglets",
       openInNewTab: 'Ouvrir dans un nouvel onglet',
       openInSplit: 'Ouvrir en split',

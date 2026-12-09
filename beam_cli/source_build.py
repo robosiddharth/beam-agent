@@ -107,10 +107,8 @@ def build_source_web(project_root: Path, *, env: dict, icons: Path | None = None
 
 
 def source_frontends(project_root: Path) -> tuple[str, ...]:
-    """The frontend workspaces this checkout carries. A source slice without them
-    (python-only installs, the installer's acceptance fixture) has no products
-    to build; it still publishes commands and runs the maintenance tail."""
-    return tuple(name for name in ("ui-tui", "web") if (project_root / name / "package.json").is_file())
+    """The frontend workspaces this checkout carries."""
+    return tuple(name for name in ("web",) if (project_root / name / "package.json").is_file())
 
 
 class ProductBuildError(RuntimeError):
@@ -184,17 +182,6 @@ def build_update_products(project_root: Path, *, desktop: bool) -> None:
             print("  ⓘ If this host never runs the desktop app, `beam uninstall --gui` removes it "
                   "and future updates stop building it.")
         if prepared:
-            # An update that changed no TUI/web input reuses the receipted output, as the
-            # launch path already does; recompiling it produces the same bytes. Desktop
-            # additionally needs the packaged app to name HEAD (its baked stamp carries the
-            # commit), so it is reused only when HEAD did not move: "Already up to date",
-            # a retried tail, a takeover re-entry.
-            if "ui-tui" in frontends:
-                if source_product_current(project_root, "tui", project_root / "ui-tui/dist"):
-                    print("  ✓ TUI is up to date")
-                else:
-                    publish_stage("Building the TUI")
-                    attempt("TUI build", lambda: build_source_tui(project_root, env=env))
             if "web" in frontends:
                 if source_product_current(project_root, "web", project_root / "beam_cli/web_dist"):
                     print("  ✓ Web UI is up to date")

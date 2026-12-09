@@ -24,7 +24,6 @@ import urllib.parse
 
 from beam_cli.install_identity import get_install_id as _shared_get_install_id
 from beam_cli.process_identity import is_desktop_owned_backend
-from beam_cli.pty_session import run_reaper
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
@@ -270,8 +269,6 @@ async def _lifespan(app: FastAPI):
         )
         cron_thread.start()
 
-    # Reap idle/dead keep-alive PTY sessions (30-min TTL).
-    pty_reaper_task = asyncio.create_task(run_reaper(PTY_REGISTRY))
     # Periodic authenticated self-test feeding the ``dashboard`` component on /api/status.
     selftest_task = asyncio.create_task(_dashboard_selftest_loop())
     # Live auto-archive timer, independent of list requests.
@@ -314,19 +311,8 @@ async def _lifespan(app: FastAPI):
         hosted_room_start_thread.join(timeout=1.0)
         if cron_stop is not None:
             cron_stop.set()
-        pty_reaper_task.cancel()
         selftest_task.cancel()
         auto_archive_task.cancel()
-        await PTY_REGISTRY.close_all()
-
-        # PtySession.close() removes markers owned by live registry sessions.
-        # This second pass cleans any channel markers left in app state,
-        # including stale paths from sessions reaped earlier.
-        for marker in set(_get_pty_active_session_files(app).values()):
-            try:
-                marker.unlink(missing_ok=True)
-            except OSError:
-                pass
 
         # Stop the managed llama-server with its parent (an orphan pins VRAM).
         try:
@@ -352,10 +338,6 @@ def _app_state_default(app: FastAPI, name: str, factory):
         value = factory()
         setattr(app.state, name, value)
         return value
-
-
-def _get_pty_active_session_files(app: FastAPI) -> dict[str, Path]:
-    return _app_state_default(app, "pty_active_session_files", dict)
 
 
 app = FastAPI(title="Beam AI Agent", version=get_version_info().base_version, lifespan=_lifespan)
@@ -866,7 +848,6 @@ async def _dashboard_selftest_loop() -> None:
 from beam_cli import web_server_gateway as _gateway_mod
 from beam_cli.web_server_gateway import _ACTION_LOG_FILES, _terminate_desktop_managed_gateway
 from beam_cli.web_server_sessions import _auto_archive_ticker_loop
-from beam_cli.web_server_chat import PTY_REGISTRY
 from beam_cli.web_server_dashboard import (
     _discover_dashboard_plugins, _mount_plugin_api_routes, _register_plugin_api_fallback, mount_spa,
 )

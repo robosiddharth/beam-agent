@@ -3777,7 +3777,6 @@ export const deOverrides = {
       archive: 'Archivieren',
       unarchive: 'Archivierung aufheben',
       newWindow: 'Neues Fenster',
-      openInTerminal: 'Im Terminal öffnen',
       hideTabBar: 'Tab-Leiste ausblenden',
       openInNewTab: 'In neuem Tab öffnen',
       openInSplit: 'Im Split öffnen',

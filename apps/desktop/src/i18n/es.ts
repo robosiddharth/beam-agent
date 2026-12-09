@@ -3771,7 +3771,6 @@ export const esOverrides = {
       archive: 'Archivar',
       unarchive: 'Desarchivar',
       newWindow: 'Nueva ventana',
-      openInTerminal: 'Abrir en el terminal',
       hideTabBar: 'Ocultar barra de pestañas',
       openInNewTab: 'Abrir en una pestaña nueva',
       openInSplit: 'Abrir en vista dividida',
