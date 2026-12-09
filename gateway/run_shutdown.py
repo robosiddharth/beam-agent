@@ -227,12 +227,7 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
             return 0
 
     def _api_server_hook(self, name: str, *args: Any) -> int:
-        """Call the primary API-server adapter's ``name`` hook, clamped >= 0 (0 when the hook is absent).
-
-        Only the primary API server owns the HTTP listener, so only it is a source of this work.
-        """
-        helper = getattr(getattr(self, "adapters", {}).get(Platform.API_SERVER), name, None)
-        return max(0, int(helper(*args))) if callable(helper) else 0
+        return 0
 
     def _active_api_run_count(self) -> int:
         """API-server work that is outside ``_running_agents``."""
@@ -392,7 +387,7 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
         config.platforms is pre-seeded with disabled placeholders, and the api_server is
         force-enabled on every hosted container (counting it silently disarmed the feature).
         """
-        non_messaging = {Platform.LOCAL, Platform.API_SERVER, Platform.WEBHOOK}
+        non_messaging = {Platform.LOCAL}
         active = []
 
         def add_platform(platform: Platform) -> None:

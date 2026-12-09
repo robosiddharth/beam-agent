@@ -1025,7 +1025,7 @@ class GatewayStartupMixin:
             allow_all_vars += [e.allow_all_env for e in entries if e.allow_all_env]
         # An API-server/webhook/local-only gateway has no messaging sender to gate, so the
         # reminder would be unactionable monitoring noise (#115439).
-        non_messaging = {Platform.LOCAL, Platform.API_SERVER, Platform.WEBHOOK}
+        non_messaging = {Platform.LOCAL}
         has_messaging = any(
             cfg.enabled and platform not in non_messaging for platform, cfg in self.config.platforms.items()
         )

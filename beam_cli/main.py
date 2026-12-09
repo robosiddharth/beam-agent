@@ -640,7 +640,6 @@ from beam_cli.model_setup_flows import (
 from beam_cli.model_setup_flows_local import _model_flow_local
 logger = logging.getLogger(__name__)
 from beam_cli.main_agent_cmds import (
-    cmd_acp,
     cmd_insights,
     cmd_memory,
     cmd_monitoring,
@@ -1590,16 +1589,6 @@ def cmd_gateway(args):
     gateway_command(args)
 
 
-def cmd_proxy(args):
-    """Local OpenAI-compatible proxy to OAuth providers."""
-    # aiohttp is an extras install; keep it off the common path.
-    from beam_cli.proxy.cli import cmd_proxy as _cmd_proxy
-
-    rc = _cmd_proxy(args)
-    if isinstance(rc, int) and rc != 0:
-        raise SystemExit(rc)
-
-
 def _forward_command(name: str, module: str, attr: str, *, forward_return: bool = False, doc: str = ""):
     """A ``beam <cmd>`` handler that hands ``args`` to ``<module>.<attr>``.
 
@@ -1625,7 +1614,6 @@ cmd_logout = _forward_command("cmd_logout", "beam_cli.auth", "logout_command", d
 cmd_auth = _forward_command("cmd_auth", "beam_cli.auth_commands", "auth_command", doc='Manage pooled credentials.')
 cmd_status = _forward_command("cmd_status", "beam_cli.status", "show_status", doc='Show status of all components.')
 cmd_cron = _forward_command("cmd_cron", "beam_cli.cron", "cron_command", forward_return=True, doc='Cron job management.')
-cmd_webhook = _forward_command("cmd_webhook", "beam_cli.webhook", "webhook_command", doc='Webhook subscription management.')
 cmd_kanban = _forward_command("cmd_kanban", "beam_cli.kanban", "kanban_command", forward_return=True, doc='Multi-profile collaboration board.')
 cmd_project = _forward_command("cmd_project", "beam_cli.projects_cmd", "projects_command", forward_return=True, doc='Manage projects (named, multi-folder workspaces).')
 cmd_hooks = _forward_command("cmd_hooks", "beam_cli.hooks", "hooks_command", doc='Shell-hook inspection and management.')
@@ -2541,7 +2529,7 @@ _BUILTIN_SUBCOMMANDS = frozenset(
         "send", "sessions", "setup",
         "skills", "slack", "status", "tools", "uninstall", "update",
         "usage", "vault",
-        "webhook", "whatsapp", "whatsapp-cloud", "chat", "secrets", "security",
+        "whatsapp", "whatsapp-cloud", "chat", "secrets", "security",
         "browser",
         "verify",
         # Plugin commands missing from top-level --help is an accepted trade-off.
@@ -2600,11 +2588,10 @@ def _resolve_deferred_platform_cli_command(command_name: str | None) -> None:
         )
 
 
-_AGENT_COMMANDS = {None, "chat", "acp", "rl"}
+_AGENT_COMMANDS = {None, "chat", "rl"}
 _AGENT_SUBCOMMANDS = {
     "cron": ("cron_command", {"run", "tick"}),
     "gateway": ("gateway_command", {"run"}),
-    "mcp": ("mcp_action", {"serve"}),
 }
 
 
@@ -3053,7 +3040,6 @@ def _build_cli_parser():
     from beam_cli.subcommands.auth import build_auth_parser
     from beam_cli.subcommands.status import build_status_parser
     from beam_cli.subcommands.pause import build_pause_parser
-    from beam_cli.subcommands.webhook import build_webhook_parser
     from beam_cli.subcommands.hooks import build_hooks_parser
     from beam_cli.subcommands.doctor import build_doctor_parser
     from beam_cli.subcommands.verify import build_verify_parser
@@ -3071,7 +3057,6 @@ def _build_cli_parser():
     from beam_cli.subcommands.logs import build_logs_parser
     from beam_cli.subcommands.prompt_size import build_prompt_size_parser
     from beam_cli.subcommands.memory import build_memory_parser
-    from beam_cli.subcommands.acp import build_acp_parser
     from beam_cli.subcommands.tools import build_tools_parser
     from beam_cli.subcommands.insights import build_insights_parser
     from beam_cli.subcommands.usage import build_usage_parser
@@ -3108,7 +3093,7 @@ def _build_cli_parser():
     build_migrate_parser(subparsers)
     build_codex_runtime_parser(subparsers)
     build_gateway_parser(
-        subparsers, cmd_gateway=cmd_gateway, cmd_proxy=cmd_proxy, cmd_gateway_enroll=cmd_gateway_enroll
+        subparsers, cmd_gateway=cmd_gateway, cmd_gateway_enroll=cmd_gateway_enroll
     )
 
     # LSP is optional — a registration failure must not break the CLI.
@@ -3129,7 +3114,6 @@ def _build_cli_parser():
     build_status_parser(subparsers, cmd_status=cmd_status)
     build_pause_parser(subparsers)
     build_cron_parser(subparsers, cmd_cron=cmd_cron)
-    build_webhook_parser(subparsers, cmd_webhook=cmd_webhook)
 
     from beam_cli.kanban import build_parser as _build_kanban_parser
     _build_kanban_parser(subparsers).set_defaults(func=cmd_kanban)
@@ -3168,7 +3152,6 @@ def _build_cli_parser():
     build_vault_parser(subparsers)
     build_update_parser(subparsers, cmd_update=cmd_update)
     build_uninstall_parser(subparsers, cmd_uninstall=cmd_uninstall)
-    build_acp_parser(subparsers, cmd_acp=cmd_acp)
     build_profile_parser(subparsers, cmd_profile=cmd_profile)
     attach_serve_parser(subparsers, cmd_dashboard=cmd_dashboard)
     # "desktop" is canonical (Beam-Setup.exe tells users to run it, so it

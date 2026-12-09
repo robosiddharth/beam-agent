@@ -21,11 +21,11 @@ def _runner(platforms, tmp_path):
 @pytest.mark.parametrize(
     ("platforms", "expect_warning"),
     [
-        ({Platform.API_SERVER: PlatformConfig(enabled=True, extra={"key": "k" * 40})}, False),
-        ({Platform.API_SERVER: PlatformConfig(enabled=True), Platform.TELEGRAM: PlatformConfig(enabled=True)}, True),
+        ({Platform.LOCAL: PlatformConfig(enabled=True)}, False),
+        ({Platform.LOCAL: PlatformConfig(enabled=True), Platform.TELEGRAM: PlatformConfig(enabled=True)}, True),
         ({Platform.TELEGRAM: PlatformConfig(enabled=False)}, False),
     ],
-    ids=["api_server_only", "api_server_plus_telegram", "telegram_disabled"],
+    ids=["local_only", "local_plus_telegram", "telegram_disabled"],
 )
 def test_allowlist_warning_requires_an_enabled_messaging_platform(
     monkeypatch, tmp_path, caplog, platforms, expect_warning,

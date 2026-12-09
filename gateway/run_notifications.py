@@ -1071,11 +1071,7 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
                 logger.warning(fail, raw_sid, e)
                 return False
             if served:
-                # The wake runs in the OWNING profile's scope, in-process (see ``deliver_wake``):
-                # the raw event carries no profile, so a completion scope was never installed.
-                from gateway.run import _async_profile_runtime_scope
-                source = SessionSource(platform=Platform.API_SERVER, chat_id=raw_sid, profile=served)
-                scope = _async_profile_runtime_scope(self._resolve_profile_home_for_source(source))
+                return False
             deliver = lambda: deliver_wake(adapter, text=_mark_internal_notification(synth_text), session_id=raw_sid, profile=served,
                 notification_category="diagnostic" if diagnostic_process_event(evt) else "result")
         try:
@@ -1144,17 +1140,6 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
         from gateway.wake import WakeNotAccepted, adapter_supports_push, admit_internal_event
         source = await asyncio.to_thread(self._build_process_event_source, evt)
         if not source:
-            # API-server sessions bind the RAW X-Beam-Session-Id key, not a structured ``agent:...`` key.
-            raw_sid = _raw_process_event_session_id(evt)
-            if raw_sid:
-                adapter = self.adapters.get(Platform.API_SERVER)
-                if adapter is not None and not adapter_supports_push(adapter):
-                    return await self._self_post_api_server(adapter, synth_text, raw_sid, evt)
-                logger.debug(
-                    "Deferring watch notification for raw session %s: no api_server adapter to self-post through",
-                    raw_sid,
-                )
-                return False
             logger.warning(
                 "Dropping watch notification with no routing metadata for process %s",
                 evt.get("session_id", "unknown"),
@@ -1162,10 +1147,6 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
             return None
         platform_name = source.platform.value if hasattr(source.platform, "value") else str(source.platform)
         adapter = self._resolve_injection_adapter(platform_name, source)
-        if not adapter and platform_name == Platform.API_SERVER.value and getattr(source, "profile", None):
-            # A route-only served profile owns no adapter map; the shared listener wakes exactly the
-            # session that profile's store owns (proven in ``_self_post_api_server``), fail-closed.
-            adapter = self.adapters.get(Platform.API_SERVER)
         if not adapter:
             return False
         if not adapter_supports_push(adapter):
@@ -1343,10 +1324,7 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
             platform = source.platform.value if hasattr(source.platform, "value") else str(source.platform)
             adapter = self._resolve_injection_adapter(platform, source)
         else:
-            raw_sid = _raw_process_event_session_id(evt)
-            adapter = self.adapters.get(Platform.API_SERVER) if raw_sid else None
-            if adapter is not None and adapter_supports_push(adapter):
-                return False
+            adapter = None
         if adapter is None:
             return False
         if not adapter_supports_push(adapter):
@@ -1449,17 +1427,8 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
 
     @contextlib.asynccontextmanager
     async def _served_api_server_event_scope(self, evt: dict, raw_sid: str):
-        """Scope of the served profile whose own store holds a raw api_server session (its events name no
-        profile), else the launch profile's, as for any unrouted event."""
-        from gateway.run import _async_profile_runtime_scope
         from tui_gateway.launch_profile_policy import async_launch_profile_scope_if_multiplexed
-        served = await asyncio.to_thread(self._served_api_server_wake_profile, evt, raw_sid)
-        if served:
-            source = SessionSource(platform=Platform.API_SERVER, chat_id=raw_sid, profile=served)
-            scope = _async_profile_runtime_scope(self._resolve_profile_home_for_source(source))
-        else:
-            scope = async_launch_profile_scope_if_multiplexed()
-        async with scope:
+        async with async_launch_profile_scope_if_multiplexed():
             yield
 
     async def _deliver_completion_notification(

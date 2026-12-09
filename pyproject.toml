@@ -217,7 +217,6 @@ dependencies = [
 
 [project.scripts]
 beam = "beam_cli.main:main"
-beam-acp = "acp_adapter.entry:main"
 
 [project.optional-dependencies]
 # High-performance event loop — uvloop replaces the stdlib asyncio loop with

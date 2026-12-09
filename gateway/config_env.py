@@ -303,29 +303,6 @@ def _sms_api_key(config: GatewayConfig, sms_config: PlatformConfig) -> None:
     sms_config.api_key = getenv("TWILIO_AUTH_TOKEN")
 
 
-def _api_server(config: GatewayConfig) -> None:
-    """Require a usable key: an unauthenticated adapter refuses to start and the reconnect watcher would spin."""
-    key = getenv("API_SERVER_KEY")
-    if not _has_usable_api_server_key(key):
-        return
-    extra = _enable_from_env(config, Platform.API_SERVER, pop_marker=True, warn=False).extra
-    extra["key"] = key
-    _csv_extras(extra, (("cors_origins", getenv("API_SERVER_CORS_ORIGINS")),))
-    _env_extras(extra, (("port", "API_SERVER_PORT", _INT), ("host", "API_SERVER_HOST"), ("model_name", "API_SERVER_MODEL_NAME")))
-
-
-def _webhook(config: GatewayConfig) -> None:
-    enabled = is_truthy_value(getenv("WEBHOOK_ENABLED"))
-    if not (enabled or Platform.WEBHOOK in config.platforms):
-        return
-    webhook_config = (
-        _enable_from_env(config, Platform.WEBHOOK, pop_marker=True, warn=False)
-        if enabled
-        else config.platforms[Platform.WEBHOOK]
-    )
-    _env_extras(webhook_config.extra, (("port", "WEBHOOK_PORT", _INT), ("secret", "WEBHOOK_SECRET")))
-
-
 def _msgraph_webhook(config: GatewayConfig) -> None:
     enabled = is_truthy_value(getenv("MSGRAPH_WEBHOOK_ENABLED"))
     client_state = getenv("MSGRAPH_WEBHOOK_CLIENT_STATE")
@@ -478,7 +455,7 @@ def _relay(config: GatewayConfig) -> None:
 
     if not relay_url_env or is_truthy_value(getenv("GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS")):
         return
-    skip = {Platform.RELAY, Platform.LOCAL, Platform.API_SERVER, Platform.WEBHOOK}
+    skip = {Platform.RELAY, Platform.LOCAL}
     for platform, platform_config in config.platforms.items():
         if platform in skip or not platform_config.enabled:
             continue
@@ -561,8 +538,6 @@ _ENV_STEPS: tuple = (
     _Home(Platform.EMAIL, "EMAIL_HOME_ADDRESS"),
     _Cred(Platform.SMS, ("TWILIO_ACCOUNT_SID",), then=_sms_api_key),
     _Home(Platform.SMS, "SMS_HOME_CHANNEL"),
-    _api_server,
-    _webhook,
     _msgraph_webhook,
     _Cred(
         Platform.DINGTALK, ("DINGTALK_CLIENT_ID", "DINGTALK_CLIENT_SECRET"),
