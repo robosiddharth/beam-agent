@@ -86,8 +86,8 @@ beam-agent/
 ├── gateway/              # run.py facade + run_*.py phases + session*.py + platforms/
 ├── plugins/              # memory/, context_engine/, model-providers/, kanban/, image_gen/, ...
 ├── skills/               # Built-in skills (by category)   optional-skills/: shipped, not active
-├── ui-tui/, tui_gateway/ # Ink terminal UI + its Python JSON-RPC backend (also serves Desktop)
-├── apps/desktop/         # Electron desktop app (+ apps/shared)   web/: dashboard SPA
+├── tui_gateway/          # Python JSON-RPC backend serving Beam Desktop
+├── apps/desktop/         # Electron desktop app (+ apps/shared) — only human chat UI
 ├── cron/                 # jobs.py + scheduler.py (+ scheduler_*.py)
 ├── pm/, Beam_platform/ # dependency/environment manager; machine facts + executable lookup
 ├── scripts/              # check, run_tests.sh, code_health/, ci/
@@ -156,8 +156,8 @@ Every former god file is a **facade** (public entry points + the names other pac
 | `tools/`, `toolsets.py`, `model_tools.py` | `tools/AGENTS.md` | adding tools, registry, toolsets, delegation, session-scoped surface tools |
 | `plugins/`, `Beam_cli/plugins*.py` | `plugins/AGENTS.md` | plugin kinds, native compat contract, in-tree policy |
 | `plugin-catalog/` | `plugin-catalog/README.md` | catalog admission rules (mirrored in the developer guide; keep identical) |
-| `tui_gateway/`, `ui-tui/` | `tui_gateway/AGENTS.md` | process model, JSON-RPC transport, slash flow |
-| `web/`, `Beam_cli/web_routers/` | `web/AGENTS.md` | dashboard embeds the real TUI |
+| `tui_gateway/` | `tui_gateway/AGENTS.md` | process model, JSON-RPC transport, slash flow |
+| `Beam_cli/web_routers/` | — | Desktop REST API routers |
 | `apps/desktop/` | `apps/desktop/AGENTS.md`, `apps/desktop/src/AGENTS.md` | `serve` backend, slash palette, Bot Mode |
 | `skills/`, `optional-skills/`, `agent/curator*.py` | `skills/AGENTS.md` | frontmatter, authoring standards, curator |
 | `cron/`, kanban | `cron/AGENTS.md` | scheduler invariants, job fields, kanban dispatcher |

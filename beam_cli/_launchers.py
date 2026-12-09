@@ -770,7 +770,7 @@ def _remove_public_cli_launchers(root: Path) -> list[str]:
             with contextlib.suppress(OSError):
                 if not rc.is_file():
                     continue
-                text = rc.read_text(encoding="utf-8", errors="ignore")
+                text = rc.read_text(encoding="utf-8-sig", errors="ignore")
                 if "# Beam AI Agent command" not in text:
                     continue
                 lines = text.splitlines(keepends=True)

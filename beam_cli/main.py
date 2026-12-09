@@ -2435,6 +2435,12 @@ def cmd_dashboard(args):
     # build gate, and start_server.
     _headless_backend = getattr(args, "headless_backend", False)
     _ssh_owner_nonce = _dashboard_validate_serve_args(args, _headless_backend, _token_file)
+    if not _is_desktop_owned_backend() and not _token_file:
+        print(
+            "Error: `serve` is reserved for Beam Desktop (requires BEAM_DESKTOP=1 on loopback).",
+            file=sys.stderr,
+        )
+        sys.exit(2)
     _dashboard_sanitize_desktop_env(_headless_backend)
 
     _attach_to_host_backend(args, _headless_backend)
