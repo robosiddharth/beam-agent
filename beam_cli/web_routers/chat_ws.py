@@ -11,14 +11,10 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, FastAPI, WebSocket, WebSocketDisconnect
 
-from beam_cli.web_deps import LateState
 from beam_cli.web_server_chat import _ws_auth_ok, _ws_request_is_allowed
 
 _log = logging.getLogger("beam_cli.web_server")
 router = APIRouter()
-
-# Late-bound so a test's monkeypatch on the owning module wins at call time.
-_DASHBOARD_EMBEDDED_CHAT_ENABLED = LateState("_DASHBOARD_EMBEDDED_CHAT_ENABLED")
 
 
 def _get_event_state(app: FastAPI):
@@ -57,10 +53,7 @@ def _channel_or_close_code(ws: WebSocket) -> Optional[str]:
 
 async def _close_unless_sidecar_allowed(ws: WebSocket) -> bool:
     """Pre-accept gates for the /api/ws, /api/pub and /api/events sidecars:
-    4403 when chat is disabled or the request isn't allowed, 4401 on bad auth."""
-    if not _DASHBOARD_EMBEDDED_CHAT_ENABLED:
-        await ws.close(code=4403)
-        return False
+    4401 on bad auth, 4403 when the request isn't an allowed desktop/loopback origin."""
     if not _ws_auth_ok(ws):
         await ws.close(code=4401)
         return False

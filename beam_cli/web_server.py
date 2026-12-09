@@ -421,11 +421,6 @@ def _ssh_runtime_intact() -> bool:
     return (st.st_dev, st.st_ino) == (device, inode)
 
 
-# In-browser Chat tab (/chat, /api/pty, /api/ws): always enabled. A module
-# constant (not an inlined True) so the WS endpoints and SPA token injection
-# share one testable seam.
-_DASHBOARD_EMBEDDED_CHAT_ENABLED = True
-
 # Desktop file.attach sends a whole base64 data URL in one JSON-RPC frame;
 # uvicorn's 16 MiB default rejects files under the 256 MiB raw attach cap.
 _DESKTOP_ATTACHMENT_WS_MAX_BYTES = 384 * 1024 * 1024
@@ -1014,12 +1009,8 @@ from beam_cli.web_routers import (
     tools as _tools_routes,
     analytics as _analytics_routes,
     chat_ws as _chat_ws_routes,
-    chat_workspaces as _chat_workspaces_routes,
     dashboard_ui as _dashboard_ui_routes,
-    shared_metrics as _shared_metrics_routes,
     delegation as _delegation_routes,
-    ui_preferences as _ui_preferences_routes,
-    uploads as _upload_routes,
     tv as _tv_routes,
 )
 
@@ -1054,12 +1045,8 @@ app.include_router(_skills_routes.router)
 app.include_router(_tools_routes.router)
 app.include_router(_analytics_routes.router)
 app.include_router(_chat_ws_routes.router)
-app.include_router(_chat_workspaces_routes.router)
 app.include_router(_dashboard_ui_routes.router)
-app.include_router(_shared_metrics_routes.router)
 app.include_router(_delegation_routes.router)
-app.include_router(_ui_preferences_routes.router)
-app.include_router(_upload_routes.router)
 
 # Plugin API routes and the dashboard auth routes (/login, /auth/*, /api/auth/*)
 # mount before the SPA catch-all so /{full_path:path} doesn't swallow them. Auth

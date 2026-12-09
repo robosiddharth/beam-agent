@@ -1632,7 +1632,6 @@ cmd_hooks = _forward_command("cmd_hooks", "beam_cli.hooks", "hooks_command", doc
 cmd_doctor = _forward_command("cmd_doctor", "beam_cli.doctor", "run_doctor", forward_return=True, doc='Check configuration and dependencies.')
 cmd_debug = _forward_command("cmd_debug", "beam_cli.debug", "run_debug", doc='Debug tools (share report, etc.).')
 cmd_import = _forward_command("cmd_import", "beam_cli.backup", "run_import", forward_return=True, doc='Restore a Beam backup from a zip file.')
-cmd_dashboard_register = _forward_command("cmd_dashboard_register", "beam_cli.dashboard_register", "cmd_dashboard_register", doc='Register a self-hosted dashboard OAuth client with Beam Portal.')
 cmd_gateway_enroll = _forward_command("cmd_gateway_enroll", "beam_cli.gateway_enroll", "cmd_gateway_enroll", doc='Enroll a self-hosted gateway with a relay connector.')
 cmd_prompt_size = _forward_command("cmd_prompt_size", "beam_cli.prompt_size", "cmd_prompt_size", doc='Show a byte/char breakdown of the system prompt + tool schemas.')
 cmd_pairing = _forward_command("cmd_pairing", "beam_cli.pairing", "pairing_command")
@@ -3067,7 +3066,7 @@ def _build_cli_parser():
     from beam_cli.subcommands.config import build_config_parser
     from beam_cli.subcommands.update import build_update_parser
     from beam_cli.subcommands.uninstall import build_uninstall_parser
-    from beam_cli.subcommands.dashboard import build_dashboard_parser, build_serve_parser
+    from beam_cli.subcommands.dashboard import attach_serve_parser, build_serve_parser
     from beam_cli.subcommands.gui import build_gui_parser
     from beam_cli.subcommands.logs import build_logs_parser
     from beam_cli.subcommands.prompt_size import build_prompt_size_parser
@@ -3171,11 +3170,7 @@ def _build_cli_parser():
     build_uninstall_parser(subparsers, cmd_uninstall=cmd_uninstall)
     build_acp_parser(subparsers, cmd_acp=cmd_acp)
     build_profile_parser(subparsers, cmd_profile=cmd_profile)
-    build_dashboard_parser(
-        subparsers,
-        cmd_dashboard=cmd_dashboard,
-        cmd_dashboard_register=cmd_dashboard_register,
-    )
+    attach_serve_parser(subparsers, cmd_dashboard=cmd_dashboard)
     # "desktop" is canonical (Beam-Setup.exe tells users to run it, so it
     # must be the name --help shows); "gui" is a deprecated alias.
     build_gui_parser(subparsers, cmd_gui=cmd_gui)

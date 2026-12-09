@@ -5,7 +5,7 @@ import sys
 
 import beam_cli.config as config_mod
 import beam_cli.main as main_mod
-from beam_cli.subcommands.dashboard import build_dashboard_parser, build_serve_parser
+from beam_cli.subcommands.dashboard import attach_serve_parser, build_serve_parser
 
 
 def _capture(_args) -> None:
@@ -15,7 +15,7 @@ def _capture(_args) -> None:
 def test_lean_serve_parser_matches_full_subcommand_parser() -> None:
     root = argparse.ArgumentParser()
     subparsers = root.add_subparsers(dest="command")
-    build_dashboard_parser(subparsers, cmd_dashboard=_capture, cmd_dashboard_register=_capture)
+    attach_serve_parser(subparsers, cmd_dashboard=_capture)
     lean = build_serve_parser(cmd_dashboard=_capture)
 
     argv = [

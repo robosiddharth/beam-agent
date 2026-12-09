@@ -89,26 +89,9 @@ def prepare_launch_dependencies(project_root: Path, *, env: dict) -> None:
     prepare_source_dependencies(project_root, workspaces, env=env)
 
 
-def build_source_tui(project_root: Path, *, env: dict) -> None:
-    run_source_script(project_root, "scripts/build/tui.mjs", env=env, label="Building the TUI")
-
-
-def build_source_web(project_root: Path, *, env: dict, icons: Path | None = None) -> None:
-    # Bounded build (#63338): the Vite/Rolldown dashboard build saturates small
-    # hosts; cap the V8 heap and the native bundler's rayon thread pool.
-    from beam_cli.web_build_limits import apply_web_build_limits
-
-    apply_web_build_limits(env)
-    # Default-brand icons are committed; installs never render them.
-    icons = icons or project_root
-    run_source_script(project_root, "scripts/build/web.mjs", "--source", str(project_root),
-                      "--icons", str(icons), "--out", str(project_root / "beam_cli/web_dist"), env=env,
-                      label="Building the web UI")
-
-
 def source_frontends(project_root: Path) -> tuple[str, ...]:
     """The frontend workspaces this checkout carries."""
-    return tuple(name for name in ("web",) if (project_root / name / "package.json").is_file())
+    return ()
 
 
 class ProductBuildError(RuntimeError):
@@ -182,12 +165,6 @@ def build_update_products(project_root: Path, *, desktop: bool) -> None:
             print("  ⓘ If this host never runs the desktop app, `beam uninstall --gui` removes it "
                   "and future updates stop building it.")
         if prepared:
-            if "web" in frontends:
-                if source_product_current(project_root, "web", project_root / "beam_cli/web_dist"):
-                    print("  ✓ Web UI is up to date")
-                else:
-                    publish_stage("Building the web UI")
-                    attempt("web UI build", lambda: build_source_web(project_root, env=env))
             if desktop and not desktop_skipped:
                 desktop_built = attempt("desktop app build", lambda: _build_desktop_product(project_root, env, publish_stage))
                 desktop_reason = failures[-1][0] if not desktop_built else ""
