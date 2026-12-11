@@ -565,8 +565,6 @@ _PLATFORM_CONNECTED_CHECKERS: dict[Platform, Callable[[PlatformConfig], bool]] =
     Platform.BLUEBUBBLES: _needs_extra("server_url", "password"),
     Platform.QQBOT: _needs_extra("app_id", "client_secret"),
     Platform.YUANBAO: _needs_extra("app_id", "app_secret"),
-    # Relay dials OUT: "connected" once an endpoint URL is configured. EXPERIMENTAL.
-    Platform.RELAY: lambda cfg: bool(cfg.extra.get("relay_url") or cfg.extra.get("url")),
 }
 
 

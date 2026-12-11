@@ -1280,12 +1280,7 @@ class GatewayAdapterLifecycleMixin:
                     "in this profile's secrets", profile_name, platform.value,
                 )
                 continue
-            # Relay still uses process-level shared ingress; WhatsApp owns a session per profile.
-            if multiplex and platform is Platform.RELAY:
-                self._note_unserved_secondary_platform(profile_name, platform)
-                continue
-            # api_server / webhook: the default's listener already mirrors them at /p/<profile>/; a second
-            # instance here would fight the default for the port (#100397).
+            # Shared ingress (msgraph_webhook / whatsapp_cloud / etc.): the default's listener mirrors them.
             if multiplex and platform.value in SHARED_LISTENER_MIRROR_PLATFORMS:
                 logger.info(
                     "[MULTIPLEX] Profile '%s': %s is served by the default profile's listener at /p/%s/ — "

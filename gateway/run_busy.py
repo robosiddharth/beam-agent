@@ -1394,17 +1394,6 @@ class GatewayBusySessionMixin:
                 # a code-only decline has no marker colon in its rendered text,
                 # and an ambiguous result must not be treated as a definite
                 # refusal.
-                from gateway.relay.egress import declined_send
-
-                _confirm_err = getattr(button_result, "error", None)
-                if declined_send(button_result):
-                    logger.warning(
-                        "slash-confirm DECLINED by the connector's egress "
-                        "guard for %s on %s — suppressing the text fallback: %s",
-                        command, source.platform, _confirm_err,
-                    )
-                    _slash_confirm_mod.clear(session_key)
-                    return None
             except Exception as exc:
                 logger.debug("send_slash_confirm failed for %s on %s: %s", command, source.platform, exc)
         # Text fallback — the prompt message itself is the direct reply.

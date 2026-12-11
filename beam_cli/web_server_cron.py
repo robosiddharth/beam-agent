@@ -385,37 +385,6 @@ def _gateway_fire_endpoint(profile: str, home: Path) -> str:
     return f"http://127.0.0.1:{port}/api/cron/fire"
 
 
-async def _forward_cron_fire_to_gateway(
-    profile: str, job_id: str, authorization: str) -> Optional[tuple[int, dict[str, Any]]]:
-    """Forward a Chronos fire callback byte-preserved to the gateway api_server on loopback.
-
-    The dashboard is the hosted deployment's only public HTTP door, but cron execution belongs to
-    the GATEWAY process (live adapters → relay-fronted platforms and E2EE rooms work). Same job_id
-    and NAS bearer; the gateway re-verifies the JWT itself.
-
-    Returns ``(status_code, body)``, or ``None`` when the gateway is unreachable (scale-to-zero
-    wake, restart, api_server disabled). The caller maps None to 503 so NAS retries (store CAS
-    de-dupes a double fire) — unless :func:`_gateway_intentionally_stopped`, in which case it
-    drops the fire with 200: retrying into an operator-stopped gateway can never succeed.
-    """
-    _profile_name, home = _cron_profile_home(profile)
-    url = await asyncio.to_thread(_gateway_fire_endpoint, _profile_name, home)
-    import httpx
-    try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.post(url, json={"job_id": job_id}, headers={"Authorization": authorization})
-    except Exception as exc:
-        _log.warning("cron fire forward to %s failed (%s: %s); returning 503 for NAS retry", url, type(exc).__name__, exc)
-        return None
-    try:
-        body = resp.json()
-    except Exception:
-        body = {"raw": (resp.text or "")[:500]}
-    if not isinstance(body, dict):
-        body = {"raw": body}
-    return resp.status_code, body
-
-
 def _gateway_intentionally_stopped(profile: Optional[str]) -> bool:
     """True when the profile's gateway is stopped BY OPERATOR INTENT.
 
