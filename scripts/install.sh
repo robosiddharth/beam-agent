@@ -9,6 +9,7 @@
 #   --manifest            print the stage list as JSON
 #   --stage NAME [--json] run one stage
 #   --non-interactive     skip stages that need input
+#   --gateway-service     install and start the user gateway service non-interactively
 #   --include-desktop     build the desktop app too (products stage)
 #   --verbose             stream every child command's output (the default
 #                         off a terminal and in CI)
@@ -29,6 +30,7 @@ STAGE=""
 WANT_MANIFEST=false
 JSON=false
 NON_INTERACTIVE=false
+GATEWAY_SERVICE=false
 INCLUDE_DESKTOP=false
 VERBOSE=false
 SKIP_BROWSER=false
@@ -59,6 +61,7 @@ while [ $# -gt 0 ]; do
         --manifest|-Manifest) WANT_MANIFEST=true; shift ;;
         --json|-Json) JSON=true; shift ;;
         --non-interactive|-NonInteractive) NON_INTERACTIVE=true; shift ;;
+        --gateway-service|-GatewayService) GATEWAY_SERVICE=true; shift ;;
         --skip-setup) NON_INTERACTIVE=true; shift ;;
         --skip-browser|--no-playwright|-SkipBrowser) SKIP_BROWSER=true; shift ;;
         --skip-computer-use|-SkipComputerUse) SKIP_COMPUTER_USE=true; shift ;;
@@ -68,7 +71,7 @@ while [ $# -gt 0 ]; do
             echo "Usage: install.sh [--branch NAME] [--commit SHA] [--dir PATH]"
             echo "                  [--beam-home PATH]"
             echo "                  [--manifest] [--stage NAME] [--json]"
-            echo "                  [--non-interactive] [--include-desktop] [--verbose]"
+            echo "                  [--non-interactive] [--gateway-service] [--include-desktop] [--verbose]"
             echo "                  [--skip-browser] [--skip-computer-use]"
             echo
             echo "  --skip-browser  Do not install the browser tools (agent-browser + Chromium)."
@@ -881,6 +884,10 @@ stage_setup() {
 }
 
 stage_gateway() {
+    if [ "$GATEWAY_SERVICE" = true ]; then
+        "$INSTALL_DIR/.beam/bin/beam" gateway install --if-missing --start-now || fail "gateway service installation failed (check systemd --user/linger or launchd permissions)" gateway_failed
+        return 0
+    fi
     if [ "$NON_INTERACTIVE" = true ]; then return 0; fi
     if ! has_terminal; then
         log "gateway setup skipped (no terminal); configure or start the gateway from Beam Desktop"
@@ -891,12 +898,17 @@ stage_gateway() {
 }
 
 stage_complete() {
-    local commit
+    local commit launcher ver
     commit="$INSTALL_COMMIT"
     [ -n "$commit" ] || commit=$(git -C "$INSTALL_DIR" rev-parse HEAD 2>/dev/null) || commit=""
+    launcher="$INSTALL_DIR/.beam/bin/beam"
+    ver=""
+    if [ -f "$INSTALL_DIR/pyproject.toml" ]; then
+        ver=$(sed -n 's/^version = "\([^"]*\)"/\1/p' "$INSTALL_DIR/pyproject.toml" | head -n 1)
+    fi
     if [ -n "$commit" ]; then
-        printf '{\n  "schemaVersion": 1,\n  "pinnedCommit": "%s",\n  "pinnedBranch": "%s",\n  "completedAt": "%s"\n}\n' \
-            "$commit" "$BRANCH" "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" > "$INSTALL_DIR/.beam-bootstrap-complete.tmp"
+        printf '{\n  "schemaVersion": 1,\n  "pinnedCommit": "%s",\n  "pinnedBranch": "%s",\n  "launcher": "%s",\n  "installRoot": "%s",\n  "version": "%s",\n  "completedAt": "%s"\n}\n' \
+            "$commit" "$BRANCH" "$launcher" "$INSTALL_DIR" "$ver" "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" > "$INSTALL_DIR/.beam-bootstrap-complete.tmp"
         mv -f "$INSTALL_DIR/.beam-bootstrap-complete.tmp" "$INSTALL_DIR/.beam-bootstrap-complete"
     fi
     log_success "Beam AI Agent install complete. Open Beam Desktop to get started."
@@ -916,7 +928,7 @@ run_stage() (
         trap 'stage_signal "$?" 143' TERM
         trap 'stage_signal "$?" 129' HUP
     fi
-    if [ "$NON_INTERACTIVE" = true ] && { [ "$STAGE" = setup ] || [ "$STAGE" = gateway ]; }; then
+    if [ "$NON_INTERACTIVE" = true ] && { [ "$STAGE" = setup ] || { [ "$STAGE" = gateway ] && [ "$GATEWAY_SERVICE" != true ]; }; }; then
         STAGE_SKIPPED=true
         STAGE_REASON="needs user input"
         exit 0

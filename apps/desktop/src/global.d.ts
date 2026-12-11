@@ -262,6 +262,12 @@ declare global {
       }
       sshConfigHosts: () => Promise<DesktopSshHostsResult>
       sshResolveHost: (host: string) => Promise<DesktopSshResolveResult>
+      remoteInstall?: {
+        manualCommands: (commit: string) => Promise<{ linuxCommand: string; windowsScript: string }>
+        install: (payload: { connectionId: string; commit: string; installDir?: string }) => Promise<{ ok: boolean; status: string; error?: string }>
+        repair: (payload: { connectionId: string; commit: string; installDir?: string }) => Promise<{ ok: boolean; status: string; error?: string }>
+        onProgress: (callback: (payload: { connectionId: string; stage: string; message: string }) => void) => () => void
+      }
       probeConnectionConfig: (remoteUrl: string) => Promise<DesktopConnectionProbeResult>
       oauthLoginConnectionConfig: (
         remoteUrl: string,

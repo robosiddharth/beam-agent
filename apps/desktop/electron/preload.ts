@@ -321,6 +321,17 @@ contextBridge.exposeInMainWorld('beamDesktop', {
   },
   sshConfigHosts: () => ipcRenderer.invoke('beam:ssh-config:hosts'),
   sshResolveHost: host => ipcRenderer.invoke('beam:ssh-config:resolve', host),
+  remoteInstall: {
+    manualCommands: commit => ipcRenderer.invoke('beam:connection-config:remote-install-manual', commit),
+    install: payload => ipcRenderer.invoke('beam:connection-config:install-remote', payload),
+    repair: payload => ipcRenderer.invoke('beam:connection-config:repair-remote', payload),
+    onProgress: callback => {
+      const listener = (_event, payload) => callback(payload)
+      ipcRenderer.on('beam:remote-install:progress', listener)
+
+      return () => ipcRenderer.removeListener('beam:remote-install:progress', listener)
+    }
+  },
   probeConnectionConfig: remoteUrl => ipcRenderer.invoke('beam:connection-config:probe', remoteUrl),
   // `options` lets a registry-editor draft sign in BEFORE it is saved: the
   // main process settles the draft's connection id up front so the login

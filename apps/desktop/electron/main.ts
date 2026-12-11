@@ -519,6 +519,7 @@ import {
   createQuitTeardownCoordinator,
   type QuitTeardownTask
 } from './quit-teardown'
+import * as remoteInstall from './remote-install'
 import * as remoteLifecycle from './remote-lifecycle'
 import {
   attachPowerResumeRemoteRevalidation,
@@ -15993,6 +15994,32 @@ ipcMain.handle('beam:plugin-profile-routes', async (_event, rawProfileNames) => 
   })
 })
 ipcMain.handle('beam:ssh-config:hosts', async () => ({ hosts: collectSshConfigHosts() }))
+ipcMain.handle('beam:connection-config:remote-install-manual', async (_event, commit) => ({
+  linuxCommand: remoteInstall.buildLinuxManualInstallCommand(String(commit || '')),
+  windowsScript: remoteInstall.buildWindowsManualInstallScript(String(commit || ''))
+}))
+ipcMain.handle('beam:connection-config:install-remote', async (event, payload) => {
+  const conn = readDesktopConnectionsRegistry().connections.find(c => c.id === payload?.connectionId && c.kind === 'ssh')
+  if (!conn?.host) return { ok: false, status: 'needs_attention', error: 'SSH connection not found.' }
+  const ssh = createSshConnection(conn as any)
+  return remoteInstall.installRemoteBeam(ssh as any, {
+    connectionId: conn.id,
+    commit: String(payload?.commit || ''),
+    installDir: payload?.installDir,
+    onProgress: progress => event.sender.send('beam:remote-install:progress', progress)
+  })
+})
+ipcMain.handle('beam:connection-config:repair-remote', async (event, payload) => {
+  const conn = readDesktopConnectionsRegistry().connections.find(c => c.id === payload?.connectionId && c.kind === 'ssh')
+  if (!conn?.host) return { ok: false, status: 'needs_attention', error: 'SSH connection not found.' }
+  const ssh = createSshConnection(conn as any)
+  return remoteInstall.repairRemoteBeam(ssh as any, {
+    connectionId: conn.id,
+    commit: String(payload?.commit || ''),
+    installDir: payload?.installDir,
+    onProgress: progress => event.sender.send('beam:remote-install:progress', progress)
+  })
+})
 ipcMain.handle('beam:ssh-config:resolve', async (_event, host) => {
   const value = String(host || '').trim()
 

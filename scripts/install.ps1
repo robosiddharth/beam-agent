@@ -1248,10 +1248,23 @@ function Stage-Complete {
         $commit = Invoke-Native { git -C $InstallDir rev-parse HEAD 2>$null }
     }
     if ($commit) {
+        $launcher = Join-Path $InstallDir ".beam\bin\beam.exe"
+        if (-not (Test-Path $launcher)) {
+            $launcher = Join-Path $InstallDir ".beam\bin\beam.cmd"
+        }
+        $ver = ""
+        $pyproject = Join-Path $InstallDir "pyproject.toml"
+        if (Test-Path $pyproject) {
+            $m = Select-String -Path $pyproject -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
+            if ($m) { $ver = $m.Matches[0].Groups[1].Value }
+        }
         $marker = [ordered]@{
             schemaVersion = 1
             pinnedCommit = "$commit"
             pinnedBranch = $Branch
+            launcher = $launcher
+            installRoot = $InstallDir
+            version = $ver
             completedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ")
         }
         $marker | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $InstallDir ".beam-bootstrap-complete") -Encoding UTF8
