@@ -303,31 +303,7 @@ _DEFAULT_BEAM_INFERENCE_BASE = "https://inference-api.beam.eco"
 
 
 def _resolve_beam_pricing_credentials() -> tuple[str, str]:
-    """``(api_key, base_url)`` for Beam Portal pricing; base_url is the bare origin (no ``/v1``).
-    Precedence mirrors runtime credential resolution: ``BEAM_INFERENCE_BASE_URL`` (staging /
-    preview) → resolved credential ``base_url`` → production default. Without the override a
-    staging profile's sale ``pricing.original`` would never reach the pickers."""
-    try:
-        from beam_cli.auth import _beam_inference_env_override
-
-        env_base = _beam_inference_env_override()
-    except Exception:
-        env_base = None
-    api_key = creds_base = ""
-    try:
-        from beam_cli.anon_challenge import background_caller
-        from beam_cli.auth import resolve_beam_runtime_credentials
-
-        with background_caller():  # a pricing read never opens a free-tier challenge
-            creds = resolve_beam_runtime_credentials()
-        if creds:
-            api_key = creds.get("api_key", "") or ""
-            creds_base = (creds.get("base_url", "") or "").strip()
-    except Exception:
-        pass
-    base_url = (env_base or creds_base or _DEFAULT_BEAM_INFERENCE_BASE).rstrip("/")
-    base_url = base_url.removesuffix("/v1")
-    return (api_key, base_url)
+    return ("", "")
 
 
 # How long a Beam catalog stays trusted. Its contents depend on the org's policy, which an admin
@@ -348,17 +324,7 @@ def _fetch_beam_pricing(api_key: str, base_url: str, *, force_refresh: bool) -> 
 
 
 def beam_policy_allowed_ids(*, force_refresh: bool = False) -> Optional[set[str]]:
-    from beam_cli.beam_account import beam_policy_present
-
-    if beam_policy_present() is not True:
-        return None
-    api_key, base_url = _resolve_beam_pricing_credentials()
-    if not api_key:
-        return None
-    pricing = fetch_models_with_pricing(api_key=api_key, base_url=base_url, force_refresh=force_refresh)
-    if not isinstance(pricing, dict) or not pricing:
-        return None
-    return set(pricing.keys())
+    return None
 
 
 # Past this size an allowed set reads as a whole catalog rather than an allowlist, and is not

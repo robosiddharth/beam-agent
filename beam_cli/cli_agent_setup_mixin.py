@@ -348,18 +348,7 @@ class CLIAgentSetupMixin:
         return True
 
     def _maybe_print_free_tier_available_notice(self) -> None:
-        """One-time notice for installs whose inference is carried by an explicit provider: the free
-        tier (inference + connectors) now exists. Printed the first time an identity is present, then
-        flagged on that identity so it never repeats. Never blocks or raises."""
-        from cli import logger
-        try:
-            from beam_cli import anon_auth
-            if not anon_auth.guest_notice_pending():
-                return
-            self._console_print(f"[dim]{anon_auth.FREE_TIER_AVAILABLE_NOTICE}[/]")
-            anon_auth.mark_guest_notice_shown()
-        except Exception as exc:
-            logger.debug("free tier availability notice skipped: %s", exc)
+        return None
 
     def _resolve_fallback_runtime(self, primary_exc):
         """Primary provider resolution failed: on an AuthError try each fallback entry in

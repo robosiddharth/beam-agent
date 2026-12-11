@@ -5689,15 +5689,6 @@ async def _start_gateway_shutdown_tail(
         except Exception:
             logger.debug("Control socket stop failed (non-fatal)", exc_info=True)
 
-    def _stop_keepalive() -> None:
-        try:
-            from beam_cli.beam_auth_keepalive import stop_beam_auth_keepalive
-            stop_beam_auth_keepalive()
-        except ImportError:
-            pass
-
-    _best_effort(_stop_keepalive)
-
     # Never join(): an in-flight cron delivery is a coroutine on THIS loop; a sync join would drop it.
     # Stop cron scheduler + housekeeping cleanly. These MUST be awaited cooperatively, not join()ed. A cron
     # delivery in flight when the gateway restarts is a coroutine scheduled onto THIS event loop
@@ -5854,15 +5845,7 @@ async def start_gateway(config: Optional[GatewayConfig] = None, replace: bool = 
         from gateway.lifecycle_ledger import record_startup
         record_startup()
 
-    def _start_keepalive() -> None:
-        try:
-            from beam_cli.beam_auth_keepalive import start_beam_auth_keepalive
-            start_beam_auth_keepalive()
-        except ImportError:
-            pass
-
     _best_effort(_lifecycle_record_startup, "Lifecycle ledger startup record failed: %s")
-    _best_effort(_start_keepalive, "Beam auth keepalive did not start: %s")
     _ensure_windows_gateway_venv_imports()
 
     # discover_mcp_tools() blocks up to 120s; on the loop thread it would freeze platform heartbeats.

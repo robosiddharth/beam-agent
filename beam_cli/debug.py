@@ -525,8 +525,6 @@ def run_debug_share(args):
                 print(body)
         return
 
-    if getattr(args, "beam", False):
-        return _run_debug_share_beam(args, log_lines=log_lines, redact=redact)
     print(_PRIVACY_NOTICE)
     if not _confirm_upload(args):
         return
@@ -555,61 +553,6 @@ def run_debug_share(args):
         print(f"\n⏱  Pastes will auto-delete in {result.auto_delete_seconds // 3600} hours.\n"
               "To delete now:  beam debug delete <url>\n"
               "\nShare these links with the Beam team for support.")
-
-
-_BEAM_PRIVACY_NOTICE = """\
-⚠️  --beam: This uploads your debug bundle to Beam-INTERNAL storage (AWS S3),
-    NOT a public paste service. The following is included:
-  • System info (OS, Python/Beam version, provider, which API keys are
-    configured — NOT the actual keys)
-  • Full agent.log, gateway.log, and desktop.log (up to 512 KB each — likely
-    contains conversation content, tool outputs, and file paths), plus
-    update.log and desktop-update-handoff.log when present (update/hand-off
-    output — the root cause of update failures)
-
-  • The bundle is viewable only by Beam staff (and allowlisted Discord mods)
-    via a Google-login-gated viewer.
-  • It is NOT a public paste — there is no public URL to the contents.
-  • It auto-deletes after 14 days.
-"""
-
-
-def _run_debug_share_beam(args, *, log_lines: int, redact: bool) -> None:
-    """``beam debug share --beam``: gzip the same bundle into the Beam envelope → Beam-S3."""
-    from beam_cli.diagnostics_upload import share_to_beam
-    print(_BEAM_PRIVACY_NOTICE)
-    if not _confirm_upload(args):
-        return
-    if not redact:
-        print("⚠️  --no-redact is set: secrets in your logs will NOT be redacted before upload.\n")
-    print("Collecting debug report...")
-    _best_effort_sweep_expired_pastes()
-    bundle = collect_share_bundle(log_lines=log_lines, redact=redact)
-    if redact:
-        logger.info("beam debug share --beam: applied force-mode redaction before upload")
-    print("Uploading to Beam diagnostics storage...")
-    try:
-        res = share_to_beam(build_beam_bundle(bundle, redact=redact))
-    except Exception as exc:
-        error = redact_debug_support_text(exc)
-        print(f"\nBeam upload failed: {error}\n"
-              "\nThe Beam diagnostics service may be unavailable or not yet provisioned.\n"
-              "Run `beam debug share --local` to print the report instead, "
-              "or `beam debug share` to upload to a public paste service.\n", file=sys.stderr)
-        sys.exit(1)
-    view_url = res.get("viewUrl") or res.get("view_url")
-    expires_at = res.get("expiresAt") or res.get("expires_at")
-    print("\nDebug bundle uploaded to Beam (private):")
-    print(f"  View URL  {view_url}" if view_url
-          else f"  (no view URL returned; upload id: {res.get('id', '?')})")
-    print(f"\n⏱  Auto-deletes at {expires_at} (14-day retention)." if expires_at
-          else "\n⏱  Auto-deletes after 14 days.")
-    print("\nShare this private link with the Beam team — only Beam staff "
-          "(via Google login) can open it.\n"
-          "\nPick up the discussion in:\n"
-          "  GitHub Issues        docs/"
-          "  Beam Portal Support  \n"
-          "  Discord              docs/")
 
 
 def run_debug_delete(args):

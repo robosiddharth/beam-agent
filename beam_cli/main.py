@@ -608,7 +608,6 @@ from datetime import datetime
 
 from beam_cli.model_setup_flows import (
     _model_flow_openrouter,
-    _model_flow_beam,
     _model_flow_openai_codex,
     _model_flow_xai_oauth,
     _model_flow_qwen_oauth,
@@ -1010,12 +1009,6 @@ def _has_any_provider_configured(*, strict_profile_scope: bool = False) -> bool:
         except Exception:
             pass
 
-    # Nothing explicit anywhere: an existing Beam free-tier identity counts while the tier is on.
-    try:
-        from beam_cli.anon_auth import guest_enabled, has_guest
-        return guest_enabled() and has_guest()
-    except Exception as exc:
-        logger.debug("free tier check on first run skipped: %s", exc)
     return False
 
 
@@ -1600,7 +1593,6 @@ def _forward_command(name: str, module: str, attr: str, *, forward_return: bool 
 
 
 cmd_setup = _forward_command("cmd_setup", "beam_cli.setup", "run_setup_wizard", doc='Interactive setup wizard.')
-cmd_login = _forward_command("cmd_login", "beam_cli.auth", "login_command", doc='Authenticate Beam CLI with a provider.')
 cmd_logout = _forward_command("cmd_logout", "beam_cli.auth", "logout_command", doc='Clear provider authentication.')
 cmd_auth = _forward_command("cmd_auth", "beam_cli.auth_commands", "auth_command", doc='Manage pooled credentials.')
 cmd_status = _forward_command("cmd_status", "beam_cli.status", "show_status", doc='Show status of all components.')
@@ -1611,7 +1603,6 @@ cmd_hooks = _forward_command("cmd_hooks", "beam_cli.hooks", "hooks_command", doc
 cmd_doctor = _forward_command("cmd_doctor", "beam_cli.doctor", "run_doctor", forward_return=True, doc='Check configuration and dependencies.')
 cmd_debug = _forward_command("cmd_debug", "beam_cli.debug", "run_debug", doc='Debug tools (share report, etc.).')
 cmd_import = _forward_command("cmd_import", "beam_cli.backup", "run_import", forward_return=True, doc='Restore a Beam backup from a zip file.')
-cmd_gateway_enroll = _forward_command("cmd_gateway_enroll", "beam_cli.gateway_enroll", "cmd_gateway_enroll", doc='Enroll a self-hosted gateway with a relay connector.')
 cmd_prompt_size = _forward_command("cmd_prompt_size", "beam_cli.prompt_size", "cmd_prompt_size", doc='Show a byte/char breakdown of the system prompt + tool schemas.')
 cmd_pairing = _forward_command("cmd_pairing", "beam_cli.pairing", "pairing_command")
 cmd_plugins = _forward_command("cmd_plugins", "beam_cli.plugins_cmd", "plugins_command")
@@ -1641,7 +1632,6 @@ def cmd_model(args):
 # ``custom:*``, remove-custom and the generic API-key set are the fallthrough
 # branches in select_provider_and_model.
 _PROVIDER_MODEL_FLOWS = {
-    "beam": lambda c, m, a: _model_flow_beam(c, m, args=a),
     "openrouter": lambda c, m, a: _model_flow_openrouter(c, m),
     "moa": lambda c, m, a: _model_flow_moa(c, m),
     "ai-gateway": lambda c, m, a: _model_flow_ai_gateway(c, m),
@@ -2846,7 +2836,6 @@ def _build_cli_parser():
     from beam_cli.subcommands.setup import build_setup_parser
     from beam_cli.subcommands.whatsapp import build_whatsapp_parser, build_whatsapp_cloud_parser
     from beam_cli.subcommands.slack import build_slack_parser
-    from beam_cli.subcommands.login import build_login_parser
     from beam_cli.subcommands.logout import build_logout_parser
     from beam_cli.subcommands.auth import build_auth_parser
     from beam_cli.subcommands.status import build_status_parser
@@ -2876,7 +2865,6 @@ def _build_cli_parser():
     from beam_cli.subcommands.pairing import build_pairing_parser
     from beam_cli.subcommands.plugins import build_plugins_parser
     from beam_cli.subcommands.mcp import build_mcp_parser
-    from beam_cli.subcommands.connectors import build_connectors_parser
     from beam_cli.subcommands.composio import build_composio_parser
     from beam_cli.subcommands.vault import build_vault_parser
     from beam_cli.subcommands.moa import build_moa_parser
@@ -2904,7 +2892,7 @@ def _build_cli_parser():
     build_migrate_parser(subparsers)
     build_codex_runtime_parser(subparsers)
     build_gateway_parser(
-        subparsers, cmd_gateway=cmd_gateway, cmd_gateway_enroll=cmd_gateway_enroll
+        subparsers, cmd_gateway=cmd_gateway
     )
 
     # LSP is optional — a registration failure must not break the CLI.
@@ -2919,7 +2907,6 @@ def _build_cli_parser():
     build_whatsapp_cloud_parser(subparsers, cmd_whatsapp_cloud=cmd_whatsapp_cloud)
     build_slack_parser(subparsers, cmd_slack=cmd_slack)
 
-    build_login_parser(subparsers, cmd_login=cmd_login)
     build_logout_parser(subparsers, cmd_logout=cmd_logout)
     build_auth_parser(subparsers, cmd_auth=cmd_auth)
     build_status_parser(subparsers, cmd_status=cmd_status)
@@ -2952,7 +2939,6 @@ def _build_cli_parser():
     build_tools_parser(subparsers, cmd_tools=cmd_tools)
     build_computer_use_parser(subparsers)
     build_mcp_parser(subparsers, cmd_mcp=cmd_mcp)
-    build_connectors_parser(subparsers)
     build_composio_parser(subparsers)
     build_sessions_parser(subparsers, cmd_sessions=cmd_sessions_lazy)
     build_insights_parser(subparsers, cmd_insights=cmd_insights)

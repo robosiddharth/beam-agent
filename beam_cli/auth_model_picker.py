@@ -9,7 +9,6 @@ from __future__ import annotations
 import logging
 import subprocess
 from typing import Dict, List, Optional
-from beam_cli.auth_constants import DEFAULT_BEAM_PORTAL_URL
 
 logger = logging.getLogger("beam_cli.auth")
 
@@ -195,7 +194,6 @@ def _prompt_model_selection(
     _RESET = "\033[0m"
 
     menu_title = rows.menu_title()
-    _upgrade_url = (portal_url or DEFAULT_BEAM_PORTAL_URL).rstrip("/")
     n = len(ordered)
 
     # Try arrow-key menu first, fall back to number input.
@@ -204,8 +202,6 @@ def _prompt_model_selection(
         choices = [rows.segments(mid) for mid in ordered] + [_CUSTOM_LABEL, _SKIP_LABEL]
 
         unavailable_footer = unavailable_message.strip()
-        if not unavailable_footer and _unavailable:
-            unavailable_footer = f"Upgrade at {_upgrade_url} for paid models"
 
         # Header/legend + unavailable block go in the description so they survive the curses clear.
         desc_lines: list[str] = menu_title.split("\n", 1)[1].splitlines() if rows.has_pricing else []
@@ -254,9 +250,7 @@ def _prompt_model_selection(
     print(f"  {n + 2:>{num_width}}. {_SKIP_LABEL}")
 
     if _unavailable:
-        unavailable_footer = unavailable_message.strip() or (
-            f"Unavailable models (requires paid tier — upgrade at {_upgrade_url})"
-        )
+        unavailable_footer = unavailable_message.strip() or "Unavailable models"
         print()
         print(f"  {_DIM}── {unavailable_footer} ──{_RESET}")
         for mid in _unavailable:

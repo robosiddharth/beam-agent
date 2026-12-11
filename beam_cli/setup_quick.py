@@ -36,21 +36,7 @@ def _reload_config_into(config: dict, *, dict_only: bool = False) -> None:
 
 
 def _run_beam_flow(config: dict, *, context: str, cancel_exc: tuple, cancel_lines: tuple, print_error) -> bool:
-    """Run ``_model_flow_beam`` (login, model pick, provider switch, Tool Gateway opt-in) — the
-    single source of truth shared with ``beam model``. False when cancelled or failed (the
-    message is already printed)."""
-    from beam_cli.setup import _info
-    try:
-        from beam_cli.model_setup_flows import _model_flow_beam
-        _model_flow_beam(config)
-        return True
-    except cancel_exc:
-        # _login_beam raises SystemExit(130)/(1) on cancel/failure; the expired-session re-login
-        # path inside _model_flow_beam only catches Exception, so SystemExit would kill the CLI.
-        _info(*cancel_lines)
-    except Exception as exc:
-        logger.debug("_model_flow_beam error during %s: %s", context, exc)
-        print_error(exc)
+    """Beam Portal setup has been removed."""
     return False
 
 

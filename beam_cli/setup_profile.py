@@ -139,8 +139,7 @@ def _live_owner(owner: str) -> str:
 
 
 def onboarding_eligible() -> bool:
-    from beam_cli.anon_auth import GUEST_ONBOARDING_ENV
-    return os.environ.get(GUEST_ONBOARDING_ENV, "").strip() == "1"
+    return False
 
 
 def read_state() -> dict:

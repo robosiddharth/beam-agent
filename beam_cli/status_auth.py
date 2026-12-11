@@ -98,53 +98,18 @@ def _render_auth_providers(ctx):
     _status._section("Auth Providers")
     from beam_cli import auth
     try:
-        # Read-only display: the refresh-free snapshot, so `beam status` never performs an OAuth
-        # refresh or burns a single-use refresh token.
-        beam_status = auth.get_beam_auth_status_local()
         statuses = {getter: getattr(auth, getter)() for _, getter, _, _ in _OAUTH_BLOCKS[:3]}
     except Exception:
-        beam_status, statuses = {}, {}
+        statuses = {}
     # xAI OAuth is guarded separately so an import failure there cannot disrupt the other rows.
     try:
         statuses["get_xai_oauth_auth_status"] = auth.get_xai_oauth_auth_status() or {}
     except Exception:
         statuses["get_xai_oauth_auth_status"] = {}
 
-    info = None
-    ctx.beam_account_info = info
-    ctx.beam_logged_in = logged_in = bool(beam_status.get("logged_in"))
-    ctx.beam_inference_present = inference = bool(
-        beam_status.get("inference_credential_present")
-    )
-    if beam_status.get("free_tier"):
-        # Free tier: never rendered as an account login (no account ids, no refresh row).
-        from beam_cli.anon_auth import FREE_TIER_LABEL, GUEST_MODEL, UPGRADE_HINT
-        _status._row("Beam Portal", True, f"{FREE_TIER_LABEL} · {GUEST_MODEL}")
-        _status._detail("", UPGRADE_HINT)
-        inference_url = beam_status.get("inference_base_url")
-        if inference_url:
-            _status._detail("Inference:", inference_url)
-        for name, getter, hint, rows in _OAUTH_BLOCKS:
-            _oauth_block(name, statuses.get(getter, {}), hint, rows)
-        return
-    beam_error = beam_status.get("error")
-    _status._row("Beam Portal", logged_in,
-         "logged in" if logged_in else "not logged in (Beam inference key configured)" if inference
-         else "not logged in (run: beam portal)")
-    portal_url = beam_status.get("portal_base_url") or "(unknown)"
-    inference_url = beam_status.get("inference_base_url") or (info.inference_base_url if info else None)
-    for label, value, show in (
-        ("Portal URL:", portal_url, logged_in or portal_url != "(unknown)" or beam_error),
-        ("Inference:", inference_url, inference and inference_url),
-        ("Access exp:", _format_iso_timestamp(beam_status.get("access_expires_at")),
-         logged_in or beam_status.get("access_expires_at")),
-        ("Key exp:", _format_iso_timestamp(beam_status.get("agent_key_expires_at")),
-         logged_in or inference or beam_status.get("agent_key_expires_at")),
-        ("Refresh:", "yes" if beam_status.get("has_refresh_token") else "no",
-         logged_in or beam_status.get("has_refresh_token")),
-        ("Error:", beam_error, beam_error)):
-        if show:
-            _status._detail(label, value)
+    ctx.beam_account_info = None
+    ctx.beam_logged_in = False
+    ctx.beam_inference_present = False
     for name, getter, hint, rows in _OAUTH_BLOCKS:
         _oauth_block(name, statuses.get(getter, {}), hint, rows)
 

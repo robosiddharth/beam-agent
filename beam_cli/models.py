@@ -154,10 +154,8 @@ _openrouter_catalog_cache: list[tuple[str, str]] | None = None
 
 
 def _openrouter_catalog_disk_ttl() -> float:
-    """Same TTL as the catalog manifest this list is filtered from (honours ``model_catalog.ttl_minutes``)."""
-    from beam_cli.model_catalog import refresh_interval_seconds
-
-    return refresh_interval_seconds()
+    """Disk cache TTL (20 minutes) for the curated OpenRouter catalog."""
+    return 1200.0
 
 
 def _openrouter_catalog_disk_path() -> Path:
@@ -427,15 +425,7 @@ def fetch_beam_recommended_models(
 
 
 def _resolve_beam_portal_url() -> str:
-    """Best-effort lookup of the Portal base URL the user is authed against."""
-    try:
-        from beam_cli.auth import DEFAULT_BEAM_PORTAL_URL, get_provider_auth_state
-
-        state = get_provider_auth_state("beam") or {}
-        portal = str(state.get("portal_base_url") or "").strip()
-        return (portal or str(DEFAULT_BEAM_PORTAL_URL)).rstrip("/")
-    except Exception:
-        return ""
+    return ""
 
 
 def _extract_model_name(entry: Any) -> Optional[str]:
@@ -464,15 +454,7 @@ def get_beam_recommended_aux_model(
 
 
 def get_preferred_silent_default_model(provider: str = "openrouter") -> str:
-    """Silent-default model id: the cached remote catalog's ``"default": true`` label (never hits the
-    network — safe on hot paths), else :data:`PREFERRED_SILENT_DEFAULT_MODEL`."""
-    try:
-        from beam_cli.model_catalog import get_default_model_from_cache
-        labeled = get_default_model_from_cache(provider)
-        if labeled:
-            return labeled
-    except Exception:
-        pass
+    """Silent-default model id."""
     return PREFERRED_SILENT_DEFAULT_MODEL
 
 
@@ -536,36 +518,7 @@ def pick_silent_default_model(model_ids: list[str], provider: str = "openrouter"
 
 
 def recommended_beam_default_model() -> dict[str, Any]:
-    """The model a Beam account lands on without choosing one, honouring the account's tier.
-
-    Curated catalog plus the Portal's recommendations for the tier, narrowed to the org's policy,
-    then (free tier) to the rows the tier may select, then :func:`pick_silent_default_model`.
-    Contacts the Portal for a fresh tier read, so never call it on a hot path. Returns
-    ``{"provider": "beam", "model": str, "free_tier": bool}``; ``model`` may be ``""`` when nothing
-    is selectable (callers degrade). Shared by ``GET /api/model/recommended-default`` and the
-    sign-in completion in ``beam_cli.anon_auth`` so both land on the same model.
-    """
-    from beam_cli import models_pricing as mp
-    from beam_cli.auth import get_provider_auth_state
-
-    model_ids = get_curated_beam_model_ids()
-    pricing = mp.get_pricing_for_provider("beam") or {}
-    free_tier = check_beam_free_tier(force_fresh=True)
-    try:
-        portal_url = (get_provider_auth_state("beam") or {}).get("portal_base_url", "") or ""
-    except Exception:
-        portal_url = ""
-    # Narrow to policy BEFORE the tier split, so a rescued id still has to pass the free/paid predicate.
-    policy_allowed = mp.beam_policy_allowed_ids()
-    union = union_with_portal_free_recommendations if free_tier else union_with_portal_paid_recommendations
-    model_ids, pricing = union(model_ids, pricing, portal_url)
-    model_ids = mp.restrict_to_beam_policy(model_ids, policy_allowed, rescue_empty=True)
-    if free_tier:
-        model_ids, _unavailable = partition_beam_models_by_tier(model_ids, pricing, free_tier=True)
-        # Never default onto a subscription-billed row: spending that plan is the user's call.
-        model_ids = [mid for mid in model_ids if not _is_subscription_billed(pricing.get(mid))] or model_ids
-    return {"provider": "beam", "model": pick_silent_default_model(model_ids, provider="beam"),
-            "free_tier": bool(free_tier)}
+    return {"provider": "", "model": "", "free_tier": False}
 
 
 def get_default_model_for_provider(provider: str) -> str:
@@ -674,14 +627,7 @@ def fetch_openrouter_models(
     if cache_only:
         return list(OPENROUTER_MODELS)
 
-    # Remote catalog manifest first, in-repo snapshot when unreachable; the live /v1/models filter
-    # (tool support, free pricing) is applied on top either way.
-    try:
-        from beam_cli.model_catalog import get_curated_openrouter_models
-        remote = get_curated_openrouter_models()
-    except Exception:
-        remote = None
-    fallback = list(remote) if remote else list(OPENROUTER_MODELS)
+    fallback = list(OPENROUTER_MODELS)
 
     live = _fetch_live_catalog_index(_OPENROUTER_CATALOG_URL, timeout, _urlopen_model_catalog_request)
     if live is None:
@@ -722,17 +668,6 @@ def fetch_openrouter_models(
 def model_ids(*, force_refresh: bool = False) -> list[str]:
     """Return just the OpenRouter model-id strings."""
     return [mid for mid, _ in fetch_openrouter_models(force_refresh=force_refresh)]
-
-
-def get_curated_beam_model_ids() -> list[str]:
-    """Curated Beam Portal model ids: the remote catalog manifest, else the in-repo
-    ``_PROVIDER_MODELS["beam"]`` snapshot. Always a list."""
-    try:
-        from beam_cli.model_catalog import get_curated_beam_models
-        remote = get_curated_beam_models()
-    except Exception:
-        remote = None
-    return list(remote or _PROVIDER_MODELS.get("beam", []))
 
 
 def _ai_gateway_model_is_free(pricing: Any) -> bool:
@@ -1458,22 +1393,6 @@ def _copilot_catalog(normalized: str, force_refresh: bool) -> Optional[list[str]
     return CuratedFallbackModels(_PROVIDER_MODELS.get("copilot", []))
 
 
-def _beam_catalog(normalized: str, force_refresh: bool) -> Optional[list[str]]:
-    try:
-        from beam_cli.anon_challenge import background_caller
-        from beam_cli.auth import fetch_beam_models, resolve_beam_runtime_credentials
-        with background_caller():  # never waits on or opens a challenge
-            creds = resolve_beam_runtime_credentials()
-        if creds:
-            live = fetch_beam_models(api_key=creds.get("api_key", ""), inference_base_url=creds.get("base_url", ""))
-            if live:
-                return live
-    except Exception:
-        pass
-    # Live failed / no creds: the docs-hosted manifest, so new Portal models surface without a release.
-    return get_curated_beam_model_ids() or None
-
-
 def _api_key_credentials(normalized: str) -> tuple[str, str]:
     """``(api_key, base_url)`` from ``resolve_api_key_provider_credentials``; empty strings on any miss."""
     try:
@@ -1622,7 +1541,7 @@ _PROVIDER_CATALOG_FETCHERS: dict[str, Any] = {
     "openai-codex": _codex_catalog,
     "copilot": _copilot_catalog,
     "copilot-acp": _copilot_catalog,
-    "beam": _beam_catalog,
+    # Curated + live-filtered OpenRouter models (no manifest fetch).
     "stepfun": _stepfun_catalog,
     "gmi": _api_key_provider_live,
     "anthropic": _anthropic_catalog,

@@ -41,7 +41,7 @@ from beam_cli.auth_model_picker import (
 from beam_cli.auth_device_flow import (
     _can_open_graphical_browser, _default_verify, _is_remote_session,
     _offer_existing_oauth_credentials,
-    _poll_device_token_generic, _poll_for_token, _print_device_code_instructions,
+    _poll_device_token_generic, _print_device_code_instructions,
     _print_login_success, _print_loopback_ssh_hint, _prompt_yes_no, _request_device_code,
     _resolve_verify, _ssh_user_at_host)
 from beam_cli.auth_oauth_grants import (
@@ -73,10 +73,8 @@ from beam_cli.auth_qwen import (
     _refresh_qwen_cli_tokens, _save_qwen_cli_tokens, get_qwen_auth_status,
     resolve_qwen_runtime_credentials)
 from beam_cli.auth_constants import (
-    _decode_jwt_claims, AUTH_STORE_VERSION, AUTH_LOCK_TIMEOUT_SECONDS, DEFAULT_BEAM_PORTAL_URL,
-    DEFAULT_BEAM_INFERENCE_URL, DEFAULT_BEAM_CLIENT_ID, BEAM_BILLING_MANAGE_SCOPE,
-    DEFAULT_BEAM_SCOPE, BEAM_DEVICE_CODE_SOURCE, BEAM_AUTH_PATH_INVOKE_JWT,
-    ACCESS_TOKEN_REFRESH_SKEW_SECONDS, BEAM_INVOKE_JWT_MIN_TTL_SECONDS, DEFAULT_CODEX_BASE_URL,
+    _decode_jwt_claims, AUTH_STORE_VERSION, AUTH_LOCK_TIMEOUT_SECONDS,
+    ACCESS_TOKEN_REFRESH_SKEW_SECONDS, DEFAULT_CODEX_BASE_URL,
     DEFAULT_XAI_OAUTH_BASE_URL, MINIMAX_OAUTH_CLIENT_ID, MINIMAX_OAUTH_SCOPE,
     MINIMAX_OAUTH_GLOBAL_BASE, MINIMAX_OAUTH_CN_BASE, MINIMAX_OAUTH_GLOBAL_INFERENCE,
     MINIMAX_OAUTH_CN_INFERENCE, MINIMAX_OAUTH_REFRESH_SKEW_SECONDS, DEFAULT_QWEN_BASE_URL,
@@ -86,7 +84,7 @@ from beam_cli.auth_constants import (
     CODEX_ACCESS_TOKEN_REFRESH_SKEW_SECONDS, XAI_OAUTH_CLIENT_ID, XAI_OAUTH_SCOPE,
     XAI_ACCESS_TOKEN_REFRESH_SKEW_SECONDS, QWEN_ACCESS_TOKEN_REFRESH_SKEW_SECONDS,
     LMSTUDIO_NOAUTH_PLACEHOLDER,
-    ACTUAL_LOCAL_NOAUTH_PLACEHOLDER, CODEX_RATE_LIMITED_CODE, AuthError, _beam_err, httpx)
+    ACTUAL_LOCAL_NOAUTH_PLACEHOLDER, CODEX_RATE_LIMITED_CODE, AuthError, httpx)
 
 logger = logging.getLogger(__name__)
 
@@ -755,9 +753,22 @@ def _load_auth_store(auth_file: Optional[Path] = None) -> dict[str, Any]:
     if isinstance(raw, dict) and (
         isinstance(raw.get("providers"), dict) or isinstance(raw.get("credential_pool"), dict)):
         raw.setdefault("providers", {})
+        _strip_legacy_beam_auth(raw)
         return raw
 
     return _empty_auth_store()
+
+
+def _strip_legacy_beam_auth(store: dict[str, Any]) -> None:
+    """Idempotently drop removed first-party ``beam`` / ``beam-portal`` entries from auth.json."""
+    providers = store.get("providers")
+    if isinstance(providers, dict):
+        for key in ("beam", "beam-portal"):
+            providers.pop(key, None)
+    pool = store.get("credential_pool")
+    if isinstance(pool, dict):
+        for key in ("beam", "beam-portal"):
+            pool.pop(key, None)
 
 
 def _save_private_json(target: Path, data: Any, *, fsync_dir: bool = False, **dump_kwargs: Any) -> None:
@@ -1649,14 +1660,6 @@ def resolve_provider(
                 _oauth_active)
         return _oauth_active
 
-    if not skip_free_tier:
-        try:
-            from beam_cli.anon_auth import guest_enabled, has_guest
-            if guest_enabled() and has_guest():
-                return "beam"
-        except Exception:
-            pass
-
     # AWS Bedrock via the boto3 credential chain (IAM roles, SSO, env vars): implicit host state,
     # below explicit keys.
     try:
@@ -1754,80 +1757,6 @@ _BEAM_PORTAL_ALLOWED_HOSTS: frozenset[str] = frozenset({
 _RESOLVE_TOKEN_CACHE_LOCK = threading.Lock()
 _RESOLVE_TOKEN_CACHE: dict[str, tuple[float, str]] = {}
 _RESOLVE_TOKEN_CACHE_TTL_S = 5.0
-
-
-def resolve_beam_access_token(
-    *,
-    timeout_seconds: float = 15.0,
-    insecure: Optional[bool] = None,
-    ca_bundle: Optional[str] = None,
-    refresh_skew_seconds: int = ACCESS_TOKEN_REFRESH_SKEW_SECONDS) -> str:
-    raise AuthError("Beam Portal is disabled.", code="beam_auth_missing")
-
-
-def invalidate_beam_auth_status_cache() -> None:
-    pass
-
-
-def get_beam_auth_status() -> dict[str, Any]:
-    return {"logged_in": False, "provider": "beam"}
-
-
-get_beam_auth_status_local = get_beam_auth_status
-
-
-def _agent_key_is_usable(state: Optional[dict[str, Any]] = None, min_ttl: int = 0) -> bool:
-    return False
-
-
-def _beam_inference_env_override() -> Optional[str]:
-    from beam_cli.auth_beam import _beam_inference_env_override as _impl
-    return _impl()
-
-
-def refresh_beam_oauth_from_state(state: dict[str, Any], force_refresh: bool = False) -> dict[str, Any]:
-    updated = dict(state)
-    status = _beam_invoke_jwt_status(updated)
-    if force_refresh or status == "needs_refresh":
-        token_data = _refresh_access_token(
-            refresh_token=updated.get("refresh_token"),
-            client_id=updated.get("client_id"),
-            portal_base_url=updated.get("portal_base_url") or DEFAULT_BEAM_PORTAL_URL,
-        )
-        if isinstance(token_data, dict):
-            updated.update({k: v for k, v in token_data.items() if k != "inference_base_url"})
-            if "inference_base_url" in token_data:
-                validated = _validate_beam_inference_url_from_network(token_data.get("inference_base_url"))
-                updated["inference_base_url"] = validated or DEFAULT_BEAM_INFERENCE_URL
-    else:
-        validated = _validate_beam_inference_url_from_network(updated.get("inference_base_url"))
-        updated["inference_base_url"] = validated or DEFAULT_BEAM_INFERENCE_URL
-    return updated
-
-
-def resolve_beam_runtime_credentials(*args: Any, **kwargs: Any) -> dict[str, Any]:
-    store = _load_auth_store()
-    state, _source = _load_provider_state_with_source(store, "beam")
-    if not isinstance(state, dict) or not (state.get("access_token") or state.get("agent_key")):
-        raise AuthError("Beam Portal is disabled.", code="beam_auth_missing")
-    healed_url = _validate_beam_inference_url_from_network(state.get("inference_base_url")) or DEFAULT_BEAM_INFERENCE_URL
-    state["inference_base_url"] = healed_url
-    effective_url = _beam_inference_env_override() or healed_url
-    return {
-        "api_key": state.get("agent_key") or state.get("access_token") or "",
-        "base_url": effective_url,
-        "inference_base_url": effective_url,
-        "portal_base_url": state.get("portal_base_url") or DEFAULT_BEAM_PORTAL_URL,
-        "source": "beam_oauth",
-    }
-
-
-def fetch_beam_models(*args: Any, **kwargs: Any) -> list[str]:
-    return []
-
-
-def _login_beam(*args: Any, **kwargs: Any) -> Any:
-    raise AuthError("Beam Portal is disabled.", code="beam_auth_missing")
 
 
 @dataclass(frozen=True)
@@ -2385,13 +2314,6 @@ def _reset_config_provider() -> Path:
     return config_path
 
 
-def login_command(args) -> None:
-    """Deprecated: use 'beam model' or 'beam setup' instead."""
-    print("The 'beam login' command has been removed.\nUse 'beam auth' to manage credentials,\n"
-          "'beam model' to select a provider, or 'beam setup' for full setup.")
-    raise SystemExit(0)
-
-
 def get_minimax_oauth_auth_status() -> dict[str, Any]:
     """Return auth status dict for MiniMax OAuth provider."""
     state = get_provider_auth_state("minimax-oauth")
@@ -2430,48 +2352,3 @@ def logout_command(args) -> None:
         print("Beam will use OpenRouter for inference.")
     else:
         print("Run `beam model` or configure an API key to use Beam.")
-
-
-def _validate_beam_inference_url_from_network(url: Optional[str]) -> Optional[str]:
-    from beam_cli.auth_beam import _validate_beam_inference_url_from_network as _impl
-    return _impl(url)
-
-
-def _beam_invoke_jwt_status(*args: Any, **kwargs: Any) -> Optional[str]:
-    return None
-
-
-def _assert_beam_inference_jwt_usable(*args: Any, **kwargs: Any) -> None:
-    return None
-
-
-def _select_beam_invoke_jwt(*args: Any, **kwargs: Any) -> Optional[str]:
-    return None
-
-
-def _refresh_access_token(*args: Any, **kwargs: Any) -> dict[str, Any]:
-    return {}
-
-
-def _beam_shared_store_path() -> Path:
-    override = os.environ.get("BEAM_SHARED_AUTH_DIR", "").strip()
-    if override:
-        return Path(override) / "beam.json"
-    from beam_constants import get_default_beam_root
-    return get_default_beam_root() / "auth" / "beam.json"
-
-
-def _write_shared_beam_state(state: dict[str, Any], *args: Any, **kwargs: Any) -> None:
-    path = _beam_shared_store_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if os.name != "nt":
-        os.chmod(path.parent, 0o700)
-    atomic_json_write(path, state, mode=0o600)
-
-
-def _read_shared_beam_state(*args: Any, **kwargs: Any) -> Optional[dict[str, Any]]:
-    return None
-
-
-def _sync_beam_pool_from_auth_store(*args: Any, **kwargs: Any) -> None:
-    return None

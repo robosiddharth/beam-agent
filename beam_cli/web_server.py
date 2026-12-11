@@ -289,16 +289,6 @@ async def _lifespan(app: FastAPI):
 
     threading.Thread(target=_boot_local_runtime, daemon=True, name="local-runtime-boot").start()
 
-    # Free tier bootstrap: start the background bootstrap when the optional module ships in this
-    # build, otherwise degrade to a no-op. The module is not part of every distribution, and an
-    # unconditional import here crashed the headless server before Electron could connect.
-    try:
-        from beam_cli.free_tier_bootstrap import start_background_bootstrap
-
-        start_background_bootstrap()
-    except (ImportError, ModuleNotFoundError):
-        _log.debug("Free tier bootstrap module not present; skipping background bootstrap.")
-
     try:
         yield
     finally:
