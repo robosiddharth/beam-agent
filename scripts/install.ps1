@@ -1,4 +1,4 @@
-﻿# Beam AI Agent bootstrap: git checkout + venv + beam command on PATH.
+﻿# Beam AI Agent bootstrap: git checkout + venv + private launcher (.beam\bin\beam).
 # Heavy dependencies (tool binaries, browsers, node) are pm's job after
 # this: `beam pm install`. Stage protocol kept for Beam-Setup:
 #   -Manifest             print the stage list as JSON

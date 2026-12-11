@@ -431,7 +431,7 @@ def _restore_state_db_from_snapshot(state_path: Path, snap_state: Path) -> bool:
     if holders:
         print(
             f"  ✗ Auto-restore refused: process(es) {holders} still hold "
-            "state.db or its WAL open. Stop them (beam gateway stop), "
+            "state.db or its WAL open. Stop the gateway service, "
             "then restore manually with /snapshot restore."
         )
         return False

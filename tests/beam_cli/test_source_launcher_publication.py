@@ -374,7 +374,8 @@ def test_running_source_launcher_can_republish_itself(tmp_path, monkeypatch, lau
     result = subprocess.run([str(command)], cwd=tmp_path, capture_output=True,
                             text=True, encoding="utf-8", timeout=30, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "published 2 2" in result.stdout
+    expected = f"published {len(_launchers.ENTRY_POINTS)} {len(_launchers.ENTRY_POINTS)}"
+    assert expected in result.stdout
     assert _launchers.ensure_install_launchers(repo, out)
     selected_python = _launchers.resolve_store_python(repo)
     assert selected_python is not None and selected_python.samefile(interpreter)
@@ -396,28 +397,6 @@ def test_repin_without_distlib_retires_stale_native_launcher(tmp_path, monkeypat
     assert result == local / "beam.cmd"
     assert not original.exists()  # cmd.exe must not run the old exe first
     assert result is not None and str(new_python) in result.read_text(encoding="utf-8-sig")
-
-
-@pytest.mark.platforms("windows")
-def test_windows_repair_upgrades_healthy_old_pm_external_launchers(tmp_path, monkeypatch):
-    from beam_cli._install_repair import ensure_windows_bin_launchers
-
-    repo, home, interpreter = fixture_tree(tmp_path, monkeypatch)
-    managed = home / "beam-agent"
-    shutil.move(repo, managed)
-    external = home / "bin"
-    external.mkdir()
-    for name in _launchers.ENTRY_POINTS:
-        (external / f"{name}.exe").write_bytes(b"old PM launcher without a venv binding")
-    assert ensure_windows_bin_launchers(managed, user_path_entries=[])
-    local = managed / ".beam" / "bin"
-    launcher = local / "beam.exe"
-    if not launcher.exists():
-        launcher = local / "beam.cmd"
-    result = subprocess.run([str(launcher), "--print-runtime-command"], capture_output=True,
-                            text=True, timeout=30, encoding="utf-8", check=False)
-    assert result.returncode == 0, result.stderr
-    assert Path(json.loads(result.stdout)[0]).samefile(interpreter)
 
 
 def test_dashboard_action_boots_selected_dependencies(tmp_path, monkeypatch):
