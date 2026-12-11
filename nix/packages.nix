@@ -88,8 +88,6 @@
           extraDependencyGroups = [ "messaging" ];
         };
 
-        tui = full.beamTui;
-        web = full.beamWeb;
         desktop = full.beamDesktop;
 
         update-npm-lockfile = full.beamNpmLib.updateNpmLockfile;
