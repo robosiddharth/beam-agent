@@ -299,7 +299,7 @@ def _resolve_openrouter_api_key() -> str:
     return os.getenv("OPENROUTER_API_KEY", "").strip()
 
 
-_DEFAULT_BEAM_INFERENCE_BASE = "https://inference-api.beam.eco"
+
 
 
 def _resolve_beam_pricing_credentials() -> tuple[str, str]:
@@ -559,7 +559,7 @@ def pricing_cache_scope(
         persisted_base = get_cached_beam_inference_base_url()
         if persisted_base:
             return persisted_base
-        return _pricing_provider_cache_keys.get((_pricing_profile_key(), normalized), _DEFAULT_BEAM_INFERENCE_BASE)
+        return _pricing_provider_cache_keys.get((_pricing_profile_key(), normalized), "")
     return ""
 
 

@@ -1814,8 +1814,6 @@ def anthropic_prompt_cache_policy(
     from agent.anthropic_endpoints import _model_name_is_kimi_family
     is_kimi = _model_name_is_kimi_family(eff_model) or "moonshot" in model_lower
     is_openrouter = base_url_host_matches(eff_base_url, "openrouter.ai")
-    # Beam Portal proxies to OpenRouter; treat as OpenRouter-equivalent for cache layout.
-    is_beam_portal = base_url_host_matches(eff_base_url, "beam.eco")
     is_anthropic_wire = eff_api_mode == "anthropic_messages"
     is_native_anthropic = is_anthropic_wire and (
         eff_provider == "anthropic" or base_url_hostname(eff_base_url) == "api.anthropic.com"
@@ -1856,13 +1854,7 @@ def anthropic_prompt_cache_policy(
             return False, False
     if is_native_anthropic:
         return True, True
-    # Envelope layout is OpenAI-wire only; Portal Claude on native Messages must fall through to the
-    # anthropic_messages branch (inner-block markers) or it serves 0% cache hits.
-    if (is_openrouter or is_beam_portal) and (is_claude or is_kimi) and not is_anthropic_wire:
-        return True, False
-    # Beam Portal Qwen takes the envelope path too; the alibaba-family check below only matches
-    # provider=opencode/alibaba and would leave Portal traffic uncached.
-    if is_beam_portal and "qwen" in model_lower:
+    if is_openrouter and (is_claude or is_kimi) and not is_anthropic_wire:
         return True, False
     if is_anthropic_wire and is_claude:
         return True, True  # third-party Anthropic-compatible gateway

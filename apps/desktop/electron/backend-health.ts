@@ -146,12 +146,9 @@ export function makeBeamCloudBackendDownError(baseUrl: string, error: unknown): 
   const detail = error instanceof Error ? error.message : String(error ?? '')
 
   const err = new Error(
-    `Beam Cloud agent ${hostname} is down ` +
+    `Remote agent ${hostname} is down ` +
       `(HTTP ${serverError.statusCode}: server-side fault). ` +
-      'Check https://portal.beam.eco for backend status, ' +
-      'or switch to Local mode in Settings → Gateway. ' +
-      'You can also reach out on Discord at discord.gg/beam ' +
-      'for immediate assistance. ' +
+      'Switch to Local mode in Settings → Gateway, or check your SSH host. ' +
       `Original detail: ${detail}`
   ) as any
 

@@ -866,7 +866,6 @@ _PROVIDERS_WITHOUT_VISION: frozenset = frozenset({"kimi-coding", "kimi-coding-cn
 
 # OpenRouter app attribution (always sent). `X-Title` is what the dashboard reads.
 _OR_HEADERS_BASE = {
-    "HTTP-Referer": "https://beam.eco",
     "X-Title": "Beam",
     "X-OpenRouter-Categories": "productivity,cli-agent",
 }
@@ -934,7 +933,6 @@ def build_nvidia_nim_headers(base_url: str | None) -> dict:
 from beam_cli.version_info import get_version_info
 
 _AI_GATEWAY_HEADERS = {
-    "HTTP-Referer": "https://beam.eco",
     "X-Title": "Beam Agent",
     "User-Agent": f"BeamAgent/{get_version_info().base_version}",
 }
@@ -952,7 +950,7 @@ auxiliary_is_beam: bool = False
 # are honored untouched (_warn_paid_lane_once fires).
 _OPENROUTER_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
 _BEAM_MODEL = "google/gemini-3.6-flash"
-_BEAM_DEFAULT_BASE_URL = "https://inference-api.beam.eco/v1"
+_BEAM_DEFAULT_BASE_URL = ""
 _ANTHROPIC_DEFAULT_BASE_URL = "https://api.anthropic.com"
 _AUTH_JSON_PATH = get_beam_home() / "auth.json"
 _AUTH_JSON_PATH_AT_IMPORT = _AUTH_JSON_PATH
@@ -1697,16 +1695,7 @@ class _AnthropicCompletionsAdapter:
         self._client = real_client
         self._model = model
         self._is_oauth = is_oauth
-        # Caller URL first; fall back to the SDK client's host only for Beam Portal — a blanket
-        # fallback would flip MiniMax/Zhipu aux adapters to third-party handling (strips thinking sigs).
         self._base_url = base_url or None
-        if not self._base_url:
-            candidate = str(getattr(real_client, "base_url", "") or "") or None
-            if candidate:
-                with contextlib.suppress(Exception):
-                    from agent.anthropic_endpoints import _is_beam_portal_endpoint
-                    if _is_beam_portal_endpoint(candidate):
-                        self._base_url = candidate
 
     def create(self, **kwargs) -> Any:
         from agent.anthropic_adapter import build_anthropic_kwargs, create_anthropic_message
@@ -3561,12 +3550,12 @@ def _pool_cache_hint(provider: str, *, main_runtime: Optional[dict[str, Any]] = 
 # Ordered (host, provider) tables for inferring a backend from a client base URL.
 _POOL_PROVIDER_BY_HOST = (
     ("chatgpt.com", "openai-codex"), ("openrouter.ai", "openrouter"),
-    ("inference-api.", "beam"), ("api.anthropic.com", "anthropic"),
+    ("api.anthropic.com", "anthropic"),
     ("githubcopilot.com", "copilot"), ("api.kimi.com", "kimi-coding"), ("api.x.ai", "xai-oauth"),
 )
 _AUTH_REFRESH_PROVIDER_BY_HOST = (
     ("api.githubcopilot.com", "copilot"), ("chatgpt.com", "openai-codex"),
-    ("api.anthropic.com", "anthropic"), ("inference-api.", "beam"),
+    ("api.anthropic.com", "anthropic"),
     # An aux call that inherits the main xai-oauth route arrives as "auto"; without this row the
     # 403 bad-credentials rung skipped the refresh and benched the only grant (#84845).
     ("api.x.ai", "xai-oauth"),
@@ -7875,8 +7864,7 @@ def _aux_recovery_ladder(
     resp, first_err, kwargs = yield from _ladder_parameter_rungs(first_err, route, kwargs, max_tokens)
     if first_err is None:
         return resp
-    client_is_beam = (resolved_provider == "beam"
-                      or base_url_host_matches(base_info, "inference-api."))
+    client_is_beam = False
     resp, first_err = yield from _ladder_beam_rungs(first_err, route, kwargs, client_is_beam)
     if first_err is None:
         return resp

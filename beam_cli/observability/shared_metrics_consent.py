@@ -30,16 +30,9 @@ OFFER_CHOICES = (
     ("No thanks", False, False),
 )
 _NO_THANKS = len(OFFER_CHOICES) - 1
-DOCS_URL = "https://beam.eco/docs/developer-guide/relay-shared-metrics"
+DOCS_URL = ""
 _OFFER_DESCRIPTION = "\n".join((
-    "Shared metrics are bounded counters: activity, outcomes, error classes (with a",
-    "fixed-list reason when a memory write, compression, update or install fails),",
-    "model routes, token totals, feature use and coarse machine facts. Never prompts,",
-    "files, paths, setting values or error text. Sharing sends them to Beam once a",
-    "day. Apart from a one-time install note, data from before you opt in is never",
-    "sent.",
-    f"Details: {DOCS_URL}",
-    "Change it any time: beam setup telemetry",
+    "Shared metrics are disabled in local-only two-surface builds.",
 ))
 _REASK_NOTE = "Asking once more: an earlier version could save \"No thanks\" before you saw this question."
 

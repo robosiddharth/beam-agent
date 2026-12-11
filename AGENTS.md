@@ -9,11 +9,10 @@ and every root-to-area chain at 30k, so it loads whole on 128k+ models: long for
 
 ## What Beam Is
 
-Beam is a personal AI agent that runs the same agent core across a CLI, a messaging
-gateway (Telegram, Discord, Slack, ~20 platforms), a TUI, and an Electron desktop app. It
-learns across sessions (memory + skills), delegates to subagents, runs scheduled jobs, and
-drives a real terminal and browser. It is extended primarily through **plugins and skills**,
-not by growing the core.
+Beam is a local-only personal AI agent with two human/messaging surfaces: an Electron desktop app
+(`apps/desktop/`) and a messaging gateway (Telegram, Discord, Slack, ~20 platforms). It learns
+across sessions (memory + skills), delegates to subagents, runs scheduled jobs, and drives a real
+terminal and browser. It is extended primarily through **plugins and skills**, not by growing the core.
 
 Two invariants shape almost every design decision and are the lens for reviewing any change:
 
@@ -77,7 +76,7 @@ beam-agent/
 ├── run_agent.py          # AIAgent facade; the turn loop lives in agent/turn_*.py
 ├── model_tools.py        # Tool orchestration, discover_builtin_tools(), handle_function_call()
 ├── toolsets.py           # TOOLSETS dict, _Beam_CORE_TOOLS
-├── cli.py                # BeamCLI (REPL, slash dispatch) + Beam_cli/cli_*_mixin.py
+├── cli.py                # BeamCLI (slash dispatch for Desktop + gateway) + Beam_cli/cli_*_mixin.py
 ├── Beam_state.py       # SessionDB facade; Beam_state_*.py siblings
 ├── Beam_constants.py   # get_Beam_home(), display_Beam_home() — profile-aware paths
 ├── agent/                # turn loop phases, providers, memory, compression, prompt builder

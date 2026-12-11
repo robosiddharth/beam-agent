@@ -515,18 +515,9 @@ def _system_prompt_for_hooks(api_kwargs: Any, request_messages: Any) -> Any:
     return system_prompt
 
 
-def _is_beam_inference_route(provider: str, base_url: str) -> bool:
-    return (provider or "").strip().lower() == "beam" or base_url_host_matches(
-        str(base_url or ""), "inference-api.beam.eco"
-    )
-
-
 def _billing_or_entitlement_message(
     *, capability: str, provider: str, base_url: str, model: str, unverified: bool = False
 ) -> str:
-    if _is_beam_inference_route(provider, base_url):
-        return _beam_entitlement_message(capability)
-
     provider_label = (provider or "").strip() or "the selected provider"
     model_label = (model or "").strip() or "the selected model"
 
