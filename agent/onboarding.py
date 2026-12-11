@@ -187,10 +187,7 @@ def first_contact_turn_note(
             and not is_seen(config, PROFILE_BUILD_FLAG)
         ):
             mark_seen(config_path, PROFILE_BUILD_FLAG)
-            from beam_cli.anon_auth import guest_enabled
-
-            # /initiate-setup is the offer only where the setup flow ships; elsewhere keep the memory profile offer.
-            return SETUP_OFFER_NOTE.format(command=command) if guest_enabled() else profile_build_directive().strip()
+            return profile_build_directive().strip()
         return PLAIN_INTRO_NOTE
     except Exception as e:
         logger.debug("first_contact_turn_note failed, using plain intro: %s", e)

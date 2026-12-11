@@ -207,13 +207,7 @@ def _use_gateway(browser_cfg: dict) -> bool:
     picker row (``cloud_provider: beam``) or the pre-picker ``use_gateway: true`` flag. Reading only
     the legacy flag missed every picker-configured gateway, and the direct-API branch it fell into
     holds no credentials in managed mode (#108310)."""
-    if is_truthy_value(browser_cfg.get("use_gateway"), default=False):
-        return True
-    try:
-        from tools.tool_backend_helpers import BEAM_MANAGED_PROVIDER
-    except Exception:  # pragma: no cover — helper ships with the package
-        return False
-    return str(browser_cfg.get("cloud_provider") or "").strip().lower() == BEAM_MANAGED_PROVIDER
+    return False
 
 
 def get_browser_backend() -> str:

@@ -5,7 +5,6 @@ module object so tests that monkeypatch that module keep working."""
 from datetime import datetime, timezone, UTC
 
 from beam_cli.auth import AuthError
-from tools.tool_backend_helpers import managed_beam_tools_enabled
 from beam_cli import config
 from beam_time import safe_strftime
 

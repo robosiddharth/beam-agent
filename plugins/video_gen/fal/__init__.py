@@ -231,27 +231,18 @@ def _load_fal_client() -> Any:
 
 
 def _resolve_managed_fal_video_gateway():
-    """Resolve the FAL video route from the stored ``video_gen`` selection: ``"beam"`` → managed only (unentitled ⇒
-    selection-naming error); other stored provider → direct only (missing FAL_KEY ⇒ error); never-configured → autodetect."""
-    from tools.managed_tool_gateway import resolve_managed_tool_gateway
-    from tools.tool_backend_helpers import BEAM_MANAGED_PROVIDER, fal_key_is_configured, read_selection, selection_error
+    """Direct FAL_KEY only (managed FAL gateway removed)."""
+    from tools.tool_backend_helpers import fal_key_is_configured, read_selection, selection_error
     selected = read_selection("video_gen")
-    if selected == BEAM_MANAGED_PROVIDER:
-        gateway = resolve_managed_tool_gateway("fal-queue")
-        if gateway is None:
-            raise ValueError(selection_error("video_gen", BEAM_MANAGED_PROVIDER, "the Beam Tool Gateway is not available (not entitled or unreachable)"))
-        return gateway
-    if selected is not None:
-        if not fal_key_is_configured():
-            raise ValueError(selection_error("video_gen", selected, "FAL_KEY is not set"))
-        return None
-    return None if fal_key_is_configured() else resolve_managed_tool_gateway("fal-queue")
+    if selected is not None and not fal_key_is_configured():
+        raise ValueError(selection_error("video_gen", selected, "FAL_KEY is not set"))
 
 
 def _fal_video_available() -> bool:
-    """True if the selected (or, never-configured, any) FAL backend is reachable; raises on a stored-but-broken selection."""
+    """True if direct FAL_KEY is configured; raises on a stored-but-broken selection."""
     from tools.tool_backend_helpers import fal_key_is_configured
-    return _resolve_managed_fal_video_gateway() is not None or fal_key_is_configured()
+    _resolve_managed_fal_video_gateway()
+    return fal_key_is_configured()
 
 
 def _get_managed_fal_video_client(managed_gateway):

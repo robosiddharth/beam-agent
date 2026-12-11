@@ -20,13 +20,7 @@ from beam_cli.config import cfg_get, get_env_value, load_config, save_config, sa
 # this file's style.
 
 
-def format_beam_portal_entitlement_message(account_info=None, capability="", coverage_category=None) -> str:
-    return ""
-
-
-def ensure_beam_portal_access(*args, **kwargs) -> bool:
-    return False
-from tools.tool_backend_helpers import BEAM_MANAGED_PROVIDER, fal_key_is_configured
+from tools.tool_backend_helpers import fal_key_is_configured
 from tools.transcription_common import STT_MODEL_CATALOG, STT_MODEL_CONFIG_KEY
 from utils import base_url_hostname, is_truthy_value
 
@@ -154,27 +148,8 @@ def _computer_use_provider_rows() -> list[dict]:
 def _visible_providers(
     cat: dict, config: dict, *, force_fresh: bool = False, features=None,
 ) -> list[dict]:
-    """Provider entries visible for the current auth/config state.
-    Beam-managed rows (``managed_beam_feature``) are always shown, even logged-out/unentitled, to
-    advertise the capability."""
-    from beam_cli.tools_config import get_beam_subscription_features
-
-    if features is None:
-        features = get_beam_subscription_features(config, force_fresh=force_fresh)
-    acct = features.account_info
-    # Pool-only users (free tool pool, no paid access) get image gen but NOT video gen — the pool doesn't
-    # fund `fal-video`, so hide the managed video row rather than advertise a denial.
-    pool_only = bool(acct and acct.logged_in and acct.paid_service_access is not True and acct.tool_gateway_entitled)
-    visible = []
-    for provider in cat.get("providers", []):
-        managed = provider.get("managed_beam_feature")
-        # Managed rows stay visible regardless of auth (selecting one drives an inline Portal login); a
-        # `requires_beam_auth` row without a managed feature hides until logged in.
-        if provider.get("requires_beam_auth") and not managed and not features.beam_auth_present:
-            continue
-        if pool_only and managed == "video_gen" and not (acct and acct.tool_gateway_entitled_for("fal-video")):
-            continue
-        visible.append(provider)
+    """Provider entries visible for the current config state."""
+    visible = list(cat.get("providers", []))
 
     # Plugin-registered rows render BELOW the hardcoded rows (for web/browser they are the only real provider rows).
     builder = _PLUGIN_ROW_BUILDERS.get(cat.get("name"))
@@ -184,32 +159,12 @@ def _visible_providers(
 
 
 def provider_readiness_status(provider: dict, config: dict, *, features=None, is_active: Optional[bool] = None) -> str:
-    """Honest readiness state for a provider picker row.
-    ``features`` avoids re-fetching portal state per row. ``is_active`` is the completed-setup fallback
-    for post_setup hooks with no registered installed-check (selecting a row runs its hook)."""
-    from beam_cli.tools_config import (
-        MANAGED_FEATURE_COVERAGE_CATEGORY, _POST_SETUP_READY, _provider_env_ready, get_beam_subscription_features,
-    )
+    """Honest readiness state for a provider picker row."""
+    from beam_cli.tools_config import _POST_SETUP_READY, _provider_env_ready
     from beam_cli.tools_config_post_setup import _POST_SETUP_AUTH_READY
 
     if provider.get("env_vars", []):
         return "ready" if _provider_env_ready(provider) else "needs_keys"
-
-    managed_feature = provider.get("managed_beam_feature")
-    if provider.get("requires_beam_auth") or managed_feature:
-        if features is None:
-            features = get_beam_subscription_features(config)
-        if not features.beam_auth_present:
-            return "needs_auth"
-        if managed_feature:
-            # Same per-category entitlement gate the CLI applies at selection time.
-            acct = features.account_info
-            category = MANAGED_FEATURE_COVERAGE_CATEGORY.get(managed_feature)
-            entitled = bool(acct and acct.logged_in and (
-                acct.tool_gateway_entitled_for(category) if category else acct.tool_gateway_entitled))
-            if not entitled:
-                return "needs_auth"
-        # Signed in and entitled — fall through: a managed row may still carry a local install hook.
 
     post_setup = provider.get("post_setup")
     if post_setup:
@@ -293,10 +248,8 @@ def _any_plugin_provider_available(registry_module: str) -> bool:
 
 
 def _configure_tool_category(ts_key: str, cat: dict, config: dict, *, force_fresh: bool = True, reconfigure: bool = False):
-    """Provider selection for a tool category, then API-key setup for the chosen row.
-    ``reconfigure`` ("Reconfigure an existing tool"): no setup note / skip row / Beam marker, and the
-    chosen provider goes through the key-update prompts instead of the new-enable prompts."""
-    from beam_cli.tools_config import _prompt_choice, _provider_env_ready, get_beam_subscription_features
+    """Provider selection for a tool category, then API-key setup for the chosen row."""
+    from beam_cli.tools_config import _prompt_choice, _provider_env_ready
 
     name = cat["name"]
     providers = _visible_providers(cat, config, force_fresh=force_fresh)
@@ -315,14 +268,6 @@ def _configure_tool_category(ts_key: str, cat: dict, config: dict, *, force_fres
         return
     print()
 
-    # Logged-in Beam users get a marker on rows included in their subscription (cost-extra vs. included).
-    _beam_logged_in = False
-    if not reconfigure:
-        try:
-            _beam_logged_in = bool(get_beam_subscription_features(config, force_fresh=force_fresh).beam_auth_present)
-        except Exception:
-            pass
-
     provider_choices = []  # plain text labels only (no ANSI codes in menu items)
     for p in providers:
         badge = f" [{p['badge']}]" if p.get("badge") else ""
@@ -333,11 +278,7 @@ def _configure_tool_category(ts_key: str, cat: dict, config: dict, *, force_fres
                 configured = " [active]"
             elif p.get("env_vars", []):
                 configured = " [configured]"
-        # Subscribers get the "included" star; everyone else a hint that selecting triggers a Portal login.
-        sub_marker = ""
-        if not reconfigure and p.get("managed_beam_feature"):
-            sub_marker = "  ★ Included with your Beam subscription" if _beam_logged_in else "  ★ via Beam Portal (login on select)"
-        provider_choices.append(f"{p['name']}{badge}{tag}{configured}{sub_marker}")
+        provider_choices.append(f"{p['name']}{badge}{tag}{configured}")
 
     if not reconfigure:
         provider_choices.append("Skip — keep defaults / configure later")
@@ -388,7 +329,7 @@ def _web_serving_backends(config: dict) -> set:
         value = web_cfg.get(key)
         return value.lower().strip() if isinstance(value, str) else ""
 
-    shared = BEAM_MANAGED_PROVIDER if is_truthy_value(web_cfg.get("use_gateway"), default=False) else _name("backend")
+    shared = _name("backend")
     serving = {_name(key) or shared for key in ("search_backend", "extract_backend")}
     serving.discard("")
     return serving
@@ -414,49 +355,10 @@ def _web_backend_active(provider: dict, config: dict) -> bool:
         for row in TOOL_CATEGORIES["web"]["providers"])
 
 
-# Managed-row marker -> (config section, key) the pick writes, in check order.
-_MANAGED_SELECTION_KEYS: tuple[tuple[str, str, str], ...] = (
-    ("tts_provider", "tts", "provider"), ("stt_provider", "stt", "provider"),
-    ("browser_provider", "browser", "cloud_provider"))
-
-
 def _has_marker(provider: dict, marker: str) -> bool:
     """``browser_provider`` is a membership test (a local row carries ``browser_provider: ""``); every other
     marker is a truthiness test."""
     return marker in provider if marker == "browser_provider" else bool(provider.get(marker))
-
-
-def _managed_provider_active(provider: dict, config: dict, managed_feature: str, force_fresh: bool) -> bool:
-    """Active check for a Beam-managed row: the feature must be managed AND the category's selected
-    provider must be the row's vendor or ``beam``."""
-    from beam_cli.tools_config import get_beam_subscription_features
-
-    feature = get_beam_subscription_features(config, force_fresh=force_fresh).features.get(managed_feature)
-    if feature is None:
-        return False
-    if managed_feature in ("image_gen", "video_gen"):
-        gen_cfg = config.get(managed_feature, {})
-        if isinstance(gen_cfg, dict):
-            configured_provider = gen_cfg.get("provider")
-            if configured_provider not in {None, "", "fal", BEAM_MANAGED_PROVIDER}:
-                return False
-            if (
-                configured_provider != BEAM_MANAGED_PROVIDER
-                and gen_cfg.get("use_gateway") is not None
-                and not is_truthy_value(gen_cfg.get("use_gateway"), default=False)):
-                return False
-        return feature.managed_by_beam
-    # Browser Use mode is a driver on top of the provider (attaches to its CDP endpoint), so the browser
-    # provider row stays active alongside the Browser Use row.
-    if _has_marker(provider, "web_backend"):
-        # Search and extract pick their route separately: the managed row serves whichever one
-        # resolves to the gateway (a ``beam`` override, or the shared ``beam`` selection).
-        return feature.managed_by_beam and BEAM_MANAGED_PROVIDER in _web_serving_backends(config)
-    for marker, section, key in _MANAGED_SELECTION_KEYS:
-        if _has_marker(provider, marker):
-            current = cfg_get(config, section, key)
-            return feature.managed_by_beam and current in {provider[marker], BEAM_MANAGED_PROVIDER}
-    return feature.managed_by_beam
 
 
 def _browser_use_default_active(config: dict) -> bool:
@@ -532,20 +434,11 @@ _ACTIVE_CHECKS: tuple[tuple[str, Callable[[dict, dict], bool]], ...] = (
 
 def _is_provider_active(provider: dict, config: dict, *, force_fresh: bool = False) -> bool:
     """Check if a provider entry matches the currently active config."""
-    managed_feature = provider.get("managed_beam_feature")
-    # Managed entries fall through to the managed branch, which also checks use_gateway — otherwise a
-    # managed FAL pick and a direct-key FAL pick would both report active.
     for section in ("image_gen", "video_gen"):
         plugin_name = provider.get(f"{section}_plugin_name")
-        if plugin_name and not managed_feature:
+        if plugin_name:
             gen_cfg = config.get(section, {})
-            if not (isinstance(gen_cfg, dict) and gen_cfg.get("provider") == plugin_name):
-                return False
-            # A direct-key image gen entry is only active when the managed route is OFF.
-            return section == "video_gen" or not is_truthy_value(gen_cfg.get("use_gateway"), default=False)
-
-    if managed_feature:
-        return _managed_provider_active(provider, config, managed_feature, force_fresh)
+            return isinstance(gen_cfg, dict) and gen_cfg.get("provider") == plugin_name
 
     for marker, check in _ACTIVE_CHECKS:
         if _has_marker(provider, marker):
@@ -571,26 +464,8 @@ def _fal_model_catalog(config: dict):
     return FAL_MODELS, DEFAULT_MODEL
 
 
-def _managed_image_catalog(config: dict):
-    """The managed row's union catalog (FAL + Krea + Portal), minus the gateways this account cannot use.
-
-    A free-pool account is funded for FAL only, so its picker never offers a Krea or Portal model it
-    would be denied at generation time; a logged-out or paid account sees everything."""
-    from beam_cli.tools_config import get_beam_subscription_features
-    from tools.image_generation_managed import managed_image_catalog
-
-    acct = get_beam_subscription_features(config).account_info
-    pool_only = bool(acct and acct.logged_in and acct.paid_service_access is not True)
-    return managed_image_catalog(
-        include_krea=not pool_only or acct.tool_gateway_entitled_for("krea"), include_portal=not pool_only)
-
-
-# Per-backend model catalog (config_key = top-level config.yaml section, catalog_fn(config) -> ({model_id:
-# metadata}, default_model)); a TOOL_CATEGORIES row tagged `imagegen_backend: "<name>"` selects the catalog at
-# picker time. "beam" is the single managed row: one catalog spanning the FAL, Krea and Portal gateways.
 IMAGEGEN_BACKENDS = {
-    "fal": {"display": "FAL.ai", "config_key": "image_gen", "catalog_fn": _fal_model_catalog},
-    "beam": {"display": "Beam Subscription", "config_key": "image_gen", "catalog_fn": _managed_image_catalog}}
+    "fal": {"display": "FAL.ai", "config_key": "image_gen", "catalog_fn": _fal_model_catalog}}
 
 
 def _plugin_model_catalog(registry_module: str, plugin_name: str):
@@ -698,13 +573,12 @@ def _configure_xai_imagine_storage(section_name: str, config: dict) -> None:
                    else "  xAI stored public URLs enabled without automatic expiry")
 
 
-def _select_into(config: dict, section: str, key: str, vendor, managed) -> dict:
-    """Write ``config[section][key] = vendor`` (``beam`` for a managed pick) and drop any legacy ``use_gateway``
-    key so the old read-time shim cannot override the new choice. Returns the section dict."""
+def _select_into(config: dict, section: str, key: str, vendor, managed=None) -> dict:
+    """Write ``config[section][key] = vendor`` and drop any legacy ``use_gateway`` key."""
     from beam_cli.tools_config import _cfg_section
 
     cfg = _cfg_section(config, section)
-    cfg[key] = BEAM_MANAGED_PROVIDER if managed else vendor
+    cfg[key] = vendor
     cfg.pop("use_gateway", None)
     return cfg
 
@@ -791,23 +665,12 @@ def _write_provider_config(provider: dict, config: dict, *, managed_feature) -> 
     if provider.get("computer_use_backend"):
         config.setdefault("computer_use", {})["backend"] = provider["computer_use_backend"]
 
-    if managed_feature and managed_feature not in {"web", "tts", "stt", "browser"}:
-        # Managed rows without a marker above (image_gen/video_gen "Beam Subscription" rows carry only
-        # managed_beam_feature) still persist the "beam" selection.
-        section = config.setdefault(managed_feature, {})
-        if isinstance(section, dict):
-            section["provider"] = BEAM_MANAGED_PROVIDER
-            section.pop("use_gateway", None)
-    elif not managed_feature:
-        # Non-gateway pick — clear any stale legacy use_gateway key on the category. Resolve the category from
-        # the row's own markers first (plugin-injected rows are NOT in TOOL_CATEGORIES' hardcoded lists), then
-        # fall back to the category-membership walk.
-        sections = [section_key for marker, section_key in _PROVIDER_MARKER_SECTIONS.items() if marker in provider]
-        if not sections:
-            sections = [cat_key for cat_key, cat in TOOL_CATEGORIES.items() if provider in cat.get("providers", [])][:1]
-        for section_key in sections:
-            if isinstance(config.get(section_key), dict):
-                config[section_key].pop("use_gateway", None)
+    sections = [section_key for marker, section_key in _PROVIDER_MARKER_SECTIONS.items() if marker in provider]
+    if not sections:
+        sections = [cat_key for cat_key, cat in TOOL_CATEGORIES.items() if provider in cat.get("providers", [])][:1]
+    for section_key in sections:
+        if isinstance(config.get(section_key), dict):
+            config[section_key].pop("use_gateway", None)
 
 
 def apply_provider_selection(ts_key: str, provider_name: str, config: dict) -> None:
@@ -841,29 +704,6 @@ def apply_provider_selection(ts_key: str, provider_name: str, config: dict) -> N
 
 
 def _beam_provider_gate(provider: dict, config: dict, managed_feature, *, force_fresh: bool) -> bool:
-    """Return False (after printing why) when a Beam-gated row cannot be selected.
-    Managed Tool Gateway rows are always listed but only *activate* with paid Beam Portal access —
-    selecting one runs an inline Portal login (auth + entitlement only, no inference-provider switch).
-    Pure pre-auth UX rows (``requires_beam_auth`` without a managed feature) keep the older logged-in +
-    entitled gate."""
-    from beam_cli.tools_config import MANAGED_FEATURE_COVERAGE_CATEGORY, get_beam_subscription_features
-
-    if managed_feature:
-        if not ensure_beam_portal_access(
-            capability=f"{provider.get('name', 'the Beam Tool Gateway')}",
-            coverage_category=MANAGED_FEATURE_COVERAGE_CATEGORY.get(managed_feature)):
-            _print_warning("  Not enabled — Beam Portal access is required for this backend.")
-            return False
-        return True
-
-    if provider.get("requires_beam_auth"):
-        features = get_beam_subscription_features(config, force_fresh=force_fresh)
-        entitled = bool(features.account_info and features.account_info.paid_service_access is True)
-        if not features.beam_auth_present or not entitled:
-            message = format_beam_portal_entitlement_message(
-                features.account_info, capability=f"{provider.get('name', 'Beam Subscription')}")
-            _print_warning(f"  {message or 'Beam Subscription is only available after logging into Beam Portal.'}")
-            return False
     return True
 
 
@@ -905,26 +745,13 @@ def _print_provider_selection(provider: dict, managed_feature, *, reconfigure: b
         _print_success(f"  Browser engine set to: {provider['browser_engine']}")
     if provider.get("web_backend"):
         tier = f" ({provider['web_tier']} tier)" if reconfigure and provider.get("web_tier") else ""
-        backend = BEAM_MANAGED_PROVIDER if managed_feature else provider["web_backend"]
+        backend = provider["web_backend"]
         _print_success(f"  Web backend set to: {backend}{tier}")
     if reconfigure and provider.get("computer_use_backend"):
         _print_success(f"  Computer Use backend set to: {provider['computer_use_backend']}")
 
 
 def _show_portal_hint(provider: dict, config: dict, managed_feature, force_fresh: bool) -> bool:
-    """True when a BYOK row shares its category with a Beam-managed sibling and the user is not authed to
-    Beam — a single dim hint tells them the key is avoidable via a Portal subscription."""
-    from beam_cli.tools_config import TOOL_CATEGORIES, get_beam_subscription_features
-
-    if managed_feature or provider.get("requires_beam_auth"):
-        return False
-    try:
-        for _cat in TOOL_CATEGORIES.values():
-            _providers = _cat.get("providers", [])
-            if provider in _providers and any(sib.get("managed_beam_feature") for sib in _providers):
-                return not get_beam_subscription_features(config, force_fresh=force_fresh).beam_auth_present
-    except Exception:
-        pass
     return False
 
 

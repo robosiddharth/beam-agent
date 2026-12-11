@@ -236,40 +236,4 @@ def beam_rate_limit_guard(
             result=result,
         )
 
-    if getattr(agent, "provider", None) == "beam":
-        try:
-            from beam_cli.anon_auth import apply_model_switch
-            apply_model_switch(agent)
-        except Exception:
-            pass
-        try:
-            from agent.beam_rate_guard import beam_rate_limit_remaining
-            from beam_cli import anon_auth
-            _anonymous = anon_auth.is_anonymous_agent(agent)
-            _beam_remaining = beam_rate_limit_remaining(anonymous=_anonymous)
-            if _beam_remaining is not None and _beam_remaining > 0:
-                mins, secs = divmod(int(_beam_remaining), 60)
-                reset = f"{mins}m {secs}s" if mins else f"{secs}s"
-                _beam_msg = f"Your Beam account has hit its rate limit; it resets in {reset}."
-                agent._buffer_vprint(f"⏳ {_beam_msg} Trying fallback...")
-                agent._buffer_diagnostic_status(f"⏳ {_beam_msg}")
-                if agent._try_activate_fallback():
-                    logger.warning("%sBeam rate limit recorded (resets in %s) — switched to fallback", agent.log_prefix, reset)
-                    active_system_prompt = _arm_fallback_restart(
-                        agent, api_messages, active_system_prompt, _retry)
-                    retry_count = 0
-                    compression_attempts = 0
-                    return _verdict("break")
-                agent._flush_status_buffer()
-                agent._persist_session(messages, conversation_history)
-                return _verdict("return", stamp_failure({
-                    "final_response": f"⏳ {_beam_msg}\n\n{site_copy('beam_rate_limit')}",
-                    "messages": messages,
-                    "api_calls": api_call_count,
-                    "completed": False,
-                    "failed": True,
-                    "error": _beam_msg,
-                }, FailoverReason.rate_limit.value, True))
-        except Exception:
-            pass
     return _verdict("fallthrough")

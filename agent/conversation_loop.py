@@ -486,17 +486,7 @@ def _ra():
 
 
 def _beam_entitlement_message(capability: str) -> str:
-    try:
-        from beam_cli.beam_account import (
-            format_beam_portal_entitlement_message,
-            get_beam_portal_account_info,
-        )
-        account_info = get_beam_portal_account_info(force_fresh=True)
-        return format_beam_portal_entitlement_message(
-            account_info, capability=capability, in_chat=True
-        ) or ""
-    except Exception:
-        return ""
+    return ""
 
 
 def _print_guidance(agent, message: str) -> bool:

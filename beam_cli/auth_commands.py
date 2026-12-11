@@ -28,10 +28,10 @@ from beam_cli.secret_prompt import masked_secret_prompt
 
 
 # Providers that support OAuth login in addition to API keys.
-_OAUTH_CAPABLE_PROVIDERS = {"anthropic", "beam", "openai-codex", "xai-oauth", "qwen-oauth", "minimax-oauth", "openrouter"}
-# ...and default to it when ``--type`` is omitted. OpenRouter stays API-key-first: the documented
-# ``beam auth add openrouter --api-key sk-or-...`` must keep working with no ``--type``.
-_OAUTH_DEFAULT_PROVIDERS = _OAUTH_CAPABLE_PROVIDERS - {"openrouter"}
+_OAUTH_CAPABLE_PROVIDERS = {"anthropic", "openai-codex", "xai-oauth", "qwen-oauth", "minimax-oauth", "openrouter", "kimi-coding"}
+# ...and default to it when ``--type`` is omitted. OpenRouter and Kimi Coding stay API-key-first:
+# ``beam auth add openrouter --api-key ...`` / ``kimi-coding`` API keys keep working with no ``--type``.
+_OAUTH_DEFAULT_PROVIDERS = _OAUTH_CAPABLE_PROVIDERS - {"openrouter", "kimi-coding"}
 # Providers whose sibling CLI login Beam may borrow (``auth.adopt_external_logins``).
 EXTERNAL_LOGIN_PROVIDERS = {"anthropic", "openai-codex"}
 
@@ -293,7 +293,26 @@ _OAUTH_ADD_SPECS: dict[str, _OAuthAddSpec] = {
         source=f"{SOURCE_MANUAL}:openrouter_pkce",
         fields=lambda creds, provider: {"base_url": _provider_base_url(provider)},
         auth_type=AUTH_TYPE_API_KEY),
+    "kimi-coding": _OAuthAddSpec(
+        login=lambda args: _kimi_coding_oauth_login(args),
+        token=lambda creds: creds["access_token"],
+        source=SOURCE_MANUAL_DEVICE_CODE,
+        fields=lambda creds, provider: {
+            "refresh_token": creds.get("refresh_token"),
+            "base_url": creds.get("base_url"),
+            "device_id": creds.get("device_id"),
+            "client_id": creds.get("client_id"),
+        }),
 }
+
+
+def _kimi_coding_oauth_login(args) -> dict[str, Any]:
+    from importlib import import_module
+    oauth_mod = import_module("plugins.model-providers.kimi-coding.oauth")
+    return oauth_mod.kimi_device_code_login(
+        open_browser=not getattr(args, "no_browser", False),
+        timeout_seconds=float(getattr(args, "timeout", None) or 300.0),
+    )
 
 
 def _ask(prompt: str, reader: Callable[[str], str] | None = None) -> str | None:

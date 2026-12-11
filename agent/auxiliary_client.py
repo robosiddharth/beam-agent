@@ -939,14 +939,9 @@ _AI_GATEWAY_HEADERS = {
     "User-Agent": f"BeamAgent/{get_version_info().base_version}",
 }
 
-# Beam Portal attribution extra_body. Tags come from agent.portal_tags so the client= marker
-# tracks the canonical base version — never inline a literal here.
-from agent.portal_tags import beam_portal_tags as _beam_portal_tags
-
-
 def _beam_extra_body() -> dict:
-    """Fresh Beam Portal ``extra_body`` (per call, so a hot-reloaded version is reflected)."""
-    return {"tags": _beam_portal_tags()}
+    """Empty extra_body (Beam Portal tags removed)."""
+    return {}
 
 
 # Set at resolve time — True if the auxiliary client points to Beam Portal
@@ -2042,20 +2037,7 @@ def _resolve_beam_runtime_api(
     pooled = _resolve_beam_pool_runtime_api(force_refresh=force_refresh)
     if pooled is not None:
         return pooled
-    try:
-        from beam_cli.auth import resolve_beam_runtime_credentials
-        creds = resolve_beam_runtime_credentials(
-            timeout_seconds=env_float("BEAM_BEAM_TIMEOUT_SECONDS", 15),
-            force_refresh=force_refresh,
-            stale_access_token=stale_access_token or None,
-        )
-    except Exception as exc:
-        # Kept at WARNING (once per message) and remembered: the ladder falls back silently, and
-        # without this the goal judge only ever saw "judge error: RuntimeError" (#42177).
-        record_beam_credential_failure(exc)
-        return None
-    clear_beam_credential_failure()
-    return _creds_pair(creds)
+    return None
 
 
 def _creds_pair(creds: dict[str, Any]) -> Optional[tuple[str, str]]:
@@ -2356,68 +2338,6 @@ def _describe_openrouter_unavailable(model: str | None = None) -> str:
 
 def _try_beam(vision: bool = False) -> tuple[Optional[OpenAI], Optional[str]]:
     return None, None
-    if runtime is None and beam:
-        logger.debug("Auxiliary Beam: runtime JWT refresh failed; checking stored auth.json token.")
-    if runtime is not None:
-        api_key, base_url = runtime
-    else:
-        api_key = _beam_api_key(beam or {})
-        if not api_key:
-            logger.warning(
-                "Auxiliary Beam client unavailable: no usable inference JWT found "
-                "(run: beam auth add beam)."
-            )
-            _mark_provider_unhealthy("beam", ttl=60, reason="no usable Beam inference JWT", level=logging.DEBUG)
-            return None, None
-        base_url = str(
-            (beam or {}).get("inference_base_url") or _scoped_key_env("BEAM_INFERENCE_BASE_URL") or _BEAM_DEFAULT_BASE_URL
-        ).rstrip("/")
-    with contextlib.suppress(Exception):
-        from agent.beam_rate_guard import beam_rate_limit_remaining
-        from beam_cli.anon_auth import is_anonymous_request
-        anonymous = is_anonymous_request("beam", api_key)
-        remaining = beam_rate_limit_remaining(anonymous=anonymous)
-        if remaining is not None and remaining > 0:
-            logger.debug("Auxiliary: skipping Beam Portal (rate-limited, resets in %.0fs)", remaining)
-            # The health marker is provider-wide, so a full-length anonymous cooldown would
-            # outlive signing in mid-cooldown; bound it instead of re-resolving credentials
-            # (auth store lock, pool read) on every auxiliary call for the cooldown's duration.
-            _mark_provider_unhealthy(
-                "beam", ttl=min(remaining, 60.0) if anonymous else remaining,
-                reason="Beam Portal rate-limited", level=logging.INFO)
-            return None, None
-    lane = "vision" if vision else "text"
-    # The free tier's host serves exactly one model, for every lane: asking it for the Portal's
-    # recommended aux model is a guaranteed 429 ``model_not_free``. Pin the route's model instead.
-    # Vision rides the same id (the backing model is multimodal; a backing that is not answers
-    # the request with the upstream's own error, which the ladder handles like any other).
-    from beam_cli.anon_auth import GUEST_MODEL, route_is_welcome_host
-    global auxiliary_is_beam
-    if route_is_welcome_host(base_url):
-        auxiliary_is_beam = True
-        logger.debug("Auxiliary/%s: Beam free tier; using %s", lane, GUEST_MODEL)
-        return _create_openai_client(api_key=api_key, base_url=base_url), GUEST_MODEL
-    auxiliary_is_beam = True
-    logger.debug("Auxiliary client: Beam Portal")
-    # Portal recommended-models is authoritative (tier-aware); _BEAM_MODEL when unreachable/null.
-    # Probes skip the lookup: exact model is irrelevant and it hits the network.
-    model = _BEAM_MODEL
-    if not _aux_probe_active():
-        try:
-            from beam_cli.models import get_beam_recommended_aux_model
-            recommended = get_beam_recommended_aux_model(vision=vision)
-            if recommended:
-                model = recommended
-                logger.debug("Auxiliary/%s: using Portal-recommended model %s", lane, model)
-            else:
-                logger.debug("Auxiliary/%s: no Portal recommendation, falling back to %s", lane, model)
-        except Exception as exc:
-            logger.debug(
-                "Auxiliary/%s: recommended-models lookup failed (%s); "
-                "falling back to %s",
-                lane, exc, model,
-            )
-    return _create_openai_client(api_key=api_key, base_url=base_url), model
 
 
 def _refresh_beam_recommended_model(*, vision: bool, stale_model: Optional[str]) -> Optional[str]:
@@ -3252,13 +3172,7 @@ def _is_payment_error(exc: Exception) -> bool:
 
 
 def _beam_portal_account_has_fresh_paid_access() -> bool:
-    """Return True only when the fresh Beam account API says paid access is allowed."""
-    try:
-        from beam_cli.beam_account import get_beam_portal_account_info
-        return get_beam_portal_account_info(force_fresh=True).paid_service_access is True
-    except Exception as exc:
-        logger.debug("Auxiliary Beam paid-entitlement refresh check failed: %s", exc)
-        return False
+    return False
 
 
 _RATE_LIMIT_KEYWORDS = (
@@ -3838,10 +3752,7 @@ def _refresh_codex_credentials() -> bool:
 
 
 def _refresh_beam_credentials() -> bool:
-    from beam_cli.auth import resolve_beam_runtime_credentials
-    return _creds_have_api_key(resolve_beam_runtime_credentials(
-        timeout_seconds=env_float("BEAM_BEAM_TIMEOUT_SECONDS", 15), force_refresh=True
-    ))
+    return False
 
 
 def _refresh_anthropic_credentials(failed_api_key: str = "") -> bool:
@@ -6715,7 +6626,7 @@ def _merge_aux_extra_body(
     # enough on /v1/messages.
     if provider_norm in _BEAM_PROVIDER_NAMES:
         if "tags" not in merged_extra:
-            merged_extra["tags"] = _beam_portal_tags()
+            merged_extra["tags"] = []
         if "session_id" not in merged_extra:
             try:
                 from agent.portal_tags import get_conversation_context

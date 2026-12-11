@@ -606,46 +606,7 @@ class ClientLifecycleMixin:
         return self._adopt_openai_credentials(api_key, base_url, reason=f"{self.provider}_credential_refresh")
 
     def _try_refresh_beam_client_credentials(self, *, force: bool = True, require_account: str | None = None) -> bool:
-        # Portal serves anthropic/* on the native Messages route, so either client kind may hold the expiring JWT.
-        if self.provider != "beam" or self.api_mode not in ("chat_completions", "anthropic_messages"):
-            return False
-        try:
-            from beam_cli.auth import resolve_beam_runtime_credentials
-            timeout = env_float("BEAM_BEAM_TIMEOUT_SECONDS", 15)
-            # Pass the bearer that just 401'd so a refresh already done by a sibling process is
-            # adopted instead of rotating the grant again.
-            creds = resolve_beam_runtime_credentials(
-                timeout_seconds=timeout, force_refresh=force, stale_access_token=self.api_key or None,
-            )
-        except Exception as exc:
-            logger.debug("Beam credential refresh failed: %s", exc)
-            return False
-        api_key, base_url = creds.get("api_key"), creds.get("base_url")
-        if not _valid_credential_pair(api_key, base_url):
-            return False
-        if (str(api_key).strip() == str(self.api_key or "").strip()
-                and str(base_url).strip().rstrip("/") == str(self.base_url or "").strip().rstrip("/")):
-            return False  # store holds the same key on the same route: nothing to adopt, no client rebuild
-        if require_account is not None:
-            try:
-                from beam_cli.auth_constants import _decode_jwt_claims
-                new_account = _decode_jwt_claims(str(api_key)).get("sub")
-            except Exception:
-                new_account = None
-            if str(new_account or "") != require_account:
-                logger.info(
-                    "Beam pre-expiry adoption skipped: the store's key belongs to a different account "
-                    "than the one in hand; keeping the current credential."
-                )
-                return False
-        if self.api_mode == "anthropic_messages":
-            self.api_key, self.base_url = api_key.strip(), base_url.strip().rstrip("/")
-            self._anthropic_api_key, self._anthropic_base_url = self.api_key, self.base_url
-            self._rebuild_anthropic_client()
-            return True
-        # Beam requests should not inherit OpenRouter-only attribution headers.
-        self._client_kwargs.pop("default_headers", None)
-        return self._adopt_openai_credentials(api_key, base_url, reason="beam_credential_refresh")
+        return False
 
     # Adopt a fresh key this many seconds before the one in hand expires. Wider than the store's
     # own refresh skew (120 s) so the keepalive has normally already minted the replacement.
@@ -982,17 +943,12 @@ class ClientLifecycleMixin:
         if actual_route:
             from beam_cli.auth import normalize_actual_base_url
             runtime_base = normalize_actual_base_url(runtime_base)
-        stripped_base = runtime_base.rstrip("/") if isinstance(runtime_base, str) else runtime_base
-        # Refuse BEFORE any state changes below: a refused swap must leave the agent exactly as it was.
-        from beam_cli.anon_auth import route_can_serve_model
-        if not route_can_serve_model(getattr(self, "provider", None), stripped_base, getattr(self, "model", None)):
-            logger.info("Credential %s skipped: its route cannot serve model %s", getattr(entry, "id", "?"), self.model)
-            return False
         if actual_route:
             self.api_mode = "chat_completions"
             if hasattr(self, "_transport_cache"):
                 self._transport_cache.clear()
         self._credential_pool_entry_id = getattr(entry, "id", None)
+        stripped_base = str(runtime_base or "").strip().rstrip("/")
         from beam_cli.route_identity import normalize_route_base_url
         route_changed = normalize_route_base_url(self.base_url) != normalize_route_base_url(runtime_base)
         if self.api_mode == "anthropic_messages":

@@ -307,6 +307,7 @@ _PROVIDER_MODELS: dict[str, list[str]] = {
     ],
     # Bare ids derived from the picker snapshot so both stay in sync.
     "ai-gateway": [mid for mid, _ in VERCEL_AI_GATEWAY_MODELS],
+    "qwen-oauth": ["qwen3-coder-plus", "qwen3-coder"],
 }
 
 

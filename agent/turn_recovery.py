@@ -102,15 +102,7 @@ def _image_error_max_dimension(error: Exception) -> Optional[int]:
 
 
 def _try_refresh_beam_paid_entitlement_credentials(agent) -> bool:
-    """Refresh Beam runtime credentials after a fresh paid-entitlement check."""
-    try:
-        from beam_cli.beam_account import get_beam_portal_account_info
-
-        if get_beam_portal_account_info(force_fresh=True).paid_service_access is not True:
-            return False
-        return agent._try_refresh_beam_client_credentials(force=True)
-    except Exception:
-        return False
+    return False
 
 
 def _repair_transport_credentials(agent: Any) -> bool:
@@ -340,26 +332,7 @@ def _print_beam_401_diagnostics(agent: Any, api_error: Exception) -> None:
     _plines(agent, "🔐 Beam 401 — Portal authentication failed.")
     if _body_text:
         _plines(agent, f"   Response: {_body_text}")
-    try:
-        from beam_cli.anon_auth import is_anonymous_agent
-        if is_anonymous_agent(agent):
-            # The free tier has no credits, no agent key and no auth.json to inspect: its session
-            # ended and could not be replaced. The two doors are a sign-in or another provider.
-            _plines(agent, "   Your session ended and beam couldn't start a new one.",
-                    "   Sign in with a Beam account (it's free), or switch providers with /model.")
-            return
-    except Exception:
-        pass
-    if not _print_beam_entitlement_guidance(agent, "Beam model access"):
-        _plines(agent, "   Most likely: Portal OAuth expired, account out of credits, or agent key revoked.")
-    _plines(
-        agent,
-        "   Troubleshooting:",
-        "     • Re-authenticate: beam auth",
-        "     • Check credits / billing: ",
-        f"     • Verify stored credentials: {display_beam_home()}/auth.json",
-        "     • Switch providers temporarily: /model <model> --provider openrouter",
-    )
+    _plines(agent, "   Beam Portal authentication has been removed; configure a provider in Desktop Settings.")
 
 
 def _print_anthropic_401_diagnostics(agent: Any, key: Any) -> None:
@@ -903,16 +876,7 @@ def _print_nonretryable_auth_guidance(
 
 
 def _welcome_tier_guidance(classified: Any, *, model: Any, in_chat: bool, door: bool = True) -> str:
-    """Copy for a Beam free-tier refusal the classifier parsed (``welcome_refusal`` /
-    ``welcome_route`` in ``error_context``); empty for every other error."""
-    ctx = getattr(classified, "error_context", None) or {}
-    refusal, route = ctx.get("welcome_refusal"), ctx.get("welcome_route")
-    if not refusal and not route:
-        return ""
-    from beam_cli.anon_auth import welcome_refusal_copy, welcome_route_refusal_copy
-    if refusal:
-        return welcome_refusal_copy(refusal, model=str(model or ""), in_chat=in_chat, door=door)
-    return welcome_route_refusal_copy(str(route), in_chat=in_chat, door=door)
+    return ""
 
 
 # Closed table: every card kind the desktop has copy for. An unknown gateway reason lands on
@@ -950,15 +914,6 @@ def _stamp_free_tier(result: dict[str, Any], kind: str, message: str) -> dict[st
 
 
 def _welcome_outage_copy(agent: Any, base_url: Any, classified: Any) -> str:
-    """On the Beam free tier, a transport / server failure that outlived every retry reads as one
-    plain sentence (the free model is having trouble) rather than the technical summary. Empty
-    for every other route and for rate limits / billing, which have their own copy."""
-    from beam_cli.anon_auth import FREE_TIER_OUTAGE_COPY, on_free_model
-    # Not ``unknown``: that is the classifier's catch-all for status-less local failures, which
-    # are not the free model's trouble.
-    if on_free_model(agent, base_url) and classified.reason in (
-            FailoverReason.timeout, FailoverReason.overloaded, FailoverReason.server_error):
-        return FREE_TIER_OUTAGE_COPY
     return ""
 
 
@@ -1413,7 +1368,6 @@ def compute_error_backoff(
         LIVE_RETRY_WAIT_CAP_S, RETRY_AFTER_CAP_S, adaptive_rate_limit_backoff, jittered_backoff,
         provider_retry_after_seconds,
     )
-    from beam_cli.anon_auth import on_free_model
 
     # Respect Retry-After on every retryable provider error, not just 429s. Retryable
     # 5xx responses (e.g. Cloudflare 520/524) also carry the header or a structured
@@ -1430,9 +1384,8 @@ def compute_error_backoff(
             retry_count, base_url=str(base_url), model=model, error=api_error, default_wait=wait_time,
         )
     _reset = reset_hint(api_error) if _adaptive else ""
-    _free_busy = is_rate_limited and on_free_model(agent, base_url)
-    _wait_reason = ("The free model is busy" if _free_busy
-                    else "Provider overloaded" if is_zai_coding_overload and not is_rate_limited else "Rate limited")
+    _free_busy = False
+    _wait_reason = "Provider overloaded" if is_zai_coding_overload and not is_rate_limited else "Rate limited"
     if _adaptive:
         _policy_note = _ZAI_POLICY_NOTES.get(_backoff_policy or "", "")
         _status = (f"⏱️ {_wait_reason}.{f' Resets in {_reset}.' if _reset else ''} Waiting {wait_time:.1f}s "
@@ -1466,19 +1419,7 @@ def compute_error_backoff(
 
 
 def free_tier_cooldown_ends_turn(agent: Any, api_error: Exception, base_url: Any) -> bool:
-    """True when an attended session on the free model meets a cooldown longer than a person
-    sits through. The free tier's pause is service-wide: a 600 s retry met a second 429 while its
-    1069 s window ran, so the caller ends the attempt cycle now (fallback, or the reset time and
-    the sign-in / model doors). Every other provider, and every unattended run (cron, messaging,
-    ``beam chat -q``), waits out its ``Retry-After``: a paid bucket reopens on time, and
-    ``fallback.min_switch_reset_seconds`` relies on that wait."""
-    from agent.retry_utils import LIVE_RETRY_WAIT_CAP_S, provider_retry_after_seconds
-    from agent.session_source import is_attended
-    from beam_cli.anon_auth import on_free_model
-    if not (on_free_model(agent, base_url) and is_attended(agent)):
-        return False
-    cooldown = provider_retry_after_seconds(api_error)
-    return cooldown is not None and cooldown > LIVE_RETRY_WAIT_CAP_S
+    return False
 
 
 def _codex_soft_failure_error(response: Any) -> dict[str, Any]:
@@ -1735,33 +1676,7 @@ def _is_genuine_beam_rate_limit(agent: Any, api_error: Exception, error_context:
     classifier's own context, where a welcome-tier ``rate_limited`` refusal and its ``reset_at``
     live. A long welcome reset is an exhausted allowance whatever the headers say, and the one
     place the user is told that signing in lifts it."""
-    _genuine = False
-    try:
-        from agent.beam_rate_guard import (
-            is_genuine_beam_rate_limit, is_long_welcome_rate_limit, record_beam_rate_limit)
-        _err_resp = getattr(api_error, "response", None)
-        _err_hdrs = getattr(_err_resp, "headers", None) if _err_resp else None
-        from beam_cli.anon_auth import is_anonymous_agent
-        anonymous = is_anonymous_agent(agent)
-        _classified_ctx = getattr(classified, "error_context", None) or {}
-        # Only an anonymous request's fairshare body is an allowance verdict; named
-        # requests keep the exhausted-bucket rule, whatever their host or body says.
-        _genuine = (
-            (anonymous and is_long_welcome_rate_limit(_classified_ctx))
-            or is_genuine_beam_rate_limit(headers=_err_hdrs, last_known_state=agent._rate_limit_state))
-        if _genuine:
-            _merged = {**(error_context if isinstance(error_context, dict) else {}), **_classified_ctx}
-            record_beam_rate_limit(headers=_err_hdrs, error_context=_merged, anonymous=anonymous)
-        else:
-            logger.info(
-                "Beam 429 looks like upstream capacity "
-                "(no exhausted bucket in headers or "
-                "last-known state) -- not tripping "
-                "cross-session breaker."
-            )
-    except Exception:
-        pass
-    return _genuine
+    return False
 
 
 def route_classified_error(

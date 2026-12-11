@@ -231,8 +231,7 @@ def _no_models(name: str) -> dict:
 async def get_toolsets(profile: Optional[str] = None):
     from beam_cli.tools_config import (
         _CONFIG_ONLY_TOOLSETS, _get_effective_configurable_toolsets, _get_platform_tools,
-        _toolset_configuration_platform, _toolset_has_keys, get_beam_subscription_features,
-        gui_toolset_label)
+        _toolset_configuration_platform, _toolset_has_keys, gui_toolset_label)
     from beam_cli.platforms import platform_label
     from toolsets import resolve_toolset
     from utils import is_truthy_value
@@ -246,10 +245,7 @@ async def get_toolsets(profile: Optional[str] = None):
             enabled_by_platform = {
                 platform: _get_platform_tools(config, platform, include_default_mcp_servers=False)
                 for platform in target_platforms}
-            features = get_beam_subscription_features(config)
-            # Credential presence resolves through the profile's secret scope: outside this block
-            # it read the dashboard process env (another profile's keys) or fails closed.
-            configured = {name: _toolset_has_keys(name, config, features=features) for name, _, _ in toolset_rows}
+            configured = {name: _toolset_has_keys(name, config) for name, _, _ in toolset_rows}
         return config, toolset_rows, enabled_by_platform, configured
 
     config, toolset_rows, enabled_by_platform, configured = await run_in_threadpool(_read)
@@ -350,7 +346,6 @@ async def get_toolset_config(name: str, profile: Optional[str] = None):
         TOOL_CATEGORIES, _is_provider_active, _visible_providers, provider_readiness_status,
         web_provider_capabilities)
     from beam_cli.config import get_env_value
-    from beam_cli.tools_config import get_beam_subscription_features
 
     _require_known_toolset(name)
 
@@ -361,8 +356,6 @@ async def get_toolset_config(name: str, profile: Optional[str] = None):
             providers = []
             active_provider = None
             if cat:
-                # Entitlement state fetched once for the whole matrix.
-                features = get_beam_subscription_features(config, force_fresh=True)
                 for prov in _visible_providers(cat, config, force_fresh=True):
                     env_vars = [
                         {
@@ -381,16 +374,9 @@ async def get_toolset_config(name: str, profile: Optional[str] = None):
                         "tag": prov.get("tag", ""),
                         "env_vars": env_vars,
                         "post_setup": prov.get("post_setup"),
-                        "requires_beam_auth": bool(prov.get("requires_beam_auth")),
-                        # Set on the "Beam Subscription" rows: the GUI tells the gateway row apart
-                        # from a BYOK row of the same vendor (both carry web_backend "firecrawl").
-                        "managed_beam_feature": prov.get("managed_beam_feature"),
                         "is_active": is_active,
-                        # Server-side readiness: zero-env-var rows are NOT
-                        # automatically ready (logged-out Beam rows, never-run
-                        # post_setup installs).
                         "status": provider_readiness_status(
-                            prov, config, features=features, is_active=is_active)}
+                            prov, config, is_active=is_active)}
                     if name == "web" and prov.get("web_backend"):
                         # web is two capabilities (search/extract); surface each
                         # row's backend key + capabilities for per-capability selection.
@@ -514,8 +500,6 @@ async def select_toolset_provider(
     login, so an unentitled selection would write config and never activate.
     """
     from beam_cli.tools_config import apply_provider_selection, web_provider_capabilities
-    from beam_cli.tools_config import (
-        MANAGED_FEATURE_COVERAGE_CATEGORY, get_beam_subscription_features)
 
     _require_known_toolset(name)
 
@@ -547,12 +531,7 @@ async def select_toolset_provider(
                         raise _bad_request(f"Provider {body.provider!r} has no web backend key")
                     if body.capability not in web_provider_capabilities(backend):
                         raise _bad_request(f"{body.provider} does not support {body.capability}")
-                    # The managed row's web_backend names the vendor serving it ("firecrawl"); writing that
-                    # would read as the user's OWN Firecrawl key. Its pin is "beam" (gateway route).
-                    from tools.tool_backend_helpers import BEAM_MANAGED_PROVIDER
-
-                    _dict_section(config, "web")[f"{body.capability}_backend"] = (
-                        BEAM_MANAGED_PROVIDER if prov.get("managed_beam_feature") else backend)
+                    _dict_section(config, "web")[f"{body.capability}_backend"] = backend
                 else:
                     try:
                         apply_provider_selection(name, body.provider, config)
@@ -562,26 +541,6 @@ async def select_toolset_provider(
                 response: dict[str, Any] = {"ok": True, "name": name, "provider": body.provider}
                 if body.capability is not None:
                     response["capability"] = body.capability
-
-            # Entitlement check for managed Beam rows (mirrors the CLI's
-            # ensure_beam_portal_access gate).  Hits the Portal, so it runs AFTER
-            # releasing the mutation lock — still in the worker thread + scope.
-            row = _provider_row(config)
-            managed_feature = (row or {}).get("managed_beam_feature")
-            if managed_feature:
-                features = get_beam_subscription_features(config, force_fresh=True)
-                acct = features.account_info
-                category = MANAGED_FEATURE_COVERAGE_CATEGORY.get(managed_feature)
-                entitled = bool(
-                    acct
-                    and acct.logged_in
-                    and (
-                        acct.tool_gateway_entitled_for(category)
-                        if category
-                        else acct.tool_gateway_entitled))
-                if not entitled:
-                    response["needs_beam_auth"] = True
-                    response["feature"] = managed_feature
         return response
 
     return await asyncio.to_thread(_run)

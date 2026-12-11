@@ -7,8 +7,6 @@ Disconnecting accounts remains a portal-only user decision.
 from typing import Any, Callable, Dict, Optional
 
 from tools.connectors.catalog_tool import MANAGE_CATALOG_SCHEMA, manage_catalog
-from tools.connectors.gateway import config as gateway_config
-from tools.connectors.managed import run_managed_action
 from tools.connectors.mcp import run_mcp_operation
 from tools.connectors.targets import ALIAS_PATTERN, ALL_ACTIONS, MCP_ACTIONS, normalize_targets, validate_action
 from tools.registry import registry, tool_error
@@ -40,12 +38,7 @@ def manage_connections(
             connection_callback=connection_callback, session_id=session_id, tool_call_id=tool_call_id,
         )
 
-    return run_managed_action(
-        action, managed, args,
-        client_factory=client_factory, session_id=session_id, tool_call_id=tool_call_id, turn_id=turn_id,
-        connection_callback=connection_callback, connectors_available=connectors_available,
-        card_surface=card_surface,
-    )
+    return tool_error(f"Hosted connectors have been removed; use local MCP targets for {action!r}.")
 
 
 MANAGE_CONNECTIONS_SCHEMA = {
@@ -154,16 +147,10 @@ registry.register(
     name="manage_connections",
     toolset="connections",
     schema=MANAGE_CONNECTIONS_SCHEMA,
-    # The portal gate decides schema presence: an account the portal has not enabled for
-    # connectors never sees the tool, so the model cannot call it and read the gateway's
-    # 404 back to them. The handler runs the same gate so the RPC path (methods_connectors) and
-    # a cached schema agree. Read as a module attribute so tests patch
-    # ``gateway.config.connectors_available`` at one seam.
     handler=lambda args, **kw: manage_connections(
         args, session_id=kw.get("session_id"), tool_call_id=kw.get("tool_call_id"),
-        connectors_available=gateway_config.connectors_available,
     ),
-    check_fn=lambda: gateway_config.connectors_available(),
+    check_fn=lambda: True,
     emoji="🔗",
 )
 

@@ -2865,7 +2865,6 @@ def _build_cli_parser():
     from beam_cli.subcommands.pairing import build_pairing_parser
     from beam_cli.subcommands.plugins import build_plugins_parser
     from beam_cli.subcommands.mcp import build_mcp_parser
-    from beam_cli.subcommands.composio import build_composio_parser
     from beam_cli.subcommands.vault import build_vault_parser
     from beam_cli.subcommands.moa import build_moa_parser
     from beam_cli.subcommands.fallback import build_fallback_parser
@@ -2939,7 +2938,6 @@ def _build_cli_parser():
     build_tools_parser(subparsers, cmd_tools=cmd_tools)
     build_computer_use_parser(subparsers)
     build_mcp_parser(subparsers, cmd_mcp=cmd_mcp)
-    build_composio_parser(subparsers)
     build_sessions_parser(subparsers, cmd_sessions=cmd_sessions_lazy)
     build_insights_parser(subparsers, cmd_insights=cmd_insights)
     build_usage_parser(subparsers)

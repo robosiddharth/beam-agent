@@ -34,7 +34,6 @@ fireworks = FireworksProfile(
     # Attribution headers (canonical Beam set); via default_headers so they
     # survive switch_model and credential rotation.
     default_headers={
-        "HTTP-Referer": "https://beam.eco",
         "X-Title": "Beam",
         "User-Agent": f"BeamAgent/{get_version_info().base_version}",
     },

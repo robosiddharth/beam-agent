@@ -10,20 +10,19 @@ import json
 import logging
 import os
 import time
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import requests
+
+from beam_constants import get_beam_home
 
 logger = logging.getLogger("beam.services.composio")
 
 # API Endpoints
 COMPOSIO_BACKEND_URL = os.environ.get("COMPOSIO_BACKEND_URL", "https://backend.composio.dev")
 COMPOSIO_DASHBOARD_URL = os.environ.get("COMPOSIO_DASHBOARD_URL", "https://dashboard.composio.dev")
-
-# User config paths
-DEFAULT_USER_DATA_PATH = Path.home() / ".composio" / "user_data.json"
-BEAM_COMPOSIO_CONFIG_PATH = Path.home() / ".beam" / "composio.json"
 
 # In-memory cache for catalog
 _CATALOG_CACHE: dict[str, Any] = {"timestamp": 0.0, "data": []}
@@ -239,70 +238,79 @@ class ComposioService:
 
     def __init__(self) -> None:
         self._api_key: Optional[str] = None
-        self._load_stored_key()
 
-    def _load_stored_key(self) -> None:
-        """Loads API key from env or user config files."""
-        # 1. Environment variable
-        if env_key := os.environ.get("COMPOSIO_API_KEY"):
-            self._api_key = env_key.strip()
-            return
+    @staticmethod
+    def _config_path() -> Path:
+        return get_beam_home() / "composio.json"
 
-        # 2. ~/.beam/composio.json
-        if BEAM_COMPOSIO_CONFIG_PATH.exists():
-            try:
-                data = json.loads(BEAM_COMPOSIO_CONFIG_PATH.read_text(encoding="utf-8"))
-                if key := data.get("api_key"):
-                    self._api_key = key.strip()
-                    return
-            except Exception as exc:
-                logger.debug(f"Failed reading {BEAM_COMPOSIO_CONFIG_PATH}: {exc}")
+    def _read_config_data(self) -> dict[str, Any]:
+        path = self._config_path()
+        if not path.exists():
+            return {}
+        try:
+            data = json.loads(path.read_text(encoding="utf-8-sig"))
+            return data if isinstance(data, dict) else {}
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            logger.debug(f"Failed reading {path}: {exc}")
+            return {}
 
-        # 3. ~/.composio/user_data.json
-        if DEFAULT_USER_DATA_PATH.exists():
-            try:
-                data = json.loads(DEFAULT_USER_DATA_PATH.read_text(encoding="utf-8"))
-                if key := data.get("api_key"):
-                    self._api_key = key.strip()
-                    return
-            except Exception as exc:
-                logger.debug(f"Failed reading {DEFAULT_USER_DATA_PATH}: {exc}")
+    def _write_config_data(self, data: dict[str, Any]) -> None:
+        path = self._config_path()
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        except (OSError, TypeError, ValueError) as exc:
+            logger.warning(f"Could not write {path}: {exc}")
+
+    def get_user_id(self) -> str:
+        """Returns the persisted Composio user_id for the active Beam profile."""
+        data = self._read_config_data()
+        uid = data.get("user_id")
+        if isinstance(uid, str) and uid.strip():
+            return uid.strip()
+        uid = f"beam-{uuid.uuid4().hex}"
+        data["user_id"] = uid
+        self._write_config_data(data)
+        return uid
+
+    def _resolve_user_id(self, user_id: Optional[str]) -> str:
+        if not user_id or user_id == "default":
+            return self.get_user_id()
+        return user_id
+
+    def _load_stored_key(self) -> Optional[str]:
+        """Loads API key from secret scope / env or profile composio.json."""
+        try:
+            from agent.secret_scope import get_secret
+            if scoped_key := get_secret("COMPOSIO_API_KEY"):
+                self._api_key = scoped_key.strip()
+                return self._api_key
+        except (ImportError, RuntimeError):
+            if env_key := os.environ.get("COMPOSIO_API_KEY"):
+                self._api_key = env_key.strip()
+                return self._api_key
+
+        data = self._read_config_data()
+        if key := data.get("api_key"):
+            if isinstance(key, str) and key.strip():
+                self._api_key = key.strip()
+                return self._api_key
+
+        self._api_key = None
+        return None
 
     def get_api_key(self, force_reload: bool = False) -> Optional[str]:
-        if not self._api_key or force_reload:
-            self._load_stored_key()
-        return self._api_key
+        return self._load_stored_key()
 
     def set_api_key(self, api_key: str, org_id: Optional[str] = None) -> None:
-        """Saves and activates a Composio API key."""
+        """Saves and activates a Composio API key for the active profile."""
         self._api_key = api_key.strip()
-        # Save to ~/.beam/composio.json
-        try:
-            BEAM_COMPOSIO_CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
-            payload = {"api_key": self._api_key, "updated_at": time.time()}
-            if org_id:
-                payload["org_id"] = org_id
-            BEAM_COMPOSIO_CONFIG_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-        except Exception as exc:
-            logger.warning(f"Could not write {BEAM_COMPOSIO_CONFIG_PATH}: {exc}")
-
-        # Also persist to standard ~/.composio/user_data.json
-        try:
-            DEFAULT_USER_DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
-            existing = {}
-            if DEFAULT_USER_DATA_PATH.exists():
-                try:
-                    existing = json.loads(DEFAULT_USER_DATA_PATH.read_text(encoding="utf-8"))
-                except Exception:
-                    pass
-            existing["api_key"] = self._api_key
-            existing["base_url"] = COMPOSIO_BACKEND_URL
-            existing["web_url"] = COMPOSIO_DASHBOARD_URL
-            if org_id:
-                existing["org_id"] = org_id
-            DEFAULT_USER_DATA_PATH.write_text(json.dumps(existing, indent=2), encoding="utf-8")
-        except Exception as exc:
-            logger.warning(f"Could not write {DEFAULT_USER_DATA_PATH}: {exc}")
+        data = self._read_config_data()
+        data["api_key"] = self._api_key
+        data["updated_at"] = time.time()
+        if org_id:
+            data["org_id"] = org_id
+        self._write_config_data(data)
 
     def is_authenticated(self) -> bool:
         return bool(self.get_api_key())
@@ -528,18 +536,19 @@ class ComposioService:
             logger.error(f"Error fetching connected accounts: {exc}")
         return []
 
-    def initiate_connection(self, toolkit_slug: str, user_id: str = "default") -> dict[str, Any]:
+    def initiate_connection(self, toolkit_slug: str, user_id: Optional[str] = None) -> dict[str, Any]:
         """Starts an OAuth / authorization link for a specific toolkit using Tool Router Session."""
         headers = self._get_auth_headers()
         if not headers:
             return {"success": False, "error": "Composio is not authenticated"}
+        resolved_user_id = self._resolve_user_id(user_id)
 
         # 1. Primary: Tool Router Session flow (official Composio v3.1 standard)
         try:
             session_resp = requests.post(
                 f"{COMPOSIO_BACKEND_URL}/api/v3.1/tool_router/session",
                 headers={**headers, "Content-Type": "application/json"},
-                json={"user_id": user_id, "manage_connections": {"enable": True}},
+                json={"user_id": resolved_user_id, "manage_connections": {"enable": True}},
                 timeout=15,
             )
             if session_resp.status_code in (200, 201):
@@ -570,7 +579,7 @@ class ComposioService:
             resp = requests.post(
                 f"{COMPOSIO_BACKEND_URL}/api/v3.1/connected_accounts/link",
                 headers={**headers, "Content-Type": "application/json"},
-                json={"user_id": user_id, "toolkit": toolkit_slug.lower()},
+                json={"user_id": resolved_user_id, "toolkit": toolkit_slug.lower()},
                 timeout=15,
             )
             if resp.status_code in (200, 201):
@@ -583,22 +592,6 @@ class ComposioService:
                 }
         except Exception as rest_exc:
             logger.error(f"REST authorize failed for {toolkit_slug}: {rest_exc}")
-
-        # 3. Tertiary fallback: Composio Python SDK
-        try:
-            from composio import Composio
-            sdk = Composio(api_key=self.get_api_key())
-            req = sdk.toolkits.authorize(user_id=user_id, toolkit=toolkit_slug.lower())
-            redirect_url = getattr(req, "redirect_url", None) or getattr(req, "url", None)
-            if redirect_url:
-                return {
-                    "success": True,
-                    "redirect_url": redirect_url,
-                    "connection_id": getattr(req, "id", None),
-                    "status": getattr(req, "status", "INITIATED"),
-                }
-        except Exception as sdk_exc:
-            logger.debug(f"SDK authorize failed: {sdk_exc}")
 
         return {"success": False, "error": f"Failed to generate authorization URL for {toolkit_slug}"}
 
@@ -626,7 +619,7 @@ class ComposioService:
         tool_slug: str,
         arguments: dict[str, Any],
         connected_account_id: Optional[str] = None,
-        user_id: str = "default",
+        user_id: Optional[str] = None,
     ) -> dict[str, Any]:
         """Executes a tool action directly using the Composio v3.1 REST API."""
         headers = self._get_auth_headers()
@@ -637,8 +630,8 @@ class ComposioService:
         payload: dict[str, Any] = {"arguments": arguments or {}}
         if connected_account_id:
             payload["connected_account_id"] = connected_account_id
-        elif user_id:
-            payload["user_id"] = user_id
+        else:
+            payload["user_id"] = self._resolve_user_id(user_id)
 
         try:
             resp = requests.post(url, headers={**headers, "Content-Type": "application/json"}, json=payload, timeout=30)

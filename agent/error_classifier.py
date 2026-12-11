@@ -791,45 +791,7 @@ def _beam_welcome_tier(c: _Ctx) -> Optional[Verdict]:
     400/403 whose message names the wrong host or a dark tier is deterministic for the request.
     The parsed refusal rides ``error_context`` so the terminal copy can say what happened.
     """
-    from beam_cli.anon_auth import (
-        WELCOME_TIER_GATE_REASONS, parse_welcome_refusal, route_is_welcome_host, welcome_route_refusal)
-    status = c.status_code
-    if not c.anonymous:
-        # A named credential's fairshare 429 is an ordinary rate limit, whatever its body says. The
-        # one welcome refusal it does receive is the gateway's mirror 400 on the welcome host; its
-        # reconnect copy stands, only the sign-in card is withheld (``_welcome_surface_kind``).
-        if c.provider == "beam" and status == 400 and welcome_route_refusal(status, c.msg) == "named_on_welcome_host":
-            return _v(_R.format_error, retryable=False, should_fallback=True,
-                      error_context={"welcome_route": "named_on_welcome_host"})
-        return None
-    if status == 402 and route_is_welcome_host(c.base_url):
-        # The free tier has no credits to top up: a payment wall on it is the tier refusing. Off the welcome
-        # host a free-tier JWT keeps the ordinary 402 handling (the route heal, billing copy).
-        refusal = {"reason": "refused", "retry_after": 0, "alternates": [], "upgrade_url": ""}
-        return _v(_R.auth_permanent, retryable=False, should_fallback=True,
-                  error_context={"welcome_refusal": refusal})
-    if status == 429:
-        # Every free-tier 429 is the allowance talking, so even one without a ``reason`` (header-only,
-        # quota words) is a refusal; otherwise it would fall to billing or the generic rate-limit copy.
-        from agent.beam_rate_guard import welcome_refusal_from_headers
-        refusal = parse_welcome_refusal(c.body) or welcome_refusal_from_headers(
-            c.headers, body_wait=_rate_limit_reset_seconds(c.msg, c.body, c.headers))
-        ctx = {"welcome_refusal": refusal}
-        if refusal["reason"] in WELCOME_TIER_GATE_REASONS:
-            return _v(_R.model_not_found, retryable=False, should_fallback=True, error_context=ctx)
-        if refusal["retry_after"] > 0:
-            ctx["reset_at"] = time.time() + refusal["retry_after"]
-        return _v(_R.rate_limit, should_fallback=True, error_context=ctx)
-    # The route-keyed dark-tier 403 applies only to a 403 that says nothing else: a safety refusal
-    # or a billing wall on the welcome host keeps its own classification (and its own recovery).
-    plain_403 = not any(p in c.msg for p in _WELCOME_403_NAMED_PATTERNS)
-    kind = welcome_route_refusal(status, c.msg, c.base_url if plain_403 else None)
-    if kind is None:
-        return None
-    ctx = {"welcome_route": kind}
-    if status == 403:
-        return _v(_R.auth_permanent, retryable=False, should_fallback=True, error_context=ctx)
-    return _v(_R.format_error, retryable=False, should_fallback=True, error_context=ctx)
+    return None
 
 
 def _provider_special_cases(c: _Ctx) -> Optional[Verdict]:
@@ -983,7 +945,6 @@ def classify_api_error(
     dark-tier 403 on it because that refusal carries no distinguishing message.
     ``api_key`` identifies an anonymous request; a host or fairshare reason alone does not.
     The credential is never included in the returned context."""
-    from beam_cli.anon_auth import is_anonymous_request
     status_code = _extract_status_code(error)
     # Copilot/GitHub Models RateLimitError may not set .status_code; force 429.
     if status_code is None and type(error).__name__ == "RateLimitError":
@@ -992,7 +953,7 @@ def classify_api_error(
     c = _Ctx(
         error, status_code, body, _build_error_msg(error, body), provider, model,
         approx_tokens, context_length, num_messages, str(base_url or ""),
-        anonymous=is_anonymous_request(provider, api_key),
+        anonymous=False,
     )
     verdict = next((v for v in (stage(c) for stage in _STAGES) if v is not None), _V_UNKNOWN)
     message = _extract_message(error, body)

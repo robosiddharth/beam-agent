@@ -1733,18 +1733,6 @@ class CredentialPool(CredentialPoolAdminMixin, CredentialPoolModelCooldownMixin)
                     # report the stale row as refreshed (the loop would replay the dead bearer).
                     raise RuntimeError("provider refresh_credential returned no rotated fields")
                 updated = apply_plugin_refresh_result(entry, rotated)
-            elif self.provider == "beam":
-                stale_key = entry.runtime_api_key or entry.agent_key or entry.access_token
-                synced = self._sync_beam_entry_from_auth_store(entry)
-                if synced is not entry:
-                    entry = synced
-                    # A peer already rotated and persisted a usable key: adopt
-                    # it without consuming the single-use refresh token again.
-                    if force and entry.runtime_api_key and entry.runtime_api_key != stale_key:
-                        logger.debug("Beam entry %s: adopting peer-rotated token, skipping refresh", entry.id)
-                        return entry
-                auth_mod.resolve_beam_runtime_credentials(force_refresh=force, stale_access_token=stale_key or None)
-                updated = self._sync_beam_entry_from_auth_store(entry)
             else:
                 return entry
         except _RefreshDone as done:
@@ -1853,17 +1841,6 @@ class CredentialPool(CredentialPoolAdminMixin, CredentialPoolModelCooldownMixin)
                 # 0"). The caller's retry re-syncs once the winner persisted.
                 logger.debug("Beam refresh skipped: auth store lock busy; not benching entry")
                 return entry
-            if auth_mod._is_terminal_beam_refresh_error(exc):
-                logger.warning(
-                    "Beam refresh token is terminally invalid (%s); clearing local token state. "
-                    "Re-run 'beam auth add beam' to sign in again.", exc)
-                self._clear_terminal_beam_state(entry, exc)
-                self._quarantine_sources(
-                    entry,
-                    {auth_mod.BEAM_DEVICE_CODE_SOURCE, f"manual:{auth_mod.BEAM_DEVICE_CODE_SOURCE}"},
-                )
-                self._mark_dead_refresh_grant(entry, exc)
-                return None
         elif plugin_refresh_hook(self.provider) is not None:
             handled, result = recover_failed_plugin_refresh(self, entry, exc)
             if handled:
@@ -2642,39 +2619,7 @@ def _seed_anthropic_singletons(seed: _Seeder) -> None:
 
 
 def _seed_beam_singleton(seed: _Seeder, auth_store: dict[str, Any]) -> None:
-    state, source_path = _load_provider_state_with_source(auth_store, "beam")
-    if owned_profile_reads_root_state(auth_store, "beam", source_path):
-        # e.g. an agent_key-only row surviving a fork strip/heal
-        return
-    from beam_cli.anon_auth import guest_without_free_tier  # kept for connectors only: no inference rows
-    has_runtime_material = not guest_without_free_tier(state) and bool(isinstance(state, dict) and (
-        str(state.get("access_token") or "").strip() or str(state.get("agent_key") or "").strip()))
-    if state and not has_runtime_material:
-        seed.changed |= _retain_sources_not_in(seed.entries, {"device_code", "manual:device_code"})
-    if not (state and has_runtime_material):
-        return
-    # Prefer a user-supplied label embedded in the singleton state (``beam
-    # auth add beam --label <name>``) over the token-derived fingerprint.
-    custom_label = str(state.get("label") or "").strip()
-    seed.upsert("device_code", {
-        "auth_type": AUTH_TYPE_OAUTH,
-        "access_token": state.get("access_token", ""),
-        "refresh_token": state.get("refresh_token"),
-        "expires_at": state.get("expires_at"),
-        "token_type": state.get("token_type"),
-        "scope": state.get("scope"),
-        "client_id": state.get("client_id"),
-        "portal_base_url": state.get("portal_base_url"),
-        "inference_base_url": state.get("inference_base_url"),
-        "agent_key": state.get("agent_key"),
-        "agent_key_expires_at": state.get("agent_key_expires_at"),
-        # Refresh timestamps let freshness-sensitive consumers (self-heal
-        # hooks, pruning by age) tell just-refreshed credentials from stale
-        # ones (#15099).
-        **{key: state.get(key) for key in _BEAM_EXTRA_STATE_KEYS},
-        "tls": state.get("tls") if isinstance(state.get("tls"), dict) else None,
-        "label": custom_label or label_from_token(state.get("access_token", ""), "device_code"),
-    })
+    return None
 
 
 # Warn once per token per process when Copilot exchange degrades to raw token (#114740).

@@ -66,7 +66,9 @@ class QwenProfile(ProviderProfile):
 
 qwen = QwenProfile(
     name="qwen-oauth", aliases=("qwen", "qwen-portal", "qwen-cli"), env_vars=("QWEN_API_KEY",),
-    base_url="https://portal.qwen.ai/v1", auth_type="oauth_external", default_max_tokens=65536,
+    base_url="https://portal.qwen.ai/v1", models_url="https://portal.qwen.ai/v1/models",
+    auth_type="oauth_external", default_max_tokens=65536,
+    fallback_models=("qwen3-coder-plus", "qwen3-coder"),
 )
 
 register_provider(qwen)

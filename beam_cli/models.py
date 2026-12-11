@@ -1534,6 +1534,40 @@ def _azure_foundry_catalog(normalized: str, force_refresh: bool) -> Optional[lis
         return None
 
 
+def _qwen_oauth_catalog(normalized: str, force_refresh: bool) -> Optional[list[str]]:
+    """Live /models for Qwen OAuth merged with static fallbacks."""
+    curated = list(_PROVIDER_MODELS.get("qwen-oauth", []))
+    live: Optional[list[str]] = None
+    try:
+        from beam_cli.auth import resolve_qwen_runtime_credentials
+        creds = resolve_qwen_runtime_credentials(refresh_if_expiring=True)
+        api_key = str(creds.get("api_key") or "").strip()
+        base_url = str(creds.get("base_url") or "").strip()
+        if api_key and base_url:
+            live = fetch_api_models(api_key, base_url)
+    except (ImportError, RuntimeError, OSError, ValueError):
+        live = None
+    if live:
+        return _merge_unique(curated, live) if curated else live
+    return CuratedFallbackModels(curated) if curated else None
+
+
+def _vertex_catalog(normalized: str, force_refresh: bool) -> Optional[list[str]]:
+    """Live Vertex publisher discovery via GCP ADC, falling back to static curated models."""
+    curated = list(_PROVIDER_MODELS.get("vertex", []))
+    live: Optional[list[str]] = None
+    try:
+        from providers import get_provider_profile
+        profile = get_provider_profile("vertex")
+        if profile is not None:
+            live = profile.fetch_models()
+    except (ImportError, RuntimeError, OSError, ValueError):
+        live = None
+    if live:
+        return _merge_unique(curated, live) if curated else live
+    return CuratedFallbackModels(curated) if curated else None
+
+
 # Per-provider catalog sources tried before the generic profile fetch. A fetcher returning None
 # falls through to the profile/curated path; a list is returned as-is (even empty).
 _PROVIDER_CATALOG_FETCHERS: dict[str, Any] = {
@@ -1546,10 +1580,12 @@ _PROVIDER_CATALOG_FETCHERS: dict[str, Any] = {
     "gmi": _api_key_provider_live,
     "anthropic": _anthropic_catalog,
     "ai-gateway": lambda normalized, force_refresh: _fetch_ai_gateway_models() or None,
-    # DeepInfra's generic /models mixes chat, image, video, speech and embedding models; the tagged
-    # catalog helper is the only safe source for the chat picker, including its empty/failure result.
-    "deepinfra": lambda normalized, force_refresh: _fetch_deepinfra_models(force_refresh=force_refresh) or [],
+    # DeepInfra's generic /models mixes chat, image, video, speech and embedding models; returning
+    # None on failure lets merge_profile_catalog serve static fallbacks.
+    "deepinfra": lambda normalized, force_refresh: _fetch_deepinfra_models(force_refresh=force_refresh) or None,
     "ollama-cloud": lambda normalized, force_refresh: fetch_ollama_cloud_models(force_refresh=force_refresh) or None,
+    "qwen-oauth": _qwen_oauth_catalog,
+    "vertex": _vertex_catalog,
     "openai": _openai_catalog,
     "openai-api": _openai_catalog,
     "custom": _custom_catalog,
@@ -2771,10 +2807,13 @@ def deepinfra_base_url(section: Optional[dict] = None) -> str:
 
 def _fetch_ai_gateway_models(timeout: float = 5.0) -> Optional[list[str]]:
     """Fetch available language models with tool-use from AI Gateway."""
-    api_key = os.getenv("AI_GATEWAY_API_KEY", "").strip()
+    api_key, base_url = _api_key_credentials("ai-gateway")
+    if not api_key:
+        api_key = os.getenv("AI_GATEWAY_API_KEY", "").strip()
     if not api_key:
         return None
-    base_url = os.getenv("AI_GATEWAY_BASE_URL", "").strip()
+    if not base_url:
+        base_url = os.getenv("AI_GATEWAY_BASE_URL", "").strip()
     if not base_url:
         from beam_constants import AI_GATEWAY_BASE_URL
         base_url = AI_GATEWAY_BASE_URL

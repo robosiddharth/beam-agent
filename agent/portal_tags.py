@@ -68,20 +68,3 @@ def reset_conversation_context(token) -> None:
 
 def get_conversation_context() -> Optional[str]:
     return _conversation_id.get()
-
-
-def beam_client_tag() -> str:
-    """``client=beam-client-v<MAJOR>.<MINOR>.<PATCH>`` from canonical runtime identity."""
-    from beam_cli.version_info import get_version_info
-    return f"client=beam-client-v{get_version_info().base_version}"
-
-
-def conversation_tag(session_id: str) -> str:
-    """``conversation=<session_id>`` — high-cardinality, so only appended when a
-    session id is actually available, never in the always-on base set."""
-    return f"conversation={session_id}"
-
-
-def beam_portal_tags(session_id: str | None = None) -> list[str]:
-    """Canonical Beam Portal tags (neutralized)."""
-    return []

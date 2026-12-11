@@ -38,6 +38,8 @@ _BEAM_CORE_TOOLS = [
     "tv_power", "tv_play", "tv_search", "tv_volume", "tv_input", "tv_status", "tv_discover", "tv_pair",
     # Service-gated connector account status and authorization links.
     "manage_connections",
+    # Composio app tools (gated by check_composio_requirements on COMPOSIO_API_KEY).
+    "composio_apps", "composio_connect", "composio_execute", "composio_tool_info",
 ]
 
 # Webhook payloads are untrusted third-party content: no file/system execution.
@@ -136,6 +138,10 @@ TOOLSETS = {
     "context_engine": _ts("Runtime tools exposed by the active context engine"),
     "session_search": _ts("Search and recall past conversations with summarization", ["session_search"]),
     "connections": _ts("Remote connector discovery, execution, and account authorization", ["manage_connections"]),
+    "apps": _ts(
+        "Composio third-party app integrations (active when COMPOSIO_API_KEY is configured)",
+        ["composio_apps", "composio_connect", "composio_execute", "composio_tool_info"],
+    ),
     "project": _ts("Desktop Projects — create/switch named workspaces (GUI sessions only)", ["desktop_project"]),
     "bot_room": _ts("Verified text-only Group Chat turn capabilities"),
 

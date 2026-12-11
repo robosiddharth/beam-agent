@@ -787,21 +787,7 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
             return False
 
     def _free_tier_startup_line(self) -> Optional[str]:
-        """Extra startup line when the gateway's inference is carried by the Beam free tier; None otherwise.
-
-        Best-effort: a resolution failure (no provider, auth error) must not block the online notice."""
-        try:
-            # Persisted state only. The free-tier check reads auth.json; it runs FIRST so the resolver
-            # is only consulted when a free-tier identity already exists and its own free-tier rung
-            # (which may mint on a fresh install, NS-829) answers from that identity without a network
-            # call. No token refresh at boot either way.
-            from beam_cli.anon_auth import free_tier_route
-            if not free_tier_route():
-                return None
-        except Exception as exc:
-            logger.debug("Free tier startup line skipped: %s", exc)
-            return None
-        return t("gateway.startup.free_tier_line")
+        return None
 
     _planned_restart_notice_lock: Optional[asyncio.Lock] = None
 

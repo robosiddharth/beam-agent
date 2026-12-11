@@ -214,10 +214,7 @@ def _name_rows() -> Optional[list]:
 
 
 def _connectors_closed() -> Optional[str]:
-    from tools.connectors.gateway.config import connectors_available
-
-    # A user with no Beam identity is open too: the first connect creates the guest.
-    return None if connectors_available() else _NO_CONNECTORS
+    return _NO_CONNECTORS
 
 
 def _plugins_closed() -> Optional[str]:

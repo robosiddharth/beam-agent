@@ -32,7 +32,7 @@ class SetKeyPayload(BaseModel):
 
 class ConnectPayload(BaseModel):
     toolkit: str
-    user_id: Optional[str] = "default"
+    user_id: Optional[str] = None
 
 
 @router.get("/status")
@@ -98,7 +98,7 @@ def connect_toolkit(payload: ConnectPayload):
     if not payload.toolkit:
         raise HTTPException(status_code=400, detail="Toolkit is required")
     service = _get_service()
-    res = service.initiate_connection(payload.toolkit, user_id=payload.user_id or "default")
+    res = service.initiate_connection(payload.toolkit, user_id=payload.user_id)
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error", "Failed to initiate connection"))
     return res
@@ -118,7 +118,7 @@ class ExecuteToolPayload(BaseModel):
     tool_slug: str
     arguments: dict[str, Any] = {}
     connected_account_id: Optional[str] = None
-    user_id: Optional[str] = "default"
+    user_id: Optional[str] = None
 
 
 class GenerateMcpPayload(BaseModel):
@@ -133,7 +133,7 @@ def execute_tool(payload: ExecuteToolPayload):
         tool_slug=payload.tool_slug,
         arguments=payload.arguments,
         connected_account_id=payload.connected_account_id,
-        user_id=payload.user_id or "default",
+        user_id=payload.user_id,
     )
     if not res.get("success"):
         raise HTTPException(

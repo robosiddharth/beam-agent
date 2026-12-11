@@ -283,10 +283,6 @@ class GatewayAgentCacheMixin:
             from beam_cli.model_normalize import _AGGREGATOR_PROVIDERS, normalize_model_for_provider
             if provider and provider not in _AGGREGATOR_PROVIDERS:
                 model = normalize_model_for_provider(model, provider)
-        # The Beam welcome host runs its one model whatever the chat configured (pin_model_for_route).
-        with suppress(Exception):
-            from beam_cli.anon_auth import pin_model_for_route
-            model = pin_model_for_route(provider, primary.get("base_url", getattr(agent, "base_url", None)), model)
         return model
 
     def _release_running_agent_state(

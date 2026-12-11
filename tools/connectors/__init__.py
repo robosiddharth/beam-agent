@@ -13,18 +13,14 @@ import importlib
 
 # name -> module owning it: the single source of truth for __all__ and __getattr__.
 _LAZY_EXPORTS: dict[str, str] = {
-    "CONNECTOR_BATCH_SENTINEL": "tools.connectors.gateway.names",
     "MANAGE_CONNECTIONS_SCHEMA": "tools.connectors.tool",
-    "connector_describe": "tools.connectors.gateway.bridge",
-    "connector_search_hits": "tools.connectors.gateway.bridge",
-    "connectors_available": "tools.connectors.gateway.config",
-    "dispatch_connector_batch": "tools.connectors.dispatch",
-    "dispatch_connector_call": "tools.connectors.dispatch",
-    "ensure_guest_identity": "tools.connectors.gateway.config",
-    "guest_identity_pending": "tools.connectors.gateway.config",
-    "is_connector_name": "tools.connectors.gateway.names",
     "manage_connections": "tools.connectors.tool",
 }
+
+
+def is_connector_name(_name: str) -> bool:
+    """Hosted connectors have been removed; only local MCP servers remain."""
+    return False
 
 __all__ = sorted(_LAZY_EXPORTS)
 

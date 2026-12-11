@@ -3,7 +3,6 @@ resolved through the module object so test patches on ``beam_cli.setup.<name>`` 
 
 import logging
 from tools import tool_backend_helpers
-from beam_cli.tools_config import get_beam_subscription_features
 
 logger = logging.getLogger("beam_cli.setup")
 
@@ -162,8 +161,6 @@ def _modal_row(config, feats):
         if feats.modal.direct_override:
             return ("Modal Execution (direct Modal)", True, None)
         return ("Modal Execution", False, "run 'beam setup terminal'")
-    if tool_backend_helpers.managed_beam_tools_enabled() and feats.beam_auth_present:
-        return ("Modal Execution (optional via Beam subscription)", True, None)
     return None
 
 
@@ -213,9 +210,8 @@ def _print_setup_summary(config: dict, beam_home):
     _setup.print_header("Tool Availability Summary")
 
     tool_status = []
-    subscription_features = get_beam_subscription_features(config)
     for build in _TOOL_ROW_BUILDERS:
-        row = build(config, subscription_features)
+        row = build(config, None)
         tool_status.extend(row if isinstance(row, list) else [] if row is None else [row])
 
     available_count = sum(1 for _, avail, _ in tool_status if avail)
