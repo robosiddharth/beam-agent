@@ -963,10 +963,6 @@ def _complete_turn_payload(session: dict, st: _TurnRun, status_note: str | None,
     # this payload as the authoritative replacement even without a prefix relationship.
     if result.get("response_transformed"):
         payload["response_transformed"] = True
-    # Structured billing-wall descriptor: the client renders recovery without re-parsing text.
-    if _billing_block := result.get("billing_block"):
-        payload["billing"] = _billing_block
-        payload["failure_reason"] = result.get("failure_reason")
     if rendered := render_message(raw, cols):
         payload["rendered"] = rendered
     error_value = result.get("error")

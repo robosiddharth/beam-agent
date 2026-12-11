@@ -1203,6 +1203,14 @@ function localEntry(label = 'This device'): RegistryConnection {
  * corrupt file degrades to a minimal local-only registry rather than
  * throwing at boot.
  */
+function isRetiredConnectionEntry(entry: unknown): boolean {
+  if (!entry || typeof entry !== 'object') {
+    return false
+  }
+  const kind = (entry as Record<string, unknown>).kind
+  return kind === 'remote' || kind === 'cloud'
+}
+
 export function normalizeRegistry(raw: unknown): ConnectionRegistry {
   const parsed = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const rawConnections = Array.isArray(parsed.connections) ? parsed.connections : []
@@ -1223,6 +1231,10 @@ export function normalizeRegistry(raw: unknown): ConnectionRegistry {
   if (Array.isArray(parsed.quarantined)) {
     for (const item of parsed.quarantined) {
       if (item && typeof item === 'object' && 'entry' in (item as Record<string, unknown>)) {
+        const entryObj = (item as Record<string, unknown>).entry
+        if (isRetiredConnectionEntry(entryObj)) {
+          continue
+        }
         quarantine(
           String((item as Record<string, unknown>).reason || 'unknown'),
           (item as Record<string, unknown>).entry
@@ -1259,7 +1271,11 @@ export function normalizeRegistry(raw: unknown): ConnectionRegistry {
       const entry = item as Record<string, unknown>
       const kind = entry.kind
 
-      if (kind !== 'local' && kind !== 'remote' && kind !== 'cloud' && kind !== 'ssh') {
+      if (isRetiredConnectionEntry(entry)) {
+        continue
+      }
+
+      if (kind !== 'local' && kind !== 'ssh') {
         quarantine('entry-unrecognized-kind', item)
 
         continue
@@ -1390,62 +1406,8 @@ export function migrateV1ToRegistry(v1: unknown): ConnectionRegistry {
   const connections: RegistryConnection[] = [localEntry()]
   const byFingerprint = new Map<string, RegistryConnection>()
 
-  const addRemoteLike = (block: Record<string, any>, kind: 'cloud' | 'remote'): null | RegistryConnection => {
-    const url = String(block?.url || '').trim()
-
-    if (!url) {
-      return null
-    }
-
-    const fingerprint = `${kind}:${url}`
-    const existing = byFingerprint.get(fingerprint)
-
-    if (existing) {
-      return existing
-    }
-
-    const label = uniqueLabel(
-      hostLabelFromBaseUrl(url) || (kind === 'cloud' ? 'Beam Cloud' : 'Remote gateway'),
-      connections.map(c => c.label)
-    )
-
-    const entry: RegistryConnection = {
-      id: connectionIdForLabel(
-        label,
-        connections.map(c => c.id)
-      ),
-      kind,
-      label,
-      url,
-      authMode: normAuthMode(block.authMode)
-    }
-
-    if (block.token !== undefined) {
-      entry.token = block.token
-    }
-
-    const v1Headers = normalizeRemoteHeaders(block.headers)
-
-    if (Object.keys(v1Headers).length > 0) {
-      entry.headers = v1Headers
-    }
-
-    const name = String(block.name || '').trim()
-
-    if (kind === 'cloud' && name) {
-      entry.name = name
-    }
-
-    const org = String(block.org || '').trim()
-
-    if (kind === 'cloud' && org) {
-      entry.org = org
-    }
-
-    connections.push(entry)
-    byFingerprint.set(fingerprint, entry)
-
-    return entry
+  const addRemoteLike = (_block: Record<string, any>, _kind: 'cloud' | 'remote'): null | RegistryConnection => {
+    return null
   }
 
   const addSsh = (block: Record<string, any>): null | RegistryConnection => {

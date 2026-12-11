@@ -11,7 +11,6 @@ from pydantic import Field
 from .base import JsonValue, Params, Result, WireEnum
 from .common import (OpenModel, PendingApproval, ProfileParams, SessionLiveInfo, SessionParams, TranscriptMessage,
                      Usage)
-from .connectors_operation import ConnectionRequestPayload
 from .registry import method
 
 
@@ -92,9 +91,6 @@ class LiveSessionSnapshot(Result):
     queued: QueuedPrompt | None = None
     pending_approval: PendingApproval | None = None
     open_requests: list[OpenRequestEntry] | None = None
-    # The open connection operation (``tools/connectors/live.current``) as its ``connection.request``
-    # payload: the card restores with the server's deadline after a reconnect or restart.
-    pending_connection: ConnectionRequestPayload | None = None
     todo_state: TodoState | None = None
     auto_continue: AutoContinue | None = None
 

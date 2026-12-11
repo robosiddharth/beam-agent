@@ -12,8 +12,19 @@ from pydantic import Field
 
 from .base import JsonValue, Params, Result, WireEnum
 from .common import OpenModel, ProfileParams, SessionLiveInfo
-from .connectors_operation import CatalogAppState, CatalogTier
 from .registry import method
+
+
+class CatalogTier(WireEnum):
+    official = "official"
+    community = "community"
+
+
+class CatalogAppState(WireEnum):
+    present = "present"
+    missing_app = "missing_app"
+    app_not_running = "app_not_running"
+    unknown = "unknown"
 
 
 class _SessionScoped(Params):
@@ -772,3 +783,25 @@ class PluginsManageResult(Result):
 method("plugins.manage", params=PluginsManageParams, result=PluginsManageResult,
        doc="Plugins Hub backend: list installed plugins, toggle, git-install, re-pin a catalog install, "
            "or remove a user install.")
+
+
+class PluginsCatalogLookupParams(Params):
+    name: str
+    profile: str | None = None
+
+
+class PluginsCatalogEntry(Result):
+    name: str
+    repo: str
+    sha: str | None = None
+    subdir: str | None = None
+    tier: str | None = None
+
+
+class PluginsCatalogLookupResult(Result):
+    status: str
+    entry: PluginsCatalogEntry | None = None
+
+
+method("plugins.catalog.lookup", params=PluginsCatalogLookupParams, result=PluginsCatalogLookupResult,
+       doc="Resolve one curated plugin catalog entry for deep-link installation.")

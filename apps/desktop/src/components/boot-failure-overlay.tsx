@@ -10,7 +10,6 @@ import { Loader } from '@/components/ui/loader'
 import { LogView } from '@/components/ui/log-view'
 import type { DesktopConnectionConfig, DesktopOauthLoginResult } from '@/global'
 import { useI18n } from '@/i18n'
-import { reestablishCloudAgentSession } from '@/lib/cloud-agent-session'
 import { DESKTOP_DOCS_URL } from '@/lib/docs'
 import { openExternalLink } from '@/lib/external-link'
 import {
@@ -316,35 +315,11 @@ export function BootFailureOverlay() {
     try {
       const desktop = window.beamDesktop
 
-      let connected: boolean
-      // Only the oauth arm reports a reason (DesktopOauthLoginResult.error);
-      // the incomplete sign-in notice below surfaces it. The cloud ladder
-      // reports an outcome, handled in its own branch.
-      let error: string | undefined
+      await desktop?.oauthLogoutConnectionConfig?.(remoteReauth.url)
 
-      if (connectionConfig?.mode === 'cloud' && desktop?.cloud) {
-        // The ladder drops this gateway's lapsed cookies itself — logging out
-        // here as well would fire the IPC twice for the cloud path.
-        const outcome = await reestablishCloudAgentSession(desktop, remoteReauth.url)
-
-        if (outcome === 'portal-incomplete') {
-          notify({
-            kind: 'warning',
-            title: t.boot.failure.signInIncompleteTitle,
-            message: t.boot.failure.signInIncompleteMessage
-          })
-
-          return
-        }
-
-        connected = true
-      } else {
-        await desktop?.oauthLogoutConnectionConfig?.(remoteReauth.url)
-
-        const result: DesktopOauthLoginResult | undefined = await desktop?.oauthLoginConnectionConfig(remoteReauth.url)
-        connected = result?.connected === true
-        error = result?.error
-      }
+      const result: DesktopOauthLoginResult | undefined = await desktop?.oauthLoginConnectionConfig(remoteReauth.url)
+      const connected = result?.connected === true
+      const error = result?.error
 
       if (connected) {
         if (connectionConfig?.mode === 'cloud') {

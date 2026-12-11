@@ -10,7 +10,6 @@ import type { TipId } from '@/lib/tips/catalog'
 
 import type { AppTourTranslations, HandoffTourTranslations } from './types_app_tour'
 import type { AuxTaskCopyMap } from './types_aux_tasks'
-import type { BillingTranslations } from './types_billing'
 import type { BootTranslations } from './types_boot'
 import type { CatalogInstallTranslations } from './types_catalog_install'
 import type { ConnectorAccountsTranslations, ConnectorCardTranslations } from './types_connectors'
@@ -522,7 +521,6 @@ export interface Translations extends NoticeTranslations {
     }
   }
 
-  billingBlock: BillingTranslations['billingBlock']
 
   sendDiagnostics: {
     title: string

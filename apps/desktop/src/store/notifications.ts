@@ -3,7 +3,6 @@ import { atom } from 'nanostores'
 import { translateNow } from '@/i18n'
 import { isOutOfSyncRpcParams } from '@/lib/gateway-rpc'
 import { isTimeoutError } from '@/lib/with-timeout'
-import { type ErrorToastCategory, recordFriction } from '@/store/desktop-metrics'
 import { isLocalBackendSlotWaitTimeout, requestPoolLimitsSettings } from '@/store/pool-limits'
 import { requestBackendRestart, requestRoute } from '@/store/recovery-requests'
 
@@ -131,7 +130,7 @@ const STORAGE_CODE_RE = /['"]code['"]\s*:\s*['"](storage_[a-z_]+|disk_full)['"]/
 
 interface ErrorSummaryRule {
   /** The toast's error category for friction telemetry (a closed code-defined set, never the text). */
-  category: ErrorToastCategory
+  category: string
   test: (msg: string) => boolean
   summarize: (msg: string) => string
   /** Recovery button attached to the toast when this rule matches. */
@@ -231,7 +230,7 @@ function summarizeErrorMessage(message: string, fallback: string) {
 export function readableError(
   error: unknown,
   fallback: string
-): { message: string; detail?: string; action?: NotificationAction; category: ErrorToastCategory } {
+): { message: string; detail?: string; action?: NotificationAction; category: string } {
   const raw = error instanceof Error ? error.message : typeof error === 'string' ? error : fallback
   const unwrapped = raw.match(/Error invoking remote method '[^']+': Error: (.+)$/)?.[1] ?? raw
   const cleaned = cleanErrorText(unwrapped)
@@ -250,11 +249,10 @@ export function notify(input: NotificationInput): string {
   return showNotification(input, input.kind === 'error' ? 'other' : null)
 }
 
-function showNotification(input: NotificationInput, errorCategory: ErrorToastCategory | null): string {
+function showNotification(input: NotificationInput, errorCategory: string | null): string {
   const kind = input.kind ?? 'info'
 
   if (errorCategory) {
-    recordFriction('error_toast', errorCategory)
   }
 
   const id = input.id ?? `${Date.now()}-${notificationCounter++}`
@@ -315,7 +313,7 @@ export function notifyError(
   const poolSlotTimeout = isLocalBackendSlotWaitTimeout(error)
   logErrorToDesktopLog(error, fallback)
 
-  const category: ErrorToastCategory = poolSlotTimeout
+  const category: string = poolSlotTimeout
     ? 'pool_slot_timeout'
     : readable.category === 'unclassified' && isTimeoutError(error)
       ? 'timeout'

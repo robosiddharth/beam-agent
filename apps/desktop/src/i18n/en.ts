@@ -2,7 +2,6 @@ import { FIELD_DESCRIPTIONS, FIELD_LABELS } from '@/app/settings/constants'
 
 import { enAppTour, enHandoffTour } from './en_app_tour'
 import { enAuxTasks } from './en_aux_tasks'
-import { enBilling } from './en_billing'
 import { enBoot } from './en_boot'
 import { enCatalogInstall } from './en_catalog_install'
 import { enConnectorAccounts } from './en_connector_accounts'
@@ -494,7 +493,6 @@ export const en: Translations = {
 
   ...enNotices,
 
-  ...enBilling,
 
   sendDiagnostics: {
     title: 'Send diagnostics to Beam AI',

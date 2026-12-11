@@ -16,7 +16,6 @@ import {
 import { translateNow } from '@/i18n'
 import { isProviderSetupErrorMessage } from '@/lib/provider-setup-errors'
 import { evaluateRuntimeReadiness, type RuntimeReadinessResult } from '@/lib/runtime-readiness'
-import { ackFreeTierNotice, freeTierReadyPending, refreshFreeTierStatus, setFreeTierRoute } from '@/store/free-tier'
 import { $gatewayBootGeneration } from '@/store/live-sync'
 import { setMainModelAssignment } from '@/store/model-assignment'
 import { dismissNotification, notify, notifyError } from '@/store/notifications'
@@ -853,30 +852,12 @@ export async function refreshOnboarding(ctx: OnboardingContext, stillWanted?: ()
  * carries inference, the overlay is not warranted: the composer strip (keyed on
  * the same notice flag) offers the free models without interrupting.
  */
-async function applyFreeTierIntro(ctx: OnboardingContext, runtime: RuntimeReadinessResult) {
-  setFreeTierRoute(runtime.freeTier)
-  const status = await refreshFreeTierStatus(ctx.requestGateway)
-
-  // The guided first launch IS the introduction. Raising the ready screen on
-  // top of it (a readiness round fires when the layout pick assembles the
-  // window) covered the guide mid-conversation, and dismissing it remounted
-  // the card the user had just answered.
-  afterOnboardingStateRead(() => {
-    if (guidedOnboardingActive()) {
-      return
-    }
-
-    if (freeTierReadyPending(status, runtime.freeTier ?? null)) {
-      patch({ freeTierReady: true })
-    }
-  })
+async function applyFreeTierIntro(_ctx: OnboardingContext, _runtime: RuntimeReadinessResult) {
+  patch({ freeTierReady: false })
 }
 
-/** "Begin" / "Sign in instead" / "Other providers" all consume the notice — the
- *  user has seen it. Returns whether the backend recorded it: on a failed write
- *  the ready screen stays up, because the flag it is keyed on is still pending. */
-export async function ackFreeTierIntro(ctx: OnboardingContext): Promise<boolean> {
-  return ackFreeTierNotice(ctx.requestGateway)
+export async function ackFreeTierIntro(_ctx: OnboardingContext): Promise<boolean> {
+  return true
 }
 
 /** Take the ready screen down. Separate from the ack because the overlay plays

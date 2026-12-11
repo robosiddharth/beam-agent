@@ -329,15 +329,6 @@ contextBridge.exposeInMainWorld('beamDesktop', {
   oauthLoginConnectionConfig: (remoteUrl, options) =>
     ipcRenderer.invoke('beam:connection-config:oauth-login', remoteUrl, options),
   oauthLogoutConnectionConfig: remoteUrl => ipcRenderer.invoke('beam:connection-config:oauth-logout', remoteUrl),
-  // Beam Cloud: one portal login powers discovery + silent per-agent sign-in
-  // (cloud-auto-discovery Phase 3).
-  cloud: {
-    status: () => ipcRenderer.invoke('beam:cloud:status'),
-    login: () => ipcRenderer.invoke('beam:cloud:login'),
-    logout: () => ipcRenderer.invoke('beam:cloud:logout'),
-    discover: org => ipcRenderer.invoke('beam:cloud:discover', org),
-    agentSignIn: dashboardUrl => ipcRenderer.invoke('beam:cloud:agent-sign-in', dashboardUrl)
-  },
   profile: {
     getDefault: () => ipcRenderer.invoke('beam:profile:default:get'),
     setDefault: (route: DesktopProfileRoute) => ipcRenderer.invoke('beam:profile:default:set', route),
@@ -425,11 +416,6 @@ contextBridge.exposeInMainWorld('beamDesktop', {
   setPreviewGuestHidden: (webContentsId, hidden) =>
     ipcRenderer.send('beam:preview-guest-hidden', { webContentsId, hidden: Boolean(hidden) }),
   openExternal: url => ipcRenderer.invoke('beam:openExternal', url),
-  freeTierChallenge: {
-    // Load the account service's challenge page in a hidden window (revealed
-    // only if the page asks for the human). Resolves with how it ended.
-    run: request => ipcRenderer.invoke('beam:freeTierChallenge:run', request)
-  },
   mcpOauth: {
     // One-shot loopback listener for MCP OAuth against remote backends: bind
     // on this machine, hand redirectUri to mcp.servers.oauth.start, then wait

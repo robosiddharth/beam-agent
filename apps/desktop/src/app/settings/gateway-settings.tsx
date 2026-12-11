@@ -16,7 +16,6 @@ import type {
   DesktopRegistryConnection
 } from '@/global'
 import { useI18n } from '@/i18n'
-import { reestablishCloudAgentSession } from '@/lib/cloud-agent-session'
 import {
   AlertCircle,
   Check,
@@ -42,7 +41,6 @@ import {
 import { managedUpdatesSupported } from '@/store/managed-updates'
 import { notify, notifyError, readableError } from '@/store/notifications'
 
-import { cloudTeamChanged, reconnectMovedCloudAgent } from './cloud-team-change'
 import { ConnectionsRegistrySection } from './connections-registry'
 import { CONTROL_TEXT } from './constants'
 import { ManagedUpdatesSection } from './managed-updates-section'
@@ -425,7 +423,7 @@ function GatewayConnectionSettings({ embedded, standalone }: { embedded: boolean
   }
 
   const isConnectedAgent = (agent: DesktopCloudAgent) =>
-    savedAgent(agent)?.id === activeConnectionId && !cloudTeamChanged(savedAgent(agent), cloudOrg)
+    savedAgent(agent)?.id === activeConnectionId
 
   // A saved cloud connection's gateway session can lapse while the app sits
   // on a local-primary device — the dial then rejects with a reauth-shaped
@@ -434,36 +432,8 @@ function GatewayConnectionSettings({ embedded, standalone }: { embedded: boolean
   // the one recovery that exists for this state — drop the lapsed cookies,
   // ensure the portal session, silent-cascade the agent — then retry the
   // switch once. Everything else stays a plain failed switch.
-  const selectSavedCloudWithReauth = async (id: string, dashboardUrl?: string) => {
-    try {
-      await selectConnection(id)
-    } catch (error) {
-      if (!isGatewayReauthRequired(error)) {
-        throw error
-      }
-
-      const desktop = window.beamDesktop
-
-      // Cloud registry URLs are the persisted agent dashboardUrl. Keep saved
-      // rows usable without discovery, but never run the cascade against ''.
-      if (!desktop?.cloud || !dashboardUrl) {
-        throw error
-      }
-
-      const outcome = await reestablishCloudAgentSession(desktop, dashboardUrl)
-
-      if (outcome !== 'connected') {
-        notify({
-          kind: 'warning',
-          title: t.boot.failure.signInIncompleteTitle,
-          message: t.boot.failure.signInIncompleteMessage
-        })
-
-        throw error
-      }
-
-      await selectConnection(id)
-    }
+  const selectSavedCloudWithReauth = async (id: string, _dashboardUrl?: string) => {
+    await selectConnection(id)
   }
 
   const activateSavedCloud = async (id: string, dashboardUrl?: string) => {
@@ -885,24 +855,6 @@ function GatewayConnectionSettings({ embedded, standalone }: { embedded: boolean
       const saved = savedAgent(agent)
 
       if (saved) {
-        const org = cloudOrgRef.current
-
-        if (org && cloudTeamChanged(saved, org)) {
-          const reconnected = await reconnectMovedCloudAgent(desktop, saved, org, () => seq === contextSeq.current)
-
-          if (seq !== contextSeq.current) {
-            return
-          }
-
-          if (!reconnected) {
-            warnSignInIncomplete()
-
-            return
-          }
-
-          await refreshConnectionsRegistry()
-        }
-
         await selectSavedCloudWithReauth(saved.id, agent.dashboardUrl)
 
         return
