@@ -318,7 +318,7 @@ _NON_GATEWAY_SOURCES = frozenset({
 
 def _is_gateway_owned_source(source: str) -> bool:
     """True when ``source`` resolves to a gateway ``Platform`` (enum member or plugin via ``Platform._missing_``, so
-    new platforms are covered automatically); self-owned Platform members (local/webhook/api_server) are excluded."""
+    new platforms are covered automatically); self-owned Platform members (local) are excluded."""
     src = (source or "").strip().lower()
     if src in _NON_GATEWAY_SOURCES:
         return False

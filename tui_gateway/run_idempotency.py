@@ -14,7 +14,7 @@ from beam_cli.sqlite_util import add_column_if_missing
 
 
 # Keep the extracted store's log records on the API server logger.
-logger = logging.getLogger("gateway.platforms.api_server")
+logger = logging.getLogger("tui_gateway.run_idempotency")
 
 TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled", "interrupted"})
 

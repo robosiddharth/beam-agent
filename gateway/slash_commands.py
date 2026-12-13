@@ -1269,7 +1269,7 @@ class GatewaySlashCommandsMixin(
         import json
         from gateway.run import _beam_home, _resolve_beam_bin
         from beam_cli.config import is_managed, format_managed_message
-        # Block non-messaging platforms (API server, webhooks, ACP); plugin platforms with
+        # Block non-messaging platforms; plugin platforms with
         # allow_update_command=True are also allowed.
         src = event.source
         if src.platform not in self._UPDATE_ALLOWED_PLATFORMS:

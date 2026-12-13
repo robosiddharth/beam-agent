@@ -194,19 +194,17 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
         return (
             self._running_agent_count()
             + self._active_cron_job_count()
-            + self._active_api_run_count()
             + self._active_deferred_agent_worker_count()
         )
 
     @staticmethod
     def _running_cron_job_count() -> int:
         # The FULL work aggregate, not _running_agent_count(): cron jobs run on the scheduler's own thread
-        # pool and API-server runs live on the adapter — both outside _running_agents (the #60432 blind
-        # spot), so counting agents alone let a suspend land mid-cron-job. Fail-AWAKE accounting: the shared
-        # shutdown-drain counters (_active_cron_job_count/_active_api_run_count) swallow exceptions to 0,
-        # which is fine for a drain but unsafe for a suspend predicate — a transient read failure would make
-        # live work look idle and reopen the mid-job freeze. Here an unreadable source counts as work
-        # (sentinel 1) so the machine stays awake until the source is readable again.
+        # pool outside _running_agents (the #60432 blind spot), so counting agents alone let a suspend land
+        # mid-cron-job. Fail-AWAKE accounting: _active_cron_job_count swallows exceptions to 0, which is fine
+        # for a drain but unsafe for a suspend predicate — a transient read failure would make live work look
+        # idle and reopen the mid-job freeze. Here an unreadable source counts as work (sentinel 1) so the
+        # machine stays awake until the source is readable again.
         from cron.scheduler import get_running_job_ids
         return len(get_running_job_ids())
 
@@ -224,46 +222,6 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
         try:
             return self._running_cron_job_count()
         except Exception:
-            return 0
-
-    def _api_server_hook(self, name: str, *args: Any) -> int:
-        return 0
-
-    def _active_api_run_count(self) -> int:
-        """API-server work that is outside ``_running_agents``."""
-        try:
-            return self._api_server_hook("active_agent_work_count")
-        except Exception:
-            return 0
-
-    def _active_api_worker_count(self) -> int:
-        """API-server executor threads still inside an agent turn (#116535).
-
-        Module-level, like the cron registry above: the handler-side adapter count is already
-        unreachable here (``adapters`` was cleared a phase earlier) and, worse, drops on handler
-        cancellation while the worker thread lives on. Read live at the close gate instead of
-        snapshotting.
-        """
-        try:
-            from gateway.platforms.api_server_runs import api_worker_live_count
-            return max(0, int(api_worker_live_count()))
-        except Exception:
-            return 0
-
-    def _interrupt_api_server_runs(self, reason: str) -> int:
-        """Interrupt API-server agents not in ``_running_agents`` (same set ``_active_api_run_count`` counts)."""
-        try:
-            return self._api_server_hook("interrupt_active_runs", reason)
-        except Exception as exc:
-            logger.debug("Failed interrupting api_server runs during shutdown: %s", exc)
-            return 0
-
-    def _mark_api_runs_shutdown_requested(self) -> int:
-        """Persist the shutdown boundary on API runs before the drain can await."""
-        try:
-            return self._api_server_hook("mark_shutdown_requested")
-        except Exception as exc:
-            logger.debug("Failed marking api_server runs as shutdown-requested: %s", exc)
             return 0
 
     def _active_deferred_agent_worker_count(self) -> int:
@@ -411,10 +369,10 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
 
     # Drain / interrupt
     def _drain_work_counts(self) -> tuple:
-        """``(agents, cron, api, deferred)`` — the four sources the drain waits on."""
+        """``(agents, cron, deferred)`` — the three sources the drain waits on."""
         return (
             self._running_agent_count(), self._active_cron_job_count(),
-            self._active_api_run_count(), self._active_deferred_agent_worker_count(),
+            self._active_deferred_agent_worker_count(),
         )
 
     async def _drain_active_agents(
@@ -433,22 +391,21 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
                 self._update_runtime_status("draining")
                 last_counts, last_status_at = counts, now
 
-        # Cron/API/deferred work lives outside ``_running_agents``; fold it in or it is killed unwarned.
-        _cron0, _api0, _deferred0 = last_counts[1:]
+        # Cron/deferred work lives outside ``_running_agents``; fold it in or it is killed unwarned.
+        _cron0, _deferred0 = last_counts[1:]
         _maybe_update_status(force=True)
-        if not self._running_agents and not (_cron0 or _api0 or _deferred0):
+        if not self._running_agents and not (_cron0 or _deferred0):
             return snapshot, False
-        # Cron and api_server runs ride the cron floor: a chat turn is announced+resumable, but a killed
-        # cron run is a permanent failure and a killed /v1 run fails a caller blocked on its result.
-        # On ``restart_drain_timeout``'s 0 default they were killed after 0.00s (#82161, #132989).
+        # Cron runs ride the cron floor: a chat turn is announced+resumable, but a killed
+        # cron run is a permanent failure. On ``restart_drain_timeout``'s 0 default they were killed after 0.00s.
         started = loop.time()
         deadline = started + timeout
         cron_deadline = started + (timeout if cron_timeout is None else cron_timeout)
 
         def _still_draining() -> bool:
             now = loop.time()
-            agents, cron, api, deferred = self._drain_work_counts()
-            return bool(((agents or deferred) and now < deadline) or ((cron or api) and now < cron_deadline))
+            agents, cron, deferred = self._drain_work_counts()
+            return bool(((agents or deferred) and now < deadline) or (cron and now < cron_deadline))
 
         # Both budgets at 0 = an expired deadline (loop unentered), so timed_out still comes from real state.
         while _still_draining():
@@ -466,14 +423,9 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
             with _log_suppressed(logging.DEBUG, "Failed interrupting agent during shutdown: %s"):
                 request_hard_interrupt(agent, reason, tool_reason=_INTERRUPT_TOOL_REASON_GATEWAY_SHUTDOWN)
                 logger.debug("Interrupted running agent for session %s during shutdown", session_key)
-        # API-server / desk turns are adapter-owned and never enter _running_agents, so the loop above
-        # cannot see them even though _drain_active_agents() waited for them.
-        for count, what in (
-            (self._interrupt_api_server_runs(reason), "api_server run(s)"),
-            (self._interrupt_deferred_agent_workers(reason), "deferred agent worker(s)"),
-        ):
-            if count:
-                logger.debug("Interrupted %d %s during shutdown", count, what)
+        count = self._interrupt_deferred_agent_workers(reason)
+        if count:
+            logger.debug("Interrupted %d deferred agent worker(s) during shutdown", count)
 
     def _shutdown_interrupt_reason(self) -> str:
         from gateway.run import _INTERRUPT_REASON_GATEWAY_RESTART, _INTERRUPT_REASON_GATEWAY_SHUTDOWN
@@ -1186,7 +1138,6 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
         """
         non_cron = (
             self._running_agent_count()
-            + self._active_api_run_count()
             + self._active_deferred_agent_worker_count()
         )
         return (
@@ -1229,8 +1180,8 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
                               "pid": job["worker_pid"] or os.getpid(), "external": bool(job["worker_pid"]),
                               "wedged": job["job_id"] in wedged,
                               "restart_safe": bool(job.get("restart_safe"))})
-        for kind, count in (("api", self._active_api_run_count()), ("deferred", self._active_deferred_agent_worker_count())):
-            units.extend({"kind": kind, "pid": os.getpid()} for _ in range(count))
+        count = self._active_deferred_agent_worker_count()
+        units.extend({"kind": "deferred", "pid": os.getpid()} for _ in range(count))
         return units
 
     async def _await_active_work_before_restart(self) -> bool:
@@ -1453,7 +1404,6 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
         self._running = False
         self._clear_plugin_message_injector()
         self._draining = True
-        self._mark_api_runs_shutdown_requested()
         # getattr-guards: shutdown-path test doubles may lack the room worker / systemd watchdog.
         stop_room_worker = getattr(self, "_stop_hosted_room_worker", None)
         if callable(stop_room_worker):
@@ -1483,7 +1433,6 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
             self, "pre-drain mark_resume_pending"
         )
         _cron_at_start = self._active_cron_job_count()
-        _api_at_start = self._active_api_run_count()
         _deferred_at_start = ctx.deferred_count()
         # Cron floor clamped to the watchdog leash; getattr-guard for bare shutdown-path doubles.
         _cron_drain_cfg = getattr(self, "_cron_drain_timeout", DEFAULT_GATEWAY_CRON_DRAIN_TIMEOUT)
@@ -1496,21 +1445,21 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
         _cron_timeout = resolve_cron_drain_budget(
             timeout, _cron_drain_cfg, watchdog_delay=_cron_leash, elapsed=ctx.elapsed(),
         )
-        if (_cron_at_start or _api_at_start) and _cron_timeout > timeout:
+        if _cron_at_start and _cron_timeout > timeout:
             logger.info(
-                "Shutdown drain: %d in-flight cron job(s), %d api_server run(s) — waiting up to "
+                "Shutdown drain: %d in-flight cron job(s) — waiting up to "
                 "%.0fs for them (cron_drain_timeout=%.0fs, restart_drain_timeout=%.0fs)",
-                _cron_at_start, _api_at_start, _cron_timeout, _cron_drain_cfg, timeout,
+                _cron_at_start, _cron_timeout, _cron_drain_cfg, timeout,
             )
         _drain_started_at = time.monotonic()
         ctx.active_agents, ctx.timed_out = await self._drain_active_agents(timeout, _cron_timeout)
         ctx.drain_elapsed = time.monotonic() - _drain_started_at
         logger.info(
             "Shutdown phase: drain done at +%.2fs (drain took %.2fs, timed_out=%s, active_at_start=%d, "
-            "active_now=%d, cron_at_start=%d, cron_now=%d, api_at_start=%d, api_now=%d, "
+            "active_now=%d, cron_at_start=%d, cron_now=%d, "
             "deferred_at_start=%d, deferred_now=%d)", ctx.elapsed(), ctx.drain_elapsed,
             ctx.timed_out, len(ctx.active_agents), self._running_agent_count(), _cron_at_start,
-            self._active_cron_job_count(), _api_at_start, self._active_api_run_count(),
+            self._active_cron_job_count(),
             _deferred_at_start, ctx.deferred_count(),
         )
         if ctx.timed_out:
@@ -1529,9 +1478,9 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
         from gateway.run import GatewayRunner
         logger.warning(
             "Gateway drain timed out after %.1fs with %d active agent(s), "
-            "%d in-flight cron job(s), %d api_server run(s), and %d deferred agent worker(s); "
+            "%d in-flight cron job(s), and %d deferred agent worker(s); "
             "interrupting remaining work.", ctx.drain_elapsed, self._running_agent_count(),
-            self._active_cron_job_count(), self._active_api_run_count(), ctx.deferred_count(),
+            self._active_cron_job_count(), ctx.deferred_count(),
         )
         # Mark resume_pending BEFORE interrupting so the next message auto-resumes (stuck sessions
         # still escalate via .restart_failure_counts). CURRENT _running_agents, not the drain snapshot.
@@ -1612,7 +1561,6 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
         # CancelledError into this _stop_impl and skip _shutdown_event.set() / _exit_code = 75 (#12875). It
         # self-terminates anyway.
         self._background_tasks.clear()
-        ctx.api_live = self._active_api_run_count()
         self.adapters.clear()
         for _session_key in list(self._running_agents):
             self._release_running_agent_state(_session_key)
@@ -1692,15 +1640,12 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
         # has already left it, so that term under-counts — the live worker-scoped count below covers
         # the cancelled-handler case (#116535).
         _cron_live = self._active_cron_job_count()
-        _api_live = ctx.api_live
-        _api_worker_live = self._active_api_worker_count()
         _deferred_live = ctx.deferred_count()
-        if _cron_live or _api_live or _api_worker_live or _deferred_live:
+        if _cron_live or _deferred_live:
             logger.warning(
-                "Shutdown phase: %d cron job(s) / %d API-server run(s) / %d API-server worker(s) / "
-                "%d deferred worker(s) still running after the executor quiesce — skipping the SessionDB "
+                "Shutdown phase: %d cron job(s) / %d deferred worker(s) still running after the executor quiesce — skipping the SessionDB "
                 "close/checkpoint, leaving state.db open for the live writer (#102198, #116535)",
-                _cron_live, _api_live, _api_worker_live, _deferred_live,
+                _cron_live, _deferred_live,
             )
             return
         _step = GatewayShutdownMixin._quiet_step
@@ -1802,7 +1747,6 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
             "running": bool(self._running),
             "active_agents": self._running_agent_count(),
             "active_cron_jobs": self._active_cron_job_count(),
-            "active_api_runs": self._active_api_run_count(),
             "active_deferred_agent_workers": ctx.deferred_count(),
             "restart_drain_timeout": self._restart_drain_timeout,
             "effective_drain_timeout": effective_stop_drain_timeout(self),

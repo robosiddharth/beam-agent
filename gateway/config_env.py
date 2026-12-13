@@ -20,8 +20,6 @@ from gateway.config import (
     Platform,
     PlatformConfig,
     _getenv_str,
-    _has_usable_api_server_key,
-    SHARED_LISTENER_MIRROR_PLATFORMS,
 )
 from utils import is_truthy_value
 
@@ -185,21 +183,14 @@ def _enable_from_env(
 
     A multiplex secondary profile may pin ``enabled: false`` yet inherit the process env; without
     this guard env presence would force-enable it. By default the ``_enabled_explicit`` marker is
-    READ (the plugin-enable and relay passes still need it) and the disable is warned once;
-    api_server/webhook POP it (terminal branch) and stay silent.
+    READ (the plugin-enable pass still needs it) and the disable is warned once.
     """
     platform_config = config.platforms.setdefault(platform, PlatformConfig())
     extra = platform_config.extra
     explicit = extra.pop("_enabled_explicit", False) if pop_marker else extra.get("_enabled_explicit", False)
     if platform_config.enabled:
         return platform_config
-    if not explicit and not (
-        platform.value in SHARED_LISTENER_MIRROR_PLATFORMS and _loading_secondary_under_multiplexer()
-    ):
-        # A secondary's API_SERVER_KEY / WEBHOOK_ENABLED (the docs require the key in its .env for
-        # /p/<profile>/ auth) must not turn into listener intent: the default profile's listener already
-        # mirrors those two at /p/<profile>/ (#100397). The credential still lands in ``extra`` for it.
-        # Every other inbound-port platform IS enabled for a secondary: it runs in shared-listener mode.
+    if not explicit:
         platform_config.enabled = True
     elif warn:
         _warn_explicit_disable_beats_env(platform)

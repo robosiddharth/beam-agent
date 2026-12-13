@@ -21,7 +21,6 @@ from contextvars import Context
 from datetime import datetime, timedelta, timezone, UTC
 from gateway.config import (
     ON_ALL_ADAPTERS_DOWN_POLICIES,
-    SHARED_LISTENER_MIRROR_PLATFORMS,
     Platform,
     platform_binds_port as _platform_binds_port,
 )
@@ -1272,13 +1271,6 @@ class GatewayAdapterLifecycleMixin:
                     "in this profile's secrets", profile_name, platform.value,
                 )
                 continue
-            # Shared ingress (msgraph_webhook / whatsapp_cloud / etc.): the default's listener mirrors them.
-            if multiplex and platform.value in SHARED_LISTENER_MIRROR_PLATFORMS:
-                logger.info(
-                    "[MULTIPLEX] Profile '%s': %s is served by the default profile's listener at /p/%s/ — "
-                    "not starting a second listener", profile_name, platform.value, profile_name,
-                )
-                continue
             adapter = None
             with _log_suppressed(
                 logging.ERROR, "[MULTIPLEX] Profile '%s': _create_adapter('%s') raised %s", profile_name,
@@ -1396,7 +1388,7 @@ class GatewayAdapterLifecycleMixin:
         adapter._beam_profile_name = profile_name
         # A secondary's port-binding adapter never binds: the default profile owns the one shared
         # listener, which forwards /p/<profile>/<path> to this adapter's app (shared_ingress.py).
-        if self._multiplex_on() and platform.value not in SHARED_LISTENER_MIRROR_PLATFORMS \
+        if self._multiplex_on() \
                 and _platform_binds_port(platform.value, getattr(getattr(adapter, "config", None), "extra", None)):
             adapter._shared_listener_profile = profile_name
 
