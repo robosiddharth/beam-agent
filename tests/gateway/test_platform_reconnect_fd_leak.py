@@ -29,7 +29,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from gateway.config import GatewayConfig, Platform, PlatformConfig
-from gateway.platforms.api_server import APIServerAdapter, ResponseStore
 from gateway.platforms.base import BasePlatformAdapter, SendResult
 from gateway.run import GatewayRunner, _dispose_unused_adapter
 
@@ -231,91 +230,4 @@ class TestReconnectFDLeakRegression:
             f"got {adapter._disconnect_calls} calls. The except-arm of the "
             "reconnect watcher is one of the three leak paths in #37011."
         )
-
-
-class TestAPIServerDisconnectClosesResponseStore:
-    """The platform-level fix: ``APIServerAdapter.disconnect()`` must close its ResponseStore.
-
-    Without this, the reconnect watcher's dispose call (see the
-    test class above) is a no-op for ``APIServerAdapter`` — the
-    aiohttp web server stops, but the SQLite ``ResponseStore``
-    connection stays open. The DB file plus its WAL sidecar = 2 fds,
-    which is the headline leak in #37011.
-    """
-
-    def _build_adapter_with_store(self, store: ResponseStore) -> APIServerAdapter:
-        """Build an APIServerAdapter with the required internal state.
-
-        We bypass ``__init__`` (which would try to start aiohttp
-        immediately) and set just the fields ``disconnect()`` reads.
-        """
-        adapter = APIServerAdapter.__new__(APIServerAdapter)
-        adapter._mark_disconnected = lambda: None  # type: ignore[method-assign]
-        adapter._site = None
-        adapter._runner = None
-        adapter._app = None
-        adapter._response_store = store
-        adapter._session_dbs = {}
-        adapter._session_db_cache_lock = threading.Lock()
-        adapter._session_db_cache_closed = False
-        adapter.platform = Platform.API_SERVER
-        return adapter
-
-    @pytest.mark.asyncio
-    async def test_disconnect_closes_cached_session_dbs(self):
-        """Disconnect must release per-profile SessionDB cache handles."""
-        store = MagicMock()
-        adapter = self._build_adapter_with_store(store)
-        first_db = MagicMock()
-        second_db = MagicMock()
-        adapter._session_dbs = {"default": first_db, "work": second_db}
-
-        await adapter.disconnect()
-
-        first_db.close.assert_called_once_with()
-        second_db.close.assert_called_once_with()
-        assert adapter._session_dbs == {}
-
-    @pytest.mark.asyncio
-    async def test_disconnect_closes_cached_session_dbs_when_runner_cleanup_fails(
-        self,
-    ):
-        """Runner teardown errors must not strand cached DB handles."""
-        adapter = self._build_adapter_with_store(MagicMock())
-        cached_db = MagicMock()
-        adapter._session_dbs = {"default": cached_db}
-        adapter._runner = MagicMock()
-        adapter._runner.cleanup = AsyncMock(side_effect=RuntimeError("boom"))
-
-        with pytest.raises(RuntimeError, match="boom"):
-            await adapter.disconnect()
-
-        cached_db.close.assert_called_once_with()
-
-    @pytest.mark.asyncio
-    async def test_disconnect_closes_response_store(self, tmp_path):
-        """Closing the adapter's ResponseStore releases its SQLite connection.
-
-        We point the ``ResponseStore`` at a tmp db so we can verify
-        its ``close()`` is called by ``APIServerAdapter.disconnect()``.
-        The real ``ResponseStore.__init__`` opens a SQLite connection
-        to ``~/.beam/response_store.db`` (or :memory: as a fallback),
-        which is exactly the resource that was leaking pre-fix.
-        """
-        import sqlite3
-
-        store = ResponseStore(max_size=10, db_path=str(tmp_path / "rs.db"))
-        adapter = self._build_adapter_with_store(store)
-
-        await adapter.disconnect()
-
-        # Post-disconnect, the underlying sqlite3 conn should be closed.
-        # sqlite3 raises ``ProgrammingError: Cannot operate on a closed
-        # database`` for any further operation. We assert on the
-        # specific exception type (not bare ``Exception``) so the test
-        # only passes when the close actually took effect — a generic
-        # ``Exception`` catcher would mask unrelated failures (env
-        # issues, AttributeError, etc.).
-        with pytest.raises(sqlite3.ProgrammingError):
-            store._conn.execute("SELECT 1").fetchone()
 

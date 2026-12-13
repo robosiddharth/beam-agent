@@ -1493,14 +1493,13 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
         logger.info("Shutdown phase: allowing %.1fs for interrupted agents to unwind", interrupt_grace_timeout)
 
         def _work_live() -> bool:
-            return bool(self._running_agents or self._active_api_run_count() or ctx.deferred_count())
+            return bool(self._running_agents or ctx.deferred_count())
 
-        # Wait on API-server work too, or an API turn's tool subprocesses are killed before it unwinds.
         while _work_live() and loop.time() < interrupt_deadline:
             self._update_runtime_status("draining")
             await asyncio.sleep(0.1)
-        # Work can materialize AFTER the one-shot interrupt (/v1/runs registers on _create_agent return;
-        # pending sentinels promote later). Re-signal for a cooperative interrupt, not a bare kill.
+        # Work can materialize AFTER the one-shot interrupt (pending sentinels promote later).
+        # Re-signal for a cooperative interrupt, not a bare kill.
         if _work_live():
             self._interrupt_running_agents(reason)
             logger.debug("Re-signaled interrupt for work still live at settle-window exit")

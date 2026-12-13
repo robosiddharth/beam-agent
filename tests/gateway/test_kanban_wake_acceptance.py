@@ -6,10 +6,18 @@ import pytest
 from evals.heartbeat_idle_wire import WireAdapter
 from gateway.config import Platform, PlatformConfig
 from gateway.kanban_watchers_notifier import _KanbanNotification, _notifier_collect
-from gateway.platforms.event import MessageEvent
+from gateway.platforms.event import MessageEvent, MessageType
 from gateway.run import GatewayRunner
 from gateway.session import SessionSource, build_session_key
-from gateway.wake import admit_internal_event, deliver_wake
+from gateway.wake import admit_internal_event
+
+
+async def _wake(adapter, *, text: str, source: SessionSource) -> None:
+    event = MessageEvent(
+        text=text, message_type=MessageType.TEXT, source=source,
+        internal=True, metadata={"notification_category": "result"},
+    )
+    await admit_internal_event(adapter, event)
 from beam_cli import kanban_db as kb
 from beam_cli import kanban_db_connect as kbc
 from beam_cli import kanban_db_notify as kbn
@@ -63,19 +71,19 @@ async def test_push_receipt_requires_real_admission_without_displacing_user(raft
     adapter.set_message_handler(handler)
     await adapter.connect()
     try:
-        await deliver_wake(adapter, text="idle", source=source)
+        await _wake(adapter, text="idle", source=source)
         await asyncio.wait_for(started.wait(), 2)
         assert await adapter.handle_message(MessageEvent(text="human", source=source)) is None
         with pytest.raises(RuntimeError, match="not accepted"):
-            await deliver_wake(adapter, text="no-fifo", source=source)
+            await _wake(adapter, text="no-fifo", source=source)
         assert adapter._pending_messages[key].text == "human"
         adapter.set_busy_session_handler(runner._handle_active_session_busy_message)
         runner._BUSY_QUEUE_MAX_PENDING = 1
         with pytest.raises(RuntimeError, match="not accepted"):
-            await deliver_wake(adapter, text="at-cap", source=source)
+            await _wake(adapter, text="at-cap", source=source)
         assert adapter._pending_messages[key].text == "human"
         runner._BUSY_QUEUE_MAX_PENDING = 3
-        await deliver_wake(adapter, text="busy", source=source)
+        await _wake(adapter, text="busy", source=source)
         assert runner._queue_depth(key, adapter=adapter) == 2
         rejected = MessageEvent(text="wrong-key", source=source, internal=True,
                                 metadata={"gateway_session_key": "agent:wrong"})
@@ -87,7 +95,7 @@ async def test_push_receipt_requires_real_admission_without_displacing_user(raft
         assert received == ["idle", "human", "busy"]
         adapter.set_message_handler(None)
         with pytest.raises(RuntimeError, match="not accepted"):
-            await deliver_wake(adapter, text="no-handler", source=source)
+            await _wake(adapter, text="no-handler", source=source)
     finally:
         release.set()
         await drain(adapter)

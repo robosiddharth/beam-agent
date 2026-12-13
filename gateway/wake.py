@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -31,3 +31,17 @@ async def admit_internal_event(adapter: Any, event: Any) -> None:
     await adapter.handle_message(event)
     if event._gateway_accepted is not True:
         raise WakeNotAccepted("internal wake not accepted by adapter")
+
+
+async def deliver_wake(adapter: Any, *, text: str, session_id: str = "", source: Any = None,
+                       notification_category: str = "result", profile: Optional[str] = None) -> None:
+    """Deliver a wake turn to a push-capable messaging adapter via ``admit_internal_event``."""
+    del session_id, profile
+    if source is None:
+        raise ValueError("deliver_wake: push-capable adapter requires a SessionSource")
+    from gateway.platforms.event import MessageEvent, MessageType
+    synth_event = MessageEvent(
+        text=text, message_type=MessageType.TEXT, source=source, internal=True,
+        metadata={"notification_category": notification_category},
+    )
+    await admit_internal_event(adapter, synth_event)
