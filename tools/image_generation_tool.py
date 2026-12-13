@@ -41,6 +41,36 @@ logger = logging.getLogger(__name__)
 _debug = DebugSession("image_tools", env_var="IMAGE_TOOLS_DEBUG")
 
 
+class ImageGenerationInterrupted(Exception):
+    """Raised when the user interrupts while a FAL job is in flight."""
+
+
+def _wait_fal_result(handler, *, poll_seconds: float = 0.5):
+    """Interrupt-aware ``handler.get()``: the SDK blocks 30-60s, hiding user interrupts.
+
+    The get runs on a daemon worker; the interrupt bit is polled between join slices and on
+    interrupt the worker is abandoned (remote job keeps running).
+    """
+    from tools.interrupt import is_interrupted
+    result_box: list = []
+    error_box: list = []
+    def _get():
+        try:
+            result_box.append(handler.get())
+        except BaseException as exc:
+            error_box.append(exc)
+    worker = threading.Thread(target=_get, daemon=True, name="fal-result-wait")
+    worker.start()
+    while worker.is_alive():
+        if is_interrupted():
+            raise ImageGenerationInterrupted(
+                "Image generation interrupted by user — abandoned the in-flight FAL job.")
+        worker.join(timeout=poll_seconds)
+    if error_box:
+        raise error_box[0]
+    return result_box[0] if result_box else None
+
+
 def _submit_fal_request(model: str, arguments: dict[str, Any]):
     """Submit a FAL request using direct credentials."""
     _load_fal_client()
