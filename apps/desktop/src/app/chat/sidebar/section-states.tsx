@@ -89,7 +89,7 @@ export function SidebarLoadErrorState({ onRetry }: { onRetry: () => void }) {
 }
 
 const SESSION_STORAGE_RECOVERY_URL =
-  'https://beam-agent.beam.com/docs/user-guide/session-storage-recovery'
+  'https://github.com/robosiddharth/beam-agent/blob/main/website/docs/user-guide/session-storage-recovery.md'
 
 interface SidebarStorageCorruptNoticeProps {
   openRecoveryGuide?: (url: string) => void

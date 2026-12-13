@@ -1188,16 +1188,9 @@ def try_recover_primary_transport(
     agent, api_error: Exception, *, retry_count: int, max_retries: int,
 ) -> bool:
     """Rebuild the primary client once and retry after ``max_retries`` exhaust on a transient
-    transport error. Skipped for aggregators (OpenRouter, Beam) that manage retries server-side."""
+    transport error. Skipped for aggregators (OpenRouter) that manage retries server-side."""
     error_type = type(api_error).__name__
     if agent._fallback_activated or error_type not in _TRANSIENT_TRANSPORT_ERRORS or agent._is_openrouter_url():
-        return False
-    # Portal OpenAI-wire traffic rides aggregator retry infra (skip), but Portal Claude on native
-    # Messages holds a local Anthropic client that needs the rebuild.
-    if (
-        (agent.provider or "").strip().lower() in {"beam", "beam-portal"}
-        and getattr(agent, "api_mode", None) != "anthropic_messages"
-    ):
         return False
     try:
         # Never hard-close the shared client here: stale streaming workers may still be unwinding on
