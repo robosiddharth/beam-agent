@@ -1,15 +1,28 @@
-import type {
-  AccountOwner,
-  ConnectionAnswer,
-  ConnectorChange,
-  ConnectorErrorReason,
-  RpcMethods,
-  ToolsChange
-} from '@beam/shared'
+import type { RpcMethods } from '@beam/shared'
 import { JsonRpcGatewayError } from '@beam/shared'
 
 import type { ProfileScope } from '@/beam'
 import { requestGatewayForAgent } from '@/store/gateway'
+import type {
+  AccountOwner,
+  ConnectionAnswer,
+  ConnectionOperationStatus,
+  ConnectionRespondResult,
+  ConnectionWakeResult,
+  ConnectorAccountRow,
+  ConnectorAccountsRemoveResult,
+  ConnectorAccountsResult,
+  ConnectorChange,
+  ConnectorErrorReason,
+  ConnectorPolicyGetResult,
+  ConnectorPolicySetResult,
+  ConnectorsCatalogResult,
+  ConnectorsConnectParams,
+  ConnectorsConnectResult,
+  ConnectorsListResult,
+  ConnectorToolsResult,
+  ToolsChange
+} from '@/types/connectors-compat'
 
 export type { ConnectorErrorReason }
 
@@ -111,32 +124,58 @@ async function call<M extends keyof RpcMethods>(
   }
 }
 
-export const listConnectors = (scope: ProfileScope) => call(scope, 'connectors.list', { owner: ACCOUNT_OWNER })
+async function callCompat<TResult>(
+  scope: ProfileScope,
+  method: string,
+  params: Record<string, unknown>,
+  urgency: Urgency = 'background'
+): Promise<TResult> {
+  const { connectionId, profile } = routeOf(scope)
 
-export const connectorCatalog = (scope: ProfileScope) => call(scope, 'connectors.catalog', {})
+  try {
+    return await requestGatewayForAgent<TResult>(
+      connectionId,
+      profile,
+      method,
+      params as GatewayParams,
+      CONNECTOR_TIMEOUT_MS,
+      undefined,
+      { spawnPriority: urgency }
+    )
+  } catch (error) {
+    throw asConnectorError(error)
+  }
+}
+
+export const listConnectors = (scope: ProfileScope) =>
+  callCompat<ConnectorsListResult>(scope, 'connectors.list', { owner: ACCOUNT_OWNER })
+
+export const connectorCatalog = (scope: ProfileScope) =>
+  callCompat<ConnectorsCatalogResult>(scope, 'connectors.catalog', {})
 
 export const connectorAccounts = (scope: ProfileScope, connector?: string) =>
-  call(scope, 'connectors.accounts', connector === undefined ? {} : { connector })
+  callCompat<ConnectorAccountsResult>(scope, 'connectors.accounts', connector === undefined ? {} : { connector })
 
-export const connectorPolicy = (scope: ProfileScope) => call(scope, 'connectors.policy.get', {})
+export const connectorPolicy = (scope: ProfileScope) =>
+  callCompat<ConnectorPolicyGetResult>(scope, 'connectors.policy.get', {})
 
 export const connectorTools = (scope: ProfileScope, slug: string, refresh = false) =>
-  call(scope, 'connectors.tools', { refresh, slug })
+  callCompat<ConnectorToolsResult>(scope, 'connectors.tools', { refresh, slug })
 
 export const accountOperationStatus = (scope: ProfileScope, opId: string) =>
-  call(scope, 'connectors.operation.status', { op_id: opId, owner: ACCOUNT_OWNER })
+  callCompat<ConnectionOperationStatus>(scope, 'connectors.operation.status', { op_id: opId, owner: ACCOUNT_OWNER })
 
 export const setConnectorPolicy = (
   scope: ProfileScope,
   change: ConnectorChange | ToolsChange,
   expectedRevision: string
-) => call(scope, 'connectors.policy.set', { change, expected_revision: expectedRevision }, 'foreground')
+) => callCompat<ConnectorPolicySetResult>(scope, 'connectors.policy.set', { change, expected_revision: expectedRevision }, 'foreground')
 
 export const removeConnectorAccount = (scope: ProfileScope, connectionId: string) =>
-  call(scope, 'connectors.accounts.remove', { connection_id: connectionId }, 'foreground')
+  callCompat<ConnectorAccountsRemoveResult>(scope, 'connectors.accounts.remove', { connection_id: connectionId }, 'foreground')
 
 export const renameConnectorAccount = (scope: ProfileScope, connectionId: string, alias: string) =>
-  call(scope, 'connectors.accounts.rename', { alias, connection_id: connectionId }, 'foreground')
+  callCompat<ConnectorAccountRow>(scope, 'connectors.accounts.rename', { alias, connection_id: connectionId }, 'foreground')
 
 /** Which account a connect names: `alias` for a named one, `connectionId` to repair an unnamed one. */
 export interface ConnectAddress {
@@ -150,7 +189,7 @@ export function connectAccountConnectors(
   reconnect = false,
   address: ConnectAddress = {}
 ) {
-  const params: RpcMethods['connectors.connect']['params'] = {
+  const params: ConnectorsConnectParams = {
     connectors: [...connectors],
     owner: ACCOUNT_OWNER,
     reconnect
@@ -163,14 +202,14 @@ export function connectAccountConnectors(
     params.connection_id = address.connectionId
   }
 
-  return call(scope, 'connectors.connect', params, 'foreground')
+  return callCompat<ConnectorsConnectResult>(scope, 'connectors.connect', params as unknown as Record<string, unknown>, 'foreground')
 }
 
 export const wakeAccountOperation = (scope: ProfileScope, opId: string) =>
-  call(scope, 'connectors.operation.wake', { op_id: opId, owner: ACCOUNT_OWNER }, 'foreground')
+  callCompat<ConnectionWakeResult>(scope, 'connectors.operation.wake', { op_id: opId, owner: ACCOUNT_OWNER }, 'foreground')
 
 export const respondToAccountOperation = (scope: ProfileScope, opId: string, result: ConnectionAnswer) =>
-  call(scope, 'connection.respond', { op_id: opId, owner: ACCOUNT_OWNER, result }, 'foreground')
+  callCompat<ConnectionRespondResult>(scope, 'connection.respond', { op_id: opId, owner: ACCOUNT_OWNER, result }, 'foreground')
 
 export const setMcpBearerToken = (scope: ProfileScope, name: string, value: string) =>
   call(scope, 'mcp.servers.set_api_key', { name, value }, 'foreground')

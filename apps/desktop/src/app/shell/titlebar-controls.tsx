@@ -553,9 +553,6 @@ function TitlebarToolButton({ navigate, tool }: { navigate: ReturnType<typeof us
         data-tour={tool.tour}
         disabled={tool.disabled}
         onClick={event => {
-          if (tool.actionId) {
-          }
-
           if (tool.to) {
             navigate(tool.to)
           }

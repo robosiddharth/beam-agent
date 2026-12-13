@@ -1,5 +1,5 @@
 import type { ThreadMessageLike } from '@assistant-ui/react'
-import { type BillingBlock, type MessageCompletePayload, type PersistedTurn, type ToolLabel } from '@beam/shared'
+import { type MessageCompletePayload, type PersistedTurn, type ToolLabel } from '@beam/shared'
 
 import type { ErrorSurface } from '@/lib/error-surface'
 import type { ToolResultMetadata } from '@/lib/tool-result-metadata'
@@ -225,8 +225,5 @@ export type GatewayEventPayload = {
   // message.complete with status "error" — the failed turn was retained
   // backend-side and will replay through session.resume's inflight payload.
   recoverable?: boolean
-  // Structured billing wall forwarded on message.complete when a turn fails
-  // with FailoverReason.billing (shape mirrors @beam/shared BillingBlock).
-  billing?: BillingBlock
   failure_reason?: string
 }

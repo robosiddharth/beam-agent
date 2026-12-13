@@ -1107,10 +1107,6 @@ export function useGatewayBoot({
           resetReconnectBackoff()
         }
 
-        // The connected→disconnected edge after a healthy boot, not a switch or our own manual close.
-        if (openedAt !== null && bootCompleted && !$gatewaySwitching.get() && ownCloseReason !== 'manual') {
-        }
-
         ownCloseReason = null
         openedAt = null
 

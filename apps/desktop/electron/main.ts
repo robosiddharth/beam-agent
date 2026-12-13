@@ -41,7 +41,6 @@ import {
   htmlResponseError,
   httpStatusError,
   jsonAgentFor,
-  readJsonErrorBody,
   readStatusCode,
   withRetry
 } from './api-transport'
@@ -221,7 +220,6 @@ import {
   resolveDesktopWindowLaunch
 } from './desktop-profile'
 import { registryPrimaryBootRoute, resolveDesktopRemoteRoute, v1SshTerminalPoolKey } from './desktop-remote-route'
-
 import { type DesktopSshBudgets, readDesktopSshBudgets } from './desktop-ssh-budgets'
 import {
   buildPosixCleanupScript,
@@ -440,7 +438,6 @@ import {
 } from './pool-spawn-coordinator'
 import { createPoolStopper } from './pool-stop'
 import { poolTouchKeys } from './pool-touch-scope'
-
 import {
   createKeepAwake,
   type KeepAwakeMode,
@@ -528,7 +525,6 @@ import {
   revalidateRemoteConnection,
   revalidateSuspectPooledRemoteBackends
 } from './remote-liveness'
-
 import { createRemoteOwnerCache } from './remote-owner-cache'
 import { remoteSessionCookies } from './remote-session-cookies'
 import {
@@ -15706,8 +15702,11 @@ ipcMain.handle('beam:connection-config:remote-install-manual', async (_event, co
 }))
 ipcMain.handle('beam:connection-config:install-remote', async (event, payload) => {
   const conn = readDesktopConnectionsRegistry().connections.find(c => c.id === payload?.connectionId && c.kind === 'ssh')
-  if (!conn?.host) return { ok: false, status: 'needs_attention', error: 'SSH connection not found.' }
-  const ssh = createSshConnection(conn as any)
+  if (!conn?.host) {return { ok: false, status: 'needs_attention', error: 'SSH connection not found.' }}
+  const ssh = createSshProbeConnection(
+    { host: conn.host, user: conn.user, port: conn.port, keyPath: conn.keyPath },
+    { rememberLog: sshRememberLog, sshBinary: desktopSshBinary(), ...desktopSshBudgets }
+  )
   return remoteInstall.installRemoteBeam(ssh as any, {
     connectionId: conn.id,
     commit: String(payload?.commit || ''),
@@ -15717,8 +15716,11 @@ ipcMain.handle('beam:connection-config:install-remote', async (event, payload) =
 })
 ipcMain.handle('beam:connection-config:repair-remote', async (event, payload) => {
   const conn = readDesktopConnectionsRegistry().connections.find(c => c.id === payload?.connectionId && c.kind === 'ssh')
-  if (!conn?.host) return { ok: false, status: 'needs_attention', error: 'SSH connection not found.' }
-  const ssh = createSshConnection(conn as any)
+  if (!conn?.host) {return { ok: false, status: 'needs_attention', error: 'SSH connection not found.' }}
+  const ssh = createSshProbeConnection(
+    { host: conn.host, user: conn.user, port: conn.port, keyPath: conn.keyPath },
+    { rememberLog: sshRememberLog, sshBinary: desktopSshBinary(), ...desktopSshBudgets }
+  )
   return remoteInstall.repairRemoteBeam(ssh as any, {
     connectionId: conn.id,
     commit: String(payload?.commit || ''),
@@ -16326,7 +16328,7 @@ ipcMain.handle('beam:connections:update-all', async (_event, payload) => {
       const eligibility = updateEligibility(connection)
 
       if (!eligibility.eligible) {
-        return { ...base, ok: false, skipped: true, reason: eligibility.reason }
+        return { ...base, ok: false, skipped: true, reason: 'ineligible' }
       }
 
       try {

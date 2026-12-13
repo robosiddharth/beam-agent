@@ -166,14 +166,14 @@ const roster: DesktopAgentRoster = {
   agents: [
     {
       connectionId: 'gateway-a',
-      connectionKind: 'remote',
+      connectionKind: 'ssh',
       connectionLabel: 'Gateway A',
       profile: 'default',
       handle: 'beam-gateway-a'
     },
     {
       connectionId: 'gateway-a',
-      connectionKind: 'remote',
+      connectionKind: 'ssh',
       connectionLabel: 'Gateway A',
       profile: 'scout',
       handle: 'scout'
@@ -194,7 +194,7 @@ const roster: DesktopAgentRoster = {
     }
   ],
   sources: [
-    { connectionId: 'gateway-a', kind: 'remote', label: 'Gateway A', reachable: true },
+    { connectionId: 'gateway-a', kind: 'ssh', label: 'Gateway A', reachable: true },
     { connectionId: 'local', kind: 'local', label: 'This device', reachable: true },
     { connectionId: 'gateway-b', kind: 'ssh', label: 'Gateway B', reachable: false, error: 'timed out' }
   ]

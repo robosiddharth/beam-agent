@@ -8,8 +8,6 @@ import { group } from '@/components/pane-shell/tree/model'
 import { $layoutTree, noteActiveTreeGroup } from '@/components/pane-shell/tree/store'
 import { createClientSessionState } from '@/lib/chat-runtime'
 import type * as DesktopFs from '@/lib/desktop-fs'
-import { INTERFACE_MODES, setInterfaceMode } from '@/store/interface-mode'
-import { $onboardingGate } from '@/store/onboarding-gate'
 import {
   $connection,
   $currentCwd,
@@ -21,7 +19,6 @@ import {
 } from '@/store/session'
 import { $focusedTreePaneId as $focusedTreePaneIdMock } from '@/store/session-focus'
 import { $sessionStates, $sessionTiles } from '@/store/session-states'
-import { $statusbarVisible } from '@/store/statusbar-prefs'
 
 import { useStatusbarItems } from './use-statusbar-items'
 

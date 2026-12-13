@@ -746,8 +746,8 @@ export function buildAgentRoster(
 }
 
 /** Deterministic route priority for same-backend rows: local is definitionally
- * this box; ssh beats HTTP remotes; cloud last. */
-const CANONICAL_KIND_PRIORITY: Record<ConnectionKind, number> = { cloud: 3, local: 0, remote: 2, ssh: 1 }
+ * this box; ssh follows. */
+const CANONICAL_KIND_PRIORITY: Record<ConnectionKind, number> = { local: 0, ssh: 1 }
 
 /**
  * Which connection represents a collapsed same-backend roster row: the ACTIVE

@@ -54,7 +54,7 @@ export function SshInstallPanel({
         </div>
         <div className="flex items-center gap-2">
           {status === 'service_running' || status === 'needs_attention' ? (
-            <Button disabled={status === 'installing'} onClick={onRepair} size="sm" variant="outline">
+            <Button onClick={onRepair} size="sm" variant="outline">
               Repair Beam
             </Button>
           ) : (

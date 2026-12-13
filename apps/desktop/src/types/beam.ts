@@ -1,6 +1,7 @@
-import type { ConnectionRequestPayload, ToolLabel } from '@beam/shared'
+import type { ToolLabel } from '@beam/shared'
 
 import type { ToolResultMetadata } from '@/lib/tool-result-metadata'
+import type { ConnectionRequestPayload } from '@/types/connectors-compat'
 
 export type StoredToolCallLabels = Record<string, ToolLabel[]>
 
@@ -144,6 +145,7 @@ export interface OAuthPollResponse {
    *  `error_message` carries the matching user-facing text. */
   reason?: null | string
   retry_after?: null | number
+  status: 'approved' | 'denied' | 'error' | 'pending'
 }
 
 export interface MemoryProviderOAuthStatus {

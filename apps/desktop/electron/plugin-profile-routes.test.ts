@@ -12,9 +12,7 @@ import {
 
 function config(overrides: Partial<ProfileRouteConfig> = {}): ProfileRouteConfig {
   return {
-    cloudOrg: '',
     mode: 'local',
-    remoteUrl: '',
     sshHost: '',
     sshPort: null,
     sshRemoteBeamPath: '',
@@ -96,11 +94,11 @@ describe('buildOpaqueProfileRoutes', () => {
 
   it('keys IDs to the Desktop installation', async () => {
     const options = {
-      getProfileConfig: () => config({ mode: 'remote', remoteUrl: 'https://gateway.example' }),
+      getProfileConfig: () => config({ mode: 'ssh', sshHost: 'gateway.example' }),
       globalConfig: config(),
       primaryProfile: 'default',
       profileNames: ['default', 'worker'],
-      resolveSsh: vi.fn()
+      resolveSsh: vi.fn(async () => ({ hostname: 'gateway.example', port: 22, user: 'beam' }))
     }
 
     const first = await buildOpaqueProfileRoutes({ ...options, installationId: 'install-a-secret' })
@@ -136,36 +134,6 @@ describe('buildOpaqueProfileRoutes', () => {
     expect(routes.find(route => route.profile === 'broken')).toMatchObject({ mode: 'remote', profile: 'broken' })
   })
 
-  it('inherits the global remote gateway and deduplicates profile names', async () => {
-    const routes = await buildOpaqueProfileRoutes({
-      getProfileConfig: () => config(),
-      globalConfig: config({ mode: 'remote', remoteUrl: 'https://gateway.example/' }),
-      installationId: 'install-a-secret',
-      primaryProfile: 'default',
-      profileNames: ['default', 'alpha', 'beta', 'alpha'],
-      resolveSsh: vi.fn()
-    })
-
-    expect(routes.map(route => route.profile)).toEqual(['default', 'alpha', 'beta'])
-    expect(routes.map(route => route.targetProfile)).toEqual(['default', 'alpha', 'beta'])
-    expect(routes.every(route => route.mode === 'remote')).toBe(true)
-    expect(new Set(routes.map(route => route.connectionId))).toHaveLength(1)
-  })
-
-  it('reports the backend root for a per-profile URL alias', async () => {
-    const routes = await buildOpaqueProfileRoutes({
-      getProfileConfig: profile =>
-        profile === 'barry' ? config({ mode: 'remote', remoteUrl: 'https://tower.example' }) : config(),
-      globalConfig: config(),
-      installationId: 'install-a-secret',
-      primaryProfile: 'default',
-      profileNames: ['default', 'barry'],
-      resolveSsh: vi.fn()
-    })
-
-    expect(routes[1]).toMatchObject({ profile: 'barry', targetProfile: 'default' })
-  })
-
   it('reports an explicit backend profile inherited from global SSH', async () => {
     const routes = await buildOpaqueProfileRoutes({
       getProfileConfig: () => config(),
@@ -181,23 +149,6 @@ describe('buildOpaqueProfileRoutes', () => {
     })
 
     expect(routes.map(route => route.targetProfile)).toEqual(['remote-primary', 'remote-primary'])
-  })
-
-  it('keeps cloud organizations on one service URL in distinct groups', async () => {
-    const routes = await buildOpaqueProfileRoutes({
-      getProfileConfig: profile =>
-        profile === 'org-a' || profile === 'org-b'
-          ? config({ cloudOrg: profile, mode: 'cloud', remoteUrl: 'https://cloud.example' })
-          : config(),
-      globalConfig: config(),
-      installationId: 'install-a-secret',
-      primaryProfile: 'default',
-      profileNames: ['default', 'org-a', 'org-b'],
-      resolveSsh: vi.fn()
-    })
-
-    expect(new Set(routes.map(route => route.connectionId))).toHaveLength(3)
-    expect(JSON.stringify(routes.map(({ connectionId, mode }) => ({ connectionId, mode })))).not.toContain('org-a')
   })
 })
 
@@ -309,7 +260,7 @@ describe('undialedSshRouteSeeds', () => {
         [],
         [
           { id: 'homelab', kind: 'ssh', remoteProfile: 'venture' },
-          { id: 'cloud-prod', kind: 'cloud' }
+          { id: 'local', kind: 'local' }
         ]
       )
     ).toEqual([{ connectionId: 'homelab', profile: 'default' }])

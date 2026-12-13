@@ -24,7 +24,7 @@ import {
   Wrench
 } from '@/lib/icons'
 import { $desktopBoot } from '@/store/boot'
-import { notify, notifyError } from '@/store/notifications'
+import { notifyError } from '@/store/notifications'
 import { $desktopOnboarding } from '@/store/onboarding'
 
 import { classifyLocalBootFailure, type LocalBootFailureCopy, localBootFailureCopy } from './boot-failure-cause'
@@ -187,7 +187,6 @@ export function BootFailureOverlay() {
   // buttons. Runs whenever the overlay becomes visible.
   useEffect(() => {
     if (!visible) {
-      setRemoteReauth(null)
       setConnectionConfig(null)
       setRemoteFailure(false)
       setView('recovery')

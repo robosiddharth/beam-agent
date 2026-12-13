@@ -1,4 +1,3 @@
-import type { ConnectionTargetState } from '@beam/shared'
 import { useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -12,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { FieldHint } from '@/components/ui/field'
 import { type SetupField, SetupFieldList } from '@/components/ui/setup-field-list'
+import type { ConnectionTargetState } from '@/types/connectors-compat'
 
 interface SetupFormDialogCopy {
   cancel: string

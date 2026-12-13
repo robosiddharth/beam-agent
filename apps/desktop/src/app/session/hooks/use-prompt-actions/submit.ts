@@ -35,7 +35,7 @@ import {
   touchSessionActivity
 } from '@/store/session'
 import { profileScopeForSessionOwner } from '@/store/session-request-router'
-import { $sessionStates, $sessionTiles } from '@/store/session-states'
+import { $sessionStates } from '@/store/session-states'
 import type { SessionInfo } from '@/types/beam'
 
 import { isCronRunSessionId, refreshCronRunWriteGate } from '../../../cron/open-cron-run'

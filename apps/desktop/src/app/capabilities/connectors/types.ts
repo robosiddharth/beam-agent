@@ -1,4 +1,4 @@
-import type { ConnectorAccountRow } from '@beam/shared'
+import type { ConnectorAccountRow } from '@/types/connectors-compat'
 
 export type ConnectorResidency = 'hosted' | 'local'
 

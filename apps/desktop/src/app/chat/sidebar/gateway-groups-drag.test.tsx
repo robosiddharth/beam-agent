@@ -60,7 +60,7 @@ const arrange = () => {
       secureTokenStorage: true,
       connections: [
         { id: 'local', label: 'This device', kind: 'local', tokenSet: false, tokenPreview: null },
-        { id: 'remote-1', label: 'Homelab', kind: 'remote', tokenSet: false, tokenPreview: null }
+        { id: 'remote-1', label: 'Homelab', kind: 'ssh', tokenSet: false, tokenPreview: null }
       ]
     })
     $profiles.set([{ name: 'default', is_default: true }] as typeof $profiles.value)

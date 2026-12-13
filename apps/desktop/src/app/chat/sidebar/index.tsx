@@ -1787,9 +1787,6 @@ export function ChatSidebar({
                         $newChatProfile.set(null)
                       }
 
-                      if (item.keybindActionId) {
-                      }
-
                       onNavigate(item)
                     }}
                     onPointerDown={event => {

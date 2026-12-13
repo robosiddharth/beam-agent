@@ -14,17 +14,16 @@ import {
 function config(overrides: Partial<DesktopConnectionConfig> = {}): DesktopConnectionConfig {
   return {
     envOverride: false,
-    mode: 'remote',
+    mode: 'ssh',
     profile: null,
-    remoteAuthMode: 'oauth',
+    remoteAuthMode: 'token',
     remoteOauthConnected: false,
     remoteTokenPreview: null,
     remoteTokenSet: false,
+    remoteUrl: '',
     secureTokenStorage: true,
     remoteTokenPlainText: false,
-    remoteUrl: 'https://box:9119',
-    cloudOrg: '',
-    sshHost: '',
+    sshHost: 'remote-box',
     sshUser: '',
     sshPort: null,
     sshKeyPath: '',
@@ -35,68 +34,24 @@ function config(overrides: Partial<DesktopConnectionConfig> = {}): DesktopConnec
 }
 
 describe('isRemoteConfig', () => {
-  it('true for remote/cloud with a URL, regardless of auth mode or connection', () => {
-    expect(isRemoteConfig(config({ remoteAuthMode: 'token', remoteOauthConnected: false }))).toBe(true)
-    expect(isRemoteConfig(config({ mode: 'cloud', remoteOauthConnected: true }))).toBe(true)
-  })
-
-  it('recognizes SSH as remote recovery without treating it as OAuth reauth', () => {
-    const ssh = config({ mode: 'ssh' as never, remoteUrl: '', remoteAuthMode: 'token' }) as DesktopConnectionConfig & {
-      sshHost: string
-    }
-
-    ssh.sshHost = 'remote-box'
+  it('recognizes SSH with a host as remote recovery without treating it as OAuth reauth', () => {
+    const ssh = config({ mode: 'ssh', sshHost: 'remote-box' })
 
     expect(isRemoteConfig(ssh)).toBe(true)
     expect(isRemoteReauthFailure(ssh, 'SSH authentication failed.')).toBe(false)
   })
 
-  it('false for local, incomplete SSH, a remote with no URL, and nullish', () => {
+  it('false for local, incomplete SSH, and nullish', () => {
     expect(isRemoteConfig(config({ mode: 'local' }))).toBe(false)
-    expect(isRemoteConfig(config({ mode: 'ssh' as never, remoteUrl: '' }))).toBe(false)
-    expect(isRemoteConfig(config({ remoteUrl: '' }))).toBe(false)
+    expect(isRemoteConfig(config({ mode: 'ssh', sshHost: '' }))).toBe(false)
     expect(isRemoteConfig(null)).toBe(false)
   })
 })
 
 describe('isRemoteReauthFailure', () => {
-  it('true for a remote, gated, disconnected gateway with a URL', () => {
-    expect(isRemoteReauthFailure(config())).toBe(true)
-  })
-
-  it('false when connected and the boot error is not auth-shaped', () => {
-    expect(isRemoteReauthFailure(config({ remoteOauthConnected: true }), 'Python exploded')).toBe(false)
-  })
-
-  it('true when the indicator reads connected but the boot error is auth-shaped (expired session)', () => {
-    expect(
-      isRemoteReauthFailure(config({ remoteOauthConnected: true }), 'Your remote gateway session has expired.')
-    ).toBe(true)
-  })
-
-  it('false for a local gateway', () => {
+  it('false for local and SSH gateways', () => {
     expect(isRemoteReauthFailure(config({ mode: 'local' }))).toBe(false)
-  })
-
-  it('true for a cloud connection with a lapsed session (cloud resolves to remote oauth)', () => {
-    // A 'cloud' connection is a remote oauth backend under the hood (Q6), so a
-    // lapsed cloud session is the same reauth failure as a lapsed remote one.
-    expect(isRemoteReauthFailure(config({ mode: 'cloud' }))).toBe(true)
-  })
-
-  it('false for a connected cloud session', () => {
-    expect(isRemoteReauthFailure(config({ mode: 'cloud', remoteOauthConnected: true }))).toBe(false)
-  })
-
-  it('false for a token (non-gated) remote gateway', () => {
-    expect(isRemoteReauthFailure(config({ remoteAuthMode: 'token' }))).toBe(false)
-  })
-
-  it('false when there is no remote URL to sign in against', () => {
-    expect(isRemoteReauthFailure(config({ remoteUrl: '' }))).toBe(false)
-  })
-
-  it('false for null/undefined config', () => {
+    expect(isRemoteReauthFailure(config({ mode: 'ssh', sshHost: 'remote-box' }))).toBe(false)
     expect(isRemoteReauthFailure(null)).toBe(false)
     expect(isRemoteReauthFailure(undefined)).toBe(false)
   })
@@ -131,10 +86,10 @@ describe('shouldApplyPostBootProgressError', () => {
 describe('sshFailureMessage', () => {
   it('localizes SSH failures without changing non-SSH errors', () => {
     const copy = { sshErrAuth: 'localized auth', sshErrUnknown: 'localized unknown' }
-    const ssh = config({ mode: 'ssh', sshHost: 'box', remoteUrl: '' })
+    const ssh = config({ mode: 'ssh', sshHost: 'box' })
     expect(sshFailureMessage(ssh, 'SSH authentication failed', copy)).toBe('localized auth')
     expect(sshFailureMessage(ssh, 'unexpected failure', copy)).toBe('localized unknown')
-    expect(sshFailureMessage(config(), 'raw remote error', copy)).toBe('raw remote error')
+    expect(sshFailureMessage(config({ mode: 'local' }), 'raw local error', copy)).toBe('raw local error')
   })
 })
 
@@ -151,20 +106,20 @@ describe('deriveProviderShape', () => {
   })
 
   it('OAuth shape when the provider is a redirect IDP', () => {
-    expect(deriveProviderShape([{ name: 'beam', displayName: 'Beam', supportsPassword: false }])).toEqual({
+    expect(deriveProviderShape([{ name: 'oidc', displayName: 'Company SSO', supportsPassword: false }])).toEqual({
       isPassword: false,
-      providerLabel: 'Beam'
+      providerLabel: 'Company SSO'
     })
   })
 
   it('mixed deployment keeps generic OAuth copy (not every provider is password)', () => {
     const shape = deriveProviderShape([
       { name: 'basic', displayName: 'Username & Password', supportsPassword: true },
-      { name: 'beam', displayName: 'Beam', supportsPassword: false }
+      { name: 'oidc', displayName: 'Company SSO', supportsPassword: false }
     ])
 
     expect(shape.isPassword).toBe(false)
-    expect(shape.providerLabel).toBe('Username & Password / Beam')
+    expect(shape.providerLabel).toBe('Username & Password')
   })
 
   it('falls back to name when displayName is empty', () => {

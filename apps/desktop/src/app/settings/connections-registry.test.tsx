@@ -1,10 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { DesktopConnectionsRegistry } from '@/global'
 import { _resetFleetRosterForTests, refreshFleetRoster } from '@/store/fleet-roster'
 import { $connection } from '@/store/session'
-import { deferred } from '@/test/deferred'
 
 import {
   ConnectionsRegistrySection,
@@ -25,13 +24,12 @@ const registry: DesktopConnectionsRegistry = {
   connections: [
     { id: 'local', kind: 'local', label: 'This device', tokenPreview: null, tokenSet: false },
     {
-      authMode: 'token',
       id: 'homelab',
-      kind: 'remote',
+      kind: 'ssh',
       label: 'Homelab',
       tokenPreview: '...abc123',
       tokenSet: true,
-      url: 'http://homelab.lan:9119'
+      host: 'homelab.lan'
     }
   ],
   primary: 'local',
@@ -215,28 +213,26 @@ describe('ConnectionsRegistrySection', () => {
       ...registry,
       connections: [
         {
-          authMode: 'token',
-          id: 'zulu',
-          kind: 'remote',
+              id: 'zulu',
+          kind: 'ssh',
           label: 'Zulu',
           tokenPreview: null,
           tokenSet: false,
-          url: 'https://zulu.example.test'
+          host: 'zulu.example.test'
         },
         registry.connections[0],
         ...Array.from({ length: 6 }, (_, index) => ({
-          authMode: 'token' as const,
           id: `gateway-${index}`,
-          kind: 'remote' as const,
+          kind: 'ssh' as const,
           label: index === 0 ? 'Alpha' : `Gateway ${index}`,
           tokenPreview: null,
           tokenSet: false,
-          url:
+          host:
             index === 4
-              ? 'https://studio.example.test'
+              ? 'studio.example.test'
               : index === 5
-                ? 'https://studio-archive.example.test'
-                : `https://gateway-${index}.example.test`
+                ? 'studio-archive.example.test'
+                : `gateway-${index}.example.test`
         }))
       ]
     }
@@ -361,14 +357,14 @@ describe('dedupe helpers', () => {
 
     expect(
       findDuplicateConnection(
-        { host: 'alice@box:22', id: null, kind: 'ssh', remoteProfile: 'work', url: '' },
+        { host: 'alice@box:22', id: null, kind: 'ssh', remoteProfile: 'work' },
         connections
       )
     ).toMatchObject({ id: 'box' })
     // Different profile on the same host is a distinct agent source.
     expect(
       findDuplicateConnection(
-        { host: 'alice@box:22', id: null, kind: 'ssh', remoteProfile: 'other', url: '' },
+        { host: 'alice@box:22', id: null, kind: 'ssh', remoteProfile: 'other' },
         connections
       )
     ).toBeNull()

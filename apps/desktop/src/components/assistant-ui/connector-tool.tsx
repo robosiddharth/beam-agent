@@ -1,5 +1,4 @@
 import type { ToolCallMessagePartProps } from '@assistant-ui/react'
-import type { ConnectionTargetState, ConnectorsConnectResult } from '@beam/shared'
 import { useStore } from '@nanostores/react'
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { useInRouterContext, useNavigate } from 'react-router'
@@ -37,6 +36,7 @@ import {
 } from '@/store/connection-request'
 import { requestGatewayForAgent } from '@/store/gateway'
 import { notifyError } from '@/store/notifications'
+import type { ConnectionTargetState, ConnectorsConnectResult } from '@/types/connectors-compat'
 
 /** The browser leg of a connection came back through `beam://connections/done`. Show the session
  *  that opened the operation and tell its backend to read the account now instead of at its next

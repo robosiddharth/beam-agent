@@ -1,7 +1,7 @@
-import type { ConnectorsConnectParams } from '@beam/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { setPrimaryGateway } from '@/store/gateway'
+import type { ConnectorsConnectParams } from '@/types/connectors-compat'
 
 import type { AccountRow } from '../types'
 

@@ -208,7 +208,7 @@ export function ProfileRemoteOverrideDialog({ profileNames }: { profileNames: st
                   autoCorrect="off"
                   onChange={event => setSshHost(event.target.value)}
                   onKeyDown={event => isSubmitEnter(event) && submit()}
-                  placeholder={g.sshHostPlaceholder}
+                  placeholder="user@host"
                   ref={hostRef}
                   spellCheck={false}
                   value={sshHost}
@@ -216,24 +216,24 @@ export function ProfileRemoteOverrideDialog({ profileNames }: { profileNames: st
               </label>
 
               <label className="flex flex-col gap-1 text-xs">
-                <span className="text-(--ui-text-secondary)">{g.sshKeyPathTitle}</span>
+                <span className="text-(--ui-text-secondary)">{g.sshKeyTitle}</span>
                 <Input
                   autoCorrect="off"
                   onChange={event => setSshKeyPath(event.target.value)}
                   onKeyDown={event => isSubmitEnter(event) && submit()}
-                  placeholder={g.sshKeyPathPlaceholder}
+                  placeholder="~/.ssh/id_ed25519"
                   spellCheck={false}
                   value={sshKeyPath}
                 />
               </label>
 
               <label className="flex flex-col gap-1 text-xs">
-                <span className="text-(--ui-text-secondary)">{g.sshRemoteProfileTitle}</span>
+                <span className="text-(--ui-text-secondary)">Remote profile</span>
                 <Input
                   autoCorrect="off"
                   onChange={event => setSshRemoteProfile(event.target.value)}
                   onKeyDown={event => isSubmitEnter(event) && submit()}
-                  placeholder={g.sshRemoteProfilePlaceholder}
+                  placeholder="default"
                   spellCheck={false}
                   value={sshRemoteProfile}
                 />

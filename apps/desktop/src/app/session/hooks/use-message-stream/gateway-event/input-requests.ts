@@ -1,4 +1,4 @@
-import type { ConnectionRequestPayload, ConnectionUpdatePayload, GatewayEvent } from '@beam/shared'
+import type { GatewayEvent } from '@beam/shared'
 
 import { applyAccountConnectionUpdate } from '@/app/capabilities/connectors/data/account-operations'
 import { abortPreviewTyping } from '@/app/chat/right-rail/preview-typing-abort'
@@ -31,19 +31,26 @@ import {
 } from '@/store/prompts'
 import { requestRoute } from '@/store/recovery-requests'
 import { forgetServerRequest } from '@/store/server-requests'
+import type { ConnectionRequestPayload, ConnectionUpdatePayload } from '@/types/connectors-compat'
 
 import type { GatewayEventContext } from './types'
 
 /** Settings → Safety, where `approvals.timeout` lives (settings/constants.ts). */
 const SAFETY_SETTINGS_ROUTE = '/settings?tab=config:safety'
 
-type ConnectionRequestEvent = GatewayEvent<'connection.request'> & { payload: ConnectionRequestPayload }
-type ConnectionUpdateEvent = GatewayEvent<'connection.update'> & { payload: ConnectionUpdatePayload }
+type ConnectionRequestEvent = Omit<GatewayEvent, 'type' | 'payload'> & {
+  type: 'connection.request'
+  payload: ConnectionRequestPayload
+}
+type ConnectionUpdateEvent = Omit<GatewayEvent, 'type' | 'payload'> & {
+  type: 'connection.update'
+  payload: ConnectionUpdatePayload
+}
 
-const isConnectionRequestEvent = (event: GatewayEvent): event is ConnectionRequestEvent =>
+const isConnectionRequestEvent = (event: { type: string; payload?: unknown }): event is ConnectionRequestEvent =>
   event.type === 'connection.request' && event.payload !== undefined
 
-const isConnectionUpdateEvent = (event: GatewayEvent): event is ConnectionUpdateEvent =>
+const isConnectionUpdateEvent = (event: { type: string; payload?: unknown }): event is ConnectionUpdateEvent =>
   event.type === 'connection.update' && event.payload !== undefined
 
 // A display card has no targets to name.
@@ -58,8 +65,9 @@ const connectionRequestNoticeBody = (request: ConnectionRequest): string =>
  *  session raised. */
 export function handleInputRequestEvent(ctx: GatewayEventContext): boolean {
   const { deps, event, payload, sessionId, occurredAt } = ctx
+  const rawEvent = event as unknown as { type: string; payload?: unknown }
 
-  if (isConnectionRequestEvent(event)) {
+  if (isConnectionRequestEvent(rawEvent)) {
     // An interrupted/deleted session's runtime has no turn left to consent to a
     // connection; the backend withdraws its request on the same boundary. Drop
     // the frame rather than parking a stale consent card (#75587).
@@ -68,7 +76,7 @@ export function handleInputRequestEvent(ctx: GatewayEventContext): boolean {
     }
 
     // Park per-session and upsert a stable tool row so the card renders even if tool.start was missed.
-    const request = normalizeConnectionRequest(event.payload, sessionId ?? null)
+    const request = normalizeConnectionRequest(rawEvent.payload, sessionId ?? null)
 
     if (request) {
       setConnectionRequest(request)
@@ -89,16 +97,16 @@ export function handleInputRequestEvent(ctx: GatewayEventContext): boolean {
     return true
   }
 
-  if (isConnectionUpdateEvent(event)) {
-    if (event.payload.owner.type === 'account') {
-      applyAccountConnectionUpdate(event.payload)
+  if (isConnectionUpdateEvent(rawEvent)) {
+    if (rawEvent.payload.owner.type === 'account') {
+      applyAccountConnectionUpdate(rawEvent.payload)
 
       return true
     }
 
-    updateConnectionRequest(sessionId ?? null, event.payload)
+    updateConnectionRequest(sessionId ?? null, rawEvent.payload)
 
-    if (event.payload.settled && sessionId) {
+    if (rawEvent.payload.settled && sessionId) {
       deps.updateSessionState(sessionId, state => ({ ...state, needsInput: false }))
     }
 

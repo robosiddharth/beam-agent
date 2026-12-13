@@ -502,7 +502,6 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
 
         if (step.type === 'set') {
           setBinding(capturing, step.combos)
-        } else {
         }
 
         endCapture()

@@ -252,9 +252,6 @@ export function notify(input: NotificationInput): string {
 function showNotification(input: NotificationInput, errorCategory: string | null): string {
   const kind = input.kind ?? 'info'
 
-  if (errorCategory) {
-  }
-
   const id = input.id ?? `${Date.now()}-${notificationCounter++}`
 
   const notification: AppNotification = {

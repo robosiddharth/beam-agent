@@ -18,7 +18,7 @@ import { failIntro, startIntro } from './intro'
 interface OnboardingChatGateProps {
   enabled: boolean
   onKickoff: () => Promise<GuideKickoffResult>
-  requestGateway: (method: string, params?: Record<string, unknown>) => Promise<unknown>
+  requestGateway: <T = unknown>(method: string, params?: Record<string, unknown>) => Promise<T>
   /** Only the main window runs the intro. Every window still reads the state: the provider picker,
    *  the free-tier introduction and the usage-stats offer wait on that read (afterOnboardingStateRead). */
   runsIntro: boolean

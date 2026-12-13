@@ -187,22 +187,20 @@ describe('prewarmProfileBackend (hover-intent pool spawn)', () => {
 
   // #89756: SSH sources are connect-on-demand — a hover-warm on an SSH row
   // dialed the tunnel and spawned an isolated remote backend per bot.
-  it('never dials an SSH registry source; a same-box Remote gateway still warms', () => {
+  it('never dials an SSH registry source', () => {
     openGatewayForAgent.mockClear()
     $connectionsRegistry.set({
       version: 2,
       primary: 'shell',
       secureTokenStorage: true,
       connections: [
-        { id: 'shell', kind: 'ssh', label: 'Shell', host: 'box', tokenSet: false, tokenPreview: '' },
-        { id: 'gateway', kind: 'remote', label: 'Gateway', url: 'http://box:8642', tokenSet: true, tokenPreview: '…' }
+        { id: 'shell', kind: 'ssh', label: 'Shell', host: 'box', tokenSet: false, tokenPreview: '' }
       ]
     })
 
     prewarmProfileBackend('dax', 'shell')
-    prewarmProfileBackend('dax', 'gateway')
 
-    expect(openGatewayForAgent.mock.calls).toEqual([['gateway', 'dax']])
+    expect(openGatewayForAgent).not.toHaveBeenCalled()
     expect(openGatewayForProfile).not.toHaveBeenCalled()
   })
 

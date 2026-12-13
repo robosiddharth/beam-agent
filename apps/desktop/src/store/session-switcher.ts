@@ -118,9 +118,6 @@ export function commitOnCtrlUp(): string | null {
 
   const target = highlightedSessionId()
 
-  if (target) {
-  }
-
   closeSwitcher()
 
   return target

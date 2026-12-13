@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { locateBeam, type SshRunner } from './remote-lifecycle'
+import { locateBeam } from './remote-lifecycle'
+
+type SshRunner = Parameters<typeof locateBeam>[0]
 
 function fakeSsh(rules: Array<[RegExp, string]>): SshRunner & { calls: string[] } {
   const calls: string[] = []

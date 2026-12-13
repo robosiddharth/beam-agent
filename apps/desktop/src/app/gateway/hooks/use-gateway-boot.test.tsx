@@ -296,8 +296,8 @@ it('loads and tracks saved gateways without mounting the statusbar or Settings',
     primary: primaryConn.connectionId,
     secureTokenStorage: true,
     connections: [
-      { id: primaryConn.connectionId, kind: 'remote', label: 'Primary', tokenPreview: null, tokenSet: false },
-      { id: coderConn.connectionId, kind: 'remote', label: 'Coder', tokenPreview: null, tokenSet: false }
+      { id: primaryConn.connectionId, kind: 'ssh', label: 'Primary', tokenPreview: null, tokenSet: false },
+      { id: coderConn.connectionId, kind: 'ssh', label: 'Coder', tokenPreview: null, tokenSet: false }
     ]
   }
 
@@ -1029,8 +1029,8 @@ describe('useGatewayBoot remote reconnect loop (real hook, fake socket)', () => 
     // session RPC with "session not found".
     const registryConnections: DesktopConnectionsRegistry = {
       connections: [
-        { id: 'primary-vps', kind: 'remote', label: 'VPS', tokenPreview: '...t', tokenSet: true },
-        { id: 'coder-remote', kind: 'remote', label: 'Coder', tokenPreview: '...c', tokenSet: true }
+        { id: 'primary-vps', kind: 'ssh', label: 'VPS', tokenPreview: '...t', tokenSet: true },
+        { id: 'coder-remote', kind: 'ssh', label: 'Coder', tokenPreview: '...c', tokenSet: true }
       ],
       primary: 'primary-vps',
       secureTokenStorage: true,
@@ -1111,8 +1111,8 @@ describe('useGatewayBoot remote reconnect loop (real hook, fake socket)', () => 
   it('a Settings switch superseded while reading its descriptor cannot publish over a newer Sessions switch', async () => {
     const registryConnections: DesktopConnectionsRegistry = {
       connections: [
-        { id: 'primary-vps', kind: 'remote', label: 'VPS', tokenPreview: '...t', tokenSet: true },
-        { id: 'coder-remote', kind: 'remote', label: 'Coder', tokenPreview: '...c', tokenSet: true }
+        { id: 'primary-vps', kind: 'ssh', label: 'VPS', tokenPreview: '...t', tokenSet: true },
+        { id: 'coder-remote', kind: 'ssh', label: 'Coder', tokenPreview: '...c', tokenSet: true }
       ],
       primary: 'primary-vps',
       secureTokenStorage: true,

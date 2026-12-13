@@ -18,7 +18,7 @@ vi.mock('@/store/gateway', async original => ({
 const registry: DesktopConnectionsRegistry = {
   connections: [
     { id: 'local', kind: 'local', label: 'This device', tokenPreview: null, tokenSet: false },
-    { id: 'lab', kind: 'remote', label: 'Lab', tokenPreview: null, tokenSet: false }
+    { id: 'lab', kind: 'ssh', label: 'Lab', tokenPreview: null, tokenSet: false }
   ],
   primary: 'lab',
   lastUsed: 'lab',

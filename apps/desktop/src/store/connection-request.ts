@@ -1,27 +1,11 @@
 import type { ToolCallMessagePart } from '@assistant-ui/react'
-import type {
-  CatalogApproved,
-  CatalogAppState,
-  CatalogScan,
-  CatalogServerError,
-  CatalogTier,
-  ConnectionAnswer,
-  ConnectionOperationStatus,
-  ConnectionOperationTarget,
-  ConnectionRequestPayload,
-  ConnectionSettleReason,
-  ConnectionTargetAction,
-  ConnectionTargetEnvField,
-  ConnectionTargetKind,
-  ConnectionTargetState,
-  ConnectionUpdatePayload,
-  InstallPhase
-} from '@beam/shared'
+import type { CatalogAppState, CatalogTier } from '@beam/shared'
 import { atom, computed } from 'nanostores'
 
 import { resolveSessionOwner } from '@/app/session/hooks/use-session-actions/utils'
 import type { SetupField } from '@/components/ui/setup-field-list'
 import { connectorText } from '@/lib/connector-tools'
+import type { CatalogApproved, CatalogScan, CatalogServerError, ConnectionAnswer, ConnectionOperationStatus, ConnectionOperationTarget, ConnectionRequestPayload, ConnectionSettleReason, ConnectionTargetAction, ConnectionTargetEnvField, ConnectionTargetKind, ConnectionTargetState, ConnectionUpdatePayload, InstallPhase } from '@/types/connectors-compat'
 
 import { $gateway, requestGatewayForAgent } from './gateway'
 import { $activeGatewayProfile } from './profile'
