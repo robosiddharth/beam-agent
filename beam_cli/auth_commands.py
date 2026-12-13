@@ -323,14 +323,6 @@ def _ask(prompt: str, reader: Callable[[str], str] | None = None) -> str | None:
         return None
 
 
-def _add_beam_oauth_credential(args, provider: str) -> PooledCredential:
-    raise auth_mod.AuthError(
-        f"Provider {provider!r} does not support Beam OAuth.",
-        provider=provider,
-        code="unsupported_oauth_provider",
-    )
-
-
 def _unsuppress_provider_sources(provider: str) -> None:
     """Clear ALL suppressions for this provider — re-adding a credential is a strong signal the
     user wants auth re-enabled. Covers env:* (shell-exported vars), gh_cli (copilot), claude_code,
@@ -402,8 +394,6 @@ def auth_add_command(args) -> None:
 def _add_credential(args, provider: str, pool, requested_type: str) -> PooledCredential:
     if requested_type == AUTH_TYPE_API_KEY:
         return _add_api_key_credential(args, provider, pool)
-    if provider == "beam":
-        return _add_beam_oauth_credential(args, provider)
 
     spec = _OAUTH_ADD_SPECS.get(provider)
     if spec is None:
@@ -608,12 +598,6 @@ def auth_refresh_command(args) -> None:
         raise SystemExit(
             f"{provider} credential #{index} ({matched.label}) is not a refreshable OAuth "
             f"credential.")
-    # Beam's resolver is singleton-bound, not an independent-account refresher.
-    if provider == "beam" and matched.source != "device_code":
-        raise SystemExit(
-            f"beam credential #{index} ({matched.label}) is not a refreshable OAuth "
-            "credential: only the device_code singleton supports refresh. "
-            "Reauthenticate with `beam auth add beam --type oauth`.")
     refreshed = pool.try_refresh_matching(credential_id=matched.id)
     if refreshed is None:
         after = next((e for e in pool.entries() if e.id == matched.id), None)
@@ -641,7 +625,7 @@ def _moved_auth_hint(action: str, provider: str) -> str:
 def auth_status_command(args) -> None:
     provider = _normalize_provider(getattr(args, "provider", "") or "")
     if not provider:
-        raise SystemExit("Provider is required. Example: `beam auth status beam`.")
+        raise SystemExit("Provider is required. Example: `beam auth status openrouter`.")
     if dispatch_plugin_auth("status", args, provider):
         return
     if moved := _moved_auth_hint("status", provider):
@@ -794,7 +778,7 @@ def _interactive_add() -> None:
         return
     auth_add_command(SimpleNamespace(
         provider=provider, auth_type=auth_type, label=label or None, api_key=None,
-        portal_url=None, inference_url=None, client_id=None, scope=None,
+        client_id=None, scope=None,
         no_browser=False, timeout=None, insecure=False, ca_bundle=None))
 
 

@@ -165,14 +165,6 @@ def _model_flow_moa(config, current_model=""):
     )
 
 
-def _beam_login_args(args) -> argparse.Namespace:
-    return argparse.Namespace(
-        portal_url=getattr(args, "portal_url", None), inference_url=getattr(args, "inference_url", None),
-        client_id=getattr(args, "client_id", None), scope=getattr(args, "scope", None),
-        no_browser=bool(getattr(args, "no_browser", False)), timeout=getattr(args, "timeout", None) or 15.0,
-        ca_bundle=getattr(args, "ca_bundle", None), insecure=bool(getattr(args, "insecure", False)))
-
-
 def _model_flow_openai_codex(config, current_model=""):
     """OpenAI Codex provider: ensure logged in, then pick model."""
     from beam_cli.auth import (

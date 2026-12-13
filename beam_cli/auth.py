@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, FrozenSet, Iterable, List, Optional, Tuple
 from urllib.parse import urlparse
 
-from beam_constants import OPENROUTER_BASE_URL, beam_home_key, secure_parent_dir
+from beam_constants import OPENROUTER_BASE_URL, secure_parent_dir
 from agent.credential_persistence import sanitize_borrowed_credential_payload
 from utils import atomic_json_write, env_float, file_signature, is_truthy_value
 from beam_cli.auth_zai_kimi import (
@@ -433,8 +433,8 @@ def primary_failure_wording(error: Exception) -> tuple[str, str]:
     return "auth failed", "Primary auth failed"
 
 
-# Entitlement failures: Beam gets a Portal-aware message; other providers a fixed generic one (or
-# the raw error when no generic text exists for the code).
+# Entitlement failures get a fixed generic message (or the raw error when no generic text exists
+# for the code), regardless of which provider produced them.
 _GENERIC_ENTITLEMENT_MESSAGES = {
     "subscription_required": "No active paid subscription found. Please purchase/activate a subscription, then retry.",
     "insufficient_credits": "Subscription credits are exhausted. Top up/renew credits, then retry."}
@@ -1179,11 +1179,6 @@ def get_provider_auth_state(provider_id: str) -> Optional[dict[str, Any]]:
     return _load_provider_state(_load_auth_store(), provider_id)
 
 
-def beam_token_has_billing_scope() -> bool:
-    """Return True if the currently-held Beam token carries ``billing:manage``."""
-    return False
-
-
 def get_active_provider() -> Optional[str]:
     """Return the currently active provider ID from auth store."""
     return _load_auth_store().get("active_provider")
@@ -1229,7 +1224,7 @@ def _config_selects_provider(normalized: str) -> bool:
 
 
 def _explicit_pool_entry_present(normalized: str) -> bool:
-    """Pool rows from EXPLICIT Beam flows (manual add / device-code / PKCE) or live env keys;
+    """Pool rows from explicit user flows (manual add / device-code / PKCE) or live env keys;
     ambient borrowed sources (gh_cli / claude_code / qwen-cli) are deliberately excluded."""
     return any(_pool_entry_is_explicit(entry) for entry in read_credential_pool(normalized))
 
@@ -1733,22 +1728,6 @@ def _optional_base_url(value: Any) -> Optional[str]:
     return cleaned or None
 
 
-# Valid Beam Portal hosts; a stored portal_base_url outside this set is a misconfiguration and falls
-# back to the default. localhost / 127.0.0.1 are for local development and testing.
-_BEAM_PORTAL_ALLOWED_HOSTS: frozenset[str] = frozenset({
-    "", "localhost", "127.0.0.1"})
-
-# Per-process memo for resolve_beam_access_token: startup runs one check_fn per managed tool and
-# each would trigger its own ~15s blocking refresh of an expired token; a short-TTL memo collapses
-# the burst into one round-trip. Callers needing freshness use force_fresh/refresh_beam_oauth_pure.
-# Keyed by beam_home_key(): the resolution itself is profile-scoped (_auth_file_path reads the
-# per-turn BEAM_HOME override a multiplex gateway sets), so a single slot would hand profile A's
-# Portal bearer to profile B for up to the TTL.
-_RESOLVE_TOKEN_CACHE_LOCK = threading.Lock()
-_RESOLVE_TOKEN_CACHE: dict[str, tuple[float, str]] = {}
-_RESOLVE_TOKEN_CACHE_TTL_S = 5.0
-
-
 @dataclass(frozen=True)
 class OAuthProviderFlow:
     """Per-provider OAuth plumbing, keyed by provider id in ``OAUTH_PROVIDER_FLOWS``.
@@ -1799,15 +1778,6 @@ def _is_terminal_refresh_error(exc: Exception, provider: str) -> bool:
 _is_terminal_xai_oauth_refresh_error = partial(_is_terminal_refresh_error, provider="xai-oauth")
 _is_terminal_codex_oauth_refresh_error = partial(
     _is_terminal_refresh_error, provider="openai-codex")
-
-
-def _is_terminal_beam_refresh_error(exc: Exception) -> bool:
-    """True when retrying the Beam refresh token cannot succeed."""
-    if not isinstance(exc, AuthError):
-        return False
-    if exc.code in ("not_logged_in", "beam_auth_missing_refresh_token", "expired_jwt_without_refresh_token"):
-        return True
-    return exc.code in (_OAUTH_GRANT_DEAD_CODES | {"beam_refresh_failed"}) and bool(exc.relogin_required)
 
 
 def _pool_first_oauth_status(

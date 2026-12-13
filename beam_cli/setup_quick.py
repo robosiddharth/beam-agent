@@ -1,8 +1,6 @@
-"""Streamlined setup flows: the Beam Portal one-shot (`beam portal`), first-time quick setup,
-Blank Slate setup and the `--quick` missing-items pass. Names from setup.py are imported lazily
-per function so test patches on ``beam_cli.setup`` take effect."""
+"""Streamlined setup flows: Blank Slate setup and the `--quick` missing-items pass. Names from
+setup.py are imported lazily per function so test patches on ``beam_cli.setup`` take effect."""
 
-import contextlib
 import logging
 import os
 import sys
@@ -33,95 +31,6 @@ def _reload_config_into(config: dict, *, dict_only: bool = False) -> None:
     if not dict_only or isinstance(refreshed, dict):
         config.clear()
         config.update(refreshed)
-
-
-def _run_beam_flow(config: dict, *, context: str, cancel_exc: tuple, cancel_lines: tuple, print_error) -> bool:
-    """Beam Portal setup has been removed."""
-    return False
-
-
-def _run_portal_one_shot(config: dict) -> None:
-    """One-shot Beam Portal setup (``beam setup --portal`` / ``beam portal``)."""
-    from beam_cli.setup import _info, _print_banner, _record_setup_completed, print_error, print_info, print_success
-    _print_banner("│     ☤ Beam Setup — Beam Portal (one-shot)             │")
-    _info(None, "  One subscription, 300+ models, plus the Tool Gateway:",
-          "    web search, image generation, TTS, browser automation",
-          "    — all routed through your Beam Portal sub.", None,
-          "  Sign up: ", None)
-
-    def _on_error(exc: Exception) -> None:
-        from beam_cli.auth_error_copy import provider_setup_failure_lines
-        print()
-        lead, *rest = provider_setup_failure_lines(exc, retry_command="beam portal")
-        print_error(f"  {lead}")
-        for line in rest:
-            print_info(f"  {line}")
-
-    if not _run_beam_flow(config, context="`beam portal`", cancel_exc=(KeyboardInterrupt, EOFError, SystemExit),
-                          cancel_lines=(None, "  Setup cancelled.", "  You can retry later with `beam portal`."),
-                          print_error=_on_error):
-        return
-
-    # Re-sync from disk so a caller's later save_config(config) can't clobber the login save.
-    with contextlib.suppress(Exception):
-        _reload_config_into(config, dict_only=True)
-    print()
-    print_success("Portal setup complete.")
-    _info("  Run `beam portal info` to inspect routing.", "  Run `beam` to start chatting.")
-    _record_setup_completed(config)
-
-
-def _run_first_time_quick_setup(config: dict, beam_home, is_existing: bool):
-    """Streamlined first-time setup via Beam Portal: OAuth, model, terminal & messaging;
-    everything else gets defaults."""
-    from beam_cli.setup import (
-        _apply_default_agent_settings, _info, print_header, print_info, _print_setup_summary, print_success,
-        print_warning, prompt_choice, save_config, setup_gateway, setup_terminal_backend
-    )
-    # Step 1: Beam Portal — OAuth login + model selection (provider set to "beam" by the save).
-    print_header("Beam Portal", gap=True)
-    _info("One subscription, 300+ models, plus the Tool Gateway:",
-          "  web search, image generation, TTS, browser automation.",
-          "Sign up: ", None)
-
-    def _on_error(exc: Exception) -> None:
-        from beam_cli.auth_error_copy import provider_setup_failure_lines
-        lead, *rest = provider_setup_failure_lines(exc, retry_command="beam model")
-        print_warning(lead)
-        for line in rest:
-            print_info(line)
-
-    _run_beam_flow(config, context="quick setup", cancel_exc=(KeyboardInterrupt, EOFError),
-                   cancel_lines=(None, "Beam Portal setup cancelled."), print_error=_on_error)
-    # The wizard's later save_config(config) must not clobber the login/model save.
-    _reload_config_into(config)
-
-    # Step 2: Terminal Backend; Step 3: defaults for everything else.
-    setup_terminal_backend(config)
-    _apply_default_agent_settings(config)
-    save_config(config)
-
-    # Step 4: Offer messaging gateway setup
-    print()
-    gateway_choice = prompt_choice("Connect a messaging platform? (Telegram, Discord, etc.)", [
-        "Set up messaging now (recommended)", "Skip — set up later with 'beam setup gateway'",
-    ], 0)
-    if gateway_choice == 0:
-        setup_gateway(config)
-        save_config(config)
-    else:
-        # Messaging skipped — still install/start the gateway service so cron jobs run and
-        # platforms come alive as soon as tokens are added later (e.g. via `beam import`).
-        from beam_cli.gateway import ensure_gateway_service
-        ensure_gateway_service(context="setup")
-    print()
-    print_success("Setup complete! You're ready to go.")
-    _info(None, "  Configure all settings:    beam setup")
-    if gateway_choice != 0:
-        print_info("  Connect Telegram/Discord:  beam setup gateway")
-    _print_macos_fda_tip()
-    print()
-    _print_setup_summary(config, beam_home)
 
 
 def _print_macos_fda_tip() -> None:

@@ -283,7 +283,7 @@ def _db_unavailable_line() -> str:
 
 
 def _print_side_result_panel(cli, *, header_lines, body, title_suffix, empty_note, console=None) -> None:
-    """Print a worker-thread result (/bg, /btw, /login) into the scrollback: accent rules around
+    """Print a worker-thread result (/bg, /btw) into the scrollback: accent rules around
     ``header_lines``, then ``body`` in a skinned Rich panel (or ``empty_note``).
     Forces a TUI refresh first so the spinner/status bar don't overlap the output."""
     from cli import ChatConsole, _accent_hex, _maybe_remap_for_light_mode, _render_final_assistant_content
@@ -1723,7 +1723,7 @@ class CLICommandsMixin(CLICommandsSessionToolsMixin):
 
     def _side_worker(self, produce, *, name, fail_label, header_lines, title_suffix, empty_note,
                      bell=False, on_done=None, console=None) -> threading.Thread:
-        """Daemon thread for /bg, /btw and /login: ``produce()`` returns the body to print in a side-result
+        """Daemon thread for /bg and /btw: ``produce()`` returns the body to print in a side-result
         panel; failures print ``fail_label`` failed; the TUI is always re-invalidated afterwards."""
         def run():
             try:
@@ -1748,10 +1748,6 @@ class CLICommandsMixin(CLICommandsSessionToolsMixin):
                     self._invalidate(min_interval=0)
 
         return threading.Thread(target=run, daemon=True, name=name)
-
-    def _handle_login_command(self, cmd_original: str) -> None:
-        """Beam Portal login has been removed; configure an external provider in Settings."""
-        _cp("  Beam Portal login has been removed. Configure a provider in Desktop Settings.")
 
     def _handle_btw_command(self, cmd: str):
         """Handle /btw <question> — answer a side question about this conversation from a

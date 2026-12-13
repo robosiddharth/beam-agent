@@ -1699,7 +1699,7 @@ def _resolve_active_provider(config, model_cfg, effective_provider, custom_provi
             if exc.code == "no_provider_configured":
                 # The picker that is about to open IS the fix; a warning that says
                 # "run `beam model`" from inside `beam model` is circular.
-                print("No provider is set up yet — pick one below. (Beam Portal works without an API key.)")
+                print("No provider is set up yet — pick one below.")
             elif effective_provider == "auto":
                 print(f"Warning: {format_auth_error(exc)} Falling back to auto provider detection.")
             active = None  # no provider yet; default to first in list
@@ -2466,23 +2466,21 @@ def cmd_logs(args):
 # entry would let a plugin command silently fail to parse.
 _BUILTIN_SUBCOMMANDS = frozenset(
     {
-        "acp", "approvals", "auth", "backup", "bundles", "checkpoints", "codex-runtime",
-        "computer-use", "connectors",
+        "approvals", "auth", "backup", "bundles", "checkpoints", "codex-runtime",
+        "computer-use",
         "config", "cron", "serve", "debug", "doctor",
         "egress", "fallback", "gateway", "hooks", "import", "import-agent", "insights",
-        "gui", "desktop", "kanban", "login", "logout", "logs", "lsp", "mcp", "memory", "migrate", "moa",
-        "model", "monitoring", "pairing", "pause", "peer", "plugins", "portal", "profile",
+        "gui", "desktop", "kanban", "logout", "logs", "lsp", "mcp", "memory", "migrate", "moa",
+        "model", "monitoring", "pairing", "pause", "plugins", "profile",
         "project", "proxy",
         "prompt-size",
         "resume",
-        "send", "sessions", "setup",
+        "sessions", "setup",
         "skills", "slack", "status", "tools", "uninstall", "update",
         "usage", "vault",
         "whatsapp", "whatsapp-cloud", "chat", "secrets", "security",
         "browser",
         "verify",
-        # Plugin commands missing from top-level --help is an accepted trade-off.
-        "help",
     }
 )
 
