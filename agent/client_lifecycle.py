@@ -605,46 +605,6 @@ class ClientLifecycleMixin:
             return False
         return self._adopt_openai_credentials(api_key, base_url, reason=f"{self.provider}_credential_refresh")
 
-    def _try_refresh_beam_client_credentials(self, *, force: bool = True, require_account: str | None = None) -> bool:
-        return False
-
-    # Adopt a fresh key this many seconds before the one in hand expires. Wider than the store's
-    # own refresh skew (120 s) so the keepalive has normally already minted the replacement.
-    _BEAM_KEY_ADOPT_SKEW_S = 180
-
-    def _adopt_beam_key_before_expiry(self) -> bool:
-        """Swap in a fresh Beam agent key BEFORE the one in hand expires, so the request never 401s.
-
-        The agent key is a JWT; its ``exp`` is read locally (no network). Inside the skew the store
-        is re-read under the auth-store lock: the keepalive thread normally holds a fresh key already
-        (adopt, no POST), otherwise ONE refresh runs and every peer adopts its result. Before this,
-        every agent in a process learned about the hourly expiry from its own 401, all in the same
-        minute (620 in one 200-subagent run), and the pool benched the sole credential for all of
-        them. Returns True when a new key was adopted.
-
-        Identity guard: the replacement must belong to the SAME account (``sub`` claim) as the key
-        in hand. The store holds the logged-in singleton; an agent running on an explicitly supplied
-        or pool-selected key for a different account must never be silently moved onto it (that
-        changes who is billed). When either side lacks a ``sub`` nothing is adopted here; the
-        reactive 401 path is unchanged.
-        """
-        if getattr(self, "provider", "") != "beam" or not getattr(self, "api_key", None):
-            return False
-        try:
-            from beam_cli.auth_constants import _decode_jwt_claims
-            claims = _decode_jwt_claims(self.api_key)
-        except Exception:
-            return False
-        exp, account = claims.get("exp"), claims.get("sub")
-        if not account or not isinstance(exp, (int, float)) or exp - time.time() > self._BEAM_KEY_ADOPT_SKEW_S:
-            return False
-        try:
-            return self._try_refresh_beam_client_credentials(force=False, require_account=str(account))
-        except Exception:
-            logger.debug("Beam key pre-expiry adoption failed", exc_info=True)
-            return False
-
-
     def _resolve_env_credentials(self) -> Optional[tuple]:
         """Current ``.env``-sourced ``(api_key, base_url, default_base)`` for this provider, or ``None``.
 

@@ -7,10 +7,9 @@ from typing import Optional
 class BillingBlock:
     provider_label: str = ""
     billing_url: Optional[str] = None
-    is_beam: bool = False
     provider: str = ""
     def to_dict(self):
-        return {"provider_label": self.provider_label, "billing_url": self.billing_url, "is_beam": self.is_beam, "provider": self.provider}
+        return {"provider_label": self.provider_label, "billing_url": self.billing_url, "provider": self.provider}
 
 _KNOWN = {
     "openai": ("OpenAI", "https://platform.openai.com/settings/organization/billing"),
@@ -29,11 +28,6 @@ _KNOWN = {
     "bedrock": ("AWS Bedrock", "https://console.aws.amazon.com/billing"),
 }
 
-# Beam-managed inference removed: no default Beam portal/hosted route.
-# Kept for import compatibility; always False.
-def is_beam_inference_route(provider, base_url) -> bool:
-    return False
-
 def build_billing_block(provider="", base_url="", model="", message=""):
     p = (provider or "").strip().lower()
     label, url = _KNOWN.get(p, ((provider or "").strip() or "Provider", None))
@@ -43,4 +37,4 @@ def build_billing_block(provider="", base_url="", model="", message=""):
             if k in p:
                 label, url = lab, u
                 break
-    return BillingBlock(provider_label=label, billing_url=url, is_beam=False, provider=p)
+    return BillingBlock(provider_label=label, billing_url=url, provider=p)

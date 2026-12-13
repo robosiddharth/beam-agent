@@ -1,7 +1,7 @@
-"""Firecrawl web search + extract provider (direct SDK, keyless cloud, or Beam tool-gateway).
+"""Firecrawl web search + extract provider (direct SDK or keyless cloud).
 
 Config: ``web.backend`` / ``web.search_backend`` / ``web.extract_backend: firecrawl``.
-Env: FIRECRAWL_API_KEY, FIRECRAWL_API_URL (self-hosted), FIRECRAWL_GATEWAY_URL / TOOL_GATEWAY_*.
+Env: FIRECRAWL_API_KEY, FIRECRAWL_API_URL (self-hosted).
 """
 
 from __future__ import annotations
@@ -123,17 +123,9 @@ class _KeylessFirecrawlClient:
         return self._post("/v2/scrape", payload)
 
 
-def _is_tool_gateway_ready() -> bool:
-    return False
-
-
 def check_firecrawl_api_key() -> bool:
     """True when direct Firecrawl credentials are configured."""
     return _get_direct_firecrawl_config() is not None
-
-
-def is_managed_route(capability: Optional[str] = None) -> bool:
-    return False
 
 
 def _firecrawl_backend_help_suffix() -> str:

@@ -1,7 +1,6 @@
 import { LOCAL_CONNECTION_ID } from '@beam/shared'
 import { useRef, useState } from 'react'
 
-import { FirstRunRemoteSetup } from '@/components/remote-setup/first-run'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { useI18n } from '@/i18n'
 import { notifyError } from '@/store/notifications'
@@ -42,7 +41,6 @@ interface LocalDevicePrompt extends LocalDeviceTarget {
 export function useLocalDeviceSwitch() {
   const { t } = useI18n()
   const [prompt, setPrompt] = useState<LocalDevicePrompt | null>(null)
-  const [connectOpen, setConnectOpen] = useState(false)
   const waiter = useRef<((accepted: boolean) => void) | null>(null)
 
   const settle = (accepted: boolean) => {
@@ -96,21 +94,9 @@ export function useLocalDeviceSwitch() {
           onClose={() => settle(false)}
           onConfirm={() => settle(true)}
           open
-          secondaryAction={
-            install
-              ? {
-                  label: fleet.connectExistingInstead,
-                  onClick: () => {
-                    settle(false)
-                    setConnectOpen(true)
-                  }
-                }
-              : undefined
-          }
           title={install ? fleet.installDeviceTitle : fleet.switchDeviceTitle}
         />
       ) : null}
-      {connectOpen ? <FirstRunRemoteSetup onBack={() => setConnectOpen(false)} /> : null}
     </>
   )
 

@@ -57,7 +57,6 @@ except ImportError:
             "Run beam pm repair, then restart Beam."
         )
 
-WEB_DIST = Path(os.environ["BEAM_WEB_DIST"]) if "BEAM_WEB_DIST" in os.environ else Path(__file__).parent / "web_dist"
 _log = logging.getLogger(__name__)
 
 
@@ -834,7 +833,7 @@ from beam_cli import web_server_gateway as _gateway_mod
 from beam_cli.web_server_gateway import _ACTION_LOG_FILES, _terminate_desktop_managed_gateway
 from beam_cli.web_server_sessions import _auto_archive_ticker_loop
 from beam_cli.web_server_dashboard import (
-    _discover_dashboard_plugins, _mount_plugin_api_routes, _register_plugin_api_fallback, mount_spa,
+    _discover_dashboard_plugins, _mount_plugin_api_routes, _register_plugin_api_fallback,
 )
 
 
@@ -1047,7 +1046,6 @@ _register_plugin_api_fallback(app)
 from beam_cli.dashboard_auth.routes import router as _dashboard_auth_router
 
 app.include_router(_dashboard_auth_router)
-mount_spa(app)
 
 
 def _no_auth_provider_message(host: str) -> str:
@@ -1672,9 +1670,6 @@ def start_server(
                 start_mcp_discovery_after_bind=start_mcp_discovery_after_bind,
                 ssh_lock_path=ssh_lock_path,
             )
-            if headless:
-                from beam_cli.observability.shared_metrics_startup import record_process_ready
-                record_process_ready("serve_boot", background=True)
 
             await server.main_loop()
             if server.started:

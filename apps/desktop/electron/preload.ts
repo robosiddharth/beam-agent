@@ -332,7 +332,6 @@ contextBridge.exposeInMainWorld('beamDesktop', {
       return () => ipcRenderer.removeListener('beam:remote-install:progress', listener)
     }
   },
-  probeConnectionConfig: remoteUrl => ipcRenderer.invoke('beam:connection-config:probe', remoteUrl),
   // `options` lets a registry-editor draft sign in BEFORE it is saved: the
   // main process settles the draft's connection id up front so the login
   // window writes into the per-connection cookie jar the saved entry will
@@ -716,20 +715,7 @@ contextBridge.exposeInMainWorld('beamDesktop', {
       ipcRenderer.on('beam:updates:progress', listener)
 
       return () => ipcRenderer.removeListener('beam:updates:progress', listener)
-    },
-    takePendingRun: () => ipcRenderer.invoke('beam:updates:metric:take'),
-    ackPendingRun: sent => ipcRenderer.invoke('beam:updates:metric:ack', sent),
-    onPendingRun: callback => {
-      const listener = () => callback()
-      ipcRenderer.on('beam:updates:metric:pending', listener)
-
-      return () => ipcRenderer.removeListener('beam:updates:metric:pending', listener)
     }
-  },
-  desktopMetrics: {
-    setEnabled: (on, profile) => ipcRenderer.invoke('beam:desktop-metrics:set-enabled', on, profile),
-    takeRendererCrashes: () => ipcRenderer.invoke('beam:desktop-metrics:crash:take'),
-    ackRendererCrashes: sent => ipcRenderer.invoke('beam:desktop-metrics:crash:ack', sent)
   },
   themes: {
     fetchMarketplace: id => ipcRenderer.invoke('beam:vscode-theme:fetch', id),

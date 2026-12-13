@@ -3,7 +3,6 @@ import type { BeamSkin } from '@beam/shared/skin'
 import type { TranslucencyState } from '@beam/shared/translucency'
 
 import type { CalendarDef, CalendarEventData, CalendarStoreData } from '../electron/calendar-types'
-import type { ChallengeOutcome } from '../electron/challenge-window'
 import type { ScreenshotApi } from '../electron/command-screenshot-types'
 import type { HudModifierApi } from '../electron/hud-modifier-types'
 import type { MachineProfile } from '../electron/machine-profile'
@@ -13,7 +12,6 @@ import type { OfficePackSettings } from '../electron/office-pack-settings'
 import type { PoolLimits } from '../electron/pool-limits'
 import type { KeepAwakeMode } from '../electron/power-save'
 import type { UpdateHoldWire } from '../electron/update-hold-types'
-import type { UpdateRunReport } from '../electron/updater/update-metrics'
 import type { WindowSizeMode } from '../electron/window-size-types'
 
 import type { WakeIndicatorState } from './lib/wake-indicator'
@@ -268,7 +266,6 @@ declare global {
         repair: (payload: { connectionId: string; commit: string; installDir?: string }) => Promise<{ ok: boolean; status: string; error?: string }>
         onProgress: (callback: (payload: { connectionId: string; stage: string; message: string }) => void) => () => void
       }
-      probeConnectionConfig: (remoteUrl: string) => Promise<DesktopConnectionProbeResult>
       oauthLoginConnectionConfig: (
         remoteUrl: string,
         options?: DesktopOauthLoginOptions
@@ -659,19 +656,6 @@ declare global {
         /** Persist this source install's update channel and return the fresh check. */
         setChannel?: (name: 'main' | 'stable') => Promise<DesktopUpdateStatus>
         onProgress: (callback: (payload: DesktopUpdateProgress) => void) => () => void
-        /** Claim the pending packaged self-update run (null when none or already claimed). */
-        takePendingRun?: () => Promise<UpdateRunReport | null>
-        /** `sent` deletes the claimed record; false keeps it for the next attach. */
-        ackPendingRun?: (sent: boolean) => Promise<void>
-        onPendingRun?: (callback: () => void) => () => void
-      }
-      desktopMetrics?: {
-        /** Mirror this window's focused profile and its opt-in; false deletes that profile's pending crashes. */
-        setEnabled?: (on: boolean, profile: string) => Promise<void>
-        /** Claim this window's profile's pending renderer-crash reasons (null when off, none, or claimed). */
-        takeRendererCrashes?: () => Promise<{ reasons: Array<'crash' | 'killed' | 'oom' | 'other'> } | null>
-        /** `sent` drops the claimed reasons; false keeps them for the next attach. */
-        ackRendererCrashes?: (sent: boolean) => Promise<void>
       }
       uninstall: {
         summary: () => Promise<DesktopUninstallSummary>
@@ -995,13 +979,11 @@ export interface BeamConnection {
   isFullscreen: boolean
   isMaximized?: boolean
   // The live, RESOLVED connection mode. Only ever 'local' or 'remote' — a
-  // 'cloud' saved-config entry resolves to a 'remote' connection under the hood
-  // (cloud-auto-discovery Q3/Q6), so this never carries 'cloud'.
   mode?: 'local' | 'remote'
   authMode?: 'oauth' | 'token'
   remoteHost?: string
   remoteIdentity?: string
-  remoteKind?: 'cloud' | 'ssh' | 'url'
+  remoteKind?: 'ssh'
   remoteBeamVersion?: string
   nativeOverlayWidth: number
   source?: 'env' | 'local' | 'settings'
@@ -1151,7 +1133,7 @@ export interface DesktopConnectionTestResult {
 
 // ── v2 multi-connection registry (named agent sources) ─────────────────────
 
-export type DesktopConnectionKind = 'cloud' | 'local' | 'remote' | 'ssh'
+export type DesktopConnectionKind = 'local' | 'ssh'
 
 // A registered agent source as the renderer sees it: token bytes never cross
 // the IPC boundary (preview + set flag instead, like DesktopConnectionConfig).
@@ -1315,15 +1297,6 @@ export interface DesktopAuthProvider {
   supportsPassword?: boolean
 }
 
-export interface DesktopConnectionProbeResult {
-  baseUrl: string
-  reachable: boolean
-  authMode: 'oauth' | 'token' | 'unknown'
-  providers: DesktopAuthProvider[]
-  version: string | null
-  error: string | null
-}
-
 export interface ExternalOpenFailedPayload {
   url: string
   message?: string
@@ -1369,59 +1342,9 @@ export interface DesktopOauthLogoutResult {
   connected: boolean
 }
 
-// --- Beam Cloud (cloud-auto-discovery Phase 3) ---
-
-export interface DesktopCloudStatus {
-  // The portal base URL the desktop talks to (default or env-overridden).
-  portalBaseUrl: string
-  // Whether the OAuth partition holds portal access or renewal credentials
-  // (Privy or NAS). Discovery validates them with the portal.
-  signedIn: boolean
-}
-
-// A discovered Beam Cloud agent — the trimmed DTO from NAS GET /api/agents.
-export interface DesktopCloudAgent {
-  id: string
-  name: string
-  status: string
-  // null until the agent has a provisioned dashboard (show "provisioning…").
-  dashboardUrl: string | null
-  // "active" | "degraded" | "down" | "unknown".
-  dashboardGatewayState: string
-}
-
-// An org the signed-in user belongs to — for the org picker shown when a
-// multi-org user's discovery call needs disambiguation (NAS 409).
-export interface DesktopCloudOrg {
-  id: string
-  slug: string | null
-  name: string
-  isPersonal: boolean
-  // "OWNER" | "MEMBER".
-  role: string
-}
-
-// Discovery result: either the agent list, OR a request to pick an org first
-// (multi-org user, no org chosen yet). The renderer shows a picker on the
-// latter and re-calls discover(org). On the agents branch, `org` echoes the
-// authoritatively-resolved org the list was scoped to (from NAS), so the
-// desktop persists it without relying on transient picker state.
-export type DesktopCloudDiscoverResult =
-  | { agents: DesktopCloudAgent[]; org?: DesktopCloudOrg | null; needsOrgSelection?: false }
-  | { needsOrgSelection: true; orgs: DesktopCloudOrg[] }
-
-export interface DesktopCloudAgentSignInResult {
-  // The agent gateway base URL the silent sign-in targeted.
-  baseUrl: string
-  // Whether the agent's gateway session cookie landed (silent cascade done).
-  connected: boolean
-}
-
 export interface DesktopBootProgress {
   error: string | null
   fakeMode: boolean
-  /** True when the boot failure is a Beam Cloud agent that is down (HTTP 502/503/504). */
-  isCloudBackendDown?: boolean
   message: string
   phase: string
   progress: number

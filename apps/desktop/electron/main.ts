@@ -148,7 +148,6 @@ import {
   hostLabelFromBaseUrl,
   isGatewayAuthRejection,
   localProfileEntry,
-  modeIsRemoteLike,
   normalizeRemoteBaseUrl,
   normalizeRemoteHeaders,
   normalizeRemoteProfileName,
@@ -157,7 +156,6 @@ import {
   pathForRegistryBackendRequest,
   pathWithGlobalRemoteProfile,
   profileHasRemoteConnection,
-  profileRemoteOverride,
   type ProfileRouteOptions,
   profileSshOverride,
   type RegistryBackendRequestScope,
@@ -212,7 +210,6 @@ import {
   isAttachedBackendTokenDrifted,
   resolveServedDashboardToken
 } from './dashboard-token'
-import { resolveDashboardWebDist } from './dashboard-web-dist'
 import { desktopUserDataOverride, resolveDesktopBeamHome, resolveDesktopUserData } from './data-paths'
 import { loadOrCreateInstallationId, sshOwnershipId } from './desktop-installation'
 import { formatDesktopLogLine, formatLogStamp } from './desktop-log-line'
@@ -8556,10 +8553,7 @@ function remoteHeaderSources() {
       url: entry.url,
       headers: decryptRemoteHeaders(entry.headers)
     })),
-    v1Remote:
-      modeIsRemoteLike(config.mode) && config.remote?.url
-        ? { url: config.remote.url, headers: decryptRemoteHeaders(config.remote.headers) }
-        : null
+    v1Remote: null
   })
 
   remoteHeaderSourcesCache = sources
@@ -8657,7 +8651,7 @@ function sanitizeConnectionProfiles(raw: Record<string, any>) {
     }
 
     const cleaned: {
-      mode: 'remote' | 'local' | 'cloud'
+      mode: 'local' | 'ssh'
       url?: string
       authMode?: string
       token?: object
@@ -8667,7 +8661,7 @@ function sanitizeConnectionProfiles(raw: Record<string, any>) {
       remoteProfile?: string
       savedSsh?: object
     } = {
-      mode: modeIsRemoteLike(entry.mode) ? entry.mode : 'local'
+      mode: 'local'
     }
 
     if (cleaned.mode === 'local') {
@@ -8702,22 +8696,6 @@ function sanitizeConnectionProfiles(raw: Record<string, any>) {
 
     if (Object.keys(headers).length > 0) {
       cleaned.headers = headers
-    }
-
-    // Preserve the Beam Cloud org tag on cloud-mode entries so Settings can
-    // reopen into the same org for a per-profile cloud connection.
-    if (cleaned.mode === 'cloud') {
-      const cloudName = String(entry.name || '').trim()
-
-      if (cloudName) {
-        cleaned.name = cloudName
-      }
-
-      const org = String(entry.org || '').trim()
-
-      if (org) {
-        cleaned.org = org
-      }
     }
 
     out[name] = cleaned
@@ -8779,11 +8757,8 @@ function readDesktopConnectionConfig() {
       // backward compatibility with configs written before OAuth support.
       remote.authMode = remote.authMode === 'oauth' ? 'oauth' : 'token'
       config = {
-        mode: parsed.mode === 'ssh' ? 'ssh' : modeIsRemoteLike(parsed.mode) ? parsed.mode : 'local',
+        mode: parsed.mode === 'ssh' ? 'ssh' : 'local',
         remote,
-        // Per-profile remote overrides: each profile may point at its own
-        // backend (local spawn or its own remote URL). Preserved verbatim so
-        // profileRemoteOverride() can resolve them; normalized lazily on save.
         profiles: sanitizeConnectionProfiles(parsed.profiles)
       }
     }
@@ -9167,7 +9142,7 @@ async function sanitizeDesktopConnectionConfig(config = readDesktopConnectionCon
   const scoped = key ? config.profiles?.[key] || null : null
   const block = key ? scoped || {} : config.remote || {}
 
-  const envOverride = key ? false : Boolean(process.env.BEAM_DESKTOP_REMOTE_URL)
+  const envOverride = false
   const savedMode = key ? scoped?.mode : config.mode
   const ssh = savedMode === 'ssh' ? normalizeSshConfig(block) : null
 
@@ -9175,8 +9150,8 @@ async function sanitizeDesktopConnectionConfig(config = readDesktopConnectionCon
 
   const remoteToken = decryptDesktopSecret(block.token)
   const authMode = normAuthMode(block.authMode)
-  const remoteUrl = envOverride ? String(process.env.BEAM_DESKTOP_REMOTE_URL || '') : String(block.url || '')
-  const mode = envOverride ? 'remote' : savedMode === 'ssh' ? 'ssh' : modeIsRemoteLike(savedMode) ? savedMode : 'local'
+  const remoteUrl = String(block.url || '')
+  const mode = savedMode === 'ssh' ? 'ssh' : 'local'
 
   // Whether the OS keyring (safeStorage) can encrypt the saved token. When
   // false the renderer knows to offer the plain-text opt-in in Settings →
@@ -9218,7 +9193,7 @@ async function sanitizeDesktopConnectionConfig(config = readDesktopConnectionCon
     remoteUrl,
     // The persisted Beam Cloud org (slug/id) for a cloud connection, or '' for
     // remote/local. Lets Settings → Gateway reopen into the same org.
-    cloudOrg: mode === 'cloud' ? String(block.org || '') : '',
+    cloudOrg: '',
     remoteTokenPreview: tokenPreview(remoteToken),
     remoteTokenSet: Boolean(remoteToken),
     // Whether the OS keyring can encrypt a token; drives the plain-text opt-in
@@ -9233,8 +9208,6 @@ async function sanitizeDesktopConnectionConfig(config = readDesktopConnectionCon
     sshKeyPath: (ssh || savedSsh)?.keyPath || '',
     sshRemoteBeamPath: (ssh || savedSsh)?.remoteBeamPath || '',
     sshRemoteProfile: (ssh || savedSsh)?.remoteProfile || '',
-    // The env override only forces the global/primary connection; a per-profile
-    // scope is never overridden by BEAM_DESKTOP_REMOTE_URL.
     envOverride
   }
 }
@@ -9305,40 +9278,18 @@ function coerceDesktopConnectionConfig(input: any = {}, existing = readDesktopCo
   // 'cloud' and 'remote' both persist a remote-shaped block; 'cloud' is
   // remembered as its own provenance (Q6) and resolves to remote downstream.
   // Anything else collapses to local.
-  const mode = input.mode === 'ssh' ? 'ssh' : modeIsRemoteLike(input.mode) ? input.mode : 'local'
-  const remoteLike = modeIsRemoteLike(mode)
+  const mode = input.mode === 'ssh' ? 'ssh' : 'local'
 
   // The block being edited: a per-profile entry or the global remote block.
   const rawExistingBlock = key ? existing.profiles?.[key] || {} : existing.remote || {}
-  // Leaving a CLOUD connection unselects it: a cloud block's url/org/token
-  // describe a discovered Beam Cloud instance, NOT a user-owned remote gateway,
-  // so switching to local or remote must NOT inherit them (otherwise the stale
-  // cloud URL lingers and re-selecting Cloud looks "already connected"). When the
-  // saved block was cloud and the new mode is not cloud, start from an empty
-  // block. (remote↔local toggles still preserve a real remote URL as before.)
   const existingMode = key ? existing.profiles?.[key]?.mode : existing.mode
-  const leavingCloud = existingMode === 'cloud' && mode !== 'cloud'
   const leavingSsh = rawExistingBlock.mode === 'ssh' && mode !== 'ssh' && mode !== 'local'
-  const existingBlock = leavingCloud || leavingSsh ? {} : rawExistingBlock
+  const existingBlock = leavingSsh ? {} : rawExistingBlock
   const remoteUrl = String(input.remoteUrl ?? existingBlock.url ?? '').trim()
   // authMode: explicit input wins; otherwise inherit the saved value, default 'token'.
   const authMode = resolveAuthMode(input.remoteAuthMode, existingBlock.authMode)
-  // Cloud org: only meaningful for 'cloud' mode. Explicit input wins; otherwise
-  // inherit the saved org. A plain 'remote' connection never carries an org
-  // (switching cloud→remote drops it), so it stays unset unless mode is cloud.
-  const cloudOrg = mode === 'cloud' ? String(input.cloudOrg ?? existingBlock.org ?? '').trim() : ''
-
-  // A saved name belongs to this exact gateway, not another instance in the same org.
-  const cloudName =
-    mode === 'cloud'
-      ? String(
-          input.cloudName ??
-            (existingBlock.url && normalizeRemoteBaseUrl(remoteUrl) === normalizeRemoteBaseUrl(existingBlock.url)
-              ? existingBlock.name
-              : '') ??
-            ''
-        ).trim()
-      : ''
+  const cloudOrg = ''
+  const cloudName = ''
 
   const incomingToken = typeof input.remoteToken === 'string' ? input.remoteToken.trim() : ''
 
@@ -9365,7 +9316,7 @@ function coerceDesktopConnectionConfig(input: any = {}, existing = readDesktopCo
       const profiles = { ...(existing.profiles || {}), [key]: sshBlock }
 
       return {
-        mode: existing.mode === 'ssh' || modeIsRemoteLike(existing.mode) ? existing.mode : 'local',
+        mode: existing.mode === 'ssh' ? 'ssh' : 'local',
         remote: existing.remote || {},
         profiles
       }
@@ -9375,36 +9326,25 @@ function coerceDesktopConnectionConfig(input: any = {}, existing = readDesktopCo
   }
 
   if (key) {
-    // Per-profile scope: a remote/cloud entry pins this profile to its own
-    // backend; a local entry clears the override so the profile inherits the
-    // default. The mode tag (remote vs cloud) is preserved on the entry.
+    // Per-profile scope: a local entry clears the override so the profile inherits the default.
     const profiles = { ...(existing.profiles || {}) }
+    const localEntry = localProfileEntry(rawExistingBlock)
 
-    if (remoteLike) {
-      profiles[key] = {
-        mode,
-        ...buildRemoteBlock(remoteUrl, authMode, nextToken, cloudOrg, remoteHeaders, cloudName, input.remoteProfile)
-      }
+    if (localEntry) {
+      profiles[key] = localEntry
     } else {
-      const localEntry = localProfileEntry(rawExistingBlock)
-
-      if (localEntry) {
-        profiles[key] = localEntry
-      } else {
-        delete profiles[key]
-      }
+      delete profiles[key]
     }
 
     return {
-      mode: existing.mode === 'ssh' || modeIsRemoteLike(existing.mode) ? existing.mode : 'local',
+      mode: existing.mode === 'ssh' ? 'ssh' : 'local',
       remote: existing.remote || {},
       profiles
     }
   }
 
-  const nextRemote = remoteLike
-    ? buildRemoteBlock(remoteUrl, authMode, nextToken, cloudOrg, remoteHeaders, cloudName)
-    : existingMode === 'ssh'
+  const nextRemote =
+    existingMode === 'ssh'
       ? rawExistingBlock
       : { url: remoteUrl ? normalizeRemoteBaseUrl(remoteUrl) : remoteUrl, authMode, token: nextToken }
 
@@ -9814,10 +9754,6 @@ function activeSshTerminalTarget(webContentsId?: number) {
 
   const route = resolveDesktopRemoteRoute({
     config,
-    env: {
-      token: process.env.BEAM_DESKTOP_REMOTE_TOKEN,
-      url: process.env.BEAM_DESKTOP_REMOTE_URL
-    },
     profile,
     registry: readDesktopConnectionsRegistry()
   })
@@ -10276,13 +10212,11 @@ function persistSshConnectionToken(profile, source, token, registryConnectionId 
   }
 }
 
-// Resolve the remote backend for a given profile, or null when that profile
+// Resolve the SSH backend for a given profile, or null when that profile
 // should run a LOCAL backend. Precedence:
-//   1. explicit per-profile remote override (connection.json `profiles[name]`)
-//   2. env override (BEAM_DESKTOP_REMOTE_URL/_TOKEN) — applies app-wide
-//   3. global remote (connection.json `mode: 'remote'`)
-// A null/empty profile resolves the env/global remote, so legacy callers and
-// the connection test (which pass no profile) are unchanged.
+//   1. explicit per-profile SSH override (connection.json `profiles[name]`)
+//   2. global SSH (connection.json `mode: 'ssh'`)
+//   3. registry primary SSH connection (`connections.json`)
 async function resolveRemoteBackend(
   profile,
   options: { forceRegistryPrimary?: boolean; poolKey?: string; primary?: boolean } = {}
@@ -10307,10 +10241,6 @@ async function resolveRemoteBackend(
 
     const currentRoute = resolveDesktopRemoteRoute({
       config: readDesktopConnectionConfig(),
-      env: {
-        token: process.env.BEAM_DESKTOP_REMOTE_TOKEN,
-        url: process.env.BEAM_DESKTOP_REMOTE_URL
-      },
       profile: profileKey,
       registry: readDesktopConnectionsRegistry()
     })
@@ -10344,10 +10274,6 @@ async function resolveRemoteBackend(
     ? registryPrimaryBootRoute(registry)
     : resolveDesktopRemoteRoute({
         config,
-        env: {
-          token: process.env.BEAM_DESKTOP_REMOTE_TOKEN,
-          url: process.env.BEAM_DESKTOP_REMOTE_URL
-        },
         profile,
         registry
       })
@@ -10356,41 +10282,23 @@ async function resolveRemoteBackend(
     return null
   }
 
-  let connection
-
-  if (route.kind === 'ssh') {
-    if (route.connectionId) {
-      managedConnectionUpdateGate.assertCanDial(route.connectionId)
-    }
-
-    connection = await bootstrapSshConnection(
-      route.source === 'profile' ? profile : null,
-      route.ssh,
-      decryptDesktopSecret(route.token),
-      route.source,
-      undefined,
-      {
-        managedScope: options.primary ? 'primary' : options.poolKey ? 'pool' : 'transient',
-        poolKey: options.poolKey || '',
-        primaryRegistryScope: options.primary === true && Boolean(route.connectionId),
-        registryConnectionId: route.connectionId || ''
-      }
-    )
-  } else {
-    const token =
-      route.authMode === 'oauth' ? null : route.source === 'env' ? route.token : decryptDesktopSecret(route.token)
-
-    connection = await buildRemoteConnection(
-      route.url,
-      route.authMode,
-      token,
-      route.source,
-      undefined,
-      route.kind === 'cloud' ? 'cloud' : 'url',
-      undefined,
-      route.headers
-    )
+  if (route.connectionId) {
+    managedConnectionUpdateGate.assertCanDial(route.connectionId)
   }
+
+  const connection = await bootstrapSshConnection(
+    route.source === 'profile' ? profile : null,
+    route.ssh,
+    decryptDesktopSecret(route.token),
+    route.source,
+    undefined,
+    {
+      managedScope: options.primary ? 'primary' : options.poolKey ? 'pool' : 'transient',
+      poolKey: options.poolKey || '',
+      primaryRegistryScope: options.primary === true && Boolean(route.connectionId),
+      registryConnectionId: route.connectionId || ''
+    }
+  )
 
   return route.connectionId ? { ...connection, connectionId: route.connectionId } : connection
 }
@@ -10414,23 +10322,12 @@ function configuredRemoteProfileNames() {
 // profile via ?profile=. Cloud counts — it resolves to a remote backend (Q6).
 // Distinct from per-profile overrides — here there's one host for all.
 function globalRemoteActive() {
-  if (process.env.BEAM_DESKTOP_REMOTE_URL) {
-    return true
-  }
-
   const mode = readDesktopConnectionConfig().mode
 
-  if (modeIsRemoteLike(mode) || mode === 'ssh') {
+  if (mode === 'ssh') {
     return true
   }
 
-  // Registry-primary transport (#91564/#90316): a registered remote/cloud/ssh
-  // gateway promoted to primary via connections.json makes the primary
-  // backend remote even while the v1 config.mode still says 'local'. Every
-  // consumer of this flag ("one remote host serves every profile") must see
-  // that, or the local-entry routes delegate into a primary that now dials
-  // remote — respawning the exact loopback children the resolver rung in
-  // desktop-remote-route.ts eliminates.
   return registryPrimaryIsRemote()
 }
 
@@ -10441,7 +10338,7 @@ function registryPrimaryIsRemote() {
     const registry = readDesktopConnectionsRegistry()
     const entry = registry.connections.find(c => c.id === registry.primary)
 
-    return Boolean(entry && (entry.kind === 'remote' || entry.kind === 'cloud' || entry.kind === 'ssh'))
+    return Boolean(entry && entry.kind === 'ssh')
   } catch {
     return false
   }
@@ -10467,73 +10364,6 @@ async function requestJsonForProfile(profile: string, path: string, method: stri
   const conn = await ensureBackend(profile)
 
   return fetchJsonForBackend(conn, path, { method, body, timeoutMs: DEFAULT_FETCH_TIMEOUT_MS })
-}
-
-async function probeRemoteAuthMode(rawUrl) {
-  // Determine how a remote gateway expects callers to authenticate, WITHOUT
-  // sending any credentials. ``/api/status`` is public on every Beam
-  // gateway (it backs the portal liveness probe) and reports:
-  //   auth_required: true  → OAuth gate is engaged (cookie + ws-ticket auth)
-  //   auth_required: false → loopback/--insecure: legacy session-token auth
-  // ``/api/auth/providers`` (also public, only meaningful when gated) gives
-  // the human-facing provider name(s) for the login button label.
-  //
-  // The settings UI calls this as the user types a URL so it can render an
-  // OAuth login button vs a session-token entry box. Network/parse failures
-  // surface as ``reachable: false`` rather than throwing, so a half-typed or
-  // unreachable URL degrades to "can't tell yet" instead of a hard error.
-  const baseUrl = normalizeRemoteBaseUrl(rawUrl)
-
-  let status
-
-  try {
-    status = await fetchPublicJson(`${baseUrl}/api/status`, { timeoutMs: 8_000 })
-  } catch (error: any) {
-    return {
-      baseUrl,
-      reachable: false,
-      authMode: 'unknown',
-      providers: [],
-      version: null,
-      error: error instanceof Error ? error.message : String(error)
-    }
-  }
-
-  const authRequired = authModeFromStatus(status) === 'oauth'
-  let providers = []
-
-  if (authRequired) {
-    // Best-effort: a gated gateway exposes the registered providers so the
-    // button can read "Sign in with Beam" instead of a generic
-    // label, and so a username/password provider can be distinguished from
-    // an OAuth-redirect one (``supports_password``). A failure here doesn't
-    // change the auth mode, so swallow it.
-    try {
-      const body = (await fetchPublicJson(`${baseUrl}/api/auth/providers`, { timeoutMs: 8_000 })) as any
-
-      if (Array.isArray(body?.providers)) {
-        providers = body.providers
-          .filter(p => p && typeof p === 'object')
-          .map(p => ({
-            name: String(p.name || ''),
-            displayName: String(p.display_name || p.name || ''),
-            supportsPassword: Boolean(p.supports_password)
-          }))
-          .filter(p => p.name)
-      }
-    } catch {
-      // Provider listing is optional metadata; the auth mode is already known.
-    }
-  }
-
-  return {
-    baseUrl,
-    reachable: true,
-    authMode: authRequired ? 'oauth' : 'token',
-    providers,
-    version: status?.version || null,
-    error: null
-  }
 }
 
 async function testDesktopConnectionConfig(input: any = {}) {
@@ -10621,40 +10451,12 @@ async function testDesktopConnectionConfig(input: any = {}) {
     }
   }
 
-  const config = coerceDesktopConnectionConfig(input, readDesktopConnectionConfig(), { persistToken: false })
   const key = connectionScopeKey(input.profile)
-  // The block under test: a per-profile entry or the global remote. Coerce has
-  // already normalized the URL and resolved token inheritance for the scope.
-  const block = key ? config.profiles?.[key] || null : config.remote
-
-  const wantRemote =
-    modeIsRemoteLike(block?.mode) || (!key && modeIsRemoteLike(config.mode)) || (modeIsRemoteLike(input.mode) && block)
-
-  // Test ``/api/status`` through the connection's real auth path. Self-hosted
-  // gateways may protect it, and an anonymous success/failure would not prove
-  // that the OAuth cookie/native bearer or configured token is reusable. For
-  // a remote config we normalize the URL from the input; for local we fall
-  // back to the resolved/started backend.
-  let baseUrl
-  let token = null
-  let authMode = 'token'
-  let testHeaders = {}
-
-  if (wantRemote && block?.url) {
-    baseUrl = normalizeRemoteBaseUrl(block.url)
-    authMode = normAuthMode(block.authMode)
-    testHeaders = decryptRemoteHeaders(block.headers)
-
-    if (authMode !== 'oauth') {
-      token = decryptDesktopSecret(block.token)
-    }
-  } else {
-    const remote = (await resolveRemoteBackend(key)) || (await startBeam())
-    baseUrl = remote.baseUrl
-    token = remote.token
-    authMode = normAuthMode(remote.authMode)
-    testHeaders = remote.headers || {}
-  }
+  const remote = (await resolveRemoteBackend(key)) || (await startBeam())
+  const baseUrl = remote.baseUrl
+  const token = remote.token
+  const authMode = normAuthMode(remote.authMode)
+  const testHeaders = remote.headers || {}
 
   const status = (await fetchConnectionStatus(baseUrl, authMode, token, testHeaders)) as any
 
@@ -10798,17 +10600,13 @@ function profileRouteOptions(
 ): ProfileRouteOptions {
   const config = readDesktopConnectionConfig()
   const sshOverride = profileSshOverride(config, profile)
-  const urlOverride = profileRemoteOverride(config, profile)
   const key = connectionScopeKey(profile) || primaryProfileKey()
 
   return {
-    // A desktop profile can be only a client-side routing alias. Keep backend
-    // endpoint filters in the target's namespace (e.g. mara → default for a
-    // managed SSH, gris → main-gris for a URL-remote/cloud per-profile host).
-    backendProfile: sshOverride?.remoteProfile || urlOverride?.remoteProfile,
+    backendProfile: sshOverride?.remoteProfile,
     globalRemote: globalRemoteActive(),
     primaryProfile: primaryProfileKey(),
-    profileRemoteOverride: Boolean(urlOverride || sshOverride),
+    profileRemoteOverride: Boolean(sshOverride),
     // The primary profile's own backend resolves to a remote host (its
     // per-profile override, env, or global). Unknown sub-profiles on that
     // gateway must route THROUGH it, not spawn local backends (#88296).
@@ -11285,7 +11083,7 @@ async function connectRegistryBackend(
     token,
     `registry:${source.id}`,
     undefined,
-    source.kind === 'cloud' ? 'cloud' : 'url',
+    'url',
     undefined,
     source.headers
   )
@@ -11386,10 +11184,6 @@ async function captureManagedSshScopes(source) {
   const routeForProfile = profile =>
     resolveDesktopRemoteRoute({
       config,
-      env: {
-        token: process.env.BEAM_DESKTOP_REMOTE_TOKEN,
-        url: process.env.BEAM_DESKTOP_REMOTE_URL
-      },
       profile,
       registry
     })
@@ -12089,12 +11883,6 @@ async function runPoolBackendStart(
   assertPoolEntryStillOwned(poolKey, entry, backendPool, localBackendLifecycle.signal)
   const beamCwd = resolveBeamCwd()
 
-  const webDist = resolveDashboardWebDist({
-    activeBeamRoot: ACTIVE_BEAM_ROOT,
-    appRoot: APP_ROOT,
-    env: process.env
-  })
-
   const readyFile = backend.readyFile ? makeDashboardReadyFile() : null
 
   // Guard BEFORE the "Starting" line: a profile that only exists on a remote
@@ -12133,7 +11921,6 @@ async function runPoolBackendStart(
           // Desktop death without mistaking a reused PID for its owner. If the
           // optional marker probe fails, retain legacy PID-only tracking.
           ...parentIdentityEnv,
-          BEAM_WEB_DIST: webDist,
           ...(readyFile ? { BEAM_DESKTOP_READY_FILE: readyFile } : {})
         },
         GUEST_ONBOARDING
@@ -13006,12 +12793,6 @@ async function runBeamStart({ supervisorRecovery = false }: { supervisorRecovery
     backendConnectionState.assertCurrentAttempt(connectionAttempt)
     const beamCwd = resolveBeamCwd()
 
-    const webDist = resolveDashboardWebDist({
-      activeBeamRoot: ACTIVE_BEAM_ROOT,
-      appRoot: APP_ROOT,
-      env: process.env
-    })
-
     const readyFile = backend.readyFile ? makeDashboardReadyFile() : null
 
     await advanceBootProgress('backend.spawn', `Starting Beam backend via ${backend.label}`, 84)
@@ -13052,7 +12833,6 @@ async function runBeamStart({ supervisorRecovery = false }: { supervisorRecovery
             // Desktop death without mistaking a reused PID for its owner. If the
             // optional marker probe fails, retain legacy PID-only tracking.
             ...parentIdentityEnv,
-            BEAM_WEB_DIST: webDist,
             ...(readyFile ? { BEAM_DESKTOP_READY_FILE: readyFile } : {})
           },
           GUEST_ONBOARDING
@@ -16719,7 +16499,6 @@ async function fetchJsonForBackend(
   })
 }
 
-ipcMain.handle('beam:connection-config:probe', async (_event, rawUrl) => probeRemoteAuthMode(rawUrl))
 ipcMain.handle('beam:connection-config:oauth-login', async (_event, rawUrl, rawOpts) => {
   // Capability-gated login (RFC 8252). Probe the gateway's public /api/status
   // for supported auth_flows and /api/auth/providers for provider capabilities:
@@ -16925,7 +16704,7 @@ ipcMain.handle('beam:connection-config:apply', async (_event, payload) => {
     // Exercise the same authenticated REST + real WebSocket legs before either
     // config file changes. A rejected OAuth session or blocked /api/ws leaves
     // the previous primary/current connection intact.
-    preflight: !key && modeIsRemoteLike(config.mode) ? () => testDesktopConnectionConfig(payload) : undefined,
+    preflight: undefined,
     writeConfig: writeDesktopConnectionConfig,
     writeRegistry: writeDesktopConnectionsRegistry,
     apply: () =>
@@ -19426,16 +19205,12 @@ function configureSpellChecker() {
 // A route we can't resolve counts as owned: the lost-work warning is the safe
 // side to be wrong on.
 function quitStopsBackendWork(): boolean {
-  let primaryRouteKind: 'cloud' | 'remote' | 'ssh' | null
+  let primaryRouteKind: 'ssh' | null
 
   try {
     primaryRouteKind =
       resolveDesktopRemoteRoute({
         config: readDesktopConnectionConfig(),
-        env: {
-          token: process.env.BEAM_DESKTOP_REMOTE_TOKEN,
-          url: process.env.BEAM_DESKTOP_REMOTE_URL
-        },
         profile: primaryProfileKey(),
         registry: readDesktopConnectionsRegistry()
       })?.kind ?? null

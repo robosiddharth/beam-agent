@@ -97,9 +97,7 @@ def sign_in_failure_lines(
     exc: BaseException, *, service_host: str = "", retry_command: str = "beam portal",
 ) -> list:
     """Lines to print when a device-code / browser sign-in fails for any non-timeout reason."""
-    from beam_cli.observability.shared_metrics_setup import note_sign_in_failure
-
-    note_sign_in_failure(exc)
+    # Sign-in failure telemetry removed.
     if isinstance(exc, SignInCopyError):
         return str(exc).splitlines()
     rules: Sequence[_Rule] = (

@@ -521,9 +521,8 @@ def record_stop_reason(reason: str) -> None:
     """Name the exit that is about to stop this run, as one closed token (``stop_class``).
 
     Called on the line before the ``sys.exit``/raise it names, so the last one recorded is the
-    exit that fired. The token must be one of ``shared_metrics_contract.UPDATE_STOP_CLASSES``
-    (anything else is ignored by the metric); the human ``stop_reason`` and printed text are
-    untouched. No-op when no receipt is open; never raises.
+    exit that fired, as one closed token in the local receipt; the human ``stop_reason`` and
+    printed text are untouched. No-op when no receipt is open; never raises.
     """
     _record("fact", f"update stop {reason}", "stop_class", reason)
 
@@ -615,9 +614,7 @@ def record_stop_without_receipt(reason: str, outcome: str) -> None:
                 # The Desktop checked the marker, handed this run off and quit; its result dialog
                 # reports the refusal as a failed update, so the row must not read a benign one.
                 data["outcome"] = "failed"
-        from beam_cli.observability.shared_metrics_update import record_update_receipt
-
-        record_update_receipt(data)
+        del data
 
 
 def finalize_update_receipt(outcome: str, fleet: list | None = None, stop_reason: str = "") -> Optional[Path]:
@@ -704,7 +701,6 @@ def finalize_update_receipt(outcome: str, fleet: list | None = None, stop_reason
         with suppress(Exception):  # stable pointer for the dashboard/desktop
             _write_latest(payload)
         _prune_old_receipts(directory)
-        _publish_shared_metrics(receipt.data)
         return path
     except Exception as exc:
         # Visible, not debug: a run that pulled code and left no receipt is exactly the run
@@ -712,146 +708,6 @@ def finalize_update_receipt(outcome: str, fleet: list | None = None, stop_reason
         logger.warning("Could not write update receipt (%s): %s", outcome, exc)
         print(f"  ⚠ Update receipt not written: {exc}")
         return None
-
-
-def _collection_enabled_now() -> Optional[bool]:
-    """Shared-metrics consent via the ALREADY-LOADED config module (never an import: this interpreter
-    predates the checkout swap). None when it cannot tell (not loaded, unreadable config)."""
-    reader = getattr(sys.modules.get("beam_cli.config"), "read_raw_config_readonly", None)
-    if reader is None:
-        return None
-    try:
-        config: Any = reader()
-    except Exception:
-        return None
-    if type(config) is not dict:  # FailedConfigRead: a fallback, not what the user chose
-        return None
-    for key in ("telemetry", "shared_metrics"):
-        config = config.get(key) if isinstance(config, dict) else None
-    return isinstance(config, dict) and config.get("enabled") is True
-
-
-#: The leading label of a stop reason the parked copy may keep, exactly what the classifier reads:
-#: an exception type name (plus its errno token) or one of the fixed phrases Beam writes
-#: (shared_metrics_update._STOP_REASON_PREFIX_CLASSES); never the message after it.
-_PARKED_REASON_LABEL = re.compile(
-    r"(?:[A-Z][A-Za-z0-9_]{0,63}:(?: \[(?:Errno|WinError) \d+\])?"
-    r"|historical takeover preparation failed|Windows gateway recovery failed)")
-_STOP_CLASS_TOKEN = re.compile(r"[a-z][a-z0-9_]{0,39}")
-
-
-def _metric_receipt(data: dict[str, Any]) -> dict[str, Any]:
-    """Only what shared_metrics_update.update_receipt_fields reads; never argv or step text.
-
-    Every field the classifier reads is kept in closed form so a parked run classifies exactly as
-    the same run finalized in-process: the exit's ``stop_class`` token, the exit code, the stop
-    reason's leading label (``-`` for any other text), and flags for the restart/user-action facts.
-    """
-    raw_pre, raw_restart, raw_reason = (data.get(key) for key in ("pre_update", "gateway_restart", "stop_reason"))
-    pre: dict[str, Any] = raw_pre if isinstance(raw_pre, dict) else {}
-    restart: dict[str, Any] = raw_restart if isinstance(raw_restart, dict) else {}
-    reason: str = raw_reason if isinstance(raw_reason, str) else ""
-    label = _PARKED_REASON_LABEL.match(reason)
-    stop_class = data.get("stop_class")
-    exit_code = data.get("exit_code")
-    return {
-        "schema": data.get("schema"),
-        "update_id": data.get("update_id"), "started_at": data.get("started_at"),
-        "finished_at": data.get("finished_at"), "outcome": data.get("outcome"),
-        "initiator": "desktop" if data.get("initiator") == "desktop" else None,
-        "pre_update": {"commit_date": pre.get("commit_date")},
-        "stages": [
-            {key: mark[key] for key in ("name", "outcome", "at", "mode") if key in mark}
-            for mark in data.get("stages") or () if isinstance(mark, dict)
-        ],
-        "steps": [
-            {"name": "admission", "ok": bool(step.get("ok"))}
-            for step in data.get("steps") or () if isinstance(step, dict) and step.get("name") == "admission"
-        ],
-        "fleet": [{"state": row.get("state")} for row in data.get("fleet") or () if isinstance(row, dict)],
-        "stop_class": stop_class if isinstance(stop_class, str) and _STOP_CLASS_TOKEN.fullmatch(stop_class) else None,
-        "exit_code": exit_code if isinstance(exit_code, int) and not isinstance(exit_code, bool) else None,
-        "stop_reason": label.group(0) if label else ("-" if reason else ""),
-        "user_action": bool(data.get("user_action")),
-        "gateway_restart": {key: bool(restart.get(key)) for key in ("incomplete", "phase_error", "failed_units")},
-        "runtime_outcomes": [
-            {"outcome": "failed"} for row in data.get("runtime_outcomes") or ()
-            if isinstance(row, dict) and row.get("outcome") == "failed"
-        ],
-    }
-
-
-def _consent_reader_importable() -> bool:
-    """Whether this interpreter can load the config reader the recorder's consent gate uses.
-
-    False in the bare ``-I -S`` bootstrap interpreter that finalizes an update whose dependency
-    preparation failed (update_completion._settle_after_commit): it has the new tree but no
-    third-party packages, so ``beam_cli.config`` dies on ``ruamel``. Only asked of an interpreter
-    that runs the new tree (never the pre-pull one, which must import nothing); the recorder's
-    pre-gate imports the same module next, so a working interpreter loads nothing extra."""
-    try:
-        import beam_cli.config
-    except ImportError:  # ruamel and every other third-party package are missing here
-        return False
-    return True
-
-
-def _bare_collection_enabled() -> Optional[bool]:
-    """Consent as far as an interpreter without the config reader can tell: the loaded module's
-    answer if one is loaded, False when the profile has no config.yaml (the shipped default is off),
-    else None (unknowable here; the next normal start decides)."""
-    enabled = _collection_enabled_now()
-    if enabled is not None:
-        return enabled
-    from beam_constants import get_beam_home
-
-    try:
-        (get_beam_home() / "config.yaml").stat()
-    except FileNotFoundError:
-        return False
-    except OSError:
-        return None
-    return None
-
-
-def _park_metric_receipt(data: dict[str, Any], enabled: Optional[bool]) -> None:
-    """Keep the bounded fields for the next Beam start (stdlib only): ``report_pending_updates``
-    records them when collection is on, ``begin_process`` purges them when it is off. Collection
-    known off: park nothing and purge what an earlier run parked."""
-    from beam_constants import get_beam_home
-    from beam_cli.runtime_state import _atomic_bytes
-
-    pending = get_beam_home() / "telemetry" / "shared_metrics" / "pending_updates"  # = PENDING_DIRNAME
-    if enabled is False:
-        import shutil
-
-        shutil.rmtree(pending, ignore_errors=True)  # opted out: nothing parked may be counted later
-        return
-    pending.mkdir(parents=True, exist_ok=True)
-    _atomic_bytes(pending / f"{data.get('update_id')}.json", json.dumps(_metric_receipt(data), default=str).encode())
-
-
-def _publish_shared_metrics(data: dict[str, Any]) -> None:
-    """beam.update.run/stage from this FINAL receipt; must never fail or slow the update.
-
-    Rows are emitted only by an interpreter that can read consent with the real config reader.
-    Any other interpreter parks the bounded fields instead, and the next normal start applies the
-    collection gate (records them, or purges them when collection is off)."""
-    with suppress(Exception):
-        pre, post = data.get("pre_update") or {}, data.get("post_update") or {}
-        if data.get("pid") == os.getpid() and not (pre.get("sha") and pre.get("sha") == post.get("sha")):
-            # This interpreter began the run before the checkout swap: importing now would load
-            # pulled code into it. Consent comes from the config module it already has loaded.
-            _park_metric_receipt(data, _collection_enabled_now())
-            return
-        if not _consent_reader_importable():
-            # The bare bootstrap interpreter (dependency preparation failed): no config reader, so
-            # it can neither read consent nor emit. Park, unless consent is knowably off.
-            _park_metric_receipt(data, _bare_collection_enabled())
-            return
-        from beam_cli.observability.shared_metrics_update import record_update_receipt
-
-        record_update_receipt(data)
 
 
 def finalized_receipt(update_id: str) -> Optional[dict[str, Any]]:

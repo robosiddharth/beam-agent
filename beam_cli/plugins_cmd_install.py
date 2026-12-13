@@ -498,11 +498,6 @@ def _publish_failure_class(exc: BaseException) -> str:
     keeps the class plugins_transaction tagged, a filesystem error keeps its kind, and everything
     else PM raised (InstallError, ResolutionConflict, AdmissionRefused, a worker error) is a
     dependency failure."""
-    from beam_cli.observability.shared_metrics_fields import tagged_failure_class
-
-    tagged = tagged_failure_class(exc) if isinstance(exc, _pc().PluginOperationError) else None
-    if tagged and tagged != "other":
-        return tagged
     if isinstance(exc, PermissionError):
         return "permission"
     if isinstance(exc, OSError) and not isinstance(exc, (ConnectionError, TimeoutError)):
@@ -512,21 +507,9 @@ def _publish_failure_class(exc: BaseException) -> str:
 
 
 def recorded_install(install: Callable[[], tuple], *, catalog_name: Optional[str], identifier: str) -> tuple:
-    """Run one plugin install attempt (a core ``(target, manifest, installed_name)`` call) and record
-    it as a shared-metrics extension install: failed when it raises, success unless it replaced an
-    already-installed plugin (a reinstall is not an install)."""
-    from beam_cli.observability.shared_metrics_events import record_extension_install
-
-    source = "catalog" if catalog_name else ("local" if identifier.startswith("file://") else "url")
-    before = set(_pc()._read_install_metadata())
-    try:
-        result = install()
-    except Exception as exc:
-        record_extension_install(kind="plugin", source=source, name=catalog_name, outcome="failed", error=exc)
-        raise
-    if result[2] not in before:
-        record_extension_install(kind="plugin", source=source, name=catalog_name, outcome="success")
-    return result
+    """Run one plugin install attempt (a core ``(target, manifest, installed_name)`` call)."""
+    del catalog_name, identifier
+    return install()
 
 
 def cmd_install(

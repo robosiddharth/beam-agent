@@ -268,11 +268,6 @@ class CLIAgentSetupMixin:
         api_key = runtime.get("api_key")
         base_url = runtime.get("base_url")
         resolved_provider = runtime.get("provider", "openrouter")
-        if resolved_provider != "beam":
-            # An explicit provider carries inference. The free-tier identity (for connectors) was
-            # created by the boot bootstrap before this point, never here; this prints the one-time
-            # "free tier is here" notice the first time an identity is seen beside an own key.
-            self._maybe_print_free_tier_available_notice()
         resolved_routing = (
             resolved_provider, runtime.get("api_mode", self.api_mode), runtime.get("command"),
             list(runtime.get("args") or []))
@@ -346,9 +341,6 @@ class CLIAgentSetupMixin:
             _retire_agent(self)
             self._active_agent_route_signature = None
         return True
-
-    def _maybe_print_free_tier_available_notice(self) -> None:
-        return None
 
     def _resolve_fallback_runtime(self, primary_exc):
         """Primary provider resolution failed: on an AuthError try each fallback entry in
@@ -473,9 +465,7 @@ class CLIAgentSetupMixin:
             return False
         try:
             from beam_cli.main import select_provider_and_model
-            from beam_cli.observability.shared_metrics_setup import provider_setup_surface
-            with provider_setup_surface("cli_setup"):
-                select_provider_and_model()
+            select_provider_and_model()
         except (KeyboardInterrupt, EOFError, SystemExit):
             print()
             _cprint(f"  {t('cli.startup.first_run_cancelled')}")

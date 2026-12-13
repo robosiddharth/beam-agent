@@ -773,9 +773,6 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
             logger.warning(failure_fmt, platform.value, home.chat_id, exc)
             return False
 
-    def _free_tier_startup_line(self) -> Optional[str]:
-        return None
-
     _planned_restart_notice_lock: Optional[asyncio.Lock] = None
 
     async def _replay_pending_planned_restart_notification(self) -> None:
@@ -831,9 +828,6 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
         delivered: set[tuple[str, str, Optional[str]]] = set()
         skipped = skip_targets or set()
         message = t("gateway.startup.online")
-        free_tier_line = self._free_tier_startup_line()
-        if free_tier_line:
-            message = f"{message}\n{free_tier_line}"
         targets = list(self._served_home_channel_transports())
         # A chat already notified for ANOTHER profile is not notified again.
         notified_chats = {

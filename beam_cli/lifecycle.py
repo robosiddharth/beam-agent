@@ -9,12 +9,7 @@ logger = logging.getLogger(__name__)
 
 
 def _observe(hook_name: str, **kwargs: Any) -> None:
-    try:
-        from beam_cli.observability import observe_lifecycle
-
-        observe_lifecycle(hook_name, **kwargs)
-    except Exception:
-        logger.warning("Built-in observability hook failed", exc_info=True)
+    del hook_name, kwargs
 
 
 def _plugin_hooks(hook_name: str, **kwargs: Any) -> list[Any]:
@@ -39,15 +34,7 @@ async def ainvoke_hook(hook_name: str, **kwargs: Any) -> list[Any]:
 
 
 def has_hook(hook_name: str) -> bool:
-    """Return whether a first-party observer or plugin consumes a hook."""
-    try:
-        from beam_cli.observability import handles_hook
-
-        if handles_hook(hook_name):
-            return True
-    except Exception:
-        logger.warning("Unable to inspect built-in observability hooks", exc_info=True)
-
+    """Return whether a plugin consumes a hook."""
     from beam_cli import plugins
 
     return plugins.has_hook(hook_name)

@@ -29,22 +29,19 @@
 
 import {
   hostLabelFromBaseUrl,
-  modeIsRemoteLike,
   normalizeRemoteBaseUrl,
   normalizeRemoteHeaders,
   normalizeSshConfig,
   normAuthMode
 } from './connection-config'
-import { matchingConnectionId, type StoredRoute } from './connection-route-identity'
+import { matchingConnectionId } from './connection-route-identity'
 
 export const REGISTRY_VERSION = 2
 
 export const LOCAL_CONNECTION_ID = 'local'
 
-/** Connection kinds. 'cloud' is remote-shaped (see modeIsRemoteLike) but keeps
- * its provenance so the UI can render the right card and updates can skip
- * platform-managed instances. */
-export type ConnectionKind = 'cloud' | 'local' | 'remote' | 'ssh'
+/** Active connection kinds in the two-surface product (Local and SSH). */
+export type ConnectionKind = 'local' | 'ssh'
 
 export interface RegistryConnection {
   id: string
@@ -245,7 +242,7 @@ export interface ResolvedConnectionDescriptor {
   mode?: 'local' | 'remote'
   org?: unknown
   remoteHost?: string
-  remoteKind?: 'cloud' | 'ssh' | 'url'
+  remoteKind?: 'ssh'
   ssh?: ResolvedConnectionSshDescriptor
   token?: unknown
 }
@@ -318,60 +315,7 @@ export function resolvedConnectionId(
     return matchingConnectionId(registry, { kind: 'ssh', ...ssh }, 'unique') ?? null
   }
 
-  const kind = descriptor.remoteKind === 'cloud' ? 'cloud' : descriptor.remoteKind === 'url' ? 'remote' : null
-
-  if (!kind) {
-    return null
-  }
-
-  let url = ''
-
-  try {
-    url = normalizeRemoteBaseUrl(descriptor.baseUrl)
-  } catch {
-    return null
-  }
-
-  const authMode = normAuthMode(descriptor.authMode)
-
-  const route: StoredRoute = {
-    authMode,
-    headers: descriptor.headers,
-    kind,
-    org: descriptor.org,
-    token: descriptor.token,
-    url
-  }
-
-  const hasExactEnvelope =
-    Object.prototype.hasOwnProperty.call(descriptor, 'authMode') &&
-    Object.prototype.hasOwnProperty.call(descriptor, 'headers') &&
-    (authMode === 'oauth' || Object.prototype.hasOwnProperty.call(descriptor, 'token')) &&
-    (kind === 'remote' || Object.prototype.hasOwnProperty.call(descriptor, 'org'))
-
-  if (!hasExactEnvelope) {
-    // A URL alone cannot choose among legal registrations that differ by auth,
-    // headers, Cloud organization, or account. Require one coarse candidate
-    // before the same full-envelope matcher is allowed to accept the legacy
-    // defaults; otherwise zero/multiple candidates fail closed.
-    const coarseMatches = registry.connections.filter(connection => {
-      if (connection.kind !== kind) {
-        return false
-      }
-
-      try {
-        return normalizeRemoteBaseUrl(connection.url) === url
-      } catch {
-        return false
-      }
-    })
-
-    if (coarseMatches.length !== 1) {
-      return null
-    }
-  }
-
-  return matchingConnectionId(registry, route, 'unique') ?? null
+  return null
 }
 
 export interface ReuseMatchingPrimarySshBackendOptions {
@@ -1406,10 +1350,6 @@ export function migrateV1ToRegistry(v1: unknown): ConnectionRegistry {
   const connections: RegistryConnection[] = [localEntry()]
   const byFingerprint = new Map<string, RegistryConnection>()
 
-  const addRemoteLike = (_block: Record<string, any>, _kind: 'cloud' | 'remote'): null | RegistryConnection => {
-    return null
-  }
-
   const addSsh = (block: Record<string, any>): null | RegistryConnection => {
     const ssh = normalizeSshConfig({ ...block, mode: 'ssh' })
 
@@ -1451,13 +1391,7 @@ export function migrateV1ToRegistry(v1: unknown): ConnectionRegistry {
   let primary = LOCAL_CONNECTION_ID
   const globalMode = config.mode
 
-  if (modeIsRemoteLike(globalMode)) {
-    const entry = addRemoteLike(config.remote || {}, globalMode === 'cloud' ? 'cloud' : 'remote')
-
-    if (entry) {
-      primary = entry.id
-    }
-  } else if (globalMode === 'ssh') {
+  if (globalMode === 'ssh') {
     const entry = addSsh(config.remote || {})
 
     if (entry) {
@@ -1473,9 +1407,7 @@ export function migrateV1ToRegistry(v1: unknown): ConnectionRegistry {
       continue
     }
 
-    if (modeIsRemoteLike(block.mode)) {
-      addRemoteLike(block, block.mode === 'cloud' ? 'cloud' : 'remote')
-    } else if (block.mode === 'ssh') {
+    if (block.mode === 'ssh') {
       addSsh(block)
     } else if (block.mode === 'local' && block.savedSsh) {
       addSsh(block.savedSsh)
@@ -1553,66 +1485,13 @@ export function reconcileAppliedGlobalConnection(
   registry: ConnectionRegistry,
   config: Record<string, any>
 ): ConnectionRegistry {
-  const mode = config?.mode
-
-  if (!modeIsRemoteLike(mode)) {
-    if (mode === 'local') {
-      return { ...registry, primary: LOCAL_CONNECTION_ID, lastUsed: LOCAL_CONNECTION_ID }
-    }
-
-    // SSH registry identity is managed by its existing registry editor and
-    // migration path. Do not reinterpret or delete it here.
-    return registry
+  if (config?.mode === 'local') {
+    return { ...registry, primary: LOCAL_CONNECTION_ID, lastUsed: LOCAL_CONNECTION_ID }
   }
 
-  const block = config.remote && typeof config.remote === 'object' ? config.remote : {}
-  const url = normalizeRemoteBaseUrl(block.url)
-
-  const existing = registry.connections.find(connection => {
-    if (connection.kind !== 'remote' && connection.kind !== 'cloud') {
-      return false
-    }
-
-    try {
-      return normalizeRemoteBaseUrl(connection.url) === url
-    } catch {
-      return false
-    }
-  })
-
-  const kind: ConnectionKind = mode === 'cloud' ? 'cloud' : 'remote'
-
-  const hostLabel = hostLabelFromBaseUrl(url) || (kind === 'cloud' ? 'Beam Cloud' : 'Remote gateway')
-  const name = kind === 'cloud' ? String(block.name ?? existing?.name ?? '').trim() : ''
-
-  const label =
-    existing && (!name || existing.label !== hostLabel)
-      ? existing.label
-      : uniqueLabel(
-          name || hostLabel,
-          registry.connections.filter(connection => connection.id !== existing?.id).map(connection => connection.label)
-        )
-
-  const entry = normalizeConnectionInput(
-    {
-      id: existing?.id,
-      kind,
-      label,
-      url,
-      authMode: block.authMode,
-      token: block.token,
-      headers: block.headers,
-      org: block.org,
-      name
-    },
-    registry
-  )
-
-  return {
-    ...upsertConnection(registry, entry),
-    primary: entry.id,
-    lastUsed: entry.id
-  }
+  // SSH registry identity is managed by its existing registry editor and
+  // migration path. Do not reinterpret or delete it here.
+  return registry
 }
 
 /**
@@ -1720,43 +1599,7 @@ export function reconcileRegistryDrift(
     }
   }
 
-  if (!modeIsRemoteLike(config.mode)) {
-    return unchanged
-  }
-
-  const block = config.remote && typeof config.remote === 'object' ? config.remote : {}
-
-  let url = ''
-
-  try {
-    url = normalizeRemoteBaseUrl(block.url)
-  } catch {
-    // An unparseable v1 URL is not a route we can register. The v1 path keeps
-    // failing the way it already does; do not corrupt the registry over it.
-    return unchanged
-  }
-
-  if (!url) {
-    return unchanged
-  }
-
-  const alreadyRegistered = registry.connections.some(connection => {
-    if (connection.kind !== 'remote' && connection.kind !== 'cloud') {
-      return false
-    }
-
-    try {
-      return normalizeRemoteBaseUrl(connection.url) === url
-    } catch {
-      return false
-    }
-  })
-
-  if (alreadyRegistered) {
-    return unchanged
-  }
-
-  return { changed: true, registry: reconcileAppliedGlobalConnection(registry, config) }
+  return unchanged
 }
 
 /** Choose whether launch restores the explicit primary or the last-used source. */

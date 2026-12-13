@@ -804,17 +804,6 @@ def _read_ssh_session_token_file(path: str) -> str:
             os.close(root_fd)
 
 
-def _is_electron_packaged_web_dist(path: str) -> bool:
-    """True when *path* is an Electron-packaged renderer dist (``app.asar[.unpacked]/dist``).
-
-    A standalone ``beam dashboard`` inheriting that ``BEAM_WEB_DIST`` would
-    serve the desktop frontend in the browser ("Desktop IPC bridge is unavailable").
-    """
-    if not path:
-        return False
-    return "app.asar" in path.replace("\\", "/")
-
-
 def _host_backend_attachment():
     """Live host serve/dashboard record to attach to, or ``None``.
 

@@ -526,11 +526,6 @@ def _iter_home_target_platforms():
                 yield entry.name
 
 
-def _relay_fronted_delivery_platforms(connected: set) -> set:
-    """Relay removed — no relay-fronted platforms."""
-    return set()
-
-
 def cron_delivery_targets() -> list[dict]:
     """Platforms a cron job can auto-deliver to (single source of truth for UIs): valid delivery
     platform AND gateway-configured; ``home_target_set`` flags whether the home channel exists.
@@ -540,7 +535,6 @@ def cron_delivery_targets() -> list[dict]:
     try:
         from gateway.config import load_gateway_config
         connected = {p.value for p in load_gateway_config().get_connected_platforms()}
-        connected |= _relay_fronted_delivery_platforms(connected)
     except Exception:
         logger.debug("cron_delivery_targets: gateway config unavailable", exc_info=True)
         connected = set()

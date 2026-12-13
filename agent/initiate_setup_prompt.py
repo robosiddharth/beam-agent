@@ -12,7 +12,6 @@ INTRO = "Hi, I'm Beam.\n\nLet's set things up for you. Then we'll get something 
 def build_initiate_setup_prompt(surface: str, tools, primary_profile: str, session_id: str | None = None) -> str:
     """The skill, then one JSON block of facts the model reads as they are. ``session_id``: the desktop session
     the turn runs in; its ``setup_choose`` cards read the same facts."""
-    guest_free_tier = None
     from beam_cli.setup_profile import read_cards, read_state, record_cards
 
     host = initiate_setup_facts.facts()
@@ -23,7 +22,6 @@ def build_initiate_setup_prompt(surface: str, tools, primary_profile: str, sessi
         "surface": surface,
         "tools_present": sorted(set(tools)),
         "primary_profile": primary_profile,
-        "guest_free_tier": guest_free_tier,
         "setup_completed_at": read_state().get("completed_at"),
         **host,
     }

@@ -12,7 +12,6 @@ import { enNotices } from './en_notices'
 import { enOfficeSpace } from './en_office_space'
 import { enOnboarding } from './en_onboarding'
 import { enProjects } from './en_projects'
-import { enSharedMetrics } from './en_shared_metrics'
 import { enUninstallSection } from './en_uninstall_section'
 import { enUpdateChannel } from './en_update_channel'
 import type { Translations } from './types'
@@ -28,7 +27,6 @@ export const en: Translations = {
       message: 'This file does not exist — it may have been deleted or moved, or it lives on another machine.'
     }
   },
-  sharedMetrics: enSharedMetrics,
   appTour: enAppTour,
   // English editorial copy stays in the shipped JSONL; other locales override it.
   intro: {
@@ -130,7 +128,6 @@ export const en: Translations = {
       matchesElsewhere: (count: number) => `${count} more match${count === 1 ? '' : 'es'} in other groups.`,
       showAllMatches: 'Show all matches',
       segmentNoMatch: (segment: string) => `No match in ${segment}, so every match is shown.`,
-      freeTierNote: 'Connections stay on this computer until you sign in.',
       signInLine: 'Sign in to Beam AI to use managed apps.',
       signIn: 'Sign in',
       managedUnavailable: 'Managed apps are not available for this account yet.',
@@ -1414,54 +1411,14 @@ export const en: Translations = {
       unavailableTitle: 'Gateway settings unavailable',
       unavailableDesc: 'Connection settings can only be changed from the Beam app on the computer running it.',
       title: 'Gateway Connection',
-      envOverride: 'env override',
       intro:
         'Local by default. Use remote when this app should drive a Beam backend elsewhere. Gateway connections are machine-level; profiles are discovered from the gateways you connect.',
-      envOverrideTitle: 'This connection was fixed by the way Beam was launched.',
-      envOverrideDesc:
-        'A startup setting outside the app chose this connection, so the options below are read-only. Restart Beam without that setting — or ask whoever set it up — to change it here.',
       modeTitle: 'Connection mode',
       localTitle: 'Local gateway',
       localDesc: 'Start a private Beam backend on localhost. This is the default and works offline.',
       remoteTitle: 'Remote gateway',
       remoteDesc: 'Connect this desktop shell to a remote Beam backend.',
       remoteAuthHint: 'Hosted gateways use OAuth or a username and password; self-hosted ones may use a session token.',
-      cloudTitle: 'Beam Cloud',
-      cloudDesc: 'Sign in once to Beam Cloud and pick from the agents on your account — no URL to paste.',
-      cloudSignInTitle: 'Beam Cloud',
-      cloudSignIn: 'Sign in to Beam Cloud',
-      cloudSignedIn: 'Signed in to Beam Cloud',
-      cloudNeedsSignIn: 'Sign in to Beam Cloud to discover the agents on your account.',
-      cloudSignedInDesc: 'You are signed in. Pick an agent below; the session refreshes automatically.',
-      cloudAgentsTitle: 'Your agents',
-      cloudOrgPickerTitle: 'Choose an organization',
-      cloudOrgSelect: 'Select',
-      cloudOrgChange: 'Change org',
-      cloudOrgRole: role => `Role: ${role}`,
-      cloudLoadingAgents: 'Loading your agents…',
-      cloudNoAgents: {
-        before: 'No agents found on this account. Create one in the ',
-        linkText: 'Beam AI portal',
-        after: ', then refresh.'
-      },
-      cloudRefresh: 'Refresh',
-      cloudConnect: 'Connect',
-      cloudSavedTitle: 'Saved Cloud gateways',
-      cloudSavedDesc:
-        'Use a saved gateway without changing your default. Sign in below to add instances. Manage names and sign-in in the saved connections list.',
-      cloudUseSaved: 'Use gateway',
-      cloudActive: 'Active in this window',
-      cloudConnecting: 'Connecting…',
-      cloudDiscoverFailed: 'Could not load your Beam Cloud agents',
-      cloudConnectFailed: 'Could not connect to that agent',
-      cloudSignInFailed: 'Beam Cloud sign-in failed',
-      cloudSignedOutTitle: 'Signed out of Beam Cloud',
-      cloudSignedOutMessage: 'Cleared the Beam Cloud session.',
-      cloudConnectedTitle: 'Connected',
-      cloudConnectedPill: 'Connected',
-      cloudConnectedTo: name => `Connected to ${name}.`,
-      cloudAgentProvisioning: 'Provisioning…',
-      cloudStatusLabel: status => `Status: ${status}`,
       remoteUrlTitle: 'Remote URL',
       remoteUrlDesc: 'Base URL for the remote dashboard backend. Path prefixes are supported, for example /beam.',
       probing: 'Checking how this gateway authenticates…',
@@ -1674,281 +1631,6 @@ export const en: Translations = {
       tasks: enAuxTasks
     },
     localModels: enLocalModels,
-    billing: {
-      perMonth: amount => `${amount}/mo`,
-      creditsPerMonth: amount => `${amount} credits/mo`,
-      usageLabel: label => `${label} usage`,
-      freeTier: {
-        signIn: 'Sign in',
-        title: "You're on the Beam AI free tier",
-        message: 'Sign in with a Beam AI account to unlock more models and tools.',
-        caption:
-          'Runs on beam/welcome with connectors included. Signing in keeps your connectors and adds the tools that need an account and every other model.',
-        name: 'Beam AI · free tier',
-        footnote:
-          'The free tier has no balance and nothing to pay. Payment and usage appear when you sign in with a Beam AI account.',
-        plan: 'Free tier',
-        model: 'Model',
-        connectors: 'Connectors',
-        included: 'Included'
-      },
-      amountValidation: {
-        reloadTo: 'Reload-to',
-        greaterThanThreshold: 'Reload-to amount must be greater than the threshold.',
-        decimal: label => `${label}: enter a dollar amount with at most 2 decimal places.`,
-        positive: label => `${label}: amount must be greater than $0.`,
-        minimum: (label, amount) => `${label}: minimum is ${amount}.`,
-        maximum: (label, amount) => `${label}: maximum is ${amount}.`
-      },
-      stepUp: {
-        openVerification: 'Open verification page',
-        dismiss: 'Dismiss',
-        waiting: 'Waiting for verification link…',
-        verify: 'Verify to continue',
-        deniedTitle: 'Verification was not approved',
-        deniedBody: 'Verification finished without allowing Remote Spending for this terminal.',
-        successTitle: 'Verification complete',
-        successBody: 'Remote Spending is allowed for this terminal.'
-      },
-      charge: {
-        added: amount => (amount ? `$${amount} added.` : 'Credits added.'),
-        failedTitle: 'Charge failed',
-        unconfirmedTitle: 'Charge outcome unconfirmed',
-        unconfirmedBody: message =>
-          `${message} Your last charge's outcome is unconfirmed - check your balance/history before retrying.`,
-        checkTitle: 'Could not check charge',
-        checkBody: 'Could not check the charge.',
-        untrackedTitle: 'Charge could not be tracked',
-        untrackedBody: 'The billing service accepted the request but did not return a charge id.',
-        timeoutTitle: 'Still processing after 5 minutes',
-        timeoutBody: 'Charge may still settle. Check the portal before retrying.',
-        authenticationRequired:
-          'Your bank requires verification (3DS). Complete it on the portal to finish this purchase.',
-        expired: 'Your card has expired. Update it on the portal.',
-        declined: 'Your card was declined. Try another card on the portal.',
-        failedBody: reason => `The charge didn't go through (${reason}).`
-      },
-      title: 'Billing',
-      preview: 'preview',
-      summary: {
-        balance: 'Balance',
-        plan: 'Plan',
-        autoRefill: 'Auto-refill'
-      },
-      sections: {
-        invoices: 'Invoices',
-
-        plan: 'Plan',
-        paymentAndCredits: 'Payment & credits',
-        usage: 'Usage'
-      },
-      usage: {
-        title: 'Usage'
-      },
-      buyCredits: {
-        customAmount: 'Custom credit amount',
-        title: 'Buy credits now',
-        buyButton: 'Buy',
-        processing: 'Processing… checking settlement',
-        added: amount => `${amount} added. Balance is refreshing.`,
-        retry: 'Retry',
-        openPortal: 'Open portal'
-      },
-      plan: {
-        title: 'Plans',
-        changePlan: 'Change plan',
-        viewPlans: 'View plans',
-        backAria: 'Back to billing',
-        current: 'Current plan',
-        scheduled: 'Scheduled',
-        empty: 'No plans are available to change to right now.',
-        undo: 'Undo',
-        undoing: 'Undoing…',
-        downgrade: 'Downgrade',
-        confirmDowngrade: 'Confirm downgrade',
-        tryAgain: 'Try again',
-        checkingChange: 'Checking this change…',
-        cannotChange: 'That change cannot be made here.',
-        alreadyOn: name => `You are already on ${name} — nothing to change.`,
-        notScheduleable: 'This change cannot be scheduled here.',
-        scheduling: 'Scheduling…',
-        cancel: 'Cancel',
-        effectScheduled: (targetName, effectiveAt, creditsDelta) =>
-          `Change to ${targetName} — takes effect ${effectiveAt}. No charge now; you keep your current plan until then.${creditsDelta ? ` Monthly credits change: ${creditsDelta}.` : ''}`
-      },
-      autoReload: {
-        threshold: 'Threshold',
-        thresholdAria: 'Auto-refill threshold',
-        reloadTo: 'Reload to',
-        reloadToAria: 'Auto-refill reload-to amount',
-        turnOffConfirm: 'Turn off auto-refill?',
-        turnOff: 'Turn off',
-        disable: 'Disable',
-        updated: 'Auto-refill updated.',
-        turnedOff: 'Auto-refill turned off.',
-        manage: 'Manage',
-        save: 'Save',
-        saving: 'Saving…',
-        cancel: 'Cancel'
-      },
-      state: {
-        notice: {
-          loggedOut: {
-            title: 'Connect your Beam AI account',
-            message: 'Sign in with your Beam AI account to see your balance, plan and usage here.',
-            action: 'Sign in'
-          },
-          openPortal: 'Open portal ↗',
-          noCard: {
-            title: 'No payment method on file',
-            message:
-              'Buying top-up credits and auto-refill stay disabled until a card is on file. Add one on the portal.',
-            action: 'Add card ↗'
-          }
-        },
-        paymentMethod: {
-          title: 'Payment method',
-          description: 'Manage the card used for top-ups and subscription renewals.',
-          addAction: 'Add payment method',
-          updateAction: 'Update',
-          provenance: {
-            autoRefill: 'auto-refill card',
-            customerDefault: 'customer default',
-            subPin: 'subscription card',
-            suffix: label => ` - ${label}`
-          }
-        },
-        buyCredits: {
-          description: 'A single charge on your card, added to your balance today.'
-        },
-        autoRefill: {
-          title: 'Refill when low',
-          genericDescription: 'Keep your balance topped up when it drops below your threshold.',
-          offPill: 'Off',
-          enabledPill: 'Enabled',
-          notAvailablePill: '—',
-          manageCaption: 'Manage auto-refill from the portal.',
-          turnOnCaption: 'Turn on auto-refill from the portal',
-          chargesDescription: (reloadTo, threshold) =>
-            `Charges ${reloadTo} automatically when your balance falls below ${threshold}.`,
-          distinctCardCaption: cardLabel => `Auto-refill charges ${cardLabel} — reconcile on the portal`,
-          distinctCardFallback: 'a different card',
-          reconcileAction: 'Reconcile ↗'
-        },
-        usage: {
-          subscriptionCredits: {
-            title: 'Subscription credits',
-            barLabel: 'Subscription credits remaining',
-            captionResets: date => `Resets ${date}`,
-            valueOf: (remaining, monthly) => `${remaining} of ${monthly} left`,
-            valueOver: (remaining, monthly, over) => `${remaining} of ${monthly} left · ${over} over`
-          },
-          topupCredits: {
-            title: 'Top-up credits',
-            caption: 'Does not expire'
-          },
-          monthlyCap: {
-            title: 'Monthly spend cap',
-            barLabel: 'Monthly spend cap used',
-            captionDefault: 'Default ceiling',
-            captionSpending: 'Monthly remote spending',
-            valueUsed: (spent, limit) => `${spent} of ${limit} used`
-          }
-        },
-        planCard: {
-          freeTier: 'Free',
-          chooseAction: 'Choose ↗',
-          adjustPlanAction: 'Adjust plan ↗',
-          unavailableCaption: 'Subscription details are unavailable; opening the portal is still available.',
-          downgradeCaption: (tierName, when) => `Changes to ${tierName} on ${when}.`,
-          cancellationCaption: when => `Cancels on ${when}.`,
-          renewsCaption: date => `Renews ${date}`,
-          noSubscriptionCaption: 'No active subscription — paid models draw down top-up credits.'
-        }
-      },
-      errors: {
-        consentRequired: {
-          title: 'Card confirmation needed',
-          message: 'Confirm this card for terminal charges in the portal'
-        },
-        insufficientScope: {
-          title: 'Remote Spending needs approval',
-          message: 'This needs Remote Spending allowed. Start a top-up to allow it, then retry.'
-        },
-        remoteSpendingRevoked: {
-          title: 'Remote spending was stopped',
-          messageByAdmin: 'An admin stopped remote spending for this terminal.',
-          messageBySelf: 'You stopped remote spending for this terminal.'
-        },
-        remoteSpendingReconnect: who => `${who} Reconnect from Settings -> Gateway to re-authorize this device.`,
-        sessionRevoked: {
-          title: 'Session logged out',
-          message: 'Your session was logged out. Sign in again from Settings → Gateway.'
-        },
-        cliBillingDisabled: {
-          title: 'Remote spending is off',
-          message:
-            "Remote spending is off for this account — a billing admin can turn it on from the portal's Beam AI page."
-        },
-        roleRequired: {
-          title: 'Admin role required',
-          message: 'Adding funds needs an org admin/owner. Ask an admin, or manage on the portal.'
-        },
-        idempotencyConflict: {
-          title: 'Start a fresh top-up',
-          message: '🔴 That charge key was already used for a different amount. Start a fresh top-up.'
-        },
-        noPaymentMethod: {
-          title: 'No saved card',
-          message:
-            '💳 No saved card for terminal charges yet. Set one up on the portal ' +
-            "(one-time credit buys don't save a reusable card)."
-        },
-        orgAccessDenied: {
-          title: 'Org access denied',
-          message: "This token isn't bound to an org you can manage"
-        },
-        monthlyCapExceeded: {
-          title: 'Monthly spend cap reached',
-          messageReached: '🔴 Monthly spend cap reached.',
-          messageHeadroom: remaining => `🔴 Monthly spend cap reached — $${remaining} headroom left.`
-        },
-        rateLimited: {
-          title: 'Too many charges right now',
-          message: mins =>
-            mins > 0
-              ? `🟡 Too many charges right now (try again in ~${mins} min). This isn't a payment failure.`
-              : "🟡 Too many charges right now. This isn't a payment failure."
-        },
-        stripeUnavailable: {
-          title: 'Stripe is having trouble',
-          message: mins =>
-            mins > 0
-              ? `Stripe is having trouble — try again in ~${mins} min`
-              : 'Stripe is having trouble — try again shortly'
-        },
-        upgradeCapExceeded: {
-          title: 'Daily plan-change limit reached',
-          message: 'Daily plan-change limit reached — try again tomorrow'
-        },
-        endpointUnavailable: {
-          title: 'Billing endpoint unavailable',
-          message: 'Billing endpoint returned a non-JSON response (it may not be available on this deployment).'
-        },
-        timeout: {
-          title: 'Billing request timed out',
-          message: 'Billing request timed out.'
-        },
-        transport: {
-          title: 'Billing connection failed',
-          message: 'Billing request failed before reaching the gateway.'
-        },
-        default: {
-          title: 'Billing request failed',
-          message: 'Billing request failed.'
-        }
-      }
-    },
     providers: {
       connectAccount: 'Connect an account',
       haveApiKey: 'Have an API key instead?',
@@ -3522,8 +3204,6 @@ export const en: Translations = {
       '/browser': 'Manage the agent browser [connect|disconnect|status|use]',
       '/palette': 'Open the fuzzy command palette (also Ctrl+P)',
       '/usage': 'Show token usage and rate limits; `reset` redeems a banked Codex limit reset',
-      '/subscription': 'View your Beam AI plan and change it in the browser',
-      '/topup': 'Show your Beam AI balance and manage billing on the portal',
       '/platform': 'Pause, resume, or list a failing gateway platform',
       '/version': 'Show Beam AI version',
       '/debug': 'Upload debug report (system info + logs) and get shareable links',
@@ -4048,78 +3728,6 @@ export const en: Translations = {
 
   onboarding: enOnboarding,
 
-  freeTier: {
-    providerRowTitle: 'Beam AI · free tier',
-    providerRowPitch: 'Sign in with a Beam AI account to unlock more models and tools.',
-    readyTitle: 'Beam is ready.',
-    readyCaption: 'Free · connectors included',
-    begin: 'Begin',
-    signInInstead: 'Sign in with a Beam AI account instead',
-    otherProviders: 'Other providers',
-    stripTitle: 'Free Beam AI inference and connectors are now available.',
-    stripBody: 'Open the model picker to try them, or sign in with a Beam AI account.',
-    openModelPicker: 'Open model picker',
-    dismiss: 'Dismiss',
-    providerName: 'Beam AI',
-    statusLabel: model => `Beam AI · ${model}`,
-    signIn: 'Sign in',
-    signInHeading: 'Sign in with a Beam AI account to unlock more models and tools.',
-    settingUp: 'Setting up free inference…',
-    codeBody: 'Enter this code in your browser to finish signing in.',
-    copyLink: 'Copy link',
-    doNotShare: 'Do not share this code.',
-    waiting: 'Waiting for sign-in…',
-    finishingHeading: 'Finishing sign-in…',
-    finishingBody: 'Approved in the browser. Collecting your account tokens.',
-    signedInAs: email => `Signed in as ${email}`,
-    signedIn: 'Signed in.',
-    completedBody: 'Your account now carries inference and tools.',
-    defaultModel: 'Default model',
-    change: 'Change',
-    done: 'Done',
-    notNow: 'Not now',
-    tryAgain: 'Try again',
-    startAgain: 'Start again',
-    didNotComplete: "Sign-in didn't finish",
-    rejectedBody: "No problem, you're still on the free Beam AI service. Sign in whenever you're ready.",
-    supersededBody: 'A newer sign-in code replaced this one. Use the newest one, or start again.',
-    timedOutHeading: 'That sign-in link has expired',
-    timedOutBody: "Start again whenever you're ready. You're still on the free Beam AI service.",
-    retiredBody:
-      "Your session ended before the sign-in finished. Beam will start a new one; then sign in again whenever you're ready.",
-    errorBody: "Sign-in didn't finish. Try again whenever you're ready.",
-    busyHeading: 'Almost there',
-    busyBody: wait =>
-      `Beam couldn't finish signing you in because the Beam AI service is busy. Try again in ${wait}. Your session is still here in the meantime.`,
-    unreachableBody:
-      "Beam couldn't reach the Beam AI service to finish signing you in. Check your internet connection and try again. Your session is still here.",
-    alreadySignedInHeading: 'Already signed in.',
-    alreadySignedInBody: 'This Beam is already signed in to a Beam AI account.',
-    offer: {
-      heading: 'Keep going with Beam',
-      body: "You're on the free allowance. If you keep using Beam, you'll start running into limits. Sign in with a free Beam AI account for a bigger allowance.",
-      signIn: 'Sign in',
-      notNow: 'Not now'
-    },
-    setupFailed: {
-      gateClosed:
-        "This version of Beam can't start without a Beam AI account. Sign in or create one, it's free and only takes a minute.",
-      paused:
-        'Using Beam without signing in is paused for a moment. Beam will keep checking. Signing in is free and gets you going right now.',
-      rateLimited: wait =>
-        `Lots of people are getting started right now, so Beam will try again in ${wait}. Signing in is free and skips the wait.`,
-      unreachable:
-        "Beam couldn't reach the Beam AI service. Check your internet connection, then tap Try again. Or connect another provider for now.",
-      serverError: 'The Beam AI service had a hiccup. Tap Try again in a moment, or connect another provider for now.',
-      powRequired:
-        "The Beam AI server asked for a proof of work, but that isn't implemented in your Agent yet. Sign in or create a free Beam AI account to continue.",
-      locked: "This session can't continue without signing in. Sign in or create a free Beam AI account to keep going.",
-      generic: "Beam couldn't set up free access without signing in. Signing in is free, or connect another provider.",
-      signInBelow: 'Signing in is free. Pick Beam AI below.',
-      tryAgain: 'Try again',
-      retrying: 'Trying again…'
-    }
-  },
 
   modelPicker: {
     title: 'Switch model',
@@ -4260,7 +3868,6 @@ export const en: Translations = {
       toggleTerminal: 'Terminal',
       toggleTokensPerSecond: 'Tokens per second',
       toggleVersion: 'Version & updates',
-      toggleFreeTier: 'Free tier',
       toggleWorkspace: 'Workspace',
       cacheHitRateTitle: 'Prompt cache hit rate this session — cached tokens cost less, so higher is cheaper',
       tokensPerSecondTitle: 'Output tokens per second, averaged over the last 10 model calls',
@@ -4726,36 +4333,6 @@ export const en: Translations = {
         disk_full: {
           title: 'Disk full',
           body: 'Your disk is full, so Beam could not save this conversation. Free some space, then retry.'
-        },
-        // Beam free tier. The body is normally the backend's own sentence (it names the wait
-        // and the way forward); these bodies stand in for an older backend that sent none.
-        free_tier_disabled: {
-          title: 'Using Beam without signing in is switched off right now',
-          body: "Sign in with a Beam AI account to keep chatting, it's free."
-        },
-        free_tier_rate_limited: {
-          title: "You've used up the allowance for chatting without signing in",
-          body: "It refreshes shortly. Sign in with a Beam AI account for a bigger allowance, it's free."
-        },
-        free_tier_at_capacity: {
-          title: 'Chatting without signing in is really busy right now',
-          body: "Sign in to skip the queue, it's free, or try again in a little while."
-        },
-        free_tier_model_not_free: {
-          title: "That model isn't available without signing in",
-          body: "Beam uses the free model for now. Sign in with a Beam AI account for more models, it's free."
-        },
-        free_tier_route: {
-          title: "Beam couldn't reach the free model on this route",
-          body: "Sign in with a Beam AI account, it's free, or check the BEAM_INFERENCE_BASE_URL setting."
-        },
-        free_tier_outage: {
-          title: 'The free model is having trouble responding right now',
-          body: 'Try sending your message again in a minute.'
-        },
-        free_tier_refused: {
-          title: "Beam couldn't send that without signing in",
-          body: 'Signing in with a Beam AI account is free.'
         }
       },
       errorAuthKinds: {
@@ -4784,7 +4361,6 @@ export const en: Translations = {
       errorOpenBeamFolderFailed: 'Could not open the Beam folder',
       errorUpdateApiKey: 'Update API key',
       errorSignInAgain: provider => `Sign in to ${provider} again`,
-      errorSignInFreeTier: 'Sign in with a Beam AI account',
       errorOauthExpired: provider =>
         `Your ${provider} sign-in has expired or was revoked. Sign in again to keep chatting.`,
       errorOpenLogs: 'Open logs',

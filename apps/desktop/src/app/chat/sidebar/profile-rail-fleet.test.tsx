@@ -126,10 +126,6 @@ vi.mock('./use-profile-rail-refresh-on-active', () => ({
   useProfileRailRefreshOnActive: () => undefined
 }))
 
-vi.mock('@/components/remote-setup/first-run', () => ({
-  FirstRunRemoteSetup: () => 'Connect to existing Beam'
-}))
-
 vi.mock('@/beam', () => ({
   getProfileSoul: vi.fn().mockResolvedValue({ content: '' }),
   updateProfileSoul: vi.fn()

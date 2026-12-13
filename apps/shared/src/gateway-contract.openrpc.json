@@ -3284,7 +3284,7 @@
     },
     {
       "name": "session.usage",
-      "summary": "Token / context / cost counters for the session (+ Beam credit lines when available).",
+      "summary": "Token / context / cost counters for the session.",
       "params": [
         {
           "name": "params",
@@ -14420,7 +14420,7 @@
       },
       "ModelOptionProvider": {
         "additionalProperties": true,
-        "description": "One ``beam_cli/inventory.py::build_models_payload`` provider row (the union of every field\nthe builder sets; ``pricing_pending`` / ``free_tier_pending`` mark the cached-only path).",
+        "description": "One ``beam_cli/inventory.py::build_models_payload`` provider row (the union of every field\nthe builder sets; ``pricing_pending`` marks the cached-only path).",
         "properties": {
           "slug": {
             "title": "Slug",
@@ -27769,21 +27769,6 @@
             ],
             "default": null,
             "title": "Cost Status"
-          },
-          "credits_lines": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Credits Lines"
           }
         },
         "title": "SessionUsageResult",
@@ -28125,7 +28110,7 @@
       },
       "SetupStatusResult": {
         "additionalProperties": false,
-        "description": "``provider_configured`` is the loose answer; the boot record's fields (``ready``,\n``free_tier_account``, ``free_tier_route``, ``other_providers``, ``inference_provider``) ride along\non the launch profile. An unknown ``profile`` answers ``ok=False`` + ``error``.",
+        "description": "``provider_configured`` is the loose answer; the boot record's fields (``ready``,\n``other_providers``, ``inference_provider``) ride along on the launch profile. An unknown\n``profile`` answers ``ok=False`` + ``error``.",
         "properties": {
           "provider_configured": {
             "anyOf": [

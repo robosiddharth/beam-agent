@@ -96,9 +96,8 @@ class ClassifiedError:
 # ── Pattern tables (lowercased substrings) ──────────────────────────────
 
 # Billing exhaustion (not transient rate limit). "out of extra usage" is the
-# Anthropic OAuth Pro/Max overage bucket depleted (HTTP 400).
-# The Beam gateway's own words for "the free tier will not serve this" — a billing wall for a
-# named account, the tier refusing for an anonymous one (see ``_WELCOME_403_NAMED_PATTERNS``).
+# Anthropic OAuth Pro/Max overage bucket depleted (HTTP 400). Free-tier refusals from hosted
+# providers (OpenRouter's free-model gate) are billing walls for the request, not bad keys.
 _FREE_TIER_REFUSAL_PATTERNS = ("model_not_supported_on_free_tier", "not available on the free tier")
 _BILLING_PATTERNS = (
     "insufficient credits", "insufficient_quota", "insufficient balance", "credit balance",
@@ -774,32 +773,9 @@ RETRYABLE_CLIENT_REASONS = frozenset({
 })
 
 
-# A welcome-host 403 that spells one of these out is a safety block or a billing wall, not the
-# tier refusing. The free-tier refusal phrases are left OUT: on the free route they mean exactly
-# "the tier refused", and an anonymous session has no credits to check.
-_WELCOME_403_NAMED_PATTERNS = _CONTENT_POLICY_BLOCKED_PATTERNS + tuple(
-    p for p in _BILLING_PATTERNS if p not in _FREE_TIER_REFUSAL_PATTERNS)
-
-
-def _beam_welcome_tier(c: _Ctx) -> Optional[Verdict]:
-    """The Beam inference gateway's welcome-tier (free tier) refusals, read from the structured body.
-
-    A 429 carrying a fairshare ``reason`` is either a tier gate (``model_not_free`` /
-    ``feature_not_free``: the model or feature is never served on the free tier, so retrying is
-    pointless — abort this route and fall back) or capacity (``at_capacity`` / ``admission_closed``
-    / ``rate_limited``: honour ``retry_after``, never rotate the free tier's only credential). A
-    400/403 whose message names the wrong host or a dark tier is deterministic for the request.
-    The parsed refusal rides ``error_context`` so the terminal copy can say what happened.
-    """
-    return None
-
-
 def _provider_special_cases(c: _Ctx) -> Optional[Verdict]:
     """Highest-priority provider-specific shapes that a status code would misroute."""
     msg, status = c.msg, c.status_code
-    welcome = _beam_welcome_tier(c)
-    if welcome is not None:
-        return welcome
     # Safety refusal before status classification so a 400 block isn't downgraded
     # to format_error and a status-less block isn't left retryable (#18028).
     if any(p in msg for p in _CONTENT_POLICY_BLOCKED_PATTERNS):

@@ -19,11 +19,9 @@ function setupReadyContext(fromActiveSource: boolean): GatewayEventContext {
   const payload = {
     error: '',
     finished_at: 1_700_000_100,
-    free_tier_account: true,
-    free_tier_route: true,
     has_identity: true,
-    inference_provider: 'beam',
-    other_providers: false,
+    inference_provider: 'anthropic',
+    other_providers: true,
     provider_configured: true
   }
 

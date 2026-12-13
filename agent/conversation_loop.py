@@ -485,10 +485,6 @@ def _ra():
     return run_agent
 
 
-def _beam_entitlement_message(capability: str) -> str:
-    return ""
-
-
 def _print_guidance(agent, message: str) -> bool:
     """Print each line of ``message`` as a 💡 hint; False when there is nothing to print."""
     if not message:
@@ -496,10 +492,6 @@ def _print_guidance(agent, message: str) -> bool:
     for line in message.splitlines():
         agent._vprint(f"{agent.log_prefix}   💡 {line}", force=True, diagnostic=True)
     return True
-
-
-def _print_beam_entitlement_guidance(agent, capability: str) -> bool:
-    return _print_guidance(agent, _beam_entitlement_message(capability))
 
 
 def _system_prompt_for_hooks(api_kwargs: Any, request_messages: Any) -> Any:

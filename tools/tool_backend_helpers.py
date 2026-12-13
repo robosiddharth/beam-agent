@@ -7,8 +7,6 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from utils import is_truthy_value
-
 logger = logging.getLogger(__name__)
 _DEFAULT_BROWSER_PROVIDER = "local"
 
@@ -119,16 +117,6 @@ def resolve_openai_audio_api_key() -> str:
             or resolve_provider_secret("OPENAI_API_KEY", "openai-api"))
 
 
-def prefers_gateway(config_section: str) -> bool:
-    """True when ``<section>.use_gateway`` is set in config.yaml. Never raises."""
-    try:
-        from beam_cli.config import load_config
-        section = (load_config() or {}).get(config_section)
-        return isinstance(section, dict) and is_truthy_value(section.get("use_gateway"))
-    except Exception:
-        return False
-
-
 # Per-capability keys that also count as "this category has been configured".
 _EXTRA_SELECTION_KEYS = {"web": ("search_backend", "extract_backend")}
 # Key(s) carrying the category's provider selection. ``browser.backend`` is the DRIVER
@@ -149,12 +137,10 @@ def _raw_section(section: str) -> dict[str, Any] | None:
 
 
 def read_selection(section: str) -> str | None:
-    """THE single runtime read of the persisted `beam tools` selection: ``"beam"`` (managed
-    gateway row), a vendor name (direct, own credentials), or ``None`` (never configured ->
-    legacy autodetect allowed). Reads the RAW config.yaml so key presence means "actually
-    written", not "schema default"; a raw ``local`` is therefore a real user selection.
-    Legacy shim: ``use_gateway: true`` was only ever written by the managed row, so it maps
-    to ``"beam"`` regardless of the name key. Never raises."""
+    """THE single runtime read of the persisted `beam tools` selection: a vendor name
+    (direct, own credentials) or ``None`` (never configured -> legacy autodetect allowed).
+    Reads the RAW config.yaml so key presence means "actually written", not "schema
+    default"; a raw ``local`` is therefore a real user selection. Never raises."""
     raw = _raw_section(section)
     if raw is None:
         return None
@@ -162,16 +148,13 @@ def read_selection(section: str) -> str | None:
         text = str(raw.get(key)).strip().lower() if raw.get(key) is not None else ""
         if text:
             return text
-    # use_gateway: false with no name key is not a usable selection shape;
-    # per-capability web keys still count as configured via selection_exists().
+    # No name key: per-capability web keys still count as configured via selection_exists().
     return None
 
 
 def read_web_capability_selection(capability: Optional[str] = None) -> str | None:
     """Stored selection that decides ONE web capability (``"search"`` / ``"extract"``):
-    ``web.<capability>_backend`` when set (``"beam"`` = managed gateway, a vendor name =
-    that vendor direct), else the shared :func:`read_selection`. Lets search and extract
-    each choose between the user's own key and the Beam Tool Gateway."""
+    ``web.<capability>_backend`` when set, else the shared :func:`read_selection`."""
     if capability:
         raw = _raw_section("web") or {}
         pin = str(raw.get(f"{capability}_backend") or "").strip().lower()

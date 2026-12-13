@@ -746,12 +746,8 @@ def card_install_config(entry: CatalogEntry) -> dict:
 
 def record_mcp_install(source: str, name: Optional[str], outcome: str, *, failure_class: Optional[str] = None,
                        error: Optional[BaseException] = None) -> None:
-    """One shared-metrics extension install for an MCP server (catalog entry name, or None when custom).
-    A failed one names its ``failure_class`` or passes the raised ``error`` (classified by its type)."""
-    from beam_cli.observability.shared_metrics_events import record_extension_install
-
-    record_extension_install(kind="mcp_server", source=source, name=name, outcome=outcome,
-                             failure_class=failure_class, error=error)
+    """No-op retained for callers after shared_metrics removal."""
+    del source, name, outcome, failure_class, error
 
 
 @contextmanager

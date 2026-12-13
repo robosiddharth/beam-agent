@@ -1,8 +1,6 @@
 import { useStore } from '@nanostores/react'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
-import { RemoteSetupFields } from '@/components/remote-setup/fields'
-import { useRemoteSetup } from '@/components/remote-setup/use-remote-setup'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
@@ -20,17 +18,15 @@ import {
   sortConnectionsForDisplay
 } from '@/lib/connection-display'
 import { triggerHaptic } from '@/lib/haptics'
-import { Cloud, Globe, Loader2, Monitor, Pencil, Plus, RefreshCw, SearchIcon, Terminal, Trash2 } from '@/lib/icons'
+import { Loader2, Monitor, Pencil, Plus, RefreshCw, SearchIcon, Terminal, Trash2 } from '@/lib/icons'
 import { $activeConnectionId, setConnectionsRegistry } from '@/store/connections'
 import { refreshFleetRoster } from '@/store/fleet-roster'
 import { notify, notifyError } from '@/store/notifications'
 
 import { EmptyState, ListRow, Pill, SectionHeading, SettingsBreadcrumbContext, ToggleRow } from './primitives'
 
-const KIND_ICONS: Record<DesktopConnectionKind, typeof Globe> = {
-  cloud: Cloud,
+const KIND_ICONS: Record<DesktopConnectionKind, typeof Monitor> = {
   local: Monitor,
-  remote: Globe,
   ssh: Terminal
 }
 
@@ -119,31 +115,15 @@ export function sshCompositeKey(composite: string): string {
  * The renderer-side duplicate rule, mirrored by the main process
  * (normalizeConnectionInput enforces the same keys in the save path):
  *  - at most ONE local entry, ever;
- *  - remote/cloud entries are duplicates when their normalized URLs match;
  *  - ssh entries are duplicates on user@host:port + remote profile.
  * Returns the existing entry the candidate collides with, or null.
  */
 export function findDuplicateConnection(
-  editor: Pick<EditorState, 'host' | 'id' | 'kind' | 'remoteProfile'> & { url: string },
+  editor: Pick<EditorState, 'host' | 'id' | 'kind' | 'remoteProfile'>,
   connections: DesktopRegistryConnection[]
 ): DesktopRegistryConnection | null {
   if (editor.kind === 'local') {
     return connections.find(c => c.kind === 'local' && c.id !== editor.id) ?? null
-  }
-
-  if (editor.kind === 'remote' || editor.kind === 'cloud') {
-    const key = normalizeGatewayUrl(editor.url)
-
-    if (!key) {
-      return null
-    }
-
-    return (
-      connections.find(
-        c =>
-          (c.kind === 'remote' || c.kind === 'cloud') && c.id !== editor.id && normalizeGatewayUrl(c.url || '') === key
-      ) ?? null
-    )
   }
 
   const key = sshCompositeKey(editor.host)
@@ -228,7 +208,6 @@ export function ConnectionsRegistrySection() {
   const [busyId, setBusyId] = useState<null | string>(null)
   const [testingId, setTestingId] = useState<null | string>(null)
   const [removeTarget, setRemoveTarget] = useState<DesktopRegistryConnection | null>(null)
-  const [plainTextConfirm, setPlainTextConfirm] = useState(false)
   const [launchModeBusy, setLaunchModeBusy] = useState(false)
   const [updatingAll, setUpdatingAll] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -237,35 +216,6 @@ export function ConnectionsRegistrySection() {
   // Inline duplicate rejection from the save path (dedupe is also enforced in
   // the main process, so a crafted payload can't slip past the UI check).
   const [dupeError, setDupeError] = useState<null | string>(null)
-
-  // The draft's auth mode lives inside the remote-setup state below; the
-  // sign-in identity callback runs at login time (after that state exists),
-  // so it reads the mode through this ref rather than the render-time closure.
-  const remoteAuthModeRef = useRef<'oauth' | 'token'>('token')
-
-  const remote = useRemoteSetup({
-    host: 'registry',
-    enabled: editor?.kind === 'remote' || editor?.kind === 'cloud',
-    onNotice: notify,
-    // The registry draft can sign in BEFORE it is saved: the login carries
-    // the draft's identity so the main process settles the id the save will
-    // reuse and writes the session into the jar the saved connection reads.
-    // The kind/authMode gate in oauth-partition.ts decides WHICH jar that is:
-    // a cookie-auth remote draft gets its own; cloud and token drafts share
-    // the legacy jar, exactly what they resolve to after the save. Pin the
-    // settled id into the draft so Save reuses it.
-    oauthLoginIdentity: () => ({
-      connectionId: editor?.id ?? null,
-      label: editor?.label ?? '',
-      kind: editor?.kind,
-      authMode: editor?.kind === 'cloud' ? 'oauth' : remoteAuthModeRef.current
-    }),
-    onOAuthLoginSettled: settledId => {
-      setEditor(prev => (prev && !prev.id ? { ...prev, id: settledId } : prev))
-    }
-  })
-
-  remoteAuthModeRef.current = remote.credentials.authMode
 
   const bridge = window.beamDesktop?.connections
 
@@ -298,19 +248,13 @@ export function ConnectionsRegistrySection() {
     void load()
   }, [load])
 
-  const openEditor = (next: EditorState | null, saved?: DesktopRegistryConnection): void => {
+  const openEditor = (next: EditorState | null): void => {
     setDupeError(null)
-    remote.reset({
-      url: saved?.url || '',
-      authMode: next?.kind === 'cloud' ? 'oauth' : saved?.authMode || 'token',
-      tokenSet: saved?.tokenSet ?? false,
-      tokenPreview: saved?.tokenPreview ?? null
-    })
     setEditor(next)
   }
 
   const save = useCallback(
-    async (allowPlainTextToken: boolean = false): Promise<void> => {
+    async (): Promise<void> => {
       if (!bridge || !editor) {
         return
       }
@@ -318,16 +262,10 @@ export function ConnectionsRegistrySection() {
       // Duplicate prevention lives in the save path (not just a disabled
       // button): reject a candidate that collides with an existing entry with
       // an inline error before anything crosses the IPC boundary.
-      const dupe = findDuplicateConnection({ ...editor, url: remote.credentials.url }, registry?.connections ?? [])
+      const dupe = findDuplicateConnection(editor, registry?.connections ?? [])
 
       if (dupe) {
-        setDupeError(
-          editor.kind === 'local'
-            ? s.duplicateLocal
-            : editor.kind === 'ssh'
-              ? s.duplicateSsh(dupe.label)
-              : s.duplicateUrl(dupe.label)
-        )
+        setDupeError(editor.kind === 'local' ? s.duplicateLocal : s.duplicateSsh(dupe.label))
 
         return
       }
@@ -345,31 +283,7 @@ export function ConnectionsRegistrySection() {
           payload.id = editor.id
         }
 
-        if (editor.kind === 'remote' || editor.kind === 'cloud') {
-          payload.url = remote.payload.remoteUrl
-          payload.authMode = editor.kind === 'cloud' ? 'oauth' : remote.credentials.authMode
-
-          if (editor.kind === 'remote' && remote.payload.remoteToken) {
-            payload.token = remote.payload.remoteToken
-          }
-
-          if (allowPlainTextToken) {
-            payload.allowPlainTextToken = true
-          }
-
-          // Authoritative header map: typed value → new secret; empty value on
-          // a stored row → null (keep saved secret); a removed row is simply
-          // absent, which clears it server-side.
-          const headerEntries = editor.headers
-            .map(row => ({ name: row.name.trim(), stored: row.stored, value: row.value.trim() }))
-            .filter(row => row.name)
-
-          if (headerEntries.length > 0 || editor.headers.length === 0) {
-            payload.headers = Object.fromEntries(
-              headerEntries.map(row => [row.name, row.value ? row.value : row.stored ? null : ''])
-            )
-          }
-        } else if (editor.kind === 'ssh') {
+        if (editor.kind === 'ssh') {
           // The composite host string (user@host:port) is the single source
           // of truth — never send separate user/port (see editorFromConnection).
           payload.host = editor.host
@@ -380,38 +294,13 @@ export function ConnectionsRegistrySection() {
         const result = await bridge.save(payload)
         publishRegistry(result.registry)
         setEditor(null)
-        setPlainTextConfirm(false)
       } catch (err) {
-        // Keyring-less machine and the user hasn't consented to plain-text
-        // storage yet: raise the same opt-in dialog the connection-mode form
-        // uses instead of dead-ending the save.
-        if (
-          !allowPlainTextToken &&
-          registry?.secureTokenStorage === false &&
-          editor.kind === 'remote' &&
-          remote.credentials.authMode === 'token' &&
-          remote.credentials.token.trim()
-        ) {
-          setPlainTextConfirm(true)
-
-          return
-        }
-
         notifyError(err, s.saveFailed)
       } finally {
         setSaving(false)
       }
     },
-    [
-      bridge,
-      editor,
-      remote.credentials,
-      remote.payload,
-      publishRegistry,
-      registry?.connections,
-      registry?.secureTokenStorage,
-      s
-    ]
+    [bridge, editor, publishRegistry, registry?.connections, s]
   )
 
   const remove = useCallback(async () => {
@@ -516,8 +405,6 @@ export function ConnectionsRegistrySection() {
       for (const row of results) {
         if (row.ok) {
           notify({ title: row.label, message: row.detail || s.updateAllDone })
-        } else if (row.skipped && row.reason === 'cloud-managed') {
-          notify({ title: row.label, message: s.updateSkippedCloud })
         } else if (row.skipped && row.reason === 'darwin-drain-unsupported' && row.detail) {
           // A deliberate per-row skip (e.g. a macOS SSH remote whose running
           // serve Desktop cannot safely stop) — informational, not a failure.
@@ -531,12 +418,10 @@ export function ConnectionsRegistrySection() {
     } finally {
       setUpdatingAll(false)
     }
-  }, [bridge, s.updateAllDone, s.updateAllFailed, s.updateSkippedCloud])
+  }, [bridge, s.updateAllDone, s.updateAllFailed])
 
   const kindMeta: Record<DesktopConnectionKind, { label: string; desc: string }> = {
-    cloud: { desc: s.kindCloudDesc, label: s.kindCloud },
     local: { desc: s.kindLocalDesc, label: s.kindLocal },
-    remote: { desc: s.kindRemoteDesc, label: s.kindRemote },
     ssh: { desc: s.kindSshDesc, label: s.kindSsh }
   }
 
@@ -655,7 +540,7 @@ export function ConnectionsRegistrySection() {
                     <>
                       <Button
                         aria-label={s.editConnection}
-                        onClick={() => openEditor(editorFromConnection(conn), conn)}
+                        onClick={() => openEditor(editorFromConnection(conn))}
                         size="icon-sm"
                         variant="ghost"
                       >
@@ -694,22 +579,16 @@ export function ConnectionsRegistrySection() {
 
       {editor ? (
         <div className="mt-4 space-y-3 rounded-lg border border-border/60 p-4">
-          <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2">
             {/* Kind is fixed once created (buttons disable on edit). On create
                 every kind is offered; Local is disabled while the managed
                 local entry exists (the registry holds at most one). */}
-            {(editor.id ? ([editor.kind] as const) : (['local', 'cloud', 'remote', 'ssh'] as const)).map(kind => (
+            {(editor.id ? ([editor.kind] as const) : (['local', 'ssh'] as const)).map(kind => (
               <Button
                 disabled={Boolean(editor.id) || (kind === 'local' && hasLocal)}
                 key={kind}
                 onClick={() => {
                   setDupeError(null)
-
-                  // Cloud uses browser sign-in even after a token-auth remote edit.
-                  if (kind === 'cloud') {
-                    remote.setAuthMode('oauth')
-                  }
-
                   setEditor({ ...editor, kind })
                 }}
                 size="sm"
@@ -721,9 +600,6 @@ export function ConnectionsRegistrySection() {
           </div>
           <p className="text-xs text-muted-foreground">{kindMeta[editor.kind].desc}</p>
           {!editor.id && hasLocal ? <p className="text-xs text-muted-foreground">{s.localAddHint}</p> : null}
-          {!editor.id && editor.kind === 'cloud' ? (
-            <p className="text-xs text-muted-foreground">{s.cloudAddHint}</p>
-          ) : null}
 
           <ListRow
             action={
@@ -736,100 +612,6 @@ export function ConnectionsRegistrySection() {
             description={s.labelDesc}
             title={s.labelTitle}
           />
-
-          {(editor.kind === 'remote' || editor.kind === 'cloud') && (
-            <RemoteSetupFields
-              disabled={saving}
-              onUrlChange={() => setDupeError(null)}
-              setup={remote}
-              urlOnly={editor.kind === 'cloud'}
-            />
-          )}
-
-          {editor.kind === 'cloud' && (
-            <ListRow
-              action={
-                remote.credentials.oauthConnected ? (
-                  <Pill tone="primary">{t.settings.gateway.signedIn}</Pill>
-                ) : (
-                  <Button
-                    disabled={saving || remote.signingIn || !remote.payload.remoteUrl}
-                    onClick={() => void remote.signIn()}
-                    size="sm"
-                  >
-                    {remote.signingIn ? <Loader2 className="animate-spin" /> : null}
-                    {remote.isPassword
-                      ? t.settings.gateway.signIn
-                      : t.settings.gateway.signInWith(remote.providerLabel)}
-                  </Button>
-                )
-              }
-              description={
-                remote.credentials.oauthConnected
-                  ? remote.isPassword
-                    ? t.settings.gateway.authSignedInPassword
-                    : t.settings.gateway.authSignedInOauth
-                  : remote.isPassword
-                    ? t.settings.gateway.authNeedsPassword
-                    : t.settings.gateway.authNeedsOauth(remote.providerLabel)
-              }
-              title={t.settings.gateway.authTitle}
-            />
-          )}
-
-          {(editor.kind === 'remote' || editor.kind === 'cloud') && (
-            <div className="grid gap-2">
-              <div>
-                <div className="text-sm font-medium">{s.headersTitle}</div>
-                <p className="mt-1 text-xs text-muted-foreground">{s.headersDesc}</p>
-              </div>
-              {editor.headers.map((row, index) => (
-                <div className="flex items-center gap-2" key={index}>
-                  <Input
-                    className="flex-1"
-                    onChange={e =>
-                      setEditor({
-                        ...editor,
-                        headers: editor.headers.map((h, i) => (i === index ? { ...h, name: e.target.value } : h))
-                      })
-                    }
-                    placeholder="CF-Access-Client-Id"
-                    value={row.name}
-                  />
-                  <Input
-                    className="flex-1"
-                    onChange={e =>
-                      setEditor({
-                        ...editor,
-                        headers: editor.headers.map((h, i) => (i === index ? { ...h, value: e.target.value } : h))
-                      })
-                    }
-                    placeholder={row.stored ? s.headerValueSaved : s.headerValuePlaceholder}
-                    type="password"
-                    value={row.value}
-                  />
-                  <Button
-                    onClick={() => setEditor({ ...editor, headers: editor.headers.filter((_, i) => i !== index) })}
-                    size="sm"
-                    variant="ghost"
-                  >
-                    {s.headerRemove}
-                  </Button>
-                </div>
-              ))}
-              <div>
-                <Button
-                  onClick={() =>
-                    setEditor({ ...editor, headers: [...editor.headers, { name: '', stored: false, value: '' }] })
-                  }
-                  size="sm"
-                  variant="outline"
-                >
-                  {s.headerAdd}
-                </Button>
-              </div>
-            </div>
-          )}
 
           {editor.kind === 'ssh' && (
             <>
@@ -876,7 +658,7 @@ export function ConnectionsRegistrySection() {
           <Button
             onClick={() => {
               triggerHaptic('selection')
-              openEditor(emptyEditor('remote'))
+              openEditor(emptyEditor('ssh'))
             }}
             size="sm"
             variant="outline"
@@ -931,17 +713,6 @@ export function ConnectionsRegistrySection() {
         onConfirm={() => remove()}
         open={Boolean(removeTarget)}
         title={s.removeConfirmTitle}
-      />
-
-      {/* Keyring-less opt-in: same consent flow as the connection-mode form. */}
-      <ConfirmDialog
-        confirmLabel={t.settings.gateway.plainTextConfirmAction}
-        description={t.settings.gateway.plainTextConfirmDesc}
-        destructive
-        onClose={() => setPlainTextConfirm(false)}
-        onConfirm={() => save(true)}
-        open={plainTextConfirm}
-        title={t.settings.gateway.plainTextConfirmTitle}
       />
     </div>
   )

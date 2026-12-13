@@ -1,15 +1,8 @@
-import {
-  connectionScopeKey,
-  modeIsRemoteLike,
-  normalizeSshConfig,
-  normAuthMode,
-  profileRemoteOverride,
-  profileSshOverride
-} from './connection-config'
+import { connectionScopeKey, normalizeSshConfig, profileSshOverride } from './connection-config'
 import type { ConnectionRegistry } from './connection-registry'
-import { matchingConnectionId, type StoredRoute } from './connection-route-identity'
+import { matchingConnectionId } from './connection-route-identity'
 
-type RouteSource = 'env' | 'profile' | 'registry' | 'settings'
+type RouteSource = 'profile' | 'registry' | 'settings'
 
 interface SshRouteConfig {
   host: string
@@ -21,28 +14,16 @@ interface SshRouteConfig {
   user?: string
 }
 
-export type DesktopRemoteRoute =
-  | {
-      authMode: 'oauth' | 'token'
-      connectionId?: string
-      headers?: Record<string, unknown>
-      kind: 'cloud' | 'remote'
-      org?: string
-      source: RouteSource
-      token?: unknown
-      url: string
-    }
-  | {
-      connectionId?: string
-      kind: 'ssh'
-      source: Exclude<RouteSource, 'env'>
-      ssh: SshRouteConfig
-      token?: unknown
-    }
+export type DesktopRemoteRoute = {
+  connectionId?: string
+  kind: 'ssh'
+  source: RouteSource
+  ssh: SshRouteConfig
+  token?: unknown
+}
 
 export interface DesktopRemoteRouteInput {
   config: Record<string, any>
-  env?: { token?: null | string; url?: null | string }
   profile?: null | string
   registry: ConnectionRegistry
 }
@@ -70,12 +51,10 @@ export function v1SshTerminalPoolKey(route: { source: string }, profile?: null |
 /**
  * Select one remote route with the existing precedence and freeze any exact
  * registry identity before I/O. A null result means the profile resolves
- * locally. Invalid dial data remains the dialler's error, except the existing
- * env-pair validation which belongs to selection.
+ * locally. Invalid dial data remains the dialler's error.
  */
 export function resolveDesktopRemoteRoute({
   config,
-  env = {},
   profile,
   registry
 }: DesktopRemoteRouteInput): DesktopRemoteRoute | null {
@@ -97,42 +76,6 @@ export function resolveDesktopRemoteRoute({
     )
   }
 
-  const override = profileRemoteOverride(config, profile)
-
-  if (override) {
-    const kind = profileConfig?.mode === 'cloud' ? 'cloud' : 'remote'
-    const authMode = override.authMode === 'oauth' ? 'oauth' : 'token'
-    const route = { ...profileConfig, kind } as StoredRoute
-
-    return withConnectionId(
-      {
-        authMode,
-        headers: override.headers,
-        kind,
-        org: kind === 'cloud' ? String(profileConfig?.org || '').trim() || undefined : undefined,
-        source: 'profile' as const,
-        token: override.token,
-        url: override.url
-      },
-      matchingConnectionId(registry, route, 'unique')
-    )
-  }
-
-  const envUrl = String(env.url || '').trim()
-
-  if (envUrl) {
-    const envToken = String(env.token || '').trim()
-
-    if (!envToken) {
-      throw new Error(
-        'BEAM_DESKTOP_REMOTE_URL is set but BEAM_DESKTOP_REMOTE_TOKEN is not. ' +
-          'Both must be provided to connect to a remote Beam backend.'
-      )
-    }
-
-    return { authMode: 'token', kind: 'remote', source: 'env', token: envToken, url: envUrl }
-  }
-
   if (config.mode === 'ssh') {
     const ssh = normalizeSshConfig({ mode: 'ssh', ...(config.remote || {}) })
 
@@ -148,39 +91,14 @@ export function resolveDesktopRemoteRoute({
     )
   }
 
-  if (!modeIsRemoteLike(config.mode)) {
-    // Registry-primary fallback (#91564/#90316): "Make primary" on a
-    // registered remote/cloud/ssh gateway only rewrites connections.json —
-    // the v1 config.mode stays 'local'. Without this rung the primary boot
-    // resolves local and spawns a loopback `beam serve` the desktop never
-    // uses (it dials the registry primary separately): duplicated MCP sets,
-    // port squat, and a respawn on every poll. A 'local' registry primary
-    // still resolves null, so genuinely-local desktops are untouched.
-    return resolveRegistryPrimaryRoute(registry)
-  }
-
-  const kind = config.mode === 'cloud' ? 'cloud' : 'remote'
-  const authMode = normAuthMode(config.remote?.authMode)
-  const route = { ...config.remote, kind } as StoredRoute
-
-  return withConnectionId(
-    {
-      authMode,
-      headers: config.remote?.headers,
-      kind,
-      org: kind === 'cloud' ? String(config.remote?.org || '').trim() || undefined : undefined,
-      source: 'settings' as const,
-      token: config.remote?.token,
-      url: String(config.remote?.url || '')
-    },
-    matchingConnectionId(registry, route, 'primary')
-  )
+  // Registry-primary fallback: "Make primary" on a registered SSH gateway only
+  // rewrites connections.json — the v1 config.mode stays 'local'.
+  return resolveRegistryPrimaryRoute(registry)
 }
 
 /**
  * Lowest-precedence rung: the v2 registry PRIMARY's own transport. Returns
- * null unless the primary names a remote/cloud/ssh entry — i.e. only when the
- * user explicitly made a non-local registered gateway their primary.
+ * null unless the primary names an SSH entry.
  */
 function resolveRegistryPrimaryRoute(registry: ConnectionRegistry): DesktopRemoteRoute | null {
   const primaryId = String(registry?.primary || '').trim()
@@ -191,40 +109,17 @@ function resolveRegistryPrimaryRoute(registry: ConnectionRegistry): DesktopRemot
 
   const entry = (registry.connections || []).find(connection => connection.id === primaryId)
 
-  if (!entry) {
+  if (!entry || entry.kind !== 'ssh') {
     return null
   }
 
-  if (entry.kind === 'ssh') {
-    const ssh = normalizeSshConfig({ ...entry, mode: 'ssh' })
+  const ssh = normalizeSshConfig({ ...entry, mode: 'ssh' })
 
-    if (!ssh) {
-      return null
-    }
-
-    return { connectionId: entry.id, kind: 'ssh', source: 'registry', ssh, token: entry.token }
-  }
-
-  if (entry.kind !== 'remote' && entry.kind !== 'cloud') {
+  if (!ssh) {
     return null
   }
 
-  const url = String(entry.url || '').trim()
-
-  if (!url) {
-    return null
-  }
-
-  return {
-    authMode: normAuthMode(entry.authMode),
-    connectionId: entry.id,
-    headers: entry.headers,
-    kind: entry.kind,
-    org: entry.kind === 'cloud' ? String(entry.org || '').trim() || undefined : undefined,
-    source: 'registry',
-    token: entry.token,
-    url
-  }
+  return { connectionId: entry.id, kind: 'ssh', source: 'registry', ssh, token: entry.token }
 }
 
 /**

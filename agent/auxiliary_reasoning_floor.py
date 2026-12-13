@@ -79,24 +79,18 @@ def remember_reasoning_floor(
     _FLOORED_ROUTES.add((_route_key(provider, base_url), str(rejected_kwargs.get("model") or "")))
 
 
-_BEAM_PROVIDERS = {"beam", "beam-portal"}
-
-
 def _catalog_marks_mandatory(provider: Optional[str], base_url: Optional[str], model: Optional[str]) -> bool:
-    """True when the route's ``/v1/models`` catalog (OpenRouter, Beam Portal) flags *model*
+    """True when the route's ``/v1/models`` catalog (OpenRouter) flags *model*
     ``reasoning.mandatory``. Cache-only — memory, then the disk mirror — so it never blocks; a cold
     catalog is warmed in the background, and the mirror it writes answers every later call and process.
     Without this an aux-only OpenRouter route (nothing else warms that catalog) paid the 400 in every
     process."""
     provider_norm = str(provider or "").strip().lower()
     host = (urlparse(base_url or "").hostname or "").lower()
-    from beam_cli import models_reasoning_caps as caps_mod
-    if provider_norm == "openrouter" or host == "openrouter.ai" or host.endswith(".openrouter.ai"):
-        lookup, warm = caps_mod.openrouter_model_reasoning_capabilities, caps_mod.warm_openrouter_reasoning_caps_async
-    elif provider_norm in _BEAM_PROVIDERS:
-        lookup, warm = caps_mod.beam_model_reasoning_capabilities, caps_mod.warm_beam_reasoning_caps_async
-    else:
+    if not (provider_norm == "openrouter" or host == "openrouter.ai" or host.endswith(".openrouter.ai")):
         return False
+    from beam_cli import models_reasoning_caps as caps_mod
+    lookup, warm = caps_mod.openrouter_model_reasoning_capabilities, caps_mod.warm_openrouter_reasoning_caps_async
     try:
         caps = lookup(model)
         if caps is None:

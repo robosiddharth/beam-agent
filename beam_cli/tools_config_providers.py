@@ -16,8 +16,7 @@ from beam_cli.config import cfg_get, get_env_value, load_config, save_config, sa
 # module at its top (the ``_plugin_*_providers`` partials below), so a
 # top-level import here is a hard circular ImportError. The two names the
 # functions need are late-imported inside them (see _visible_providers /
-# provider_readiness_status / _beam_provider_gate), matching the rest of
-# this file's style.
+# provider_readiness_status), matching the rest of this file's style.
 
 
 from tools.tool_backend_helpers import fal_key_is_configured
@@ -320,8 +319,7 @@ def _web_tier_matches(provider: dict, config: dict) -> bool:
 def _web_serving_backends(config: dict) -> set:
     """Backend names serving web search / extract as configured: each capability's own
     ``web.<cap>_backend`` override first, else the shared ``web.backend`` (``tools/web_tools.py``
-    dispatch order; legacy ``use_gateway: true`` reads as the managed ``beam`` selection).
-    Lower-cased and stripped like the dispatchers."""
+    dispatch order). Lower-cased and stripped like the dispatchers."""
     raw_web_cfg = config.get("web")
     web_cfg = raw_web_cfg if isinstance(raw_web_cfg, dict) else {}
 
@@ -338,8 +336,7 @@ def _web_serving_backends(config: dict) -> set:
 def _web_backend_active(provider: dict, config: dict) -> bool:
     """True when a web row's ``web_backend`` serves either capability as configured: a vendor serving
     one capability through its override is in use even when the shared key names a different one,
-    and a shared vendor shadowed by both overrides serves nothing. Managed Beam rows never reach
-    here — they answer in ``_managed_provider_active``."""
+    and a shared vendor shadowed by both overrides serves nothing."""
     backend = provider.get("web_backend")
     if not (backend and backend in _web_serving_backends(config) and _web_tier_matches(provider, config)):
         return False
@@ -416,11 +413,10 @@ def _imagegen_backend_active(provider: dict, config: dict) -> bool:
     return (
         isinstance(image_cfg, dict)
         and provider["imagegen_backend"] == "fal"
-        and image_cfg.get("provider") in {None, "", "fal"}
-        and not is_truthy_value(image_cfg.get("use_gateway"), default=False))
+        and image_cfg.get("provider") in {None, "", "fal"})
 
 
-# Non-managed active checks, evaluated in order; the first marker the row carries decides (see ``_has_marker``).
+# Active checks, evaluated in order; the first marker the row carries decides (see ``_has_marker``).
 # Default stt.provider is "local" — an unset key means Local Whisper.
 _ACTIVE_CHECKS: tuple[tuple[str, Callable[[dict, dict], bool]], ...] = (
     ("tts_provider", lambda p, c: cfg_get(c, "tts", "provider") == p["tts_provider"]),
@@ -573,20 +569,19 @@ def _configure_xai_imagine_storage(section_name: str, config: dict) -> None:
                    else "  xAI stored public URLs enabled without automatic expiry")
 
 
-def _select_into(config: dict, section: str, key: str, vendor, managed=None) -> dict:
-    """Write ``config[section][key] = vendor`` and drop any legacy ``use_gateway`` key."""
+def _select_into(config: dict, section: str, key: str, vendor) -> dict:
+    """Write ``config[section][key] = vendor``."""
     from beam_cli.tools_config import _cfg_section
 
     cfg = _cfg_section(config, section)
-    cfg[key] = vendor
     cfg.pop("use_gateway", None)
+    cfg[key] = vendor
     return cfg
 
 
-def _select_plugin_gen_provider(section: str, plugin_name: str, config: dict, *, use_gateway: bool = False) -> None:
-    """Persist a plugin-backed image/video gen provider selection (``beam`` for a Beam-managed pick, else the
-    plugin name) and run its model picker."""
-    cfg = _select_into(config, section, "provider", plugin_name, use_gateway)
+def _select_plugin_gen_provider(section: str, plugin_name: str, config: dict) -> None:
+    """Persist a plugin-backed image/video gen provider selection and run its model picker."""
+    cfg = _select_into(config, section, "provider", plugin_name)
     _print_success(f"  {section}.provider set to: {cfg['provider']}")
     _configure_gen_model_for_plugin(section, plugin_name, config)
     if plugin_name == "xai":
@@ -622,25 +617,17 @@ _PROVIDER_MARKER_SECTIONS = {
 }
 
 
-def _write_provider_config(provider: dict, config: dict, *, managed_feature) -> None:
+def _write_provider_config(provider: dict, config: dict) -> None:
     """Persist the provider/backend config keys for a selected provider.
-    Pure, non-interactive core of :func:`_configure_provider` (no env prompts, post-setup hooks, Beam
-    auth gating or model pickers) shared by the CLI and the GUI ``PUT .../provider`` endpoint. Each pick
-    writes exactly ONE provider string per category (``beam`` for managed rows) and removes any legacy
-    ``use_gateway`` key so the read-time shim cannot override the new choice."""
-    from beam_cli.tools_config import TOOL_CATEGORIES
-
+    Pure, non-interactive core of :func:`_configure_provider` (no env prompts, post-setup hooks,
+    or model pickers) shared by the CLI and the GUI ``PUT .../provider`` endpoint."""
     for marker, section_key in (("tts_provider", "tts"), ("stt_provider", "stt")):
         if provider.get(marker):
-            _select_into(config, section_key, "provider", provider[marker], managed_feature)
+            _select_into(config, section_key, "provider", provider[marker])
 
-    if "browser_provider" in provider:
-        bp = provider["browser_provider"]
-        if bp or managed_feature:
-            # Browser Use mode (browser.backend) composes with the provider — keep the driver choice intact.
-            _select_into(config, "browser", "cloud_provider", bp, managed_feature)
-        else:
-            config.setdefault("browser", {}).pop("use_gateway", None)
+    if provider.get("browser_provider"):
+        # Browser Use mode (browser.backend) composes with the provider — keep the driver choice intact.
+        _select_into(config, "browser", "cloud_provider", provider["browser_provider"])
     if provider.get("browser_backend"):
         config.setdefault("browser", {})["backend"] = provider["browser_backend"]
     # Local engine rows ("Local Browser" resets to auto, "Lightpanda" sets lightpanda); composes with browser.backend.
@@ -648,12 +635,7 @@ def _write_provider_config(provider: dict, config: dict, *, managed_feature) -> 
         config.setdefault("browser", {})["engine"] = provider["browser_engine"]
 
     if provider.get("web_backend"):
-        web_cfg = _select_into(config, "web", "backend", provider["web_backend"], managed_feature)
-        if managed_feature:
-            # A whole-toolset managed pick governs both capabilities: per-capability pins resolve FIRST,
-            # so a leftover one would keep outranking the "beam" selection just written.
-            web_cfg.pop("search_backend", None)
-            web_cfg.pop("extract_backend", None)
+        web_cfg = _select_into(config, "web", "backend", provider["web_backend"])
         tier = provider.get("web_tier")
         tiers = web_cfg.setdefault("provider_tier", {}) if tier else web_cfg.get("provider_tier")
         if isinstance(tiers, dict):
@@ -665,17 +647,10 @@ def _write_provider_config(provider: dict, config: dict, *, managed_feature) -> 
     if provider.get("computer_use_backend"):
         config.setdefault("computer_use", {})["backend"] = provider["computer_use_backend"]
 
-    sections = [section_key for marker, section_key in _PROVIDER_MARKER_SECTIONS.items() if marker in provider]
-    if not sections:
-        sections = [cat_key for cat_key, cat in TOOL_CATEGORIES.items() if provider in cat.get("providers", [])][:1]
-    for section_key in sections:
-        if isinstance(config.get(section_key), dict):
-            config[section_key].pop("use_gateway", None)
-
 
 def apply_provider_selection(ts_key: str, provider_name: str, config: dict) -> None:
     """Non-interactively persist a provider selection for a toolset (config keys only — API keys, post-setup
-    hooks, auth gating and model pickers are separate GUI endpoints). ``provider_name`` is resolved among
+    hooks and model pickers are separate GUI endpoints). ``provider_name`` is resolved among
     :func:`_visible_providers` rows; raises ``KeyError`` for an unknown toolset or provider."""
     from beam_cli.tools_config import TOOL_CATEGORIES
 
@@ -688,44 +663,35 @@ def apply_provider_selection(ts_key: str, provider_name: str, config: dict) -> N
     if provider is None:
         raise KeyError(f"Unknown provider {provider_name!r} for toolset {ts_key!r}")
 
-    managed_feature = provider.get("managed_beam_feature")
-    _write_provider_config(provider, config, managed_feature=managed_feature)
+    _write_provider_config(provider, config)
 
     # Plugin image/video gen backends record the provider name in their own section (model choice is a separate
-    # GUI flow); managed picks store "beam". The in-tree FAL BYOK row always persists an explicit
-    # ``image_gen.provider: fal`` so a deliberate pick is distinguishable from a never-configured install.
+    # GUI flow). The in-tree FAL BYOK row always persists an explicit ``image_gen.provider: fal``.
     selections = [
         ("image_gen", provider.get("image_gen_plugin_name")),
         ("video_gen", provider.get("video_gen_plugin_name")),
-        ("image_gen", "fal" if provider.get("imagegen_backend") and not managed_feature else None)]
+        ("image_gen", "fal" if provider.get("imagegen_backend") else None)]
     for section_key, vendor in selections:
         if vendor:
-            _select_into(config, section_key, "provider", vendor, managed_feature)
+            _select_into(config, section_key, "provider", vendor)
 
 
-def _beam_provider_gate(provider: dict, config: dict, managed_feature, *, force_fresh: bool) -> bool:
-    return True
-
-
-def _finish_provider_selection(provider: dict, config: dict, managed_feature) -> None:
+def _finish_provider_selection(provider: dict, config: dict) -> None:
     """Model pickers that follow a provider pick: plugin image/video gen, in-tree FAL, STT."""
     for section in ("image_gen", "video_gen"):
         plugin_name = provider.get(f"{section}_plugin_name")
         if plugin_name:
-            _select_plugin_gen_provider(section, plugin_name, config, use_gateway=bool(managed_feature))
+            _select_plugin_gen_provider(section, plugin_name, config)
             return
     backend = provider.get("imagegen_backend")
     if backend:
         _configure_imagegen_model(backend, config)
-        # "beam" for the managed row (the picked model id chooses the FAL / Krea / Portal gateway at run time),
-        # "fal" for BYOK, drop legacy use_gateway — never clobber a managed pick back onto direct keys.
-        _select_into(config, "image_gen", "provider", "fal", managed_feature)
-    # STT rows prompt for a model after the pick (skipped for managed rows — the gateway pins it).
-    if provider.get("stt_provider") and not managed_feature:
+        _select_into(config, "image_gen", "provider", "fal")
+    if provider.get("stt_provider"):
         _configure_stt_model(provider["stt_provider"], config)
 
 
-def _print_provider_selection(provider: dict, managed_feature, *, reconfigure: bool) -> None:
+def _print_provider_selection(provider: dict, *, reconfigure: bool) -> None:
     """Status lines announcing which backend/provider keys a pick writes."""
     if reconfigure and provider.get("tts_provider"):
         _print_success(f"  TTS provider set to: {provider['tts_provider']}")
@@ -733,9 +699,7 @@ def _print_provider_selection(provider: dict, managed_feature, *, reconfigure: b
         _print_success(f"  STT provider set to: {provider['stt_provider']}")
     if "browser_provider" in provider:
         bp = provider["browser_provider"]
-        if reconfigure and managed_feature:
-            _print_success(f"  Browser cloud provider set to: {bp or 'beam'}")
-        elif bp == "local":
+        if bp == "local":
             _print_success("  Browser set to local mode")
         elif bp:
             _print_success(f"  Browser cloud provider set to: {bp}")
@@ -749,10 +713,6 @@ def _print_provider_selection(provider: dict, managed_feature, *, reconfigure: b
         _print_success(f"  Web backend set to: {backend}{tier}")
     if reconfigure and provider.get("computer_use_backend"):
         _print_success(f"  Computer Use backend set to: {provider['computer_use_backend']}")
-
-
-def _show_portal_hint(provider: dict, config: dict, managed_feature, force_fresh: bool) -> bool:
-    return False
 
 
 def _prompt_secret(
@@ -808,27 +768,19 @@ def _configure_provider(provider: dict, config: dict, *, force_fresh: bool = Tru
     hook."""
     from beam_cli.tools_config import _run_post_setup
 
+    del force_fresh
     env_vars = provider.get("env_vars", [])
-    managed_feature = provider.get("managed_beam_feature")
 
-    if not _beam_provider_gate(provider, config, managed_feature, force_fresh=force_fresh):
-        return
-
-    _print_provider_selection(provider, managed_feature, reconfigure=reconfigure)
+    _print_provider_selection(provider, reconfigure=reconfigure)
     # Shared with the GUI provider-select endpoint (apply_provider_selection): one source of truth for config writes.
-    _write_provider_config(provider, config, managed_feature=managed_feature)
+    _write_provider_config(provider, config)
 
     if not env_vars:
         if provider.get("post_setup"):
             _run_post_setup(provider["post_setup"])
         _print_success(f"  {provider['name']} - no configuration needed!")
-        if managed_feature:
-            _print_info("  Requests for this tool will be billed to your Beam subscription.")
-        _finish_provider_selection(provider, config, managed_feature)
+        _finish_provider_selection(provider, config)
         return
-
-    if not reconfigure and _show_portal_hint(provider, config, managed_feature, force_fresh):
-        _print_info("  Available through Beam Portal subscription.")
 
     all_configured = _prompt_env_vars(env_vars, reconfigure=reconfigure)
     if provider.get("post_setup") and all_configured:
@@ -836,7 +788,7 @@ def _configure_provider(provider: dict, config: dict, *, force_fresh: bool = Tru
     if all_configured:
         if not reconfigure:
             _print_success(f"  {provider['name']} configured!")
-        _finish_provider_selection(provider, config, managed_feature)
+        _finish_provider_selection(provider, config)
 
 
 def _reconfigure_provider(provider: dict, config: dict, *, force_fresh: bool = True):

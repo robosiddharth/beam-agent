@@ -46,20 +46,6 @@ def test_row_active_iff_it_serves_a_capability(web, active, inactive):
     assert _is_provider_active(_row("parallel", web_tier="free"), tiered) is False
 
 
-def test_managed_row_active_for_a_beam_capability_pin(monkeypatch):
-    """``extract_backend: beam`` (Desktop "Use for Extract" on Beam Subscription): the managed row serves
-    extract and must be active alongside the BYOK row serving search; a vendor-only config leaves it off."""
-    from beam_cli import tools_config
-
-    monkeypatch.setattr(tools_config, "get_beam_subscription_features", lambda *a, **k: types.SimpleNamespace(
-        features={"web": types.SimpleNamespace(managed_by_beam=True)}))
-    beam = _row("firecrawl", managed_beam_feature="web")
-    split = {"web": {"search_backend": "firecrawl", "extract_backend": "beam"}}
-    assert _is_provider_active(beam, split) is True
-    assert _is_provider_active(_row("firecrawl"), split) is True
-    assert _is_provider_active(beam, {"web": {"search_backend": "firecrawl", "extract_backend": "tavily"}}) is False
-
-
 def _web_rows():
     from beam_cli.tools_config import TOOL_CATEGORIES, _visible_providers
 

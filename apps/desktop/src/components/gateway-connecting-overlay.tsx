@@ -198,15 +198,8 @@ export function GatewayConnectingOverlay() {
     window.beamDesktop
       ?.getConnectionConfig?.()
       .then(cfg => {
-        if (cfg?.mode === 'remote' && cfg.remoteUrl) {
-          try {
-            const u = new URL(cfg.remoteUrl)
-            setHostLabel(`Remote Host · ${u.host}`)
-          } catch {
-            setHostLabel(`Remote Host · ${cfg.remoteUrl}`)
-          }
-        } else if (cfg?.mode === 'cloud') {
-          setHostLabel('Beam Cloud Daemon')
+        if (cfg?.mode === 'ssh' && cfg.sshHost) {
+          setHostLabel(`SSH Host · ${cfg.sshHost}`)
         } else {
           setHostLabel('Local Core Daemon · Native Desktop Named Pipe IPC')
         }

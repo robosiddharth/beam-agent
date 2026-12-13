@@ -128,8 +128,7 @@ class TestApplySessionModelOverride:
 
 class TestIsIntentionalModelSwitch:
     """The fallback-eviction check must not evict a session whose model differs from the config
-    default for a reason the system produced: a /model override, or the Beam gateway moving the
-    session off the ``beam/welcome`` alias the config still carries."""
+    default because a ``/model`` override names it."""
 
     def test_matches_override(self):
         runner = _make_runner()
@@ -146,18 +145,6 @@ class TestIsIntentionalModelSwitch:
         agent = SimpleNamespace(model="gpt-5.4")
         assert runner._is_intentional_model_switch(sk, agent, "openai/gpt-5") is True
 
-    def test_server_model_switch_off_the_welcome_alias_is_intentional(self):
-        runner = _make_runner()
-        sk = build_session_key(_make_source())
-        # apply_model_switch moved the session and recorded the move (alias -> backing).
-        agent = SimpleNamespace(model="z-ai/glm-5.3-flash", _beam_model_switch=("beam/welcome", "z-ai/glm-5.3-flash"))
-        assert runner._is_intentional_model_switch(sk, agent, "beam/welcome") is True
-        # A config that names something else is real drift, not the server's move.
-        assert runner._is_intentional_model_switch(sk, agent, "openai/gpt-5") is False
-        # A later fallback onto a third model is drift too, even with the config still on the alias.
-        agent.model = "fallback/model"
-        assert runner._is_intentional_model_switch(sk, agent, "beam/welcome") is False
-
     def test_plain_drift_is_not_intentional(self):
         runner = _make_runner()
         sk = build_session_key(_make_source())
@@ -173,7 +160,7 @@ class TestFallbackEvictionHonorsChannelOverrides:
     @staticmethod
     def _evicted_after_turn(
         monkeypatch, source, agent_model, *, global_model="default/model", channel_model="chan/model",
-        session_model=None, session_provider="beam", **agent_attrs,
+        session_model=None, session_provider="openrouter", **agent_attrs,
     ):
         from gateway.turn_context import TurnContext
 
@@ -202,47 +189,20 @@ class TestFallbackEvictionHonorsChannelOverrides:
     def test_fallback_off_the_channel_model_still_evicts(self, monkeypatch):
         assert self._evicted_after_turn(monkeypatch, _make_source(), "fallback/model") is True
 
-    _WELCOME = "https://welcome-api.beam.eco/v1"
-
-    @pytest.mark.parametrize("global_model", ["beam/welcome", "default/model"])
-    def test_the_welcome_host_pins_its_model_over_the_channel_model(self, monkeypatch, global_model):
-        """AIAgent.__init__ runs a welcome-host agent on ``beam/welcome`` whatever the chat configured."""
-        from beam_cli.anon_auth import pin_model_for_route
-
-        agent_model = pin_model_for_route("beam", self._WELCOME, "chan/model")
-        assert agent_model == "beam/welcome"
-        assert self._evicted_after_turn(
-            monkeypatch, _make_source(), agent_model, global_model=global_model,
-            provider="beam", base_url=self._WELCOME,
-        ) is False
-
-    def test_the_recorded_welcome_alias_switch_keeps_the_cached_agent(self, monkeypatch):
-        assert self._evicted_after_turn(
-            monkeypatch, _make_source(), "backing/model", provider="beam", base_url=self._WELCOME,
-            _beam_model_switch=("beam/welcome", "backing/model"),
-        ) is False
-
-    def test_a_fallback_onto_the_welcome_host_still_evicts(self, monkeypatch):
-        """The pin applies to the agent's primary route, not the fallback route it is on now."""
-        assert self._evicted_after_turn(
-            monkeypatch, _make_source(), "beam/welcome", provider="beam", base_url=self._WELCOME,
-            _primary_runtime={"provider": "openrouter", "base_url": "https://openrouter.ai/api/v1"},
-        ) is True
-
-    @pytest.mark.parametrize("agent_model, session_provider, switch, evicted", [
-        ("backing/model", "beam", ("beam/welcome", "backing/model"), False),  # the server's recorded move
-        ("chan/model", "beam", None, True),  # a fallback that happens to land on the channel's model
+    @pytest.mark.parametrize("agent_model, session_provider, evicted", [
+        ("backing/model", "openrouter", True),  # a fallback off the session's /model choice
+        ("chan/model", "openrouter", True),  # a fallback that lands on the channel's model
         # The override's provider was unavailable, so this turn ran on the channel's model.
-        ("chan/model", "openai-codex", None, False),
-    ], ids=["recorded-switch-off-the-session-model", "fallback-onto-the-channel-model", "override-unavailable"])
+        ("chan/model", "openai-codex", False),
+    ], ids=["fallback-off-the-session-model", "fallback-onto-the-channel-model", "override-unavailable"])
     def test_a_session_model_override_outranks_the_channel_model(
-        self, monkeypatch, agent_model, session_provider, switch, evicted,
+        self, monkeypatch, agent_model, session_provider, evicted,
     ):
         """The agent was built on the session's /model choice, so drift is measured from it."""
         assert self._evicted_after_turn(
-            monkeypatch, _make_source(), agent_model, global_model="backing/model", session_model="beam/welcome",
-            session_provider=session_provider, provider="beam", base_url="https://inference-api.beam.eco/v1",
-            **({"_beam_model_switch": switch} if switch else {}),
+            monkeypatch, _make_source(), agent_model, global_model="backing/model",
+            session_model="session/model", session_provider=session_provider,
+            provider="openrouter",
         ) is evicted
 
     @pytest.mark.parametrize("session_model", [None, "chan/model"], ids=["channel-model", "session-model"])

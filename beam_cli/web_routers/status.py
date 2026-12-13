@@ -1,5 +1,5 @@
 """Status dashboard routes: health, /api/status, system stats, curator, learning graph,
-portal and diagnostics actions.
+and diagnostics actions.
 
 Extracted from ``beam_cli.web_server``; app state and helpers are late-bound through
 :mod:`beam_cli.web_deps` (cycle-safe, monkeypatch-friendly).
@@ -731,36 +731,6 @@ async def update_learning_node(body: LearningNodeEdit, profile: Optional[str] = 
     from agent.learning_mutations import edit_node
     return await _learning_mutation(
         body.profile or profile, lambda: edit_node(body.id, body.content), 400, "edit failed")
-
-
-# Portal — Beam Portal auth + Tool Gateway routing status (read-only).
-
-
-@router.get("/api/portal")
-async def get_portal_status(profile: Optional[str] = None):
-    # load_config() + auth/subscription snapshots are disk reads on a polled endpoint —
-    # keep them off the event loop.
-    return await config_scoped_to_thread(profile, _get_portal_status_sync)
-
-
-def _feature_state(feat) -> str:
-    if getattr(feat, "managed_by_beam", False):
-        return "via Beam Portal"
-    if getattr(feat, "active", False):
-        return getattr(feat, "current_provider", None) or "active"
-    return "not configured"
-
-
-def _get_portal_status_sync():
-    cfg = load_config() or {}
-    model_cfg = cfg.get("model") if isinstance(cfg.get("model"), dict) else {}
-    return {
-        "logged_in": False, "portal_url": None,
-        "inference_url": None,
-        "provider": str((model_cfg or {}).get("provider") or ""),
-        "free_tier": False, "account_tier": None,
-        "subscription_url": "",
-        "features": []}
 
 
 # Diagnostics: text-output actions spawned in the background, tailed via /api/actions/<name>.

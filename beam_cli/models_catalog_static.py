@@ -549,9 +549,9 @@ PREFERRED_SILENT_DEFAULT_MODEL = "z-ai/glm-5.2"
 # best-first, so [0] is the priciest flagship; a profile that sets a provider with no model would
 # otherwise silently bill the most expensive model (863 Opus requests before one user noticed).
 # Network-free (cache-only) on purpose — this is the hot resolution path. The *interactive* default
-# (GUI onboarding / ``beam model``) uses the tier-aware ``get_recommended_default_model`` in
-# beam_cli/web_server.py + ``partition_beam_models_by_tier``, which may hit the Portal.
-_SILENT_DEFAULT_PROVIDERS: frozenset[str] = frozenset({"beam", "openrouter"})
+# (GUI onboarding / ``beam model``) resolves the same value from a fresh payload in
+# beam_cli/web_routers/models.py, which may hit the provider catalog.
+_SILENT_DEFAULT_PROVIDERS: frozenset[str] = frozenset({"openrouter"})
 
 
 # Retired model IDs kept for /model auto-detect only — not shown in pickers. DeepSeek cut these

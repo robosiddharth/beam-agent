@@ -26,8 +26,7 @@ class TestResolveOpenaiAudioClientConfig:
 
         with patch.object(tts_tool, "_load_tts_config", return_value=config), \
              patch.object(tts_tool_openai, "read_selection", return_value="openai"), \
-             patch.object(tts_tool_openai, "resolve_openai_audio_api_key", return_value="env-key"), \
-             patch.object(tts_tool_openai, "resolve_managed_tool_gateway", return_value=None):
+             patch.object(tts_tool_openai, "resolve_openai_audio_api_key", return_value="env-key"):
             assert tts_tool_openai._resolve_openai_audio_client_config() == (
                 "cfg-key",
                 "http://localhost:4003/v1",
@@ -46,55 +45,19 @@ class TestResolveOpenaiAudioClientConfig:
             )
 
 
-    def test_beam_selection_overrides_config_credentials(self):
-        """A stored 'beam' selection (or legacy use_gateway: true) routes
-        managed even when direct credentials are present."""
-        config = {"openai": {"api_key": "cfg-key", "base_url": "http://localhost:4003/v1"}}
-        managed = SimpleNamespace(
-            beam_user_token="managed-token",
-            gateway_origin="https://openai-audio-gateway.beam.eco",
-        )
-
-        with patch.object(tts_tool, "_load_tts_config", return_value=config), \
-             patch.object(tts_tool_openai, "read_selection", return_value="beam"), \
-             patch.object(tts_tool_openai, "resolve_openai_audio_api_key", return_value="env-key"), \
-             patch.object(tts_tool_openai, "resolve_managed_tool_gateway", return_value=managed):
-            assert tts_tool_openai._resolve_openai_audio_client_config() == (
-                "managed-token",
-                "https://openai-audio-gateway.beam.eco/v1",
-                True,
-            )
-
-    def test_beam_selection_unentitled_raises_selection_error(self):
-        """Selected managed route + unavailable gateway = honest error naming
-        the selection, never a silent fall back to direct credentials."""
-        config = {"openai": {"api_key": "cfg-key"}}
-        with patch.object(tts_tool, "_load_tts_config", return_value=config), \
-             patch.object(tts_tool_openai, "read_selection", return_value="beam"), \
-             patch.object(tts_tool_openai, "resolve_openai_audio_api_key", return_value="env-key"), \
-             patch.object(tts_tool_openai, "resolve_managed_tool_gateway", return_value=None):
-            with pytest.raises(ValueError) as exc:
-                tts_tool_openai._resolve_openai_audio_client_config()
-        assert "beam" in str(exc.value)
-
     def test_vendor_selection_missing_key_raises_selection_error(self):
-        """A stored vendor selection with no credentials errors by name —
-        NO managed gateway call is attempted."""
+        """A stored vendor selection with no credentials errors by name."""
         with patch.object(tts_tool, "_load_tts_config", return_value={"provider": "openai"}), \
              patch.object(tts_tool_openai, "read_selection", return_value="openai"), \
-             patch.object(tts_tool_openai, "resolve_openai_audio_api_key", return_value=""), \
-             patch.object(tts_tool_openai, "resolve_managed_tool_gateway") as gateway_mock:
+             patch.object(tts_tool_openai, "resolve_openai_audio_api_key", return_value=""):
             with pytest.raises(ValueError) as exc:
                 tts_tool_openai._resolve_openai_audio_client_config()
-        gateway_mock.assert_not_called()
         assert "openai" in str(exc.value)
 
     def test_missing_config_and_env_raises_updated_error(self):
         with patch.object(tts_tool, "_load_tts_config", return_value={}), \
              patch.object(tts_tool_openai, "read_selection", return_value=None), \
-             patch.object(tts_tool_openai, "resolve_openai_audio_api_key", return_value=""), \
-             patch.object(tts_tool_openai, "resolve_managed_tool_gateway", return_value=None), \
-             patch.object(tts_tool_openai, "managed_beam_tools_enabled", return_value=False):
+             patch.object(tts_tool_openai, "resolve_openai_audio_api_key", return_value=""):
             with pytest.raises(ValueError) as exc:
                 tts_tool_openai._resolve_openai_audio_client_config()
 

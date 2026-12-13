@@ -70,97 +70,6 @@ afterEach(() => {
 })
 
 describe('ConnectionsRegistrySection', () => {
-  it('preserves, replaces and deletes stored headers through plaintext consent without selecting a source', async () => {
-    const active = $connection.get()
-
-    const witheeaders: DesktopConnectionsRegistry = {
-      ...registry,
-      secureTokenStorage: false,
-      connections: [registry.connections[0], { ...registry.connections[1], headerNames: ['Keep', 'Replace', 'Delete'] }]
-    }
-
-    list.mockResolvedValueOnce(witheeaders)
-    save.mockRejectedValueOnce(new Error('plaintext consent required'))
-    const applyConnectionConfig = vi.fn()
-    const select = vi.fn()
-    Object.assign(window.beamDesktop, { applyConnectionConfig })
-    Object.assign(window.beamDesktop.connections, { select })
-    render(<ConnectionsRegistrySection />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
-    const values = screen.getAllByPlaceholderText('Saved — leave blank to keep')
-    fireEvent.change(values[1], { target: { value: 'new-header-secret' } })
-    fireEvent.click(within(screen.getByDisplayValue('Delete').parentElement!).getByRole('button', { name: 'Remove' }))
-    fireEvent.change(screen.getByPlaceholderText('Existing token ...abc123'), { target: { value: 'new-token' } })
-    fireEvent.click(screen.getByText('Save connection'))
-    await screen.findByText('Store the gateway token in plain text?')
-
-    const expected = {
-      id: 'homelab',
-      kind: 'remote',
-      label: 'Homelab',
-      url: 'http://homelab.lan:9119',
-      authMode: 'token',
-      token: 'new-token',
-      headers: { Keep: null, Replace: 'new-header-secret' }
-    }
-
-    expect(save).toHaveBeenCalledExactlyOnceWith(expected)
-    fireEvent.click(screen.getByRole('button', { name: 'Save as plain text' }))
-    await waitFor(() => expect(save).toHaveBeenLastCalledWith({ ...expected, allowPlainTextToken: true }))
-    expect(applyConnectionConfig).not.toHaveBeenCalled()
-    expect(select).not.toHaveBeenCalled()
-    expect($connection.get()).toBe(active)
-  })
-
-  it('keeps stale browser sign-in out of a storage-only edit for a different URL', async () => {
-    const active = $connection.get()
-    const applyConnectionConfig = vi.fn()
-    const saveConnectionConfig = vi.fn()
-    const probeConnectionConfig = vi.fn().mockResolvedValue({ reachable: true, authMode: 'oauth', providers: [] })
-    const pendingLogin = deferred<{ connected: boolean }>()
-    const oauthLoginConnectionConfig = vi.fn().mockReturnValue(pendingLogin.promise)
-
-    Object.assign(window.beamDesktop, {
-      applyConnectionConfig,
-      saveConnectionConfig,
-      probeConnectionConfig,
-      oauthLoginConnectionConfig
-    })
-    render(<ConnectionsRegistrySection />)
-    fireEvent.click(await screen.findByText('Add connection'))
-    fireEvent.change(screen.getByPlaceholderText('Homelab'), { target: { value: 'New gateway' } })
-    const url = screen.getByPlaceholderText('http://homelab.lan:9119')
-    fireEvent.change(url, { target: { value: 'https://a.example' } })
-    fireEvent.click(screen.getByRole('button', { name: /^(OAuth|Sign in)$/ }))
-    fireEvent.click(await screen.findByRole('button', { name: /Sign in with/ }))
-    await waitFor(() =>
-      expect(oauthLoginConnectionConfig).toHaveBeenCalledWith('https://a.example', {
-        connectionId: null,
-        label: 'New gateway',
-        // The draft's kind/authMode ride along: they gate the pre-save cookie
-        // jar in oauth-partition.ts (a cookie-auth remote earns its own jar).
-        authMode: 'oauth',
-        kind: 'remote'
-      })
-    )
-    fireEvent.change(url, { target: { value: 'https://b.example' } })
-    await act(async (): Promise<void> => pendingLogin.resolve({ connected: true }))
-    expect(screen.queryByText('Signed in')).toBeNull()
-    fireEvent.click(screen.getByText('Save connection'))
-    await waitFor(() =>
-      expect(save).toHaveBeenCalledWith({
-        kind: 'remote',
-        label: 'New gateway',
-        url: 'https://b.example',
-        authMode: 'oauth',
-        headers: {}
-      })
-    )
-    expect(applyConnectionConfig).not.toHaveBeenCalled()
-    expect(saveConnectionConfig).not.toHaveBeenCalled()
-    expect($connection.get()).toBe(active)
-  })
-
   it('refreshes a cached roster immediately after a successful connection test', async () => {
     _resetFleetRosterForTests()
     const getAgentRoster = vi.fn().mockResolvedValue({ agents: [], sources: [] })
@@ -187,61 +96,19 @@ describe('ConnectionsRegistrySection', () => {
     expect(saveButton.disabled).toBe(true)
 
     fireEvent.change(screen.getByPlaceholderText('Homelab'), { target: { value: 'Spark box' } })
-    fireEvent.change(screen.getByPlaceholderText('http://homelab.lan:9119'), {
-      target: { value: 'http://spark.lan:9119' }
+    fireEvent.change(screen.getByPlaceholderText('Homelab'), { target: { value: 'Spark box' } })
+    fireEvent.change(screen.getByPlaceholderText('user@host:22'), {
+      target: { value: 'spark.lan' }
     })
     expect(saveButton.disabled).toBe(false)
     fireEvent.click(saveButton)
 
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
     expect(save.mock.calls[0][0]).toMatchObject({
-      kind: 'remote',
+      kind: 'ssh',
       label: 'Spark box',
-      url: 'http://spark.lan:9119'
+      host: 'spark.lan'
     })
-  })
-
-  it('signs a hand-registered Cloud connection in and saves it as oauth (#89529)', async () => {
-    const oauthLoginConnectionConfig = vi.fn().mockResolvedValue({ connected: true, ok: true })
-    Object.assign(window.beamDesktop!, { oauthLoginConnectionConfig })
-
-    render(<ConnectionsRegistrySection />)
-
-    await screen.findByText('Homelab')
-    fireEvent.click(screen.getByText('Add connection'))
-    fireEvent.click(screen.getByRole('button', { name: 'Beam Cloud' }))
-    fireEvent.change(screen.getByPlaceholderText('Homelab'), { target: { value: 'Team cloud' } })
-    fireEvent.change(screen.getByPlaceholderText('http://homelab.lan:9119'), {
-      target: { value: 'https://team.beam.cloud' }
-    })
-
-    // Cloud never takes a pasted token: no token box, a sign-in button instead.
-    expect(screen.queryByPlaceholderText('Paste session token')).toBeNull()
-    fireEvent.click(await screen.findByRole('button', { name: /sign in/i }))
-    // The draft identity rides along (#99989): a pre-save sign-in must name the
-    // connection whose jar the login writes into — connectionId null (unset draft)
-    // plus the draft label here. The kind/authMode matter just as much: a CLOUD
-    // draft must sign in on the legacy shared portal jar, which is the jar the
-    // saved cloud entry reads — never a private per-connection jar.
-    await waitFor(() =>
-      expect(oauthLoginConnectionConfig).toHaveBeenCalledWith('https://team.beam.cloud', {
-        connectionId: null,
-        label: 'Team cloud',
-        authMode: 'oauth',
-        kind: 'cloud'
-      })
-    )
-
-    fireEvent.click(screen.getByText('Save connection').closest('button')!)
-
-    await waitFor(() => expect(save).toHaveBeenCalledTimes(1))
-    expect(save.mock.calls[0][0]).toMatchObject({
-      authMode: 'oauth',
-      kind: 'cloud',
-      label: 'Team cloud',
-      url: 'https://team.beam.cloud'
-    })
-    expect(save.mock.calls[0][0].token).toBeUndefined()
   })
 
   it('saves a custom remote Beam path for SSH connections', async () => {
@@ -306,25 +173,6 @@ describe('ConnectionsRegistrySection', () => {
 
     const localKind = screen.getByRole('button', { name: 'Local' }) as HTMLButtonElement
     expect(localKind.disabled).toBe(true)
-  })
-
-  it('rejects a duplicate gateway URL in the save path with an inline error', async () => {
-    render(<ConnectionsRegistrySection />)
-
-    await waitFor(() => expect(screen.getByText('Homelab')).toBeTruthy())
-    fireEvent.click(screen.getByText('Add connection'))
-
-    fireEvent.change(screen.getByPlaceholderText('Homelab'), { target: { value: 'Homelab twin' } })
-    // Same URL modulo case + trailing slash: normalized-dupe of the existing entry.
-    fireEvent.change(screen.getByPlaceholderText('http://homelab.lan:9119'), {
-      target: { value: 'HTTP://HOMELAB.LAN:9119/' }
-    })
-    fireEvent.click(screen.getByText('Save connection').closest('button')!)
-
-    await waitFor(() =>
-      expect(screen.getByText('A connection to this gateway URL already exists (“Homelab”).')).toBeTruthy()
-    )
-    expect(save).not.toHaveBeenCalled()
   })
 
   it('keeps the primary fallback configurable while last-used restore is enabled', async () => {
@@ -484,34 +332,12 @@ describe('dedupe helpers', () => {
 
   it('finds at most one local entry', () => {
     expect(
-      findDuplicateConnection({ host: '', id: null, kind: 'local', remoteProfile: '', url: '' }, registry.connections)
+      findDuplicateConnection({ host: '', id: null, kind: 'local', remoteProfile: '' }, registry.connections)
     ).toMatchObject({ id: 'local' })
     // Editing the local entry itself is not a self-collision.
     expect(
       findDuplicateConnection(
-        { host: '', id: 'local', kind: 'local', remoteProfile: '', url: '' },
-        registry.connections
-      )
-    ).toBeNull()
-  })
-
-  it('keys remote/cloud dupes on the normalized URL across both kinds', () => {
-    expect(
-      findDuplicateConnection(
-        { host: '', id: null, kind: 'cloud', remoteProfile: '', url: 'http://HOMELAB.lan:9119/' },
-        registry.connections
-      )
-    ).toMatchObject({ id: 'homelab' })
-    expect(
-      findDuplicateConnection(
-        { host: '', id: null, kind: 'remote', remoteProfile: '', url: 'http://other.lan:9119' },
-        registry.connections
-      )
-    ).toBeNull()
-    // Editing the entry itself is not a self-collision.
-    expect(
-      findDuplicateConnection(
-        { host: '', id: 'homelab', kind: 'remote', remoteProfile: '', url: 'http://homelab.lan:9119' },
+        { host: '', id: 'local', kind: 'local', remoteProfile: '' },
         registry.connections
       )
     ).toBeNull()

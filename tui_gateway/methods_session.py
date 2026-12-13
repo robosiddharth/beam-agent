@@ -215,24 +215,6 @@ def _active_pet():
     return None if not enabled or pet is None or not pet.exists else (pet, scale)
 
 
-def _billing_call(rid, fn, extra: dict | None = None) -> dict:
-    """Portal call → ok; BillingError → serialized envelope, else generic; ``extra`` rides both ERROR envelopes."""
-    try:
-        from beam_cli.beam_billing import BillingError
-    except ImportError:
-        BillingError = ()
-    try:
-        return _ok(rid, fn())
-    except BillingError as exc:
-        return _ok(rid, {**_serialize_billing_error(exc), **(extra or {})})
-    except Exception as exc:
-        return _ok(rid, {"ok": False, "error": "error", "message": str(exc), **(extra or {})})
-
-
-def _billing_invalid(rid, message: str, error: str = "invalid_request") -> dict:
-    return _ok(rid, {"ok": False, "error": error, "message": message})
-
-
 def _billing_pick(result: dict, **fields) -> dict:
     """``{"ok": True, <snake>: result[<camel>], ...}`` in ``fields`` order."""
     return {"ok": True, **{key: result.get(src) for key, src in fields.items()}}
@@ -1463,11 +1445,6 @@ def _(rid, params: dict, session: dict) -> dict:
     usage: dict = _session_usage_snapshot(session)
     if session.get("agent") is None and not usage:
         usage = {"calls": 0, "input": 0, "output": 0, "total": 0}
-    # Beam credits are agent-independent (portal fetch); fail-open when absent.
-    with contextlib.suppress(Exception):
-        from agent.account_usage import beam_credits_lines
-        if credits := beam_credits_lines():
-            usage["credits_lines"] = credits
     # Provider account limits (e.g. Codex quota windows) — the same block the CLI and gateway /usage
     # render, so the Desktop usage feed is not the one surface that omits them. Fail-open.
     with contextlib.suppress(Exception):

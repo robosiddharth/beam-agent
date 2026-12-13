@@ -421,16 +421,6 @@ function remoteRequestMatchesBaseUrl(requestUrl, baseUrl) {
   }
 }
 
-// True for connection modes that resolve to a REMOTE backend. 'cloud' is a
-// Beam Cloud connection (cloud-auto-discovery Q3/Q6): it carries a
-// remote-shaped block and reuses the entire remote connect/probe/reconnect
-// path, so every resolution site treats it exactly like 'remote'. The only
-// places that distinguish cloud from remote are the settings UI (which card to
-// show) and config persistence (remembering the provenance). Centralized here
-// so no resolution site forgets the third arm.
-function modeIsRemoteLike(mode) {
-  return mode === 'remote' || mode === 'cloud'
-}
 
 function normalizeSshConfig(entry) {
   if (!entry || typeof entry !== 'object' || entry.mode !== 'ssh') {
@@ -535,7 +525,7 @@ function savedProfileSsh(config, profile) {
 }
 
 function profileHasRemoteConnection(config, profile) {
-  return Boolean(profileRemoteOverride(config, profile) || profileSshOverride(config, profile))
+  return Boolean(profileSshOverride(config, profile))
 }
 
 function localProfileEntry(existing) {
@@ -563,44 +553,6 @@ function hostLabelFromBaseUrl(baseUrl) {
       : parsed.hostname
   } catch {
     return null
-  }
-}
-
-/**
- * Select a profile's explicit remote override from a connection config, or null
- * when it has none (so the caller falls back to env → global remote → local).
- *
- * The config may carry a `profiles` map keyed by name; an entry counts as an
- * override only with a remote-like `mode` (remote or cloud) and a non-empty
- * `url`. Pure: `token` and `headers` are raw stored secrets; main.ts decrypts
- * them. Returns `{ url, authMode, token, headers } | null`.
- */
-function profileRemoteOverride(config, profile) {
-  const key = connectionScopeKey(profile)
-  const entry = key ? config?.profiles?.[key] : null
-
-  if (!entry || typeof entry !== 'object' || !modeIsRemoteLike(entry.mode)) {
-    return null
-  }
-
-  const url = String(entry.url || '').trim()
-
-  if (!url) {
-    return null
-  }
-
-  const headers = normalizeRemoteHeaders(entry.headers)
-
-  return {
-    url,
-    authMode: normAuthMode(entry.authMode),
-    token: entry.token,
-    ...(Object.keys(headers).length > 0 ? { headers } : {}),
-    // A URL-remote/cloud host serves every profile via ?profile=, so a Desktop
-    // profile that is only a routing label (e.g. `gris` for the backend's
-    // `main-gris`) can map its explicit self-profile scope into the backend's
-    // namespace — same contract as the managed-SSH `remoteProfile`.
-    ...(normalizeRemoteProfileName(entry.remoteProfile) ?? {})
   }
 }
 
@@ -1192,7 +1144,6 @@ export {
   hostLabelFromBaseUrl,
   isGatewayAuthRejection,
   localProfileEntry,
-  modeIsRemoteLike,
   normalizeRemoteBaseUrl,
   normalizeRemoteHeaders,
   normalizeRemoteProfileName,
@@ -1202,7 +1153,6 @@ export {
   pathWithGlobalRemoteProfile,
   pathWithProfileScope,
   profileHasRemoteConnection,
-  profileRemoteOverride,
   profileSshOverride,
   remoteRequestMatchesBaseUrl,
   resolveAuthMode,

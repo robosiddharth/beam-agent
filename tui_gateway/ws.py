@@ -22,16 +22,9 @@ from tui_gateway.transport import serialize_frame
 
 _log = logging.getLogger(__name__)
 
-# Scale-to-zero: tell the (separate) gateway process a dashboard/desktop/TUI client is attached via
-# the mtime of a marker file it reads in its idle predicate (gateway/scale_to_zero.py). Clients ping
-# every 15s; one write per 5s per process is plenty.
-_DASHBOARD_CLIENT_TOUCH_MIN_INTERVAL_S = 5.0
-_dashboard_client_touched_at = 0.0
-_dashboard_client_touch_lock = threading.Lock()
-
-
 def _note_dashboard_client_activity(*, force: bool = False) -> None:
-    """No-op (scale_to_zero removed)."""
+    """No-op."""
+    del force
 
 
 def _sanitize_ws_text(text: str) -> str:

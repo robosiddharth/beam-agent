@@ -76,13 +76,6 @@ _APIKEY_PROVIDERS = {
     "StepFun Step Plan": ("STEPFUN_API_KEY",), "MiniMax": ("MINIMAX_API_KEY",),
     "MiniMax (China)": ("MINIMAX_CN_API_KEY",), "DeepInfra": ("DEEPINFRA_API_KEY",)}
 
-# Beam Tool Gateway per-feature state: first matching (predicate(feature, beam_auth), text(feature)).
-_FEATURE_STATES = (
-    (lambda f, _: f.managed_by_beam, lambda f: "active via Beam subscription"),
-    (lambda f, _: f.active, lambda f: f"active via {f.current_provider or 'configured provider'}"),
-    (lambda f, auth: f.included_by_default and auth, lambda f: "included by subscription, not currently selected"),
-    (lambda f, auth: f.key == "modal" and auth, lambda f: "available via subscription (optional)"))
-
 
 def _render_api_keys(ctx):
     _status._section("API Keys")
@@ -106,15 +99,8 @@ def _render_auth_providers(ctx):
     except Exception:
         statuses["get_xai_oauth_auth_status"] = {}
 
-    ctx.beam_account_info = None
-    ctx.beam_logged_in = False
-    ctx.beam_inference_present = False
     for name, getter, hint, rows in _OAUTH_BLOCKS:
         _oauth_block(name, statuses.get(getter, {}), hint, rows)
-
-
-def _render_beam_gateway(ctx):
-    pass
 
 
 def _render_apikey_providers(ctx):

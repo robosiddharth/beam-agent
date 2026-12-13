@@ -554,7 +554,7 @@ describe('primary failure foreground isolation', () => {
     desktop.getConnection.mockResolvedValue({
       ...primaryConn,
       mode: 'remote',
-      remoteKind: 'cloud',
+      remoteKind: 'ssh',
       authMode: 'oauth'
     } as typeof primaryConn)
     ;(window as { beamDesktop?: unknown }).beamDesktop = desktop
@@ -588,7 +588,7 @@ describe('primary failure foreground isolation', () => {
       const cloud = {
         ...primaryConn,
         mode: 'remote' as const,
-        remoteKind: 'cloud' as const,
+        remoteKind: 'ssh' as const,
         authMode: 'oauth' as const
       }
 

@@ -578,7 +578,7 @@ except Exception:
     pass  # best-effort — redaction stays at default (enabled) on config errors
 
 # Centralized file logging for every subcommand (agent.log + errors.log).
-# Dashboard entrypoints use GUI mode so gui.log captures pre-dispatch failures.
+# Backend entrypoints use GUI mode so gui.log captures pre-dispatch failures.
 try:
     from beam_logging import setup_logging as _setup_logging
 
@@ -586,7 +586,7 @@ try:
         mode=(
             "gui"
             if next((arg for arg in sys.argv[1:] if not arg.startswith("-")), "")
-            in {"dashboard", "serve", "gui", "desktop"}
+            in {"serve", "gui", "desktop"}
             else "cli"
         )
     )
@@ -648,7 +648,6 @@ from beam_cli.main_dashboard import (
     _finalize_update_output,
     _find_stale_dashboard_pids,
     _install_hangup_protection,
-    _is_electron_packaged_web_dist,
     _maybe_setup_dashboard_auth_interactively,
     _read_ssh_session_token_file,
     _report_dashboard_status,
@@ -728,14 +727,9 @@ from beam_cli.main_desktop import (  # frozen updater surface: update_cmd*.py re
     _install_rebuilt_desktop_app,
     _installed_desktop_apps,
 )
-from beam_cli.main_web_build import (
-    _sweep_stale_bytecode_if_checkout_changed,
-)
-from beam_cli.main_web_build import (  # frozen updater surface: update_cmd*.py resolve these via _m()
-    _build_web_ui,
-    _nixos_build_env,
+from beam_cli.bytecode_sweep import (
     _record_bytecode_fingerprint,
-    _run_npm_install_deterministic,
+    _sweep_stale_bytecode_if_checkout_changed,
 )
 from beam_cli.startup_env import (
     pin_kanban_board_env as _pin_kanban_board_env,
@@ -2196,7 +2190,7 @@ def _coalesce_session_name_args(argv: list) -> list:
     _SUBCOMMANDS = {
         "chat", "model", "gateway", "setup", "whatsapp", "whatsapp-cloud", "login", "logout",
         "auth", "status", "cron", "doctor", "config", "pairing", "skills", "tools", "mcp",
-        "sessions", "insights", "update", "uninstall", "profile", "dashboard", "serve",
+        "sessions", "insights", "update", "uninstall", "profile", "serve",
         "desktop", "gui", "honcho", "plugins", "security", "acp", "webhook", "peer",
         "memory", "debug", "backup", "import", "logs", "usage",
     }
@@ -2243,7 +2237,7 @@ def _dashboard_lifecycle_flags(args, token_file) -> None:
 
         own_home = str(get_beam_home())
         if not _find_stale_dashboard_pids(scope_home=own_home):
-            print("No beam dashboard processes running for this profile.")
+            print("No Beam backend processes running for this profile.")
             sys.exit(0)
         # Reuse the same SIGTERM-grace-SIGKILL path used after `beam update`;
         # it prints outcomes itself. Exit 1 only if a pid was unkillable — judged
@@ -2282,38 +2276,8 @@ def _dashboard_validate_serve_args(args, headless_backend, token_file):
     return ssh_owner_nonce
 
 
-def _dashboard_sanitize_desktop_env(headless_backend) -> None:
-    """Strip Desktop-inherited env that hijacks a standalone launch.
-
-    Desktop Electron spawns its backend with BEAM_DESKTOP=1 plus
-    BEAM_WEB_DIST=<packaged app.asar[/unpacked]/dist> (and often
-    BEAM_SERVE_HEADLESS=1). A shell inheriting those then running
-    `beam dashboard` would serve the desktop renderer ("Desktop IPC bridge
-    is unavailable", #52945) or disable the SPA. Only Electron-packaged
-    WEB_DIST contamination is stripped from browser dashboards — caller-managed
-    overrides (dev / custom builds) must still work, while headless `serve`
-    keeps the packaged path used by the Desktop backend. Headless `serve`
-    re-sets BEAM_SERVE_HEADLESS itself.
-
-    The Desktop's legacy fallback spawn (`dashboard --no-open`, taken when the
-    `serve --help` probe times out on a cold host) is not headless yet must keep
-    its packaged dist: it is told apart by the per-spawn
-    BEAM_DASHBOARD_SESSION_TOKEN, which the terminal pane never receives and
-    the terminal tool's env policy strips from agent children.
-    """
-    desktop_owned_child = _is_desktop_owned_backend()
-    if (
-        not headless_backend
-        and not desktop_owned_child
-        and _is_electron_packaged_web_dist(os.environ.get("BEAM_WEB_DIST", ""))
-    ):
-        os.environ.pop("BEAM_WEB_DIST", None)
-    if not headless_backend:
-        os.environ.pop("BEAM_SERVE_HEADLESS", None)
-
-
-def _require_dashboard_web_deps() -> None:
-    """Exit with the right message when the dashboard's web-server packages can't import.
+def _require_backend_web_deps() -> None:
+    """Exit with the right message when the backend's web-server packages can't import.
 
     A plain missing-package ImportError gets the standard repair guidance; the
     ``DLL load failed ... _ssl`` signature of Windows Smart App Control blocking the
@@ -2329,7 +2293,7 @@ def _require_dashboard_web_deps() -> None:
         )
 
         print(smart_app_control_block_message(e) or missing_optional_deps_message(
-            "dashboard", "its web-server packages (fastapi, uvicorn)", "all"))
+            "serve", "its web-server packages (fastapi, uvicorn)", "all"))
         print(f"Details: {e}")
         sys.exit(1)
 
@@ -2347,7 +2311,7 @@ def _dashboard_prepare_runtime(args, headless_backend) -> bool:
     except Exception:
         pass
 
-    _require_dashboard_web_deps()
+    _require_backend_web_deps()
 
     # Seed bundled skills on first dashboard launch so the desktop GUI's
     # skills picker / agent skill discovery sees the bundled library.
@@ -2431,8 +2395,6 @@ def cmd_dashboard(args):
             file=sys.stderr,
         )
         sys.exit(2)
-    _dashboard_sanitize_desktop_env(_headless_backend)
-
     _attach_to_host_backend(args, _headless_backend)
     _route_named_profile_dashboard(args, _headless_backend, _ssh_owner_nonce, _token_file)
 
@@ -2506,7 +2468,7 @@ _BUILTIN_SUBCOMMANDS = frozenset(
     {
         "acp", "approvals", "auth", "backup", "bundles", "checkpoints", "codex-runtime",
         "computer-use", "connectors",
-        "config", "cron", "dashboard", "serve", "debug", "doctor",
+        "config", "cron", "serve", "debug", "doctor",
         "egress", "fallback", "gateway", "hooks", "import", "import-agent", "insights",
         "gui", "desktop", "kanban", "login", "logout", "logs", "lsp", "mcp", "memory", "migrate", "moa",
         "model", "monitoring", "pairing", "pause", "peer", "plugins", "portal", "profile",

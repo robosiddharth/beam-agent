@@ -10,7 +10,6 @@ import { jaNotices } from './ja_notices'
 import { jaOnboarding } from './ja_onboarding'
 import { jaPluginSettings } from './ja_plugins'
 import { jaProjects } from './ja_projects'
-import { jaSharedMetrics } from './ja_shared_metrics'
 import { jaUpdateChannel } from './ja_update_channel'
 
 export const jaOverrides = {
@@ -21,7 +20,6 @@ export const jaOverrides = {
     copyUrl: 'リンクをコピー',
     close: '閉じる'
   },
-  sharedMetrics: jaSharedMetrics,
   intro: introJa,
   sessionImport: jaConnectors.sessionImport,
   common: {
@@ -236,14 +234,6 @@ export const jaOverrides = {
 
   ...jaNotices,
 
-  billingBlock: {
-    titleBeam: 'Beam AI クレジットが不足しています',
-    titleProvider: provider => `クレジット不足 — ${provider}`,
-    fallbackMessage: 'アカウントのクレジットが不足しています。続行するにはクレジットを追加してください。',
-    openBilling: '請求を開く',
-    addCredits: 'クレジットを追加',
-    dismiss: '閉じる'
-  },
 
   sendDiagnostics: {
     title: 'Beam AI に診断情報を送信',
@@ -1068,12 +1058,8 @@ export const jaOverrides = {
       unavailableTitle: 'ゲートウェイ設定は利用できません',
       unavailableDesc: 'デスクトップ IPC ブリッジはゲートウェイ設定を公開していません。',
       title: 'ゲートウェイ接続',
-      envOverride: 'env オーバーライド',
       intro:
         'Beam はデフォルトで独自のローカルゲートウェイを起動します。別のマシンや信頼できるプロキシの背後で既に動作している Beam バックエンドをこのアプリで制御する場合は、リモートゲートウェイを使用してください。ゲートウェイ接続はマシン単位の設定で、プロファイルは接続したゲートウェイから検出されます。',
-      envOverrideTitle: '環境変数がこのデスクトップセッションを制御しています。',
-      envOverrideDesc:
-        '保存された設定を使用するには BEAM_DESKTOP_REMOTE_URL と BEAM_DESKTOP_REMOTE_TOKEN の設定を解除してください。',
       localTitle: 'ローカルゲートウェイ',
       localDesc:
         'ローカルホストでプライベートな Beam バックエンドを起動します。これがデフォルトで、オフラインでも動作します。',
@@ -2532,8 +2518,6 @@ export const jaOverrides = {
       '/browser': 'エージェントのブラウザーを管理 [connect|disconnect|status|use]',
       '/palette': 'コマンドパレットを開く',
       '/usage': 'このセッションのトークン使用量を表示',
-      '/subscription': 'Beam AI のプランを確認し、ブラウザーで変更',
-      '/topup': 'Beam AI の残高を表示し、請求を管理',
       '/platform': '問題のあるゲートウェイプラットフォームを一時停止、再開、一覧表示',
       '/version': 'Beam AI のバージョンを表示',
       '/debug': 'デバッグレポートを作成',
@@ -3962,14 +3946,6 @@ export const jaOverrides = {
       toggle: open => `サイドバーを${open ? '表示' : '非表示'}`
     }
   },
-  freeTier: {
-    offer: {
-      heading: 'Beam を使い続ける',
-      body: '現在は無料枠をご利用中です。Beam を使い続けると、いずれ上限に達します。無料の Beam AI アカウントでサインインすると、より多くの利用枠が使えます。',
-      signIn: 'サインイン',
-      notNow: '今はしない'
-    }
-  }
 } satisfies TranslationOverrides
 
 export const ja = defineLocale(jaOverrides)

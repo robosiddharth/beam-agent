@@ -64,13 +64,9 @@ export function getGlobalModelOptions(
 export interface RecommendedDefaultModel {
   provider: string
   model: string
-  /** True/false for Beam (free vs paid tier); null for other providers. */
-  free_tier: boolean | null
 }
 
-// Recommended default model for a freshly-authenticated provider. Mirrors the
-// curation `beam model` does — for Beam it honors the free/paid tier so a
-// free user gets a free model instead of a paid default.
+// Recommended default model for a freshly-authenticated provider.
 export function getRecommendedDefaultModel(provider: string, profile?: ProfileScope): Promise<RecommendedDefaultModel> {
   return window.beamDesktop.api<RecommendedDefaultModel>({
     ...capabilityScoped(profile),

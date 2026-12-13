@@ -16,7 +16,6 @@ from typing import Any, Dict, Mapping
 _PERSISTABLE_PROVIDER_SOURCES = frozenset({
     ("anthropic", "beam_pkce"),
     ("minimax-oauth", "oauth"),
-    ("beam", "device_code"),
     ("openai-codex", "device_code"),
     ("xai-oauth", "device_code"),
 })
@@ -24,8 +23,7 @@ _PERSISTABLE_PROVIDER_SOURCES = frozenset({
 # Metadata keys that look secret-ish by suffix but are safe to persist.
 _SAFE_SECRETISH_METADATA_KEYS = frozenset({
     "secret_fingerprint", "secret_source", "token_type", "scope", "client_id",
-    "agent_key_id", "agent_key_expires_at", "agent_key_expires_in",
-    "agent_key_reused", "agent_key_obtained_at", "expires_at", "expires_at_ms",
+    "expires_at", "expires_at_ms",
     "expires_in", "last_refresh", "last_status", "last_status_at",
     "last_error_code", "last_error_reason", "last_error_message",
     "last_error_reset_at",

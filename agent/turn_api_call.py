@@ -207,33 +207,3 @@ def handle_api_interrupt(
         final_response = f"{INTERRUPT_WAITING_FOR_MODEL_PREFIX}{api_elapsed:.1f}s elapsed)."
     agent._persist_session(messages, conversation_history)
     return ApiInterruptVerdict("break", thinking_spinner, interrupted, final_response)
-
-
-@dataclass(frozen=True)
-class BeamRateGuardVerdict:
-    """Outcome of :func:`beam_rate_limit_guard`."""
-
-    action: str
-    active_system_prompt: Any
-    retry_count: Any
-    compression_attempts: Any
-    result: Optional[dict[str, Any]] = None
-
-
-def beam_rate_limit_guard(
-    agent: Any, *, _retry: Any, api_messages: Any, messages: Any, conversation_history: Any,
-    active_system_prompt: Any, retry_count: Any, compression_attempts: Any, api_call_count: Any,
-) -> BeamRateGuardVerdict:
-    """Skip the call if another session recorded a Beam rate limit."""
-    from agent.conversation_loop import _arm_fallback_restart
-
-    def _verdict(action: str, result: Optional[dict[str, Any]] = None) -> BeamRateGuardVerdict:
-        return BeamRateGuardVerdict(
-            action=action,
-            active_system_prompt=active_system_prompt,
-            retry_count=retry_count,
-            compression_attempts=compression_attempts,
-            result=result,
-        )
-
-    return _verdict("fallthrough")

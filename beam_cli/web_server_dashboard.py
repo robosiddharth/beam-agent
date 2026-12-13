@@ -1,4 +1,4 @@
-"""Dashboard UI assets: SPA mount, theme normalisation/bootstrap CSS, dashboard-plugin discovery and the plugins-hub merge.
+"""Dashboard UI assets: theme normalisation/bootstrap CSS, dashboard-plugin discovery and the plugins-hub merge.
 """
 
 import asyncio
@@ -25,28 +25,6 @@ _log = logging.getLogger("beam_cli.web_server")
 def _layer_hex(palette: dict[str, Any], key: str, default: str) -> str:
     layer = palette.get(key) or {}
     return layer.get("hex", default) if isinstance(layer, dict) else default
-
-
-_NO_STORE = {"Cache-Control": "no-store, no-cache, must-revalidate"}
-_HEADLESS_MSG = "Headless backend (beam serve): web dashboard SPA is retired."
-
-
-def mount_spa(application: FastAPI):
-    """Mount the headless root token-handshake endpoint for Beam Desktop and 404 all SPA routes."""
-    from beam_cli.web_deps import _server
-
-    @application.get("/{full_path:path}")
-    async def no_frontend(full_path: str):
-        gated = bool(getattr(application.state, "auth_required", False))
-        if full_path == "" and not gated:
-            return HTMLResponse(
-                "<!doctype html><html><head><script>"
-                f"window.__BEAM_SESSION_TOKEN__={json.dumps(_server()._SESSION_TOKEN)};"
-                "window.__BEAM_AUTH_REQUIRED__=false;"
-                f"</script></head><body>{_HEADLESS_MSG}</body></html>",
-                headers=_NO_STORE,
-            )
-        return JSONResponse({"error": _HEADLESS_MSG}, status_code=404)
 
 
 # ---------------------------------------------------------------------------

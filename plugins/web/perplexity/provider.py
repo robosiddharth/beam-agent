@@ -21,12 +21,6 @@ Env vars::
     PERPLEXITY_API_KEY=...       # required for direct search and extract
     PERPLEXITY_BASE_URL=...      # optional override of https://api.perplexity.ai
 
-No anonymous tier at Perplexity itself. The managed route serves search through
-``perplexity-gateway.<TOOL_GATEWAY_DOMAIN>`` as ``search_type: "fast"``, which the
-gateway serves to any Beam identity (paid, unpaid or anonymous guest); a direct key
-takes precedence.
-Managed extract stays on Firecrawl.
-
 Extract caveat: Perplexity's only supported page-content route returns the
 passages of a page relevant to a *query* (elisions marked ``…``), not the
 whole page. ``web_extract`` has no query, so the URL's own path words are

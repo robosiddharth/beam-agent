@@ -8,7 +8,6 @@ import { ruNotices } from './ru_notices'
 import { ruOnboarding } from './ru_onboarding'
 import { ruPluginSettings } from './ru_plugins'
 import { ruProjects } from './ru_projects'
-import { ruSharedMetrics } from './ru_shared_metrics'
 import { ruUpdateChannel } from './ru_update_channel'
 
 // RU_PLURAL: (count, one, few, many) — русские формы сущ. падежа
@@ -34,7 +33,6 @@ const RU_NOUN = (count: number | string, one: string, few: string, many: string)
 
 export const ruOverrides = {
   connectors: ruConnectors.connectors,
-  sharedMetrics: ruSharedMetrics,
   sessionImport: ruConnectors.sessionImport,
   common: {
     apply: 'Применить',
@@ -234,14 +232,6 @@ export const ruOverrides = {
   },
   ...ruNotices,
 
-  billingBlock: {
-    titleBeam: 'Кредиты Beam AI закончились',
-    titleProvider: provider => `Кредиты закончились — ${provider}`,
-    fallbackMessage: 'В вашем аккаунте закончились кредиты. Пополните баланс, чтобы продолжить.',
-    openBilling: 'Открыть биллинг',
-    addCredits: 'Пополнить кредиты',
-    dismiss: 'Скрыть'
-  },
 
   titlebar: {
     hideSidebar: 'Скрыть боковую панель',
@@ -1153,12 +1143,8 @@ export const ruOverrides = {
       unavailableTitle: 'Настройки шлюза недоступны',
       unavailableDesc: 'IPC-мост приложения не предоставляет настройки шлюза.',
       title: 'Подключение шлюза',
-      envOverride: 'переопределение переменными окружения',
       intro:
         'По умолчанию — локальный. Используйте удалённый, когда приложение должно управлять бэкендом Beam в другом месте. Соединения шлюзов — на уровне машины; профили обнаруживаются из подключённых шлюзов.',
-      envOverrideTitle: 'Переменные окружения управляют этой сессией приложения.',
-      envOverrideDesc:
-        'Сбросьте BEAM_DESKTOP_REMOTE_URL и BEAM_DESKTOP_REMOTE_TOKEN, чтобы использовать сохранённую настройку ниже.',
       modeTitle: 'Режим подключения',
       localTitle: 'Локальный шлюз',
       localDesc: 'Запускает приватный бэкенд Beam на localhost. Это значение по умолчанию, работает офлайн.',
@@ -1166,42 +1152,6 @@ export const ruOverrides = {
       remoteDesc: 'Подключает это приложение к удалённому бэкенду Beam.',
       remoteAuthHint:
         'Хостинговые шлюзы используют OAuth или логин/пароль; самохостинговые могут использовать токен сессии.',
-      cloudTitle: 'Beam Cloud',
-      cloudDesc: 'Войдите в Beam Cloud один раз и выбирайте агентов из своего аккаунта — без вставки URL.',
-      cloudSignInTitle: 'Beam Cloud',
-      cloudSignIn: 'Войти в Beam Cloud',
-      cloudSignedIn: 'Вы вошли в Beam Cloud',
-      cloudNeedsSignIn: 'Войдите в Beam Cloud, чтобы обнаружить агентов в вашем аккаунте.',
-      cloudSignedInDesc: 'Вы вошли. Выберите агента ниже; сессия обновляется автоматически.',
-      cloudAgentsTitle: 'Ваши агенты',
-      cloudOrgPickerTitle: 'Выберите организацию',
-      cloudOrgSelect: 'Выбрать',
-      cloudOrgChange: 'Сменить организацию',
-      cloudOrgRole: role => `Роль: ${role}`,
-      cloudLoadingAgents: 'Загрузка ваших агентов…',
-      cloudNoAgents: {
-        before: 'Агенты на этом аккаунте не найдены. Создайте агента в',
-        linkText: 'портале Beam AI',
-        after: ', затем обновите страницу.'
-      },
-      cloudRefresh: 'Обновить',
-      cloudConnect: 'Подключиться',
-      cloudSavedTitle: 'Сохранённые облачные шлюзы',
-      cloudSavedDesc:
-        'Используйте сохранённый шлюз без изменения шлюза по умолчанию. Войдите ниже, чтобы добавить экземпляры. Имена и вход — в списке сохранённых подключений.',
-      cloudUseSaved: 'Использовать шлюз',
-      cloudActive: 'Активен в этом окне',
-      cloudConnecting: 'Подключение…',
-      cloudDiscoverFailed: 'Не удалось загрузить агентов Beam Cloud',
-      cloudConnectFailed: 'Не удалось подключиться к этому агенту',
-      cloudSignInFailed: 'Не удалось войти в Beam Cloud',
-      cloudSignedOutTitle: 'Выход из Beam Cloud',
-      cloudSignedOutMessage: 'Сессия Beam Cloud сброшена.',
-      cloudConnectedTitle: 'Подключено',
-      cloudConnectedPill: 'Подключено',
-      cloudConnectedTo: name => `Подключено к ${name}.`,
-      cloudAgentProvisioning: 'Развёртывание…',
-      cloudStatusLabel: status => `Статус: ${status}`,
       remoteUrlTitle: 'Удалённый URL',
       remoteUrlDesc: 'Базовый URL удалённого бэкенда дашборда. Поддерживаются префиксы пути, например /beam.',
       probing: 'Проверяем, как аутентифицируется этот шлюз…',
@@ -2795,8 +2745,6 @@ export const ruOverrides = {
       '/browser': 'Управлять браузером агента [connect|disconnect|status|use]',
       '/palette': 'Открыть палитру команд',
       '/usage': 'Показать расход токенов и лимиты; reset использует накопленный сброс лимита Codex',
-      '/subscription': 'Показать план Beam AI и изменить его в браузере',
-      '/topup': 'Показать баланс Beam AI и управлять оплатой',
       '/platform': 'Приостановить, возобновить или перечислить сбоящие платформы шлюза',
       '/version': 'Показать версию Beam AI',
       '/debug': 'Загрузить отчёт отладки с данными системы и журналами и получить ссылку',
@@ -4085,14 +4033,6 @@ export const ruOverrides = {
       toggle: open => `${open ? 'Показать' : 'Скрыть'} боковую панель`
     }
   },
-  freeTier: {
-    offer: {
-      heading: 'Продолжайте с Beam',
-      body: 'Вы пользуетесь бесплатным лимитом. Если продолжите работать с Beam, скоро начнёте упираться в ограничения. Войдите с бесплатной учётной записью Beam AI, чтобы получить больший лимит.',
-      signIn: 'Войти',
-      notNow: 'Не сейчас'
-    }
-  }
 } satisfies TranslationOverrides
 
 export const ru = defineLocale(ruOverrides)

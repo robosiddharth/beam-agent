@@ -232,20 +232,8 @@ export function BootFailureOverlay() {
         return
       }
 
-      // Best-effort probe for the provider shape so the button copy matches
-      // what the user will see in the login window (password form vs OAuth
-      // redirect). Probe failure just keeps the generic copy.
-      let shape = deriveProviderShape(null)
-
-      try {
-        const probe = await desktop.probeConnectionConfig(config.remoteUrl)
-        shape = deriveProviderShape(probe?.providers)
-      } catch {
-        // Generic copy is fine.
-      }
-
       if (!cancelled) {
-        setRemoteReauth({ url: config.remoteUrl, ...shape })
+        setRemoteReauth({ url: config.remoteUrl, ...deriveProviderShape(null) })
       }
     })()
 
@@ -322,10 +310,6 @@ export function BootFailureOverlay() {
       const error = result?.error
 
       if (connected) {
-        if (connectionConfig?.mode === 'cloud') {
-          await desktop?.resetBootstrap().catch(() => undefined)
-        }
-
         notify({ kind: 'success', title: t.boot.failure.signedInTitle, message: t.boot.failure.signedInMessage })
         window.location.reload()
 

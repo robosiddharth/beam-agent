@@ -57,7 +57,7 @@ _READINESS_SHARE_WAIT_SECONDS = 4.0
 # the grace, so overlapping polls still cannot starve the pool (#65151).
 _READINESS_JOIN_GRACE_SECONDS = 0.5
 # setup.status's probe legitimately blocks on the boot bootstrap's record
-# (free_tier_bootstrap.SETUP_READY_WAIT_SECONDS = 8s): its join budget must
+# Startup readiness wait budget; its join budget must remain bounded.
 # cover that wait or every boot poll would answer the retryable error.
 _READINESS_STATUS_SHARE_WAIT_SECONDS = 12.0
 # Retryable-transient code for "the probe is still running / outlived its
@@ -388,17 +388,7 @@ def _readiness_check(rid, params, probe, *, probe_key, wait_seconds):
 
 @method("setup.status")
 def _(rid, params: dict) -> dict:
-    """Loose provider check; ``profile`` (optional) scopes it to that profile's home.
-
-    For the launch profile the answer is the boot bootstrap's record (``free_tier_bootstrap``):
-    the call blocks up to ``SETUP_READY_WAIT_SECONDS`` for it, so a client's first poll lands after
-    the free-tier identity exists (or has been refused) rather than racing the mint. A record that
-    says ``False`` is reconciled with the config files first (``reconcile_record``): a provider
-    added after boot — the Models page, a picker key, ``beam setup`` from a shell — flips it
-    without a restart. If the record
-    is still missing after the wait, or a named profile is asked about, today's live probe answers.
-    The record's fields ride along additively (``ready``, ``free_tier_account``, ``free_tier_route``,
-    ``other_providers``)."""
+    """Loose provider check; ``profile`` (optional) scopes it to that profile's home."""
     try:
         from beam_cli.main import _has_any_provider_configured
 

@@ -311,15 +311,6 @@ class TestLegacyCloudMigration:
         monkeypatch.setenv("BROWSER_USE_API_KEY", "bu-key")
         assert bu_cli.is_browser_use_cli_mode() is True
 
-    def test_gateway_config_stays_on_legacy_path(self, monkeypatch):
-        monkeypatch.setattr(
-            "beam_cli.config.read_raw_config",
-            lambda: {"browser": {"cloud_provider": "browser-use", "use_gateway": True}},
-        )
-        monkeypatch.setenv("BROWSER_USE_API_KEY", "bu-key")
-        monkeypatch.setattr(bu_cli, "_find_cli", lambda: None)
-        assert bu_cli.is_browser_use_cli_mode() is False
-
     def test_no_api_key_stays_on_legacy_path(self, monkeypatch):
         monkeypatch.setattr("beam_cli.config.read_raw_config", lambda: self._LEGACY)
         monkeypatch.setattr(bu_cli, "_find_cli", lambda: None)
@@ -583,64 +574,6 @@ class TestBackendCdpResolution:
         assert env["BU_CDP_WS"] == "ws://127.0.0.1:47000/devtools/browser/t1"
         assert _fake_managed_chromium == [("t1", "get", ("cdp-url",))]
 
-    def test_picker_managed_selection_resolves_gateway_provider(self, monkeypatch):
-        """``cloud_provider: beam`` (the `beam tools` managed row) must resolve through the
-        provider: the picker never writes the legacy ``use_gateway`` flag, and the direct-API
-        branch leaves browser_exec with no CDP endpoint at all (#108310)."""
-        import tools.browser_tool as bt
-
-        class _BUProvider:
-            name = "browser-use"
-
-        monkeypatch.setattr("tools.browser_tool_cdp._get_cdp_override", lambda: "")
-        monkeypatch.setattr(bt_cloud, "_get_cloud_provider", lambda: _BUProvider())
-        monkeypatch.setattr(
-            bt_session, "_get_session_info",
-            lambda task_id: {"cdp_url": "wss://gateway.example/cdp/managed"},
-        )
-        monkeypatch.setattr(bu_cli, "_read_browser_cfg", lambda: {"cloud_provider": "beam"})
-        env = {}
-        assert bu_cli._resolve_backend_cdp(env, "t1") is None
-        assert env["BU_CDP_WS"] == "wss://gateway.example/cdp/managed"
-
-    def test_never_configured_autodetect_managed_provider_resolves_through_provider(self, monkeypatch):
-        """A never-configured install (no ``browser.cloud_provider``, no BROWSER_USE_API_KEY) can
-        still get a ``browser-use`` provider back from autodetect — via the managed Beam gateway
-        token, which needs no API key. That provider DOES have a session/CDP path, so it must
-        resolve through the provider instead of the direct-API shortcut: the shortcut leaves
-        BU_CDP_* unset and the harness falls back to hunting the user's profile dirs
-        (chrome-not-running on a headless host with no ~/.config/chromium)."""
-        class _BUProvider:
-            name = "browser-use"
-
-        monkeypatch.setattr("tools.browser_tool_cdp._get_cdp_override", lambda: "")
-        monkeypatch.setattr(bt_cloud, "_get_cloud_provider", lambda: _BUProvider())
-        monkeypatch.setattr(
-            bt_session, "_get_session_info",
-            lambda key: {"cdp_url": "wss://gateway.example/cdp/autodetect"},
-        )
-        # The "Browser Use" picker row writes only browser.backend: no cloud_provider selection.
-        monkeypatch.setattr(bu_cli, "_read_browser_cfg", lambda: {"backend": "browser-use"})
-        env = {}
-        assert bu_cli._resolve_backend_cdp(env, "t1") is None
-        assert env["BU_CDP_WS"] == "wss://gateway.example/cdp/autodetect"
-
-    def test_legacy_use_gateway_flag_still_resolves_gateway_provider(self, monkeypatch):
-        """Regression guard for the pre-picker shape of the same selection."""
-        class _BUProvider:
-            name = "browser-use"
-
-        monkeypatch.setattr("tools.browser_tool_cdp._get_cdp_override", lambda: "")
-        monkeypatch.setattr(bt_cloud, "_get_cloud_provider", lambda: _BUProvider())
-        monkeypatch.setattr(
-            bt_session, "_get_session_info",
-            lambda task_id: {"cdp_url": "wss://gateway.example/cdp/legacy"},
-        )
-        monkeypatch.setattr(bu_cli, "_read_browser_cfg", lambda: {"use_gateway": True})
-        env = {}
-        assert bu_cli._resolve_backend_cdp(env, "t1") is None
-        assert env["BU_CDP_WS"] == "wss://gateway.example/cdp/legacy"
-
 
 class TestOwnTabPreamble:
     """Named sessions on SHARED browsers (a /browser connect CDP override) get the own-tab preamble
@@ -731,7 +664,7 @@ class TestProviderPickerIntegration:
 
         row = next(r for r in self._rows() if r.get("browser_backend"))
         config = {"browser": {"cloud_provider": "browserbase"}}
-        _write_provider_config(row, config, managed_feature=None)
+        _write_provider_config(row, config)
         assert config["browser"]["backend"] == "browser-use"
         assert config["browser"]["cloud_provider"] == "browserbase"
 
@@ -744,7 +677,7 @@ class TestProviderPickerIntegration:
             r for r in self._rows() if r.get("browser_provider") == "local"
         )
         config = {"browser": {"backend": "browser-use"}}
-        _write_provider_config(local_row, config, managed_feature=None)
+        _write_provider_config(local_row, config)
         assert config["browser"]["backend"] == "browser-use"
         assert config["browser"]["cloud_provider"] == "local"
 
@@ -1204,7 +1137,7 @@ class TestLightpandaPickerRow:
         from beam_cli.tools_config import _write_provider_config
 
         config = {"browser": {"backend": "browser-use", "cloud_provider": "browserbase"}}
-        _write_provider_config(self._row("Lightpanda"), config, managed_feature=None)
+        _write_provider_config(self._row("Lightpanda"), config)
         assert config["browser"]["cloud_provider"] == "local"
         assert config["browser"]["engine"] == "lightpanda"
         assert config["browser"]["backend"] == "browser-use"
@@ -1213,7 +1146,7 @@ class TestLightpandaPickerRow:
         from beam_cli.tools_config import _write_provider_config
 
         config = {"browser": {"cloud_provider": "local", "engine": "lightpanda"}}
-        _write_provider_config(self._row("Local Browser"), config, managed_feature=None)
+        _write_provider_config(self._row("Local Browser"), config)
         assert config["browser"]["engine"] == "auto"
 
     def test_active_row_follows_engine(self):

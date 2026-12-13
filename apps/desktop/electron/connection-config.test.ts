@@ -28,7 +28,6 @@ import {
   gatewayWsUrlIpcResult,
   isGatewayAuthRejection,
   localProfileEntry,
-  modeIsRemoteLike,
   normalizeRemoteBaseUrl,
   normalizeRemoteHeaders,
   normalizeSshConfig,
@@ -37,7 +36,6 @@ import {
   pathWithGlobalRemoteProfile,
   pathWithProfileScope,
   profileHasRemoteConnection,
-  profileRemoteOverride,
   profileSshOverride,
   remoteRequestMatchesBaseUrl,
   resolveAuthMode,
@@ -138,112 +136,10 @@ test('remoteRequestMatchesBaseUrl treats HTTPS and WSS as the same gateway origi
   )
 })
 
-// --- modeIsRemoteLike ---
-
-test('modeIsRemoteLike is true for remote and cloud, false otherwise', () => {
-  // cloud resolves to a remote backend under the hood (Q6), so every resolution
-  // site treats it like remote.
-  assert.equal(modeIsRemoteLike('remote'), true)
-  assert.equal(modeIsRemoteLike('cloud'), true)
-  assert.equal(modeIsRemoteLike('local'), false)
-  assert.equal(modeIsRemoteLike(undefined), false)
-  assert.equal(modeIsRemoteLike(null), false)
-  assert.equal(modeIsRemoteLike('weird'), false)
-})
-
-// --- profileRemoteOverride ---
-
-test('profileRemoteOverride returns null when no profile is given', () => {
-  const config = { profiles: { coder: { mode: 'remote', url: 'https://x' } } }
-  assert.equal(profileRemoteOverride(config, ''), null)
-  assert.equal(profileRemoteOverride(config, null), null)
-  assert.equal(profileRemoteOverride(config, undefined), null)
-})
-
-test('profileRemoteOverride returns null when the profile has no entry', () => {
-  const config = { profiles: { coder: { mode: 'remote', url: 'https://x' } } }
-  assert.equal(profileRemoteOverride(config, 'writer'), null)
-})
-
-test('profileRemoteOverride ignores local or url-less profile entries', () => {
-  assert.equal(profileRemoteOverride({ profiles: { p: { mode: 'local', url: 'https://x' } } }, 'p'), null)
-  assert.equal(profileRemoteOverride({ profiles: { p: { mode: 'remote', url: '' } } }, 'p'), null)
-  assert.equal(profileRemoteOverride({ profiles: { p: { mode: 'remote' } } }, 'p'), null)
-})
-
-test('profileRemoteOverride returns the per-profile remote with defaulted auth mode', () => {
-  const config = {
-    profiles: {
-      coder: { mode: 'remote', url: '  https://coder.example.com/beam  ', token: { value: 'sek' } }
-    }
-  }
-
-  assert.deepEqual(profileRemoteOverride(config, 'coder'), {
-    url: 'https://coder.example.com/beam',
-    authMode: 'token',
-    token: { value: 'sek' }
-  })
-})
-
-test('profileRemoteOverride preserves an explicit oauth auth mode', () => {
-  const config = { profiles: { coder: { mode: 'remote', url: 'https://x', authMode: 'oauth' } } }
-  assert.equal(profileRemoteOverride(config, 'coder').authMode, 'oauth')
-})
-
-test('profileRemoteOverride preserves normalized remote headers', () => {
-  const config = {
-    profiles: {
-      coder: {
-        mode: 'remote',
-        url: 'https://x',
-        headers: {
-          'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'encrypted-id' },
-          Authorization: { encoding: 'plain', value: 'blocked' }
-        }
-      }
-    }
-  }
-
-  assert.deepEqual(profileRemoteOverride(config, 'coder'), {
-    url: 'https://x',
-    authMode: 'token',
-    token: undefined,
-    headers: {
-      'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'encrypted-id' }
-    }
-  })
-})
-
-test('profileRemoteOverride treats a cloud entry as a remote override', () => {
-  // A 'cloud' per-profile entry resolves to the same remote backend a 'remote'
-  // entry would (Q6) — the override must be returned, not dropped.
-  const config = {
-    profiles: {
-      coder: { mode: 'cloud', url: 'https://agent-1.agents.beam.com', authMode: 'oauth' }
-    }
-  }
-
-  assert.deepEqual(profileRemoteOverride(config, 'coder'), {
-    url: 'https://agent-1.agents.beam.com',
-    authMode: 'oauth',
-    token: undefined
-  })
-})
-
-test('profileRemoteOverride tolerates a missing/!object profiles map', () => {
-  assert.equal(profileRemoteOverride({}, 'coder'), null)
-  assert.equal(profileRemoteOverride({ profiles: null }, 'coder'), null)
-  assert.equal(profileRemoteOverride(null, 'coder'), null)
-})
-
-test('SSH remains separate from URL-shaped remote modes and preserves an explicit remote profile', () => {
-  assert.equal(modeIsRemoteLike('ssh'), false)
-
+test('profileSshOverride preserves an explicit remote profile', () => {
   const config = {
     profiles: { coder: { mode: 'ssh', host: 'alice@box:2222', keyPath: '/key', remoteProfile: 'default' } }
   }
-
-  assert.equal(profileRemoteOverride(config, 'coder'), null)
 
   assert.deepEqual(profileSshOverride(config, 'coder'), {
     mode: 'ssh',
@@ -253,37 +149,6 @@ test('SSH remains separate from URL-shaped remote modes and preserves an explici
     keyPath: '/key',
     remoteProfile: 'default'
   })
-})
-
-test('profileRemoteOverride preserves an explicit remote profile mapping on a URL override', () => {
-  const config = {
-    profiles: { gris: { mode: 'remote', url: 'https://agent.example.com/beam', remoteProfile: 'main-gris' } }
-  }
-
-  assert.deepEqual(profileRemoteOverride(config, 'gris'), {
-    url: 'https://agent.example.com/beam',
-    authMode: 'token',
-    token: undefined,
-    remoteProfile: 'main-gris'
-  })
-})
-
-test('profileRemoteOverride drops invalid or reserved remote profile mappings', () => {
-  assert.equal(
-    profileRemoteOverride({ profiles: { p: { mode: 'remote', url: 'https://x', remoteProfile: 'bad profile' } } }, 'p')
-      ?.remoteProfile,
-    undefined
-  )
-  assert.equal(
-    profileRemoteOverride({ profiles: { p: { mode: 'cloud', url: 'https://x', remoteProfile: 'root' } } }, 'p')
-      ?.remoteProfile,
-    undefined
-  )
-  assert.equal(
-    profileRemoteOverride({ profiles: { p: { mode: 'remote', url: 'https://x', remoteProfile: '' } } }, 'p')
-      ?.remoteProfile,
-    undefined
-  )
 })
 
 test('normalizeSshConfig rejects unsafe remote profile mappings', () => {

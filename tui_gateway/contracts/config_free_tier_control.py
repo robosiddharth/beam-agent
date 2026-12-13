@@ -1,11 +1,8 @@
-"""Contracts: config, setup readiness, free tier, model inventory, connectors, diagnostics,
-image generation and structured session control.
+"""Contracts: config, setup readiness, model inventory, image generation and structured session control.
 
-Handlers: ``tui_gateway/methods_config.py`` (``config.get``, ``setup.*``, ``diagnostics.share_beam``),
-``methods_config_set.py`` (``config.set``), ``methods_free_tier.py``, ``methods_shared_metrics.py``,
-``methods_complete.py``
-(``model.options``), ``methods_connectors.py``, ``methods_images.py``, ``methods_session_control.py``
-and ``methods_session.py`` (``verification.status``).
+Handlers: ``tui_gateway/methods_config.py`` (``config.get``, ``setup.*``),
+``methods_config_set.py`` (``config.set``), ``methods_complete.py`` (``model.options``),
+``methods_images.py``, ``methods_session_control.py`` and ``methods_session.py`` (``verification.status``).
 """
 
 from __future__ import annotations
@@ -113,8 +110,8 @@ method("config.set", params=ConfigSetParams, result=ConfigSetResult,
 
 class SetupStatusResult(Result):
     """``provider_configured`` is the loose answer; the boot record's fields (``ready``,
-    ``free_tier_account``, ``free_tier_route``, ``other_providers``, ``inference_provider``) ride along
-    on the launch profile. An unknown ``profile`` answers ``ok=False`` + ``error``."""
+    ``other_providers``, ``inference_provider``) ride along on the launch profile. An unknown
+    ``profile`` answers ``ok=False`` + ``error``."""
 
     provider_configured: bool | None = None
     ready: bool | None = None
@@ -241,7 +238,7 @@ class ProviderUsage(Result):
 
 class ModelOptionProvider(OpenModel):
     """One ``beam_cli/inventory.py::build_models_payload`` provider row (the union of every field
-    the builder sets; ``pricing_pending`` / ``free_tier_pending`` mark the cached-only path)."""
+    the builder sets; ``pricing_pending`` marks the cached-only path)."""
 
     slug: str
     name: str

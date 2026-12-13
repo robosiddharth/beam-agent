@@ -718,14 +718,11 @@ class MemoryManager:
         if provider is None:
             return tool_error(f"No memory provider handles tool '{tool_name}'")
         args = _redact_for_provider(args)
-        from beam_cli.observability.shared_metrics_loop import record_provider_memory_call
         try:
             result = provider.handle_tool_call(tool_name, args, **kwargs)
         except Exception as e:
             logger.error("Memory provider '%s' handle_tool_call(%s) failed: %s", provider.name, tool_name, e)
-            record_provider_memory_call(provider.name, tool_name, args, raised=True)
             return tool_error(f"Memory tool '{tool_name}' failed: {e}")
-        record_provider_memory_call(provider.name, tool_name, args, result)
         return result
 
     def on_turn_start(self, turn_number: int, message: str, **kwargs) -> None:

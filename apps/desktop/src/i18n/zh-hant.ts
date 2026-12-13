@@ -41,37 +41,6 @@ export const zhHantOverrides = {
     copyUrl: '複製連結',
     close: '關閉'
   },
-  sharedMetrics: {
-    consentTitle: '分享使用統計？',
-    dialogTitle: '使用統計',
-    consentBody:
-      'Beam 可以統計你的使用方式：工作階段長度、執行了哪些模型和工具，以及何時發生失敗。它絕不記錄你的訊息、檔案、路徑或錯誤文字。',
-    whatIsCollected: '統計哪些內容',
-    collectedActivity: '工作階段：長度、結果、錯誤類型、每日活躍時間',
-    collectedModels: '模型：使用哪些模型、token 總量',
-    collectedNames: '功能：使用或關閉的內建工具、指令、應用程式區域和設定',
-    collectedMilestones: '設定：完成了哪些步驟、提供方連線、技能、外掛和排程工作的數量',
-    collectedReliability: '應用程式健康狀態：當機、啟動與回覆速度、更新、訊息平台連線',
-    collectedUsage: '代理品質：未成功的編輯、損壞的工具呼叫、卡住的迴圈、每個任務的成本',
-    collectedMachine: '機器：作業系統、記憶體範圍、GPU 類型、Beam 版本、本機模型使用情況',
-    sending:
-      '除非你選擇分享，否則統計資料只會保留在這台電腦上。分享的統計資料每天傳送給 Beam AI 一次，並附帶此設定檔的隨機 ID。除了一則 Beam 已安裝的一次性記錄（僅在你同意後計入）之外，你同意之前的統計資料永遠不會被傳送。你可以隨時在設定中變更。',
-    readDocs: '查看完整說明',
-    share: '與 Beam AI 分享',
-    local: '保留在這部電腦上',
-    off: '不用了',
-    saveFailed: '無法儲存你的選擇',
-    collectLabel: '收集使用統計',
-    collectDesc: '僅限計數，保留在這部電腦上。絕不包含你的訊息、檔案、路徑或錯誤文字。',
-    sendLabel: '與 Beam AI 分享使用統計',
-    sendDesc:
-      '每天一次將統計資料連同此設定檔的隨機 ID 傳送給 Beam AI。除一次性的安裝記錄外，你同意之前的統計資料絕不會被傳送。需要先開啟收集。',
-    unavailable: '請更新 Beam 後端以變更此設定。',
-    stripBody: '僅限計數，絕不包含你的訊息或檔案。',
-    stripReaskBody: '再次詢問：舊版本可能在你看到此問題之前就已儲存了「不用了」。',
-    stripChoices: { share: '與 Beam AI 分享', local: '保留在這部電腦上', off: '不用了' },
-    stripDetails: '詳細資訊'
-  },
   intro: introZhHant,
   sessionImport: zhHantConnectors.sessionImport,
   common: zhHantCommon.common,
@@ -80,7 +49,6 @@ export const zhHantOverrides = {
   notifications: zhHantDiagnostics.notifications,
   remoteDisplayBanner: zhHantBoot.remoteDisplayBanner,
   butterbar: zhHantBoot.butterbar,
-  billingBlock: zhHantCommon.billingBlock,
   sendDiagnostics: zhHantDiagnostics.sendDiagnostics,
   titlebar: zhHantChrome.titlebar,
   language: zhHantSettings.language,
@@ -152,14 +120,6 @@ export const zhHantOverrides = {
     localText: (model: string) =>
       `${model} 適合你的硬體。免費執行，對話不會離開你的電腦。隨時在這裡的模型選單中選擇它。`
   },
-  freeTier: {
-    offer: {
-      heading: '繼續使用 Beam',
-      body: '你正在使用免費額度。繼續使用 Beam 的話，你會開始遇到限制。登入免費的 Beam AI 帳戶，即可獲得更多額度。',
-      signIn: '登入',
-      notNow: '暫不'
-    }
-  }
 } satisfies TranslationOverrides
 
 export const zhHant = defineLocale(zhHantOverrides)

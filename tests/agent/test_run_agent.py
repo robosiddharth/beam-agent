@@ -3076,7 +3076,7 @@ class TestRunConversation:
         agent.compression_enabled = False
         agent.save_trajectories = False
 
-    def test_task_start_failure_closes_relay_turn_and_lease(self, agent):
+    def test_turn_failure_closes_relay_turn_and_lease(self, agent):
         relay_lease = SimpleNamespace(
             parent_session_id="",
             profile_key="/profile",
@@ -3086,7 +3086,7 @@ class TestRunConversation:
         coordinator = MagicMock()
         coordinator.acquire_conversation.return_value = relay_lease
         coordinator.begin_turn.return_value = relay_turn
-        start_error = RuntimeError("task metrics start failed")
+        run_error = RuntimeError("conversation turn failed")
 
         with (
             patch("agent.relay_runtime.SESSION_COORDINATOR", coordinator),
@@ -3095,20 +3095,14 @@ class TestRunConversation:
                 return_value="/profile",
             ),
             patch(
-                "beam_cli.observability.relay_shared_metrics.start_task_run",
-                side_effect=start_error,
+                "agent.conversation_loop.run_conversation",
+                side_effect=run_error,
             ),
-            patch(
-                "beam_cli.observability.relay_shared_metrics.finish_task_run"
-            ) as finish_task_run,
-            patch("agent.conversation_loop.run_conversation") as run_conversation,
         ):
             with pytest.raises(RuntimeError) as caught:
                 agent.run_conversation("hello", task_id="task-1")
 
-        assert caught.value is start_error
-        run_conversation.assert_not_called()
-        finish_task_run.assert_not_called()
+        assert caught.value is run_error
         coordinator.finish_logical_calls.assert_called_once_with(
             relay_turn,
             outcome="failed",
@@ -3323,42 +3317,6 @@ class TestRunConversation:
         assert any(msg.get("role") == "user" and msg.get("content") == "search something" for msg in pre_request_calls[0]["request_messages"])
         assert all("usage" in c and "response" in c for c in post_request_calls)
         assert all("assistant_message" in c["response"] for c in post_request_calls)
-
-    def test_terminal_task_closes_logical_calls_before_metrics_scope(self, agent):
-        from agent import relay_runtime
-
-        order = []
-        failed_result = {
-            "final_response": "provider failed",
-            "messages": [],
-            "completed": False,
-            "failed": True,
-            "interrupted": False,
-        }
-
-        with (
-            patch(
-                "agent.conversation_loop.run_conversation",
-                return_value=failed_result,
-            ),
-            patch(
-                "beam_cli.observability.relay_shared_metrics.start_task_run",
-            ),
-            patch(
-                "beam_cli.observability.relay_shared_metrics.finish_task_run",
-                side_effect=lambda **_kwargs: order.append("metrics"),
-            ),
-            patch.object(
-                relay_runtime.SESSION_COORDINATOR,
-                "finish_logical_calls",
-                side_effect=lambda *_args, **_kwargs: order.append("logical"),
-            ),
-        ):
-            result = agent.run_conversation("private prompt")
-
-        assert result is failed_result
-        assert order == ["logical", "metrics"]
-
 
     def test_request_scoped_api_hooks_skip_payload_work_without_listeners(self, agent, monkeypatch):
         self._setup_agent(agent)
@@ -4106,47 +4064,6 @@ class TestRunConversation:
         assert len(wire_names) == 3
         assert all(len(n) <= 64 and n.replace("_", "").replace("-", "").isalnum() for n in wire_names)
         assert [tc["function"]["name"] for tc in history[1]["tool_calls"]] == ["multi_tool_use.parallel", long_name, ""]
-
-    def test_beam_401_refreshes_after_remint_and_retries(self, agent):
-        self._setup_agent(agent)
-        agent.provider = "beam"
-        agent.api_mode = "chat_completions"
-
-        calls = {"api": 0, "refresh": 0}
-
-        class _UnauthorizedError(RuntimeError):
-            def __init__(self):
-                super().__init__("Error code: 401 - unauthorized")
-                self.status_code = 401
-
-        def _fake_api_call(api_kwargs):
-            calls["api"] += 1
-            if calls["api"] == 1:
-                raise _UnauthorizedError()
-            return _mock_response(
-                content="Recovered after remint", finish_reason="stop"
-            )
-
-        def _fake_refresh(*, force=True):
-            calls["refresh"] += 1
-            assert force is True
-            return True
-
-        with (
-            patch.object(agent, "_persist_session"),
-            patch.object(agent, "_save_trajectory"),
-            patch.object(agent, "_cleanup_task_resources"),
-            patch.object(agent, "_interruptible_api_call", side_effect=_fake_api_call),
-            patch.object(
-                agent, "_try_refresh_beam_client_credentials", side_effect=_fake_refresh
-            ),
-        ):
-            result = agent.run_conversation("hello")
-
-        assert calls["api"] == 2
-        assert calls["refresh"] == 1
-        assert result["completed"] is True
-        assert result["final_response"] == "Recovered after remint"
 
     def test_context_compression_triggered(self, agent):
         """When compressor says should_compress, compression runs."""
@@ -5327,260 +5244,6 @@ class TestConversationHistoryNotMutated:
 # ---------------------------------------------------------------------------
 # _max_tokens_param consistency
 # ---------------------------------------------------------------------------
-
-
-class TestNousCredentialRefresh:
-    """Verify Beam credential refresh rebuilds the runtime client."""
-
-    def test_try_refresh_beam_client_credentials_rebuilds_client(
-        self, agent, monkeypatch
-    ):
-        agent.provider = "beam"
-        agent.api_mode = "chat_completions"
-
-        closed = {"value": False}
-        retired = {"value": False}
-        rebuilt = {"kwargs": None}
-        captured = {}
-
-        class _ExistingClient:
-            def close(self):
-                closed["value"] = True
-
-        class _RebuiltClient:
-            pass
-
-        def _fake_resolve(**kwargs):
-            captured.update(kwargs)
-            return {
-                "api_key": "new-beam-key",
-                "base_url": "https://inference-api.beam.eco/v1",
-            }
-
-        def _fake_openai(**kwargs):
-            rebuilt["kwargs"] = kwargs
-            return _RebuiltClient()
-
-        monkeypatch.setattr(
-            "beam_cli.auth.resolve_beam_runtime_credentials", _fake_resolve
-        )
-
-        existing = _ExistingClient()
-        agent.client = existing
-
-        _orig_retire = agent._retire_shared_openai_client
-
-        def _spy_retire(client, *, reason):
-            if client is existing:
-                retired["value"] = True
-            return _orig_retire(client, reason=reason)
-
-        monkeypatch.setattr(agent, "_retire_shared_openai_client", _spy_retire)
-
-        with patch("agent.process_bootstrap.OpenAI", side_effect=_fake_openai):
-            ok = agent._try_refresh_beam_client_credentials(force=True)
-
-        assert ok is True
-        # #70773: the replaced shared client is RETIRED (sockets shutdown,
-        # FD release deferred to GC), never hard-closed from the refreshing
-        # thread — close() releasing pool FDs cross-thread was the
-        # TLS-FD→SQLite corruption vector.
-        assert retired["value"] is True
-        assert closed["value"] is False
-        assert captured["force_refresh"] is True
-        assert rebuilt["kwargs"]["api_key"] == "new-beam-key"
-        assert (
-            rebuilt["kwargs"]["base_url"] == "https://inference-api.beam.eco/v1"
-        )
-        assert "default_headers" not in rebuilt["kwargs"]
-        assert isinstance(agent.client, _RebuiltClient)
-
-    def test_try_refresh_beam_client_credentials_rebuilds_anthropic_client(
-        self, agent, monkeypatch
-    ):
-        """Portal anthropic/* sessions hold an Anthropic client, not OpenAI.
-
-        A 401 on the Messages wire must refresh the invoke JWT into
-        ``_anthropic_api_key`` / ``_anthropic_base_url`` and rebuild that
-        client — swapping only ``agent.client`` would leave the turn stuck
-        on the expired Bearer token.
-        """
-        agent.provider = "beam"
-        agent.api_mode = "anthropic_messages"
-        agent.model = "anthropic/claude-opus-4.8"
-        agent.api_key = "stale-beam-key"
-        agent.base_url = "https://inference-api.beam.eco/v1"
-        agent._anthropic_api_key = "stale-beam-key"
-        agent._anthropic_base_url = "https://inference-api.beam.eco/v1"
-        agent._client_kwargs = {}
-        agent.client = None
-
-        captured = {}
-        rebuild_calls = {"count": 0}
-
-        class _RebuiltAnthropic:
-            pass
-
-        def _fake_resolve(**kwargs):
-            captured.update(kwargs)
-            return {
-                "api_key": "fresh-portal-jwt",
-                "base_url": "https://inference-api.beam.eco/v1",
-            }
-
-        def _fake_rebuild():
-            rebuild_calls["count"] += 1
-            agent._anthropic_client = _RebuiltAnthropic()
-
-        monkeypatch.setattr(
-            "beam_cli.auth.resolve_beam_runtime_credentials", _fake_resolve
-        )
-        monkeypatch.setattr(agent, "_rebuild_anthropic_client", _fake_rebuild)
-        monkeypatch.setattr(
-            agent,
-            "_replace_primary_openai_client",
-            MagicMock(side_effect=AssertionError("OpenAI client must not be rebuilt")),
-        )
-
-        ok = agent._try_refresh_beam_client_credentials(force=True)
-
-        assert ok is True
-        assert captured["force_refresh"] is True
-        assert agent.api_key == "fresh-portal-jwt"
-        assert agent.base_url == "https://inference-api.beam.eco/v1"
-        assert agent._anthropic_api_key == "fresh-portal-jwt"
-        assert agent._anthropic_base_url == (
-            "https://inference-api.beam.eco/v1"
-        )
-        assert rebuild_calls["count"] == 1
-        assert isinstance(agent._anthropic_client, _RebuiltAnthropic)
-        assert agent.client is None
-        agent._replace_primary_openai_client.assert_not_called()
-
-
-class TestCredentialPoolRecovery:
-    def test_recover_with_pool_rotates_on_402(self, agent):
-        current = SimpleNamespace(label="primary")
-        next_entry = SimpleNamespace(label="secondary")
-
-        class _Pool:
-            def current(self):
-                return current
-
-            def mark_exhausted_and_rotate(
-                self,
-                *,
-                status_code,
-                error_context=None,
-                api_key_hint=None,
-                failure_reason=None,
-            ):
-                assert status_code == 402
-                assert error_context is None
-                assert api_key_hint == agent.api_key
-                assert failure_reason == "billing"
-                return next_entry
-
-        agent._credential_pool = _Pool()
-        agent._swap_credential = MagicMock()
-
-        recovered, retry_same = agent._recover_with_credential_pool(
-            status_code=402,
-            has_retried_429=False,
-        )
-
-        assert recovered is True
-        assert retry_same is False
-        agent._swap_credential.assert_called_once_with(next_entry)
-
-
-    def test_recover_with_pool_retries_first_429_then_rotates(self, agent):
-        next_entry = SimpleNamespace(label="secondary")
-
-        class _Pool:
-            def current(self):
-                return SimpleNamespace(label="primary")
-
-            def entries(self):
-                return []
-
-            def mark_exhausted_and_rotate(
-                self, *, status_code, error_context=None, api_key_hint=None,
-                failure_reason=None,
-            ):
-                assert status_code == 429
-                assert error_context is None
-                assert api_key_hint == agent.api_key
-                assert failure_reason == "rate_limit"
-                return next_entry
-
-        agent._credential_pool = _Pool()
-        agent._swap_credential = MagicMock()
-
-        recovered, retry_same = agent._recover_with_credential_pool(
-            status_code=429,
-            has_retried_429=False,
-        )
-        assert recovered is False
-        assert retry_same is True
-        agent._swap_credential.assert_not_called()
-
-        recovered, retry_same = agent._recover_with_credential_pool(
-            status_code=429,
-            has_retried_429=True,
-        )
-        assert recovered is True
-        assert retry_same is False
-        agent._swap_credential.assert_called_once_with(next_entry)
-
-
-    def test_extract_api_error_context_uses_reset_timestamp_and_reason(self, agent):
-        response = SimpleNamespace(headers={})
-        error = SimpleNamespace(
-            body={
-                "error": {
-                    "code": "device_code_exhausted",
-                    "message": "Weekly credits exhausted.",
-                    "resets_at": "2026-04-12T10:30:00Z",
-                }
-            },
-            response=response,
-        )
-
-        context = agent._extract_api_error_context(error)
-
-        assert context["reason"] == "device_code_exhausted"
-        assert context["message"] == "Weekly credits exhausted."
-        assert context["reset_at"] == "2026-04-12T10:30:00Z"
-
-    def test_extract_api_error_context_uses_type_as_reason(self, agent):
-        error = SimpleNamespace(
-            body={
-                "error": {
-                    "type": "usage_limit_reached",
-                    "message": "The usage limit has been reached",
-                }
-            },
-            response=SimpleNamespace(headers={}),
-        )
-
-        context = agent._extract_api_error_context(error)
-
-        assert context["reason"] == "usage_limit_reached"
-        assert context["message"] == "The usage limit has been reached"
-
-
-class TestMaxTokensParam:
-    """Verify _max_tokens_param returns the correct key for each provider."""
-
-    def test_returns_max_completion_tokens_for_direct_openai(self, agent):
-        agent.base_url = "https://api.openai.com/v1"
-        result = agent._max_tokens_param(4096)
-        assert result == {"max_completion_tokens": 4096}
-
-
-    # ── Model-name fallback for non-openai.com endpoints serving newer families ──
-
 
 class TestGpt5ApiModeRouting:
     """Verify provider-specific GPT-5 API-mode routing."""

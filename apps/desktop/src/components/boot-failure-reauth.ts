@@ -1,5 +1,4 @@
 import type { DesktopAuthProvider, DesktopConnectionConfig } from '@/global'
-import { deriveRemoteAuthProviderShape } from '@/lib/desktop-remote-auth'
 
 // Pure helpers for the boot-failure overlay's remote-reauth branch. Kept out
 // of the .tsx so they can be unit-tested without a React/jsdom render (the
@@ -27,10 +26,9 @@ const DEFAULT_SIGN_IN_COPY: SignInCopy = {
   withProvider: provider => `Sign in with ${provider}`
 }
 
-// True when the app is pointed at a remote/cloud backend (either resolves to a
-// remote URL). Any boot failure in this shape is fixable from Settings →
-// Gateway (edit URL / token / sign in) — the local Retry/Repair buttons target
-// the bundled backend and can't help. Drives the escape-hatch emphasis.
+// True when the app is pointed at an SSH remote backend. Any boot failure in
+// this shape is fixable from Settings → Gateway — the local Retry/Repair
+// buttons target the bundled backend and can't help.
 export function isRemoteConfig(config: DesktopConnectionConfig | null | undefined): boolean {
   if (!config) {
     return false
@@ -38,10 +36,7 @@ export function isRemoteConfig(config: DesktopConnectionConfig | null | undefine
 
   const ssh = config as DesktopConnectionConfig & { sshHost?: string }
 
-  return (
-    ((config.mode === 'remote' || config.mode === 'cloud') && Boolean(config.remoteUrl)) ||
-    ((config.mode as string) === 'ssh' && Boolean(ssh.sshHost))
-  )
+  return (config.mode as string) === 'ssh' && Boolean(ssh.sshHost)
 }
 
 // True when a boot error is auth-shaped — the refresh token was rejected or the
@@ -150,7 +145,14 @@ export function deriveProviderShape(providers: DesktopAuthProvider[] | null | un
   isPassword: boolean
   providerLabel: string
 } {
-  return deriveRemoteAuthProviderShape(providers)
+  const list = Array.isArray(providers) ? providers.filter(Boolean) : []
+  const isPassword = list.length > 0 && list.every(p => Boolean(p.supportsPassword))
+  const firstLabel = list[0]?.displayName || list[0]?.name || ''
+
+  return {
+    isPassword,
+    providerLabel: firstLabel || DEFAULT_SIGN_IN_COPY.identityProvider
+  }
 }
 
 // Button copy for the remote sign-in action.

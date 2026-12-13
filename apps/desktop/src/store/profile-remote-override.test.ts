@@ -39,24 +39,23 @@ describe('remoteHostLabel', () => {
 })
 
 describe('refreshProfileRemoteOverrides', () => {
-  it('publishes only profiles whose scope resolves to a remote override', async () => {
+  it('publishes only profiles whose scope resolves to an SSH override', async () => {
     getConnectionConfig.mockImplementation(async (profile: string) => {
       if (profile === 'work') {
-        return { mode: 'remote', remoteUrl: 'https://work.example.com' }
+        return { mode: 'ssh', sshHost: 'work.example.com' }
       }
 
-      if (profile === 'cloudy') {
+      if (profile === 'retired') {
         return { mode: 'cloud', remoteUrl: 'https://cloud.example.com:8443' }
       }
 
       return { mode: 'local', remoteUrl: '' }
     })
 
-    await refreshProfileRemoteOverrides(['work', 'cloudy', 'home'])
+    await refreshProfileRemoteOverrides(['work', 'retired', 'home'])
 
     expect($profileRemoteOverrides.get()).toEqual({
-      work: { host: 'work.example.com', url: 'https://work.example.com' },
-      cloudy: { host: 'cloud.example.com:8443', url: 'https://cloud.example.com:8443' }
+      work: { host: 'work.example.com', url: '' }
     })
   })
 
@@ -75,7 +74,7 @@ describe('refreshProfileRemoteOverrides', () => {
         throw new Error('bridge unavailable')
       }
 
-      return { mode: 'remote', remoteUrl: 'https://ok.example.com' }
+      return { mode: 'ssh', sshHost: 'ok.example.com' }
     })
 
     await refreshProfileRemoteOverrides(['broken', 'work'])

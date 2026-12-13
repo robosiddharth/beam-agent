@@ -101,10 +101,6 @@ def _image_error_max_dimension(error: Exception) -> Optional[int]:
     return max_dimension if 512 <= max_dimension <= 8000 else None
 
 
-def _try_refresh_beam_paid_entitlement_credentials(agent) -> bool:
-    return False
-
-
 def _repair_transport_credentials(agent: Any) -> bool:
     """Strip non-ASCII from ``_client_kwargs["default_headers"]`` and the API key.
 
@@ -317,24 +313,6 @@ def recover_before_classification(
     return False, active_system_prompt
 
 
-def _print_beam_401_diagnostics(agent: Any, api_error: Exception) -> None:
-    """Beam 401 that survived a credential refresh: likely Portal OAuth expired/revoked,
-    no credits, or agent key blocked."""
-    from agent.conversation_loop import _print_beam_entitlement_guidance
-    from beam_constants import display_beam_home
-    _body_text = ""
-    try:
-        _body = getattr(api_error, "body", None) or getattr(api_error, "response", None)
-        if _body is not None:
-            _body_text = str(_body)[:200]
-    except Exception:
-        pass
-    _plines(agent, "🔐 Beam 401 — Portal authentication failed.")
-    if _body_text:
-        _plines(agent, f"   Response: {_body_text}")
-    _plines(agent, "   Beam Portal authentication has been removed; configure a provider in Desktop Settings.")
-
-
 def _print_anthropic_401_diagnostics(agent: Any, key: Any) -> None:
     """Anthropic 401 that survived a credential refresh: show auth method + fixes."""
     from agent.anthropic_credentials import _is_oauth_token
@@ -374,8 +352,8 @@ def _print_anthropic_401_diagnostics(agent: Any, key: Any) -> None:
 def _refresh_credentials_after_401(
     agent: Any, api_error: Exception, _retry: TurnRetryState, status_code: Optional[int]
 ) -> bool:
-    """Per-provider one-shot credential refresh on 401 (codex/xai, vertex, beam, copilot,
-    anthropic), printing user-facing diagnostics when the beam/anthropic refresh fails.
+    """Per-provider one-shot credential refresh on 401 (codex/xai, vertex, copilot,
+    anthropic), printing user-facing diagnostics when the anthropic refresh fails.
     Returns True when a refresh succeeded and the call should be retried."""
     from agent.conversation_loop import _is_copilot_provider
 
@@ -396,16 +374,6 @@ def _refresh_credentials_after_401(
         if agent._try_refresh_vertex_client_credentials():
             agent._buffer_vprint("🔐 Vertex AI token refreshed after 401. Retrying request...")
             return True
-    if (
-        agent.api_mode in ("chat_completions", "anthropic_messages")
-        and agent.provider == "beam"
-        and not _retry.beam_auth_retry_attempted
-    ):
-        _retry.beam_auth_retry_attempted = True
-        if agent._try_refresh_beam_client_credentials(force=True):
-            agent._buffer_vprint("🔐 Beam agent key refreshed after 401. Retrying request...")
-            return True
-        _print_beam_401_diagnostics(agent, api_error)
     if _is_copilot_provider(agent) and not _retry.copilot_auth_retry_attempted:
         _retry.copilot_auth_retry_attempted = True
         if agent._try_refresh_copilot_client_credentials():
@@ -514,56 +482,6 @@ def _recover_format_errors(
     return False
 
 
-_WELCOME_ROUTE_HEAL_COPY = {
-    "anon_on_paid_host": "Reconnected to the free model's own route.",
-    "named_on_welcome_host": "Reconnected to your Beam account's own route.",
-    "session_expired": "Renewed the connection to the free model.",
-}
-
-
-def _recover_welcome_tier(agent: Any, classified: Any, _retry: TurnRetryState) -> bool:
-    """Two one-shot repairs for the Beam free tier, both silent on the wire and named once in chat.
-
-    ``model_not_free``: the session asked the welcome host for a model it does not serve; move
-    to the first alternate the gateway named (its own model) and retry, instead of failing the
-    turn. ``anon_on_paid_host`` / ``named_on_welcome_host``: this process is pointed at the other
-    identity's host (a stale route); re-read the credentials, which heals the URL, and retry. The
-    refresh reports False when the store yields the same route, so a user-set
-    ``BEAM_INFERENCE_BASE_URL`` falls straight through to the terminal copy. ``session_expired``
-    (403 ``invalid jwt``): the same forced refresh re-exchanges the free credential.
-
-    Reads the CLASSIFIER's context (``classified.error_context``): that is where
-    ``_beam_welcome_tier`` parks ``welcome_refusal`` / ``welcome_route``. The turn's other context
-    (``extract_api_error_context``) never carries them."""
-    ctx = getattr(classified, "error_context", None) or {}
-    refusal = ctx.get("welcome_refusal") if isinstance(ctx, dict) else None
-    if isinstance(refusal, dict) and refusal.get("reason") == "model_not_free" and not _retry.welcome_model_switch_attempted:
-        _retry.welcome_model_switch_attempted = True
-        alternates = [a for a in (refusal.get("alternates") or []) if isinstance(a, str) and a]
-        requested = str(getattr(agent, "model", "") or "")
-        target = alternates[0] if alternates else None
-        if target and target != requested:
-            try:
-                agent.model = target
-                agent._beam_model_switch = (requested, target)
-            except Exception:
-                return False
-            _vlines(agent, f"↪️  {requested} isn't available without signing in; using {target} for now. Retrying...")
-            logger.info("%sNous free tier: moved %s -> %s after model_not_free", agent.log_prefix, requested, target)
-            return True
-    route = ctx.get("welcome_route") if isinstance(ctx, dict) else None
-    if route in _WELCOME_ROUTE_HEAL_COPY and not _retry.welcome_route_heal_attempted:
-        _retry.welcome_route_heal_attempted = True
-        try:
-            healed = bool(agent._try_refresh_beam_client_credentials(force=True))
-        except Exception:
-            healed = False
-        if healed:
-            _vlines(agent, f"🔐 {_WELCOME_ROUTE_HEAL_COPY[route]} Retrying request...")
-            return True
-    return False
-
-
 def _clamp_to_affordable_budget(agent: Any, api_error: Exception, classified: Any, _retry: TurnRetryState) -> bool:
     """A credit-limited 402 (OpenRouter: "...requested up to 65536 tokens, but can only afford
     56272") means the account has credit and the output cap was too large: retry ONCE with the
@@ -597,17 +515,15 @@ def recover_after_classification(
 ) -> tuple[bool, bool]:
     """One-shot recovery chain that runs AFTER ``classify_api_error`` and before the
     generic retry path. Order is load-bearing (each branch may ``return`` early):
-    welcome-tier repair → credit-limited 402 output-cap clamp → ``reasoning.context`` opt-out → Beam paid-entitlement refresh →
+    credit-limited 402 output-cap clamp →
     Codex stale-reasoning strip on 401 ``token_expired`` → credential-pool rotation → image shrink → multimodal-tool-content strip → corrupt-image
     strip → Anthropic OAuth 1M-beta disable → per-provider 401 credential refresh →
     format-recovery strips.
-    Returns ``(retry_now, recovered_with_pool)``; the latter feeds the Beam rate-limit guard."""
-    from agent.conversation_loop import _is_beam_inference_route
-
+    Returns ``(retry_now, recovered_with_pool)``; the latter feeds the credential-pool guard."""
     # The credit-limited 402 clamp runs before pool rotation, which would bench a credential
     # that still has credit. A ``reasoning.context`` 400 is classified reasoning_mandatory, whose rung
     # would drop the whole reasoning config; omit only the all_turns opt-in, ahead of it.
-    if _recover_welcome_tier(agent, classified, _retry) or _clamp_to_affordable_budget(
+    if _clamp_to_affordable_budget(
         agent, api_error, classified, _retry
     ) or (agent.api_mode == "codex_responses" and _reject_all_turns(agent, api_error)):
         return True, False
@@ -620,18 +536,6 @@ def recover_after_classification(
         agent, _retry, messages, api_messages
     ):
         return True, False
-
-    if (
-        classified.reason == FailoverReason.billing
-        and _is_beam_inference_route(
-            getattr(agent, "provider", "") or "", getattr(agent, "base_url", "") or ""
-        )
-        and not _retry.beam_paid_entitlement_refresh_attempted
-    ):
-        _retry.beam_paid_entitlement_refresh_attempted = True
-        if _try_refresh_beam_paid_entitlement_credentials(agent):
-            _vlines(agent, "🔐 Beam paid access verified — refreshed runtime credentials and retrying request...")
-            return True, False
 
     recovered_with_pool, _retry.has_retried_429 = agent._recover_with_credential_pool(
         status_code=status_code, has_retried_429=_retry.has_retried_429,
@@ -816,16 +720,14 @@ def _print_nonretryable_auth_guidance(
     agent: Any, classified: Any, *, status_code: Optional[int], provider: Any, base_url: Any, model: Any,
 ) -> None:
     """Actionable guidance for a terminal auth / billing error."""
-    from agent.conversation_loop import _print_billing_or_entitlement_guidance, _print_beam_entitlement_guidance
+    from agent.conversation_loop import _print_billing_or_entitlement_guidance
 
     if classified.reason == FailoverReason.billing and _print_billing_or_entitlement_guidance(
         agent, capability="model access", provider=provider, base_url=str(base_url),
         model=model, unverified=classified.billing_unverified,
     ):
         return
-    if provider == "beam" and _print_beam_entitlement_guidance(agent, "Beam model access"):
-        return
-    if provider in {"openai-codex", "xai-oauth", "beam"} and status_code == 401:
+    if provider in {"openai-codex", "xai-oauth"} and status_code == 401:
         if provider == "openai-codex":
             from agent.turn_failure_copy import oauth_relogin_command
 
@@ -841,23 +743,6 @@ def _print_nonretryable_auth_guidance(
                 "   💡 xAI OAuth token was rejected (HTTP 401). To fix:",
                 "      re-authenticate with xAI Grok OAuth (SuperGrok / Premium+) from `beam model`.",
             )
-        else:  # beam
-            _vlines(
-                agent,
-                "   💡 Beam Portal OAuth token was rejected (HTTP 401). Your token may be",
-                "      expired, revoked, or your account may be out of credits. To fix:",
-                "      1. Re-authenticate: beam auth",
-                "      2. Check your portal account: ",
-            )
-            # ``:free`` is OpenRouter slug syntax; Beam Portal will reject the model
-            # name even after a successful re-auth.
-            if isinstance(model, str) and model.endswith(":free"):
-                _vlines(
-                    agent,
-                    f"      ⚠️  Note: `{model}` looks like an OpenRouter slug (`:free` suffix).",
-                    "         Beam Portal won't recognize that model name. Either switch to a",
-                    f"         Beam catalog model, or run `/model openrouter:{model}` to use OpenRouter.",
-                )
         return
     from beam_cli.auth_plugin_providers import plugin_refresh_hook
     if status_code == 401 and plugin_refresh_hook(str(provider or "")) is not None:
@@ -875,46 +760,8 @@ def _print_nonretryable_auth_guidance(
         _vlines(agent, "      • Check credits: https://openrouter.ai/settings/credits")
 
 
-def _welcome_tier_guidance(classified: Any, *, model: Any, in_chat: bool, door: bool = True) -> str:
-    return ""
-
-
 # Closed table: every card kind the desktop has copy for. An unknown gateway reason lands on
 # "refused" (generic card, sentence kept) rather than a code the desktop cannot key on.
-_WELCOME_SURFACE_KINDS = {
-    "rate_limited": "rate_limited", "at_capacity": "at_capacity", "admission_closed": "at_capacity",
-    "model_not_free": "model_not_free", "feature_not_free": "model_not_free",
-}
-
-
-def _welcome_surface_kind(classified: Any) -> str:
-    """The free-tier failure kind a client renders its card from (``error_surface`` code
-    ``free_tier_<kind>``): the welcome refusal's reason, or the route refusal; "" otherwise."""
-    ctx = getattr(classified, "error_context", None) or {}
-    refusal = ctx.get("welcome_refusal") if isinstance(ctx, dict) else None
-    if isinstance(refusal, dict):
-        return _WELCOME_SURFACE_KINDS.get(str(refusal.get("reason") or ""), "refused")
-    route = ctx.get("welcome_route") if isinstance(ctx, dict) else None
-    if route == "tier_disabled":
-        return "disabled"
-    # The renewal failed but the tier is up: a plain Retry mints a new credential.
-    if route == "session_expired":
-        return "outage"
-    # A named account on the welcome host has already signed in: no sign-in card, copy only.
-    if route == "named_on_welcome_host":
-        return ""
-    return "route" if route else ""
-
-
-def _stamp_free_tier(result: dict[str, Any], kind: str, message: str) -> dict[str, Any]:
-    """Structured free-tier failure block: ``error_surface`` keys its code on ``kind`` and a client
-    shows ``message`` (the chat sentence) as the card body instead of its own generic copy."""
-    result["free_tier"] = {"kind": kind or "refused", "message": message}
-    return result
-
-
-def _welcome_outage_copy(agent: Any, base_url: Any, classified: Any) -> str:
-    return ""
 
 
 # Terminal status label per non-retryable reason (default names the HTTP status).
@@ -968,13 +815,8 @@ def nonretryable_client_error_result(
             f"   🔌 Provider: {provider}  Model: {model}  (HTTP {status_code})",
             f"   🌐 Endpoint: {base_url}",
         )
-    _welcome_hint = _welcome_tier_guidance(classified, model=model, in_chat=False)
     _prefix_suggestion = _missing_vendor_prefix_suggestion(api_error, provider, model)
-    if _welcome_hint:
-        # A free-tier gate or a wrong-host refusal: the way forward is a sign-in or another
-        # provider, never the key/credits advice below.
-        _vlines(agent, f"   💡 {_welcome_hint}")
-    elif classified.is_auth or classified.reason == FailoverReason.billing:
+    if classified.is_auth or classified.reason == FailoverReason.billing:
         _print_nonretryable_auth_guidance(
             agent, classified, status_code=status_code, provider=provider, base_url=base_url, model=model
         )
@@ -1037,16 +879,11 @@ def nonretryable_client_error_result(
             classified=classified, summary=_nonretryable_summary, messages=messages,
             api_call_count=api_call_count, provider=provider, base_url=base_url, model=model,
         )
-    if _welcome_hint:
-        # A free-tier refusal is fully explained by its own sentence; the raw provider summary
-        # (status codes, JSON) is for the log, not for a first-time user's chat.
-        _final_response = _welcome_tier_guidance(classified, model=model, in_chat=True)
-    else:
-        # Every surface reads final_response; the CLI hint lines above never reach chat.
-        _final_response = nonretryable_copy(
-            classified, provider=provider, model=model, summary=_nonretryable_summary,
-            prefix_suggestion=_prefix_suggestion,
-        )
+    # Every surface reads final_response; the CLI hint lines above never reach chat.
+    _final_response = nonretryable_copy(
+        classified, provider=provider, model=model, summary=_nonretryable_summary,
+        prefix_suggestion=_prefix_suggestion,
+    )
     # Same verdict fields as the max-retries path: without them the UI descriptor
     # (agent/error_surface.py) reads a rejected OAuth token as a retryable
     # "Provider error" and offers Retry instead of a re-login.
@@ -1061,10 +898,6 @@ def nonretryable_client_error_result(
     if _keep_partial:
         result["partial"] = True
     _stamp_limit_reset(result, agent, api_error)
-    if _welcome_hint and (_kind := _welcome_surface_kind(classified)):
-        # The card form: the desktop renders the sign-in as a button, so no "To sign in" tail.
-        _stamp_free_tier(result, _kind,
-                         _welcome_tier_guidance(classified, model=model, in_chat=True, door=False))
     return result
 
 
@@ -1118,9 +951,6 @@ def max_retries_exhausted_result(
     else:
         agent._emit_diagnostic_status(f"❌ API failed after {attempts} retries — {_final_summary}")
     _vlines(agent, f"   💀 Final error: {_final_summary}")
-    _welcome_hint = _welcome_tier_guidance(classified, model=model, in_chat=False)
-    if _welcome_hint:
-        _vlines(agent, f"   💡 {_welcome_hint}")
 
     # SSE stream-drop (e.g. "Network connection lost"): usually a proxy/CDN cutting a very
     # large tool call mid-response.
@@ -1153,7 +983,6 @@ def max_retries_exhausted_result(
     agent._persist_session(messages, conversation_history)
     _billing_block = None
     _billing_unverified = False
-    _free_tier_kind = ""
     if _is_billing:
         _billing_unverified = classified.billing_unverified
         _final_response = _billing_terminal_label(_final_summary, _billing_unverified)
@@ -1171,11 +1000,6 @@ def max_retries_exhausted_result(
             classified.reason.value, label=provider_label_for(provider), attempts=attempts,
             summary=_final_summary, reset_seconds=_reset_at - time.time() if _reset_at else None,
         )
-        if _welcome_hint:
-            _final_response = _welcome_tier_guidance(classified, model=model, in_chat=True)
-            _free_tier_kind = _welcome_surface_kind(classified)
-        elif _outage := _welcome_outage_copy(agent, base_url, classified):
-            _final_response, _free_tier_kind = _outage, "outage"
     if _is_thinking_timeout:
         # Thinking-timeout guidance overrides stream-drop guidance, which would wrongly
         # suggest splitting large file writes.
@@ -1195,7 +1019,7 @@ def max_retries_exhausted_result(
         "failure_retryable": bool(classified.retryable),
         # True when the billing verdict rests on an ambiguous body.
         "billing_unverified": _billing_unverified,
-        # Present only for billing walls: (provider, billing_url, is_beam, message).
+        # Present only for billing walls: (provider, billing_url, message).
         "billing_block": _billing_block,
     })
     # Retry-exhaustion after partial delivery (#119001): the text was already
@@ -1208,10 +1032,6 @@ def max_retries_exhausted_result(
         result["final_response"] = _final_response
         result["partial"] = True
     _stamp_limit_reset(result, agent, api_error)
-    if _free_tier_kind:
-        _stamp_free_tier(result, _free_tier_kind, (
-            _welcome_tier_guidance(classified, model=model, in_chat=True, door=False)
-            if _welcome_hint else _final_response))
     return result
 
 
@@ -1326,9 +1146,6 @@ def interruptible_backoff_sleep(
         _touch_counter += 1
         if _touch_counter % 150 == 0:  # 150 × 0.2s = 30s
             agent._touch_activity(f"{activity_label}, {int(sleep_end - time.time())}s remaining")
-    # A long wait can outlive a short-lived credential (the free tier's JWT lives 15 minutes), and
-    # the per-iteration pre-expiry adoption does not run between retries.
-    agent._adopt_beam_key_before_expiry()
     return None
 
 
@@ -1416,10 +1233,6 @@ def compute_error_backoff(
         _backoff_policy or "default", api_error,
     )
     return wait_time
-
-
-def free_tier_cooldown_ends_turn(agent: Any, api_error: Exception, base_url: Any) -> bool:
-    return False
 
 
 def _codex_soft_failure_error(response: Any) -> dict[str, Any]:
@@ -1668,17 +1481,6 @@ def activate_codex_app_server_fallback(agent: Any, result: dict[str, Any]) -> bo
     return bool(agent._try_activate_fallback(reason=classified.reason))
 
 
-def _is_genuine_beam_rate_limit(agent: Any, api_error: Exception, error_context: Any, classified: Any = None) -> bool:
-    """Record a genuine account-level Beam 429 to the cross-session breaker; upstream
-    capacity 429s (no exhausted bucket in headers or last-known state) are left alone.
-
-    *error_context* is the turn's (``extract_api_error_context``); *classified* brings the
-    classifier's own context, where a welcome-tier ``rate_limited`` refusal and its ``reset_at``
-    live. A long welcome reset is an exhausted allowance whatever the headers say, and the one
-    place the user is told that signing in lifts it."""
-    return False
-
-
 def route_classified_error(
     agent: Any, api_error: Exception, classified: Any, _retry: TurnRetryState, *, error_msg: str,
     error_context: Any, recovered_with_pool: bool, base_url: Any, model: Any,
@@ -1836,19 +1638,6 @@ def route_classified_error(
         if agent._try_activate_fallback(reason=classified.reason):
             return _fallback_break()
 
-    # Beam Portal: a genuine account-level 429 is recorded to a shared file so ALL
-    # sessions back off; is_genuine_beam_rate_limit excludes upstream 429s.
-    if (
-        is_rate_limited
-        and agent.provider == "beam"
-        and classified.reason == FailoverReason.rate_limit
-        and not recovered_with_pool
-        and _is_genuine_beam_rate_limit(agent, api_error, error_context, classified)
-    ):
-        # Re-enter the loop exactly once so the top-of-loop Beam guard runs
-        # (retry_count = max_retries would skip it entirely).
-        retry_count = max(0, max_retries - 1)
-        return _verdict("continue")
     # Upstream capacity 429: normal retry logic will typically succeed.
     return _verdict("fallthrough")
 

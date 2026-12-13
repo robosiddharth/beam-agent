@@ -1,8 +1,8 @@
 """Shared auxiliary client router for side tasks (compression, search, vision, ...).
 
-Text auto chain: main provider+model → OpenRouter → Beam Portal → custom endpoint →
+Text auto chain: main provider+model → OpenRouter → custom endpoint →
 native Anthropic → direct API-key providers → None. Vision auto chain: main
-provider (if a supported vision backend) → OpenRouter → Beam → Anthropic → custom.
+provider (if a supported vision backend) → OpenRouter → Anthropic → custom.
 ``auxiliary.free_only`` restricts the OpenRouter lane to ``:free`` SKUs. Codex OAuth is
 in neither chain (undocumented, shifting allow-list): main provider or explicit
 ``auxiliary.<task>.provider`` only. HTTP 402 in call_llm() falls through the chain.
@@ -125,8 +125,7 @@ from agent.auxiliary_health import (
     fallback_candidate_unavailable_reason,
 )
 from agent.auxiliary_unavailable import (
-    AuxiliaryClientUnavailable, clear_beam_credential_failure, missing_provider_credentials_message,
-    beam_credential_failure_detail, record_beam_credential_failure)
+    AuxiliaryClientUnavailable, missing_provider_credentials_message)
 from beam_constants import OPENROUTER_BASE_URL, beam_home_key
 from utils import base_url_host_matches, base_url_hostname, base_url_origin, env_float, is_truthy_value, model_forces_max_completion_tokens, normalize_proxy_env_vars
 
@@ -721,7 +720,6 @@ def _fast_model_from_catalog(provider_id: str) -> str:
     "" when the catalog is unavailable or holds no small model (caller falls through to the
     curated default). Never raises; the fetch is memory+disk cached.
     """
-    is_beam = provider_id.strip().lower() == "beam"
     try:
         from beam_cli.auth import resolve_api_key_provider_credentials
         from beam_cli.models_pricing import fetch_models_with_pricing
@@ -736,38 +734,18 @@ def _fast_model_from_catalog(provider_id: str) -> str:
         except Exception:
             # Not an API-key provider, or nothing configured; anonymous fetch may still work.
             logger.debug("No credentials for %s catalog", provider_id, exc_info=True)
-        if not api_key and is_beam:
-            # Beam is OAuth (resolver raises); anonymous reads return the full catalog.
-            try:
-                from beam_cli.models_pricing import _resolve_beam_pricing_credentials
-                api_key, base_url = _resolve_beam_pricing_credentials()
-            except Exception:
-                logger.debug("No Beam credentials for catalog", exc_info=True)
         if not base_url:
             base_url = str(getattr(get_provider_profile(provider_id), "base_url", "") or "")
         base_url = base_url.rstrip("/")
         if not base_url:
             return ""
         base_url = base_url.removesuffix("/v1")
-        # Beam-only args must match the pickers' or the seeded cache loses sale chrome and
-        # policy-catalog expiry.
-        _beam_kwargs = {}
-        if is_beam:
-            from beam_cli.models_pricing import _BEAM_CATALOG_TTL_SECONDS
-            _beam_kwargs = {"include_sale_original": True, "cache_ttl_seconds": _BEAM_CATALOG_TTL_SECONDS}
         catalog = fetch_models_with_pricing(
-            api_key=api_key or None, base_url=base_url, timeout=3.0, **_beam_kwargs) or {}
+            api_key=api_key or None, base_url=base_url, timeout=3.0) or {}
     except Exception:
         logger.debug("Fast-model catalog lookup failed for %s", provider_id, exc_info=True)
         return ""
     ids = sorted((str(m) for m in catalog), key=_model_recency_key, reverse=True)
-    if is_beam:
-        # Narrow catalog ids by org policy, as the pickers do.
-        try:
-            from beam_cli.models_pricing import beam_policy_allowed_ids, restrict_to_beam_policy
-            ids = restrict_to_beam_policy(ids, beam_policy_allowed_ids())
-        except Exception:
-            logger.debug("Beam policy filter unavailable", exc_info=True)
     for family in _FAST_MODEL_FAMILIES:
         for model_id in ids:
             lowered = model_id.lower()
@@ -800,16 +778,6 @@ def _get_aux_model_for_provider(provider_id: str, *, prefer_fast: bool = False) 
         picked = profile.default_aux_model
     if not picked:
         picked = _API_KEY_PROVIDER_AUX_MODELS_FALLBACK.get(provider_id, "")
-    # Rungs 2-4 are policy-blind; a blocked pick is refused at request time, so drop it and
-    # let the caller keep the main model.
-    if picked and provider_id.strip().lower() == "beam":
-        try:
-            from beam_cli.models_pricing import beam_policy_allowed_ids, restrict_to_beam_policy
-            allowed = beam_policy_allowed_ids()
-            if allowed and not restrict_to_beam_policy([picked], allowed):
-                return ""
-        except Exception:
-            logger.debug("Beam policy check unavailable", exc_info=True)
     return picked
 
 
@@ -937,20 +905,10 @@ _AI_GATEWAY_HEADERS = {
     "User-Agent": f"BeamAgent/{get_version_info().base_version}",
 }
 
-def _beam_extra_body() -> dict:
-    """Empty extra_body (Beam Portal tags removed)."""
-    return {}
-
-
-# Set at resolve time — True if the auxiliary client points to Beam Portal
-auxiliary_is_beam: bool = False
-
 # _OPENROUTER_MODEL MUST stay a :free SKU (matching the free_only warning): this lane engages
 # silently, and a paid default meant spend the user never opted into. User-configured values
 # are honored untouched (_warn_paid_lane_once fires).
 _OPENROUTER_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free"
-_BEAM_MODEL = "google/gemini-3.6-flash"
-_BEAM_DEFAULT_BASE_URL = ""
 _ANTHROPIC_DEFAULT_BASE_URL = "https://api.anthropic.com"
 _AUTH_JSON_PATH = get_beam_home() / "auth.json"
 _AUTH_JSON_PATH_AT_IMPORT = _AUTH_JSON_PATH
@@ -959,7 +917,7 @@ _AUTH_JSON_PATH_AT_IMPORT = _AUTH_JSON_PATH
 def _auth_json_path():
     """Active profile's ``auth.json`` at call time (a patched ``_AUTH_JSON_PATH`` still wins). The
     import-time constant is the LAUNCH profile's; under multiplexing a secondary's auxiliary calls
-    would otherwise authenticate to Beam with the default profile's token."""
+    would otherwise authenticate with the default profile's token."""
     from beam_cli.auth import _auth_file_path
     return _AUTH_JSON_PATH if _AUTH_JSON_PATH != _AUTH_JSON_PATH_AT_IMPORT else _auth_file_path()
 
@@ -1055,7 +1013,7 @@ def _peek_pool_entry(provider: str, pool: Any = None) -> Optional[Any]:
 
 
 def _pool_runtime_api_key(entry: Any) -> str:
-    # runtime_api_key handles provider-specific fallback (e.g. agent_key for beam); None entry → "".
+    # runtime_api_key covers provider-specific material; None entry → "".
     key = getattr(entry, "runtime_api_key", None) or getattr(entry, "access_token", "")
     return str(key or "").strip()
 
@@ -1063,12 +1021,6 @@ def _pool_runtime_api_key(entry: Any) -> str:
 def _pool_runtime_base_url(entry: Any, fallback: str = "") -> str:
     if entry is None:
         return str(fallback or "").strip().rstrip("/")
-    if getattr(entry, "provider", None) == "beam":
-        # Canonical auth-layer reader so the env override shares one normalization path.
-        from beam_cli.auth import _beam_inference_env_override
-        env_url = _beam_inference_env_override()
-        if env_url:
-            return env_url
     # runtime_base_url is provider-aware; fall back for non-PooledCredential entries.
     url = (getattr(entry, "runtime_base_url", None) or getattr(entry, "inference_base_url", None)
            or getattr(entry, "base_url", None) or fallback)
@@ -1094,13 +1046,6 @@ def _is_anthropic_compatible_host(url: str) -> bool:
         return path.endswith("/anthropic") or path.endswith("/anthropic/v1")
     except Exception:
         return False
-
-
-def _beam_min_key_ttl_seconds() -> int:
-    try:
-        return max(60, int(os.getenv("BEAM_BEAM_MIN_KEY_TTL_SECONDS", "1800")))
-    except (TypeError, ValueError):
-        return 1800
 
 
 def _scoped_key_env(name: str) -> str:
@@ -1933,102 +1878,6 @@ def _maybe_wrap_anthropic(
     return AnthropicAuxiliaryClient(real_client, model, api_key, base_url, is_oauth=False)
 
 
-def _read_beam_auth() -> Optional[dict]:
-    """Beam provider state dict from the credential pool or ~/.beam/auth.json; None when not active with tokens."""
-    pool_present, entry = _select_pool_entry("beam")
-    if pool_present:
-        if entry is None:
-            return None
-        return {
-            "access_token": getattr(entry, "access_token", ""),
-            "refresh_token": getattr(entry, "refresh_token", None),
-            "agent_key": getattr(entry, "agent_key", None),
-            "inference_base_url": _pool_runtime_base_url(entry, _BEAM_DEFAULT_BASE_URL),
-            "portal_base_url": getattr(entry, "portal_base_url", None),
-            "client_id": getattr(entry, "client_id", None),
-            "scope": getattr(entry, "scope", None),
-            "token_type": getattr(entry, "token_type", "Bearer"),
-            "source": "pool",
-        }
-    try:
-        auth_path = _auth_json_path()
-        if not auth_path.is_file():
-            return None
-        data = json.loads(auth_path.read_text(encoding="utf-8-sig"))
-        if data.get("active_provider") != "beam":
-            return None
-        provider = data.get("providers", {}).get("beam", {})
-        # Must have at least an access_token or agent_key.
-        if not provider.get("agent_key") and not provider.get("access_token"):
-            return None
-        return provider
-    except Exception as exc:
-        logger.debug("Could not read Beam auth: %s", exc)
-        return None
-
-
-def _beam_api_key(provider: dict) -> str:
-    """Extract a usable Beam inference JWT from stored auth state."""
-    from beam_cli.auth import _beam_invoke_jwt_is_usable
-    for token_key, expiry_key in (("agent_key", "agent_key_expires_at"), ("access_token", "expires_at")):
-        token = provider.get(token_key)
-        if not isinstance(token, str) or not token.strip():
-            continue
-        if _beam_invoke_jwt_is_usable(token, scope=provider.get("scope"), expires_at=provider.get(expiry_key)):
-            return token
-    return ""
-
-
-def _resolve_beam_pool_runtime_api(*, force_refresh: bool = False) -> Optional[tuple[str, str]]:
-    """Resolve Beam auxiliary credentials from the selected pool entry."""
-    try:
-        from beam_cli.auth import _agent_key_is_usable
-        pool = load_pool("beam")
-    except Exception as exc:
-        logger.debug("Auxiliary Beam pool credential resolution failed: %s", exc)
-        return None
-    if not pool or not pool.has_credentials():
-        return None
-    try:
-        entry = pool.select()
-    except Exception as exc:
-        logger.debug("Auxiliary Beam pool selection failed: %s", exc)
-        return None
-    if entry is None:
-        return None
-
-    def _entry_state(e: Any) -> dict[str, Any]:
-        return {k: getattr(e, k, None) for k in (
-            "agent_key", "agent_key_expires_at", "access_token", "expires_at", "scope")}
-
-    if force_refresh or not _agent_key_is_usable(_entry_state(entry), _beam_min_key_ttl_seconds()):
-        try:
-            refreshed = pool.try_refresh_current()
-        except Exception as exc:
-            logger.debug("Auxiliary Beam pool refresh failed: %s", exc)
-            refreshed = None
-        if refreshed is None:
-            return None
-        entry = refreshed
-    api_key = _beam_api_key(_entry_state(entry))
-    base_url = _pool_runtime_base_url(entry, _BEAM_DEFAULT_BASE_URL)
-    if not api_key or not base_url:
-        return None
-    return api_key, base_url
-
-
-def _resolve_beam_runtime_api(
-    *, force_refresh: bool = False, stale_access_token: Optional[str] = None
-) -> Optional[tuple[str, str]]:
-    """Fresh Beam runtime credentials (pool first, then auth store + JWT refresh) — mirrors the main
-    agent's 401 recovery. ``stale_access_token`` is the bearer that just 401'd; with ``force_refresh``
-    it lets the auth store adopt a sibling process's rotation instead of re-POSTing the shared grant."""
-    pooled = _resolve_beam_pool_runtime_api(force_refresh=force_refresh)
-    if pooled is not None:
-        return pooled
-    return None
-
-
 def _creds_pair(creds: dict[str, Any]) -> Optional[tuple[str, str]]:
     """``(api_key, base_url)`` from a runtime-credentials dict, or None when either is missing."""
     api_key = str(creds.get("api_key") or "").strip()
@@ -2323,27 +2172,6 @@ def _describe_openrouter_unavailable(model: str | None = None) -> str:
     if not _scoped_key_env("OPENROUTER_API_KEY"):
         return "OPENROUTER_API_KEY not set"
     return "no usable OpenRouter credentials found"
-
-
-def _try_beam(vision: bool = False) -> tuple[Optional[OpenAI], Optional[str]]:
-    return None, None
-
-
-def _refresh_beam_recommended_model(*, vision: bool, stale_model: Optional[str]) -> Optional[str]:
-    """Fresh Portal recommended model after a stale-model 404 (long-lived processes pin dropped models).
-
-    Returns the fresh recommendation, else ``_BEAM_MODEL``, whichever differs from ``stale_model``; None if neither.
-    """
-    stale = (stale_model or "").strip().lower()
-    fresh: Optional[str] = None
-    try:
-        from beam_cli.models import get_beam_recommended_aux_model
-        fresh = get_beam_recommended_aux_model(vision=vision, force_refresh=True)
-    except Exception as exc:
-        logger.debug("Beam recommended-model refresh failed (%s); using default %s", exc, _BEAM_MODEL)
-    if fresh and fresh.strip().lower() != stale:
-        return fresh
-    return _BEAM_MODEL if _BEAM_MODEL.strip().lower() != stale else None
 
 
 def _read_main_field(field: str, *, readonly: bool, lower: bool = False) -> str:
@@ -3052,7 +2880,7 @@ _aux_unhealthy_logged_at: dict[Any, float] = {}
 _aux_unhealthy_reason: dict[Any, str] = {}
 # resolved_provider / explicit-config names → chain labels.
 _AUX_UNHEALTHY_LABEL_ALIASES = {
-    "openrouter": "openrouter", "beam": "beam", "custom": "local/custom",
+    "openrouter": "openrouter", "custom": "local/custom",
     "local/custom": "local/custom", "openai-codex": "openai-codex", "codex": "openai-codex",
 }
 
@@ -3158,10 +2986,6 @@ def _is_payment_error(exc: Exception) -> bool:
     return status == 402 or (
         status in {403, 404, 429, None} and _contains_any(str(exc).lower(), _PAYMENT_KEYWORDS)
     )
-
-
-def _beam_portal_account_has_fresh_paid_access() -> bool:
-    return False
 
 
 _RATE_LIMIT_KEYWORDS = (
@@ -3740,10 +3564,6 @@ def _refresh_codex_credentials() -> bool:
     return _creds_have_api_key(resolve_codex_runtime_credentials(force_refresh=True))
 
 
-def _refresh_beam_credentials() -> bool:
-    return False
-
-
 def _refresh_anthropic_credentials(failed_api_key: str = "") -> bool:
     from agent.anthropic_credentials import read_claude_code_credentials, _refresh_oauth_token
     token = failed_api_key
@@ -3782,7 +3602,7 @@ def _refresh_vertex_credentials() -> bool:
 # Each refresher returns True when a usable credential exists; the caller then evicts cached clients.
 _CREDENTIAL_REFRESHERS: dict[str, Callable[..., bool]] = {
     "copilot": _refresh_copilot_credentials, "openai-codex": _refresh_codex_credentials,
-    "beam": _refresh_beam_credentials, "anthropic": _refresh_anthropic_credentials,
+    "anthropic": _refresh_anthropic_credentials,
     "xai-oauth": _refresh_xai_oauth_credentials, "vertex": _refresh_vertex_credentials,
 }
 
@@ -4530,7 +4350,7 @@ def _discovery_chain_allowed(main_provider: str, task: Optional[str] = None) -> 
     Once the user picked one, every auxiliary route must be a provider they configured (main,
     ``auxiliary.<task>``, ``fallback_providers``); guessing "whatever else is logged in" bills an
     account they never pointed this session at (xAI OAuth session with a dead token → every
-    compression silently charged to a Beam Portal balance)."""
+    compression silently charged to a provider balance)."""
     if (main_provider or "").strip().lower() in {"", "auto"}:
         return True
     logger.warning(
@@ -4570,10 +4390,8 @@ def _resolve_auto_route(
     """Full auto-detection chain, including the selected provider identity. Priority: (1) main provider +
     main model, regardless of provider type ("auto" means "my main model for side tasks too"; explicit
     per-task overrides still win); (2) configured fallback policy — task chain, then the main agent's
-    top-level chain; (3) OpenRouter → Beam → custom → Codex → API-key providers, only with no policy
+    top-level chain; (3) OpenRouter → custom → Codex → API-key providers, only with no policy
     and no working main client."""
-    global auxiliary_is_beam
-    auxiliary_is_beam = False  # Reset — _try_beam() will set True if it wins
     runtime = _normalize_main_runtime(main_runtime)
     _warn_stale_openai_base_url(runtime.get("provider", ""))
     main_provider, main_model, base_url, api_key, api_mode = _main_route_target(runtime, task)
@@ -4915,26 +4733,6 @@ def _resolve_openrouter_branch(req: _ResolveRequest) -> _ResolveResult:
                        _describe_openrouter_unavailable(model=req.model))
         return None, None
     return _route_client(req, client, _normalize_resolved_model(req.model or default, req.provider))
-
-
-def _resolve_beam_branch(req: _ResolveRequest) -> _ResolveResult:
-    """Beam Portal (OAuth)."""
-    model = req.model
-    # Vision: caller flag, _PROVIDER_VISION_MODELS override, or a known vision id.
-    client, default = _try_beam(vision=(req.is_vision or model in _PROVIDER_VISION_MODELS.values()
-                                        or (model or "").strip().lower() == "mimo-v2-omni"))
-    if client is None:
-        logger.warning("resolve_provider_client: beam requested but Beam Portal not configured (run: beam auth)")
-        return None, None
-    final_model = _normalize_resolved_model(model or default, req.provider)
-    # Dual-wire: anthropic/* → /v1/messages, else /chat/completions. Derive from the catalog id
-    # (not a stale api_mode) so aux matches the main agent.
-    from beam_cli.providers import beam_api_mode
-    client = _maybe_wrap_anthropic(
-        client, final_model, str(getattr(client, "api_key", "") or ""),
-        str(getattr(client, "base_url", "") or ""), beam_api_mode(final_model),
-    )
-    return _route_client(req, client, final_model)
 
 
 def _resolve_openai_codex_branch(req: _ResolveRequest) -> _ResolveResult:
@@ -5307,7 +5105,6 @@ def _resolve_registry_branch(req: _ResolveRequest) -> _ResolveResult:
 _EXPLICIT_PROVIDER_BRANCHES: dict[str, Callable[[_ResolveRequest], _ResolveResult]] = {
     "auto": _resolve_auto_branch,
     "openrouter": _resolve_openrouter_branch,
-    "beam": _resolve_beam_branch,
     "openai-codex": _resolve_openai_codex_branch,
     "xai-oauth": _resolve_xai_oauth_branch,
     "custom": _resolve_custom_branch,
@@ -5353,9 +5150,7 @@ def resolve_provider_client(
         explicit_base_url, explicit_api_key = local
     # Model for concrete providers: caller ``model`` → catalog default (empty for OAuth-gated providers whose
     # lists drift) → configured main model (MoA → aggregator), keeping OAuth aux tasks off the Step-2 fallback.
-    # Excluded: ``auto`` (a stale main slug could pair with any picked provider) and Beam + vision (the
-    # Portal's tier-aware vision recommendation must win over a text-only model).
-    if not model and provider != "auto" and not (provider == "beam" and is_vision):
+    if not model and provider != "auto":
         # ``auto`` is intentionally excluded: `_resolve_auto_route(main_runtime=...)` returns the model paired
         # with the provider it actually selected. Pre-filling an auto call from `_read_main_model()` can
         # leak a stale process-global runtime into a different provider (for example Claude model slug on
@@ -5371,14 +5166,7 @@ def resolve_provider_client(
         # — no provider-specific empty-model guards needed. When the user has NOTHING configured (fresh
         # install, main_model also empty), the branches still hit their own missing-credentials returns and
         # ``_resolve_auto_route`` falls through to the Step-2 chain as before. Do NOT pre-fill a blank ``auto``
-        # request from the config/main default here. Claude model sent to Codex after the main lane fell
-        # back to gpt-5.5). Let _resolve_auto_route() return the actual current runtime model when the caller did
-        # not explicitly request one. (# compression-current-model) Beam + vision is the one carve-out: the
-        # branch below resolves its model from the Portal's tier-aware vision recommendation
-        # (``_try_beam(vision= True)``), and ``final_model = model or default`` means anything pre-filled
-        # here wins over that. The main chat model is routinely text-only (e.g. a ``:free`` chat SKU), so
-        # pre-filling it sends the image to a model that cannot accept one and the Portal 404s. Leave
-        # ``model`` unset and let the Portal slot through; only an explicit caller model may override it.
+        # request from the config/main default here.
         model = _get_aux_model_for_provider(provider) or _read_main_model_for_aux() or model
     req = _ResolveRequest(
         provider, original_provider, model, async_mode, raw_codex,
@@ -5414,7 +5202,7 @@ def get_text_auxiliary_client(task: str = "", *, main_runtime: Optional[dict[str
     )
 
 
-_VISION_AUTO_PROVIDER_ORDER = ("openrouter", "beam", "deepinfra")
+_VISION_AUTO_PROVIDER_ORDER = ("openrouter", "deepinfra")
 
 
 def _main_model_supports_vision(provider: str, model: Optional[str]) -> bool:
@@ -5444,13 +5232,11 @@ def _deepinfra_strict_vision_backend(model: Optional[str]) -> tuple[Optional[Any
     return resolve_provider_client("deepinfra", vision_model, is_vision=True)
 
 
-# Strict (explicitly requested) vision backends by normalized provider name. beam MUST go
-# through resolve_provider_client so anthropic/* picks wrap onto /v1/messages (a bare _try_beam
-# client 404s). openai-codex has no safe default model; callers set auxiliary.<task>.model.
+# Strict (explicitly requested) vision backends by normalized provider name. openai-codex has
+# no safe default model; callers set auxiliary.<task>.model.
 _STRICT_VISION_BACKENDS: dict[str, Callable[[Optional[str]], tuple[Optional[Any], Optional[str]]]] = {
     "copilot": lambda model: resolve_provider_client("copilot", model, is_vision=True),
     "openrouter": lambda model: _try_openrouter(model=model),
-    "beam": lambda model: resolve_provider_client("beam", model, is_vision=True),
     "openai-codex": lambda model: resolve_provider_client("openai-codex", model, is_vision=True),
     "anthropic": lambda model: _try_anthropic(),
     "deepinfra": _deepinfra_strict_vision_backend,
@@ -5506,14 +5292,6 @@ def _vision_main_provider_client(
     # model; the pinned chat model usually isn't, so only fall back to it when no default exists.
     provider_vision_default = _resolve_provider_vision_default(main_provider)
     vision_model = provider_vision_default or main_model
-    if main_provider == "beam":
-        # Beam picks its vision model from Portal tier-aware slots inside _try_beam(vision=True);
-        # passing the chat model would override that and 404. Only auxiliary.vision.model may.
-        sync_client, default_model = _resolve_strict_vision_backend(main_provider, resolved_model or provider_vision_default)
-        if sync_client is None:
-            return None, None
-        logger.info("Vision auto-detect: using main provider %s (%s)", main_provider, default_model or resolved_model or main_model)
-        return sync_client, default_model
     if main_provider in _PROVIDERS_WITHOUT_VISION:  # endpoint rejects image input entirely
         logger.debug("Vision auto-detect: skipping main provider %s (no vision support) — falling through to aggregator chain", main_provider)
         return None, None
@@ -5549,7 +5327,7 @@ def _vision_auto_route(
     runtime: dict[str, Any], resolved_model: Optional[str], resolved_api_mode: Optional[str],
     async_mode: bool,
 ) -> tuple[Optional[str], Optional[Any], Optional[str]]:
-    """Auto-detect order: 1. main provider + model, 2. OpenRouter, 3. Beam Portal, 4. DeepInfra, 5. stop."""
+    """Auto-detect order: 1. main provider + model, 2. OpenRouter, 3. DeepInfra, 4. stop."""
     main_provider = str(runtime.get("provider") or _read_main_provider())
     main_model = str(runtime.get("model") or _read_main_model())
     if main_provider.strip().lower() == "moa":
@@ -5624,17 +5402,12 @@ def resolve_vision_provider_client(
     return requested, client, (final_model if client is not None else None)
 
 
-def get_auxiliary_extra_body() -> dict:
-    """Return extra_body kwargs (Beam Portal product tags when Beam-backed, else {})."""
-    return _beam_extra_body() if auxiliary_is_beam else {}
-
-
 def auxiliary_max_tokens_param(value: int, *, model: Optional[str] = None) -> dict:
     """Max-tokens kwarg for the auxiliary provider: direct OpenAI/Copilot and newer OpenAI-family
     models (by ``model`` name, so custom endpoints fronting gpt-5.x are caught) need max_completion_tokens."""
     _custom_host = base_url_hostname(_current_custom_base_url()) or ""
     direct_openai_family = (
-        not _scoped_key_env("OPENROUTER_API_KEY") and _read_beam_auth() is None
+        not _scoped_key_env("OPENROUTER_API_KEY")
         and (_custom_host in ("api.openai.com", "api.githubcopilot.com") or _custom_host.endswith(".githubcopilot.com"))
     )
     if direct_openai_family or model_forces_max_completion_tokens(model):
@@ -5738,45 +5511,6 @@ def _store_cached_client(cache_key: tuple, client: Any, default_model: Optional[
         if old_entry is not None and old_entry[0] is not client:
             _close_cached_client(old_entry[0])
         _client_cache[cache_key] = (client, default_model, bound_loop)
-
-
-def _refresh_beam_auxiliary_client(
-    *, cache_provider: str, model: Optional[str], async_mode: bool, base_url: Optional[str] = None,
-    api_key: Optional[str] = None, api_mode: Optional[str] = None,
-    main_runtime: Optional[dict[str, Any]] = None, is_vision: bool = False,
-    lookup_model: Optional[str] = None, lookup_task: Optional[str] = None,
-) -> tuple[Optional[Any], Optional[str]]:
-    """Refresh Beam runtime creds, rebuild the client, and replace the cache entry.
-
-    ``model`` is the resolved wire model stored as the entry's usable model and returned. The
-    cache KEY MUST be built from ``lookup_model``/``lookup_task`` — the model and task as passed
-    to ``_get_cached_client`` when the stale client was acquired — so the fresh client overwrites
-    the exact entry the stale one is served from. Keying on the resolved model or an empty task
-    would leave the expired client immortal and every auxiliary call 401ing forever.
-
-    See #56889.
-    For ``provider == "auto"`` the task participates in the cache key (task-specific fallback policy), so it
-    MUST be carried into the key here for the same reason as ``lookup_model``; otherwise an auto-provider
-    client refreshed on a 401 lands under the ``task=""`` key while the stale entry survives under the
-    task-scoped key (#58894).
-    """
-    runtime = _resolve_beam_runtime_api(force_refresh=True, stale_access_token=api_key)
-    if runtime is None:
-        return None, model
-    fresh_key, fresh_base_url = runtime
-    sync_client = _create_openai_client(api_key=fresh_key, base_url=fresh_base_url)
-    current_loop = _current_event_loop() if async_mode else None
-    if async_mode:
-        client, final_model = _to_async_client(sync_client, model or "", is_vision=is_vision)
-    else:
-        client, final_model = sync_client, model
-    cache_key = _client_cache_key(
-        cache_provider, async_mode=async_mode, base_url=base_url, api_key=api_key,
-        api_mode=api_mode, main_runtime=main_runtime, is_vision=is_vision, task=lookup_task,
-        model=lookup_model,
-    )
-    _store_cached_client(cache_key, client, final_model, bound_loop=current_loop)
-    return client, final_model
 
 
 def neuter_async_httpx_del() -> None:
@@ -6039,7 +5773,6 @@ def _builtin_provider_present(name: str) -> bool:
             "copilot",
             "copilot-acp",
             "minimax-oauth",
-            "beam",
             "openai-codex",
             "qwen-oauth",
             "xai-oauth",
@@ -6450,17 +6183,6 @@ def _contains_profile_reasoning_fields(value: Any) -> bool:
     )
 
 
-_BEAM_PROVIDER_NAMES = frozenset({"beam", "beam-portal"})
-
-
-def _beam_on_messages_wire(provider_norm: str, model: str) -> bool:
-    """True when a Beam Portal route serves ``model`` over /v1/messages (dual-wire catalog)."""
-    if provider_norm not in _BEAM_PROVIDER_NAMES:
-        return False
-    from beam_cli.providers import beam_api_mode
-    return beam_api_mode(model) == "anthropic_messages"
-
-
 _NVIDIA_PROVIDER_NAMES = {"nvidia", "nvidia-nim", "nim", "build-nvidia", "nemotron"}
 _GEMINI_NATIVE_PROVIDER_NAMES = {"gemini", "google", "google-gemini", "google-ai-studio"}
 
@@ -6489,7 +6211,6 @@ def _forwards_max_tokens(provider: str, provider_norm: str, model: str, effectiv
     """
     return (
         _is_anthropic_compat_endpoint(provider, effective_base)
-        or _beam_on_messages_wire(provider_norm, model)
         or provider_norm in _NVIDIA_PROVIDER_NAMES
         or base_url_host_matches(effective_base, "integrate.api.nvidia.com")
         or str(task) == "moa_reference"
@@ -6578,9 +6299,9 @@ def _project_provider_profile(
 
 
 def _merge_aux_extra_body(
-    extra_body: Optional[dict], projection: _ProfileProjection, reasoning_config: Optional[dict], provider_norm: str,
+    extra_body: Optional[dict], projection: _ProfileProjection, reasoning_config: Optional[dict],
 ) -> dict[str, Any]:
-    """Caller extra_body + profile body/reasoning + generic reasoning fallback + Beam tags."""
+    """Caller extra_body + profile body/reasoning + generic reasoning fallback."""
     merged_extra = dict(extra_body or {})
     caller_reasoning_fields = {
         key: value for key, value in merged_extra.items()
@@ -6605,25 +6326,11 @@ def _merge_aux_extra_body(
         from agent.reasoning_effort import generic_nested_reasoning
         merged_extra.update(generic_nested_reasoning(reasoning_config))
     # Caller/task ``extra_body.reasoning`` (``auxiliary.<task>.reasoning_effort`` folds in here via
-    # _get_task_extra_body) takes the same wire clamp: Beam-only ``ultra`` never reaches the
+    # _get_task_extra_body) takes the same wire clamp: provider-internal levels never reach the
     # OpenAI-compat wire from any aux task (#112010).
     if isinstance(merged_extra.get("reasoning"), dict):
         from agent.reasoning_effort import clamp_reasoning_config
         merged_extra["reasoning"] = clamp_reasoning_config(merged_extra["reasoning"])
-    # Portal tags + sticky session_id fallback when the profile didn't supply them; session_id
-    # keeps aux calls on the main turn's upstream instance (cache warmth) — tags alone are not
-    # enough on /v1/messages.
-    if provider_norm in _BEAM_PROVIDER_NAMES:
-        if "tags" not in merged_extra:
-            merged_extra["tags"] = []
-        if "session_id" not in merged_extra:
-            try:
-                from agent.portal_tags import get_conversation_context
-                sticky_key = get_conversation_context()
-            except Exception:
-                sticky_key = None
-            if sticky_key:
-                merged_extra["session_id"] = sticky_key
     return merged_extra
 
 
@@ -6677,22 +6384,22 @@ def _build_call_kwargs(
         known_reasoning_floor(reasoning_config, provider_norm, effective_base, model, task))
     projection = _project_provider_profile(provider, provider_norm, model, effective_base, reasoning_config)
     kwargs.update(projection.top_level)
-    merged_extra = _merge_aux_extra_body(extra_body, projection, reasoning_config, provider_norm)
+    merged_extra = _merge_aux_extra_body(extra_body, projection, reasoning_config)
     if "response_format" in merged_extra:
         from agent.auxiliary_structured_output import without_unsupported_response_format
         merged_extra = without_unsupported_response_format(merged_extra, provider_norm, effective_base, model, task)
     if merged_extra:
         kwargs["extra_body"] = merged_extra
     # Anthropic Messages adapters take reasoning via a private kwarg that plain OpenAI SDK clients
-    # would reject; Portal Claude is dual-wire, so include it only when the catalog id selects
-    # /v1/messages. A profile declaring api_mode=anthropic_messages (commandcode-anthropic) is on
-    # that wire regardless of URL shape — once it overrides build_api_kwargs_extras the generic
-    # ``extra_body.reasoning`` fallback the adapter used to read is gone, so this is the adapter's
-    # only path. _wrap_transport wraps such providers on the same declaration.
+    # would reject; include it only when the route selects /v1/messages. A profile declaring
+    # api_mode=anthropic_messages (commandcode-anthropic) is on that wire regardless of URL shape —
+    # once it overrides build_api_kwargs_extras the generic ``extra_body.reasoning`` fallback the
+    # adapter used to read is gone, so this is the adapter's only path. _wrap_transport wraps such
+    # providers on the same declaration.
     if reasoning_config and isinstance(reasoning_config, dict):
         raw_base = base_url or ""
         if (
-            provider_norm == "anthropic" or projection.messages_wire or _beam_on_messages_wire(provider_norm, model)
+            provider_norm == "anthropic" or projection.messages_wire
             or _endpoint_speaks_anthropic_messages(raw_base) or _is_anthropic_compat_endpoint(provider_norm, raw_base)
         ):
             kwargs["_reasoning_config"] = dict(reasoning_config)
@@ -7344,9 +7051,8 @@ def _resolve_call_client(
                 fb_client, fb_model, fb_label = _try_configured_fallback_for_unavailable_client(
                     task, _explicit)
                 if fb_client is None:
-                    beam_detail = beam_credential_failure_detail() if _explicit == "beam" else None
                     raise AuxiliaryClientUnavailable(
-                        beam_detail or missing_provider_credentials_message(_explicit))
+                        missing_provider_credentials_message(_explicit))
                 client, final_model = fb_client, fb_model
                 if async_mode:
                     client, final_model = _to_async_client(
@@ -7558,9 +7264,10 @@ def _parameter_rungs(client: Any, max_tokens: Optional[int]) -> tuple:
         # (top-level ``reasoning_effort: none``), and strict-schema gateways reject the generic
         # ``extra_body.reasoning`` fallback outright (#109774); the caller only wanted "no thinking",
         # so retry with every reasoning field omitted and let the route default apply (#112781).
-        # The endpoint refuses the *disable* rather than the field (Beam Portal gpt-6-astra: "Reasoning is
-        # mandatory ... cannot be disabled"): step the effort up to the floor and remember the route so
-        # the next thinking-off aux call starts there. Ordered before the strip so a floor that still
+        # The endpoint refuses the *disable* rather than the field (a mandatory-reasoning model says
+        # "Reasoning is mandatory ... cannot be disabled"): step the effort up to the floor and
+        # remember the route so the next thinking-off aux call starts there. Ordered before the
+        # strip so a floor that still
         # 400s falls through to it.
         (_is_reasoning_required_rejection, with_reasoning_floor,
          "provider requires reasoning; retrying at the floor effort", remember_reasoning_floor),
@@ -7604,73 +7311,15 @@ def _ladder_parameter_rungs(
     return None, first_err, kwargs
 
 
-def _refreshed_beam_step(route: _LadderRoute, kwargs: dict[str, Any], message: str) -> Optional[_LadderStep]:
-    """Rebuild the Beam client after a credential event; None when nothing refreshed."""
-    refreshed_client, refreshed_model = _refresh_beam_auxiliary_client(
-        cache_provider=route.resolved_provider or "beam", model=route.final_model,
-        lookup_model=route.resolved_model, lookup_task=route.task, async_mode=route.async_mode,
-        base_url=route.resolved_base_url, api_key=route.resolved_api_key,
-        api_mode=route.resolved_api_mode, main_runtime=route.main_runtime,
-        is_vision=(route.task == "vision"),
-    )
-    if refreshed_client is None:
-        return None
-    logger.info(message, route.task or "call", route.tag)
-    if refreshed_model and refreshed_model != kwargs.get("model"):
-        kwargs["model"] = refreshed_model
-    return _LadderStep("call", (refreshed_client, kwargs))
-
-
-def _ladder_beam_rungs(
-    first_err: Exception, route: _LadderRoute, kwargs: dict[str, Any], client_is_beam: bool,
-):
-    """Beam-only rungs: stale-model self-heal, paid-account refresh, 401 refresh.
-    Returns ``(response, None)`` or ``(None, first_err)`` to fall through."""
-    client, task, tag = route.client, route.task, route.tag
-    # A long-lived process can pin a Portal model since dropped from the catalog (every call
-    # 404s); force a fresh Portal fetch and retry once.
-    if _is_model_not_found_error(first_err) and client_is_beam:
-        healed_model = _refresh_beam_recommended_model(
-            vision=(task == "vision"), stale_model=kwargs.get("model"))
-        if healed_model and healed_model != kwargs.get("model"):
-            logger.warning("Auxiliary %s%s: model %r no longer in Beam catalog; "
-                           "retrying with refreshed recommendation %r",
-                           task or "call", tag, kwargs.get("model"), healed_model)
-            kwargs["model"] = healed_model
-            resp, first_err = yield from _rung(_LadderStep("call", (client, kwargs)), lambda exc: True)
-            if first_err is None:
-                return resp, None
-    # Auth refresh parity with the main agent.
-    if _is_payment_error(first_err) and client_is_beam and _beam_portal_account_has_fresh_paid_access():
-        step = _refreshed_beam_step(
-            route, kwargs,
-            "Auxiliary %s%s: refreshed Beam runtime credentials after paid account check, retrying")
-        if step is not None:
-            resp, first_err = yield from _rung(
-                step, lambda exc: _credential_rung_accepts(exc) or _is_connection_error(exc))
-            if first_err is None:
-                return resp, None
-    if _is_auth_error(first_err) and client_is_beam:
-        step = _refreshed_beam_step(
-            route, kwargs, "Auxiliary %s%s: refreshed Beam runtime credentials after 401, retrying")
-        if step is not None:
-            resp, first_err = yield from _rung(
-                step, lambda exc: _credential_rung_accepts(exc) or _is_connection_error(exc))
-            if first_err is None:
-                return resp, None
-    return None, first_err
-
-
 def _ladder_credential_rungs(
-    first_err: Exception, route: _LadderRoute, kwargs: dict[str, Any], client_is_beam: bool,
+    first_err: Exception, route: _LadderRoute, kwargs: dict[str, Any],
 ):
     """OAuth credential refresh + same-provider retry, then credential-pool rotation.
     Returns ``(response, None)`` or ``(None, first_err)`` to fall through."""
     client, task, tag, resolved_provider = route.client, route.task, route.tag, route.resolved_provider
     auth_refresh_provider = _auth_refresh_provider_for_route(
         resolved_provider, route.base_info, _effective_provider_for_client(client, ""))
-    if (_is_auth_error(first_err) and auth_refresh_provider not in {"auto", "", None}
-            and not client_is_beam):
+    if (_is_auth_error(first_err) and auth_refresh_provider not in {"auto", "", None}):
         refresh_kwargs = ({"failed_api_key": getattr(client, "api_key", "")}
                           if auth_refresh_provider == "anthropic" else {})
         if _refresh_provider_credentials(auth_refresh_provider, **refresh_kwargs):
@@ -7853,7 +7502,7 @@ def _aux_recovery_ladder(
     main_runtime: Optional[dict[str, Any]], route_info: Optional[dict[str, str]],
 ):
     """Ordered recovery rungs after the primary request failed (generator): parameter
-    strips → Beam heal/refresh → credential refresh/pool rotation → provider fallback.
+    strips → credential refresh/pool rotation → provider fallback.
     Each rung returns a response, narrows ``first_err`` and falls through, or re-raises.
     Raises the narrowed ``first_err`` when exhausted (after evicting a connection-poisoned client)."""
     tag = " (async)" if async_mode else ""
@@ -7864,11 +7513,7 @@ def _aux_recovery_ladder(
     resp, first_err, kwargs = yield from _ladder_parameter_rungs(first_err, route, kwargs, max_tokens)
     if first_err is None:
         return resp
-    client_is_beam = False
-    resp, first_err = yield from _ladder_beam_rungs(first_err, route, kwargs, client_is_beam)
-    if first_err is None:
-        return resp
-    resp, first_err = yield from _ladder_credential_rungs(first_err, route, kwargs, client_is_beam)
+    resp, first_err = yield from _ladder_credential_rungs(first_err, route, kwargs)
     if first_err is None:
         return resp
     resp = yield from _ladder_provider_fallback(first_err, route)

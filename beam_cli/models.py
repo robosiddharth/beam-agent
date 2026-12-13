@@ -194,8 +194,7 @@ _ai_gateway_catalog_cache: list[tuple[str, str]] | None = None
 
 
 # ---------------------------------------------------------------------------
-# Beam Portal free-model helpers — the Portal models endpoint is the source of truth for what is
-# offered (free or paid); we surface it as-is, no local allowlist filtering.
+# Free-model pricing helpers — a model is free only when both price fields parse to zero.
 # ---------------------------------------------------------------------------
 
 
@@ -209,248 +208,11 @@ def _zero_priced(pricing: Any, keys: tuple[str, str], default: str) -> bool:
         return False
 
 
-def _is_subscription_billed(entry: Any) -> bool:
-    """The gateway bills this catalog row to a subscription the account holds, not to credits."""
-    return isinstance(entry, dict) and entry.get("billing_mode") == "subscription"
-
-
-def _is_model_free(model_id: str, pricing: dict[str, dict[str, str]]) -> bool:
-    """Return True if *model_id* costs no credits: zero-cost prompt AND completion pricing, or a row
-    the gateway bills to a subscription."""
-    entry = pricing.get(model_id)
-    return bool(entry) and (_is_subscription_billed(entry) or _zero_priced(entry, ("prompt", "completion"), "1"))
-
-
-def partition_beam_models_by_tier(
-    model_ids: list[str], pricing: dict[str, dict[str, str]], free_tier: bool
-) -> tuple[list[str], list[str]]:
-    """Split Beam models into (selectable, unavailable): free-tier users may only select free models
-    (paid ones are returned as unavailable, shown grayed out)."""
-    if not free_tier or not pricing:  # no pricing → can't determine, show everything
-        return (model_ids, [])
-    selectable = [mid for mid in model_ids if _is_model_free(mid, pricing)]
-    return (selectable, [mid for mid in model_ids if mid not in selectable])
-
-
-def _union_with_portal_recommendations(
-    tier_key: str, curated_ids: list[str], pricing: dict[str, dict[str, str]], portal_base_url: str,
-    *, force_refresh: bool, synthesize_free_pricing: bool,
-) -> tuple[list[str], dict[str, dict[str, str]]]:
-    """Append the Portal's ``<tier_key>`` recommendations missing from ``curated_ids``.
-
-    Curated models show first, Portal-only picks follow. Failures (network, parse, missing field)
-    silently return the inputs unchanged — never block the picker on a Portal-side hiccup.
-    """
-    try:
-        payload = fetch_beam_recommended_models(portal_base_url, force_refresh=force_refresh)
-    except Exception:
-        payload = None
-    block = payload.get(tier_key) if isinstance(payload, dict) else None
-    entries = block if isinstance(block, list) else []
-    portal_ids = [name for entry in entries if (name := _extract_model_name(entry))]
-    if not portal_ids:
-        return (list(curated_ids), dict(pricing))
-
-    augmented_pricing = dict(pricing)
-    if synthesize_free_pricing:
-        for mid in portal_ids:
-            augmented_pricing.setdefault(mid, {"prompt": "0", "completion": "0"})
-    seen = set(curated_ids)
-    return (list(curated_ids) + [mid for mid in portal_ids if mid not in seen], augmented_pricing)
-
-
-def union_with_portal_free_recommendations(
-    curated_ids: list[str], pricing: dict[str, dict[str, str]], portal_base_url: str = "", *,
-    force_refresh: bool = False) -> tuple[list[str], dict[str, dict[str, str]]]:
-    """Curated list + pricing plus the Portal's ``freeRecommendedModels``; Portal-only free picks get a
-    synthetic $0 pricing entry so tier partitioning sees them as free."""
-    return _union_with_portal_recommendations(
-        "freeRecommendedModels", curated_ids, pricing, portal_base_url,
-        force_refresh=force_refresh, synthesize_free_pricing=True)
-
-
-def union_with_portal_paid_recommendations(
-    curated_ids: list[str], pricing: dict[str, dict[str, str]], portal_base_url: str = "", *,
-    force_refresh: bool = False) -> tuple[list[str], dict[str, dict[str, str]]]:
-    """Curated list plus the Portal's ``paidRecommendedModels``; ``pricing`` is deliberately left untouched."""
-    return _union_with_portal_recommendations(
-        "paidRecommendedModels", curated_ids, pricing, portal_base_url,
-        force_refresh=force_refresh, synthesize_free_pricing=False)
-
-
-def union_with_beam_on_sale_models(curated_ids: list[str], pricing: dict[str, dict[str, Any]]) -> list[str]:
-    """Curated list plus every paid Beam model the gateway is discounting right now, deepest
-    discount first. A sale lives only in ``/v1/models`` ``pricing.original``, so without this the
-    picker badges discounts on curated rows but never shows a discounted model the curated list and
-    Portal recommendations omit. Free rows stay with ``freeRecommendedModels``; rows the gateway
-    marks tool-less (``"tools": False``) are skipped because Beam is tool-calling-first, and
-    image/video generation rows are skipped because they are not chat models."""
-    from math import isfinite
-
-    from beam_cli.models_pricing import _price_float, compute_sale_discount
-
-    seen = set(curated_ids)
-    on_sale: list[tuple[int, str]] = []
-    for mid, entry in (pricing or {}).items():
-        if mid in seen or not isinstance(entry, dict) or entry.get("tools") is False or entry.get("generation"):
-            continue
-        sale = compute_sale_discount(entry.get("prompt", ""), entry.get("completion", ""), entry.get("original"))
-        # Badge percentages are rounded: a nearly-free paid row can display 100% off.
-        paid = any(
-            (rate := _price_float(entry.get(key), positive=True)) is not None and isfinite(rate)
-            for key in ("prompt", "completion")
-        )
-        if sale is not None and isinstance(entry.get("original"), dict) and paid:
-            on_sale.append((-sale[0], mid))
-    return list(curated_ids) + [mid for _, mid in sorted(on_sale)]
-
-
-# Free-tier detection cache, per profile — short so an account upgrade shows within minutes.
-_FREE_TIER_CACHE_TTL: int = 180  # seconds
-_free_tier_cache: dict[str, tuple[bool, float]] = {}  # profile key -> (result, timestamp)
-
-
 def _pricing_profile_key() -> str:
     """Stable profile identity for process-local pricing caches."""
     from beam_constants import beam_home_key
 
     return beam_home_key()
-
-
-def get_cached_beam_free_tier() -> Optional[bool]:
-    """This profile's live cached entitlement, or ``None`` if unknown/expired."""
-    cached = _free_tier_cache.get(_pricing_profile_key())
-    if cached is None or time.monotonic() - cached[1] >= _FREE_TIER_CACHE_TTL:
-        return None
-    return cached[0]
-
-
-def check_beam_free_tier(*, force_fresh: bool = False, cached_only: bool = False) -> bool:
-    """True only when the Beam Portal user is KNOWN to be free-tier (unknown/error → False so this
-    never blocks users). Cached ``_FREE_TIER_CACHE_TTL`` seconds so an upgrade shows within minutes.
-    ``cached_only`` returns the live cached answer or the fail-open ``False`` without contacting Portal."""
-    now = time.monotonic()
-    profile_key = _pricing_profile_key()
-    if not force_fresh:
-        cached_result = get_cached_beam_free_tier()
-        if cached_result is not None:
-            return cached_result
-    if cached_only:
-        return False
-    result = False
-    _free_tier_cache[profile_key] = (result, now)
-    return result
-
-
-# ---------------------------------------------------------------------------
-# Beam Portal recommended models — curated paid/free suggestions plus dedicated compaction (aux)
-# and vision picks, TTL-cached per process. Fields read: {paid,free}RecommendedModels:
-# [{modelName}], {paid,free}Recommended{Compaction,Vision}Model: {modelName} | null
-# ---------------------------------------------------------------------------
-
-BEAM_RECOMMENDED_MODELS_PATH = "/api/beam/recommended-models"
-_BEAM_RECOMMENDED_CACHE_TTL: int = 600  # seconds (10 minutes)
-# (result_dict, monotonic timestamp), scoped to the profile and portal.
-_beam_recommended_cache: dict[tuple[str, str], tuple[dict[str, Any], float]] = {}
-
-
-def _beam_recommended_disk_path() -> Path:
-    from beam_constants import get_beam_home
-    return get_beam_home() / "cache" / "beam_recommended_cache.json"
-
-
-def _read_beam_recommended_disk(base: str) -> tuple[dict[str, Any], float] | None:
-    """Return the last good payload and its age for the freshness check."""
-    blob = _read_json_cache(_beam_recommended_disk_path(), errors=(OSError, json.JSONDecodeError, UnicodeDecodeError))
-    entry = (blob or {}).get(base)
-    data = entry.get("data") if isinstance(entry, dict) else None
-    if not isinstance(data, dict) or not data:
-        return None
-    try:
-        age = time.time() - float(entry.get("ts", 0))
-    except (TypeError, ValueError, OverflowError):
-        age = float("inf")
-    return data, age
-
-
-def _write_beam_recommended_disk(base: str, data: dict[str, Any]) -> None:
-    """Merge ``data`` into the per-base disk map atomically; failures are debug-logged (the in-process
-    cache still works)."""
-    if not data:
-        return
-    path = _beam_recommended_disk_path()
-    try:
-        blob = _read_json_cache(path, errors=(OSError, json.JSONDecodeError, UnicodeDecodeError)) or {}
-        blob[base] = {"data": data, "ts": time.time()}
-        _write_json_cache(path, blob, indent=2)
-    except OSError as exc:
-        logger.debug("beam recommended-models disk cache write failed: %s", exc)
-
-
-def fetch_beam_recommended_models(
-    portal_base_url: str = "", timeout: float = 5.0, *, force_refresh: bool = False
-) -> dict[str, Any]:
-    """Fetch the Portal's public ``/api/beam/recommended-models`` payload (no auth).
-
-    Reuse successful results for ``_BEAM_RECOMMENDED_CACHE_TTL`` seconds, including across
-    process restarts. ``force_refresh`` bypasses both caches. Stale disk data remains a fallback
-    on live failure; reading it never renews its freshness.
-    """
-    base = (portal_base_url or "").rstrip("/")
-    now = time.monotonic()
-    cache_key = (_pricing_profile_key(), base)
-    cached = _beam_recommended_cache.get(cache_key)
-    if not force_refresh and cached is not None and now - cached[1] < _BEAM_RECOMMENDED_CACHE_TTL:
-        return cached[0]
-    disk = _read_beam_recommended_disk(base)
-    if not force_refresh and disk is not None and 0 <= disk[1] < _BEAM_RECOMMENDED_CACHE_TTL:
-        data, age = disk
-        _beam_recommended_cache[cache_key] = (data, now - age)
-        return data
-    try:
-        data = _get_json(
-            f"{base}{BEAM_RECOMMENDED_MODELS_PATH}", timeout=timeout,
-            headers={"Accept": "application/json", "Accept-Encoding": "gzip"}
-        )
-        if not isinstance(data, dict):
-            data = {}
-    except Exception:
-        data = {}
-    if data:
-        _write_beam_recommended_disk(base, data)
-    else:
-        data = disk[0] if disk is not None else data
-    _beam_recommended_cache[cache_key] = (data, now)
-    return data
-
-
-def _resolve_beam_portal_url() -> str:
-    return ""
-
-
-def _extract_model_name(entry: Any) -> Optional[str]:
-    """Pull the ``modelName`` field from a recommended-model entry, else None."""
-    model_name = entry.get("modelName") if isinstance(entry, dict) else None
-    return model_name.strip() if isinstance(model_name, str) and model_name.strip() else None
-
-
-def get_beam_recommended_aux_model(
-    *, vision: bool = False, free_tier: Optional[bool] = None, portal_base_url: str = "",
-    force_refresh: bool = False) -> Optional[str]:
-    """The Portal's recommended model for an auxiliary task: free tier → free pick only; paid tier →
-    paid pick, falling back to the free one when the Portal returned ``null`` (staged rollouts)."""
-    base = portal_base_url or _resolve_beam_portal_url()
-    payload = fetch_beam_recommended_models(base, force_refresh=force_refresh)
-    if not payload:
-        return None
-    if free_tier is None:
-        try:
-            free_tier = check_beam_free_tier()
-        except Exception:
-            free_tier = False  # assume paid on detection error — paid users see both fields anyway
-    kind = "Vision" if vision else "Compaction"
-    tiers = ("free",) if free_tier else ("paid", "free")
-    return next((n for t in tiers if (n := _extract_model_name(payload.get(f"{t}Recommended{kind}Model")))), None)
 
 
 def get_preferred_silent_default_model(provider: str = "openrouter") -> str:
@@ -501,7 +263,7 @@ def pick_silent_default_model(model_ids: list[str], provider: str = "openrouter"
        picker is never empty — defensive last resort only.
     4. Else (empty list), return ``\"\"``.
 
-    This hardened fallback closes the hole where a Portal-augmented list
+    This hardened fallback closes the hole where a live-augmented list
     that didn't carry the catalog label fell through to ``model_ids[0]``
     (currently ``anthropic/claude-fable-5``) and billed the most expensive
     Anthropic flagship for traffic the user never opted into.
@@ -515,10 +277,6 @@ def pick_silent_default_model(model_ids: list[str], provider: str = "openrouter"
     if non_frontier:
         return non_frontier[0]
     return model_ids[0]
-
-
-def recommended_beam_default_model() -> dict[str, Any]:
-    return {"provider": "", "model": "", "free_tier": False}
 
 
 def get_default_model_for_provider(provider: str) -> str:
@@ -540,8 +298,8 @@ def _openrouter_model_is_free(pricing: Any) -> bool:
 
 def _openrouter_model_supports_tools(item: Any) -> bool:
     """True when ``supported_parameters`` advertises ``tools`` (beam-agent is tool-calling-first).
-    Permissive when the field is absent/malformed: some OpenRouter-compatible gateways (Beam Portal,
-    private mirrors) don't populate it, and the picker must not silently empty for them.
+    Permissive when the field is absent/malformed: some OpenRouter-compatible gateways
+    (private mirrors) don't populate it, and the picker must not silently empty for them.
 
     Ported from Kilo-Org/kilocode#9068.
     """
@@ -549,18 +307,14 @@ def _openrouter_model_supports_tools(item: Any) -> bool:
     return "tools" in params if isinstance(params, list) else True
 
 
-# Reasoning-capability cache slots, one set per catalog (OpenRouter, Beam Portal). The logic
-# lives in models_reasoning_caps and reads/writes these by name so tests can reset them here.
+# Reasoning-capability cache slots for the OpenRouter catalog. The logic lives in
+# models_reasoning_caps and reads/writes these by name so tests can reset them here.
 # ``*_cache``: model id → parsed caps for the process lifetime; ``*_failed_at``: monotonic time
 # of the last failed fetch (60s re-fetch suppression); the flags are once-per-process guards.
 _openrouter_reasoning_caps_cache: dict[str, Optional[dict[str, Any]]] | None = None
 _openrouter_reasoning_caps_failed_at: float | None = None
 _openrouter_caps_disk_checked = False
 _openrouter_caps_warm_started = False
-_beam_reasoning_caps_cache: dict[str, Optional[dict[str, Any]]] | None = None
-_beam_reasoning_caps_failed_at: float | None = None
-_beam_caps_disk_checked = False
-_beam_caps_warm_started = False
 
 
 from agent.reasoning_effort import CODEX_ASTRA_EFFORTS, clamp_effort as _clamp_effort, is_astra_model
@@ -1061,7 +815,7 @@ def detect_provider_for_model(
         return None
 
     # The current provider's LIVE catalog outranks every static guess: a model it already serves
-    # (Codex early-access ids, Portal-only slugs, Ollama Cloud models absent from _PROVIDER_MODELS)
+    # (Codex early-access ids, provider-only slugs, Ollama Cloud models absent from _PROVIDER_MODELS)
     # must never re-route the session to another vendor or to metered OpenRouter.
     served = current_provider_catalog_match(name, current_provider)
     if served is not None:
