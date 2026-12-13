@@ -211,15 +211,6 @@ def _video_url_from_result(result: Any) -> tuple[Any, Optional[str]]:
 _fal_client: Any = None
 _fal_client_lock = threading.Lock()
 
-# ---------------------------------------------------------------------------
-# Managed FAL gateway (Beam Subscription)
-# ---------------------------------------------------------------------------
-
-_managed_fal_video_client: Any = None
-_managed_fal_video_client_config: Any = None
-_managed_fal_video_client_lock = threading.Lock()
-
-
 def _load_fal_client() -> Any:
     """Lazy-load ``fal_client`` once via ``tools.fal_common``."""
     global _fal_client
@@ -230,60 +221,20 @@ def _load_fal_client() -> Any:
         return _fal_client
 
 
-def _resolve_managed_fal_video_gateway():
-    """Direct FAL_KEY only (managed FAL gateway removed)."""
+def _fal_video_available() -> bool:
+    """True if direct FAL_KEY is configured; raises on a stored-but-broken selection."""
     from tools.tool_backend_helpers import fal_key_is_configured, read_selection, selection_error
     selected = read_selection("video_gen")
     if selected is not None and not fal_key_is_configured():
         raise ValueError(selection_error("video_gen", selected, "FAL_KEY is not set"))
-
-
-def _fal_video_available() -> bool:
-    """True if direct FAL_KEY is configured; raises on a stored-but-broken selection."""
-    from tools.tool_backend_helpers import fal_key_is_configured
-    _resolve_managed_fal_video_gateway()
     return fal_key_is_configured()
 
 
-def _get_managed_fal_video_client(managed_gateway):
-    """Reuse the managed FAL client so its internal httpx.Client is not leaked per call."""
-    global _managed_fal_video_client, _managed_fal_video_client_config
-    from tools.fal_common import _ManagedFalSyncClient
-    client_config = (managed_gateway.gateway_origin.rstrip("/"), managed_gateway.beam_user_token)
-    with _managed_fal_video_client_lock:
-        if _managed_fal_video_client is None or _managed_fal_video_client_config != client_config:
-            _managed_fal_video_client = _ManagedFalSyncClient(_load_fal_client(), key=managed_gateway.beam_user_token,
-                                                              queue_run_origin=managed_gateway.gateway_origin)
-            _managed_fal_video_client_config = client_config
-        return _managed_fal_video_client
-
-
 def _submit_fal_video_request(endpoint: str, arguments: dict[str, Any]):
-    """Submit via direct credentials or the managed queue gateway; ``.get()`` blocks."""
+    """Submit via direct credentials; ``.get()`` blocks."""
     client = _load_fal_client()
     headers = {"x-idempotency-key": str(uuid.uuid4())}
-    managed_gateway = _resolve_managed_fal_video_gateway()
-    if managed_gateway is None:
-        return client.submit(endpoint, arguments=arguments, headers=headers)
-    from tools.fal_common import (
-        _extract_http_status, _managed_fal_billing_error, submit_managed_fal_with_rate_limit_retry,
-    )
-    try:
-        return submit_managed_fal_with_rate_limit_retry(
-            lambda request_headers: _get_managed_fal_video_client(managed_gateway).submit(
-                endpoint, arguments=arguments, headers=request_headers),
-            what="video endpoint", name=endpoint)
-    except Exception as exc:
-        status = _extract_http_status(exc)
-        if status is not None and 400 <= status < 500:
-            billing = _managed_fal_billing_error(exc, "endpoint")
-            if billing is not None:
-                raise ValueError(
-                    f"Beam Subscription gateway rejected endpoint '{endpoint}' (HTTP {status}): {billing}") from exc
-            raise ValueError(f"Beam Subscription gateway rejected endpoint '{endpoint}' (HTTP {status}). This model may not yet be enabled "
-                             f"on the Beam Portal's FAL proxy. Either:\n  • Set FAL_KEY in your environment to use FAL.ai directly, or\n"
-                             f"  • Pick a different model via `beam tools` → Video Generation.") from exc
-        raise
+    return client.submit(endpoint, arguments=arguments, headers=headers)
 
 
 # ByteDance SeedVR2 on FAL: $0.001/megapixel of output; a 5s 720p→1440p 2x pass is roughly $0.44.
@@ -296,10 +247,6 @@ def _upscale_video(video_url: str, source_request_id: Optional[str] = None) -> O
     try:
         logger.info("Upscaling video with SeedVR2 (%dx)...", UPSCALER_FACTOR)
         arguments: dict[str, Any] = {"video_url": video_url, "upscale_mode": "factor", "upscale_factor": UPSCALER_FACTOR}
-        if _resolve_managed_fal_video_gateway() is not None:
-            if not source_request_id:
-                raise RuntimeError("Managed SeedVR upscale requires the source FAL request id")
-            arguments["source_request_id"] = source_request_id
         result = _submit_fal_video_request(UPSCALER_ENDPOINT, arguments).get()
     except Exception as exc:
         logger.warning("Video upscale failed: %s", exc)

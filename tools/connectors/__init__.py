@@ -1,12 +1,9 @@
-"""Connector integration boundary for managed gateway accounts and local MCP servers.
+"""Connector integration boundary for local MCP servers.
 
 Only the names below are cross-package surface; imports beyond it need a design decision.
 Siblings: ``contract`` (states, actors, transition table), ``operation`` (the record),
-``live`` (open operation per session), ``run`` (the lifecycle loop), ``managed`` / ``mcp``
-(per-kind hooks), ``targets``, ``search``, ``dispatch``, ``gateway/`` (HTTP wire + client).
-
-The surface is exported lazily (PEP 562): eager submodule imports here deadlocked the
-concurrent registry scan and the Group Chat worker (see test_connectors_import_deadlock.py).
+``live`` (open operation per session), ``run`` (the lifecycle loop), ``mcp``,
+``targets``.
 """
 
 import importlib
@@ -16,11 +13,6 @@ _LAZY_EXPORTS: dict[str, str] = {
     "MANAGE_CONNECTIONS_SCHEMA": "tools.connectors.tool",
     "manage_connections": "tools.connectors.tool",
 }
-
-
-def is_connector_name(_name: str) -> bool:
-    """Hosted connectors have been removed; only local MCP servers remain."""
-    return False
 
 __all__ = sorted(_LAZY_EXPORTS)
 

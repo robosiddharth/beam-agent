@@ -29,10 +29,6 @@ def _load_fal_client() -> Any:
 
 
 from tools.debug_helpers import DebugSession
-from tools.fal_common import (
-    _ManagedFalSyncClient, _extract_http_status, _managed_fal_billing_error,
-    _normalize_fal_queue_url_format, submit_managed_fal_with_rate_limit_retry,
-)
 from tools.image_generation_catalog import (
     DEFAULT_ASPECT_RATIO, DEFAULT_MODEL, FAL_MODELS, UPSCALER_CREATIVITY, UPSCALER_DEFAULT_PROMPT,
     UPSCALER_FACTOR, UPSCALER_GUIDANCE_SCALE, UPSCALER_MODEL, UPSCALER_NEGATIVE_PROMPT,
@@ -45,48 +41,13 @@ logger = logging.getLogger(__name__)
 _debug = DebugSession("image_tools", env_var="IMAGE_TOOLS_DEBUG")
 
 
-def _resolve_managed_fal_gateway():
-    """Direct FAL_KEY only (managed FAL gateway removed)."""
-    selected = read_selection("image_gen")
-    if selected is not None and not fal_key_is_configured():
-        raise ValueError(selection_error("image_gen", selected, "FAL_KEY is not set"))
-
-
-class ImageGenerationInterrupted(Exception):
-    """Raised when the user interrupts while a FAL job is in flight."""
-
-
-def _wait_fal_result(handler, *, poll_seconds: float = 0.5):
-    """Interrupt-aware ``handler.get()``: the SDK blocks 30-60s, hiding user interrupts.
-
-    The get runs on a daemon worker; the interrupt bit is polled between join slices and on
-    interrupt the worker is abandoned (remote job keeps running).
-    """
-    from tools.interrupt import is_interrupted
-    result_box: list = []
-    error_box: list = []
-    def _get():
-        try:
-            result_box.append(handler.get())
-        except BaseException as exc:
-            error_box.append(exc)
-    worker = threading.Thread(target=_get, daemon=True, name="fal-result-wait")
-    worker.start()
-    while worker.is_alive():
-        if is_interrupted():
-            raise ImageGenerationInterrupted(
-                "Image generation interrupted by user — abandoned the in-flight FAL job.")
-        worker.join(timeout=poll_seconds)
-    if error_box:
-        raise error_box[0]
-    return result_box[0] if result_box else None
-
-
 def _submit_fal_request(model: str, arguments: dict[str, Any]):
     """Submit a FAL request using direct credentials."""
     _load_fal_client()
+    selected = read_selection("image_gen")
+    if selected is not None and not fal_key_is_configured():
+        raise ValueError(selection_error("image_gen", selected, "FAL_KEY is not set"))
     request_headers = {"x-idempotency-key": str(uuid.uuid4())}
-    _resolve_managed_fal_gateway()
     return fal_client.submit(model, arguments=arguments, headers=request_headers)
 
 
@@ -425,16 +386,11 @@ def image_generate_tool(
 
 
 def check_fal_api_key() -> bool:
-    """True if the selected FAL backend (never configured: any FAL backend) is available.
-
-    A stored-but-broken selection reports False here (registry gating); the naming error
-    surfaces at call time from ``_resolve_managed_fal_gateway``.
-    """
-    try:
-        gateway = _resolve_managed_fal_gateway()
-    except ValueError:
+    """True if direct FAL_KEY is configured and any stored selection is satisfied."""
+    selected = read_selection("image_gen")
+    if selected is not None and not fal_key_is_configured():
         return False
-    return bool(gateway) or fal_key_is_configured()
+    return fal_key_is_configured()
 
 
 def _build_no_backend_setup_message() -> str:
@@ -620,50 +576,6 @@ def _normalize_krea_model(model_id: Optional[str]) -> Optional[str]:
     return candidate if candidate in KREA_MODEL_IDS else None
 
 
-def _managed_model_plugin() -> Optional[tuple]:
-    return None
-
-
-def _maybe_route_managed_model(
-    prompt: str, aspect_ratio: str, image_url: Optional[str] = None,
-    reference_image_urls: Optional[list] = None, upscale: Optional[bool] = None,
-    controls: Optional[dict[str, Any]] = None) -> Optional[str]:
-    """JSON result from the Krea or Portal gateway the stored model belongs to, or ``None`` to fall
-    through to FAL.
-
-    A Krea model with no reachable Krea gateway falls through (direct/BYO users keep their
-    pipeline); a Portal model never does — falling through would silently bill a FAL default.
-    """
-    target = _managed_model_plugin()
-    if target is None:
-        return None
-    plugin_name, model_id = target
-    try:
-        if plugin_name == "krea":
-            from plugins.image_gen.krea import _resolve_managed_krea_gateway
-            if _resolve_managed_krea_gateway() is None:
-                return None
-        provider = _get_plugin_provider(plugin_name)
-    except Exception as exc:
-        logger.debug("Managed %s routing unavailable: %s", plugin_name, exc)
-        provider = None
-    if provider is None:
-        if plugin_name == "krea":
-            return None
-        return _provider_error(
-            f"image_gen.model='{model_id}' is a Beam Portal model but the Portal image backend is not "
-            f"available. Pick another model via `beam tools` → Image Generation.", "provider_not_registered")
-    kwargs: dict[str, Any] = {"prompt": prompt, "aspect_ratio": aspect_ratio, "model": model_id}
-    try:
-        _add_provider_kwargs(kwargs, image_url, reference_image_urls, upscale,
-                             controls=_declared_controls(provider, controls))
-        result = provider.generate(**kwargs)
-    except Exception as exc:
-        logger.warning("Managed %s routing failed: %s", plugin_name, exc)
-        return _provider_error(f"Managed {provider.display_name} generation error: {exc}", "provider_exception")
-    return _provider_result(result, f"{provider.display_name} provider returned a non-dict result")
-
-
 def _confine_source_images(image_url, reference_image_urls, task_id, *, permitted: tuple = ("image",)):
     """Resolve path-like sources to ``data:`` URLs under a non-local terminal backend.
 
@@ -751,19 +663,12 @@ _NO_CAPABILITIES = {"modalities": ["text"], "max_reference_images": 0, "supports
 def _active_image_capabilities() -> dict[str, Any]:
     """Best-effort capabilities of the active backend/model; never raises.
 
-    Mirrors runtime dispatch: a Krea or Portal model id under the managed selection asks that
-    plugin, a set ``image_gen.provider`` asks that plugin, else the FAL catalog.
+    A set ``image_gen.provider`` asks that plugin, else the FAL catalog.
     Fail-closed: an undeclared capability is advertised as absent.
     """
     info: dict[str, Any] = dict(_NO_CAPABILITIES)
     configured_provider = _read_configured_image_provider()
-    managed = _managed_model_plugin()
-    if managed is not None:
-        plugin_name = managed[0]
-    elif configured_provider and configured_provider != "fal":
-        plugin_name = configured_provider
-    else:
-        plugin_name = None
+    plugin_name = configured_provider if configured_provider and configured_provider != "fal" else None
     if plugin_name:
         try:
             provider = _get_plugin_provider(plugin_name)

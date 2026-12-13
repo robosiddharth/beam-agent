@@ -34,9 +34,8 @@ def _ring_vendor_keyless(name: str) -> bool:
     """Did *name*'s own provider route this call through the anonymous keyless ring?
 
     Mirrors the predicate each ring provider evaluates before calling, so eligibility reflects what
-    actually happened. Firecrawl owns extra routes that bypass the ring without a key — the managed
-    Beam Tool Gateway (persisted ``beam`` selection, or the legacy never-configured fallback when the
-    gateway is ready) and a self-hosted ``FIRECRAWL_API_URL`` — so it is asked directly.
+    actually happened. Firecrawl owns an extra route that bypasses the ring without a key — a
+    self-hosted ``FIRECRAWL_API_URL`` — so it is asked directly.
     """
     if name == "firecrawl":
         from plugins.web.firecrawl.provider import _use_keyless_ring
@@ -47,16 +46,12 @@ def _ring_vendor_keyless(name: str) -> bool:
     return use_keyless(name, get_provider_env(key_var) if key_var else "")
 
 
-def _managed_search_fallback(provider, original_error: str, query: str, limit: int):
-    return None
-
-
 def _rescue_eligible(provider) -> bool:
     """True when a failed call on *provider* should get a one-shot rescue.
 
     Eligible: any call that did NOT go through the keyless ring — a non-ring backend, a ring vendor
-    in keyed mode, or a ring vendor routed through the managed gateway / a self-hosted instance. A
-    ring vendor that walked the ring is NOT eligible: its failure means the ring already failed.
+    in keyed mode, or a self-hosted instance. A ring vendor that walked the ring is NOT eligible:
+    its failure means the ring already failed.
     """
     if not _keyless_rescue_enabled() or provider is None:
         return False

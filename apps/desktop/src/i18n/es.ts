@@ -2062,16 +2062,6 @@ export const esOverrides = {
       activeBackend: 'Activo',
       activeBackendHint: 'Este es tu backend activo',
       useBackend: 'Usar este backend',
-      beamIncluded: 'Incluido con una suscripción de Beam AI: inicia sesión con tu cuenta de Beam AI para activarlo.',
-      beamAuthNeededTitle: 'Inicia sesión con tu cuenta de Beam AI',
-      beamAuthNeededMessage: (provider: string) =>
-        `${provider} está guardado, pero solo funcionará cuando inicies sesión con tu cuenta de Beam AI.`,
-      beamAuthSignIn: 'Iniciar sesión',
-      beamAuthDoneTitle: 'Cuenta de Beam AI conectada',
-      beamAuthDoneMessage: 'Los backends de tu suscripción ya están activos.',
-      beamAuthFailed: 'No se completó el inicio de sesión en Beam AI',
-      beamAuthFailedMessage: 'Vuelve a intentarlo.',
-      beamAuthTryAgain: 'Reintentar',
       noApiKeyRequired: 'No se requiere clave API.',
       postSetupHint: step =>
         `Este backend necesita una instalación única (${step}). Se ejecuta en esta máquina y puede tardar unos minutos.`,

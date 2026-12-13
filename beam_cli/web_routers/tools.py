@@ -401,8 +401,6 @@ async def get_toolset_config(name: str, profile: Optional[str] = None):
                     search_backend = extract_backend = None
                 payload["active_search_backend"] = search_backend
                 payload["active_extract_backend"] = extract_backend
-                payload["search_via_beam"] = False
-                payload["extract_via_beam"] = False
         return payload
 
     return await asyncio.to_thread(_read)
@@ -488,9 +486,7 @@ async def select_toolset_provider(
 
     ``web`` only: ``capability`` ('search' | 'extract') writes
     ``web.<capability>_backend`` (the override the dispatchers resolve first);
-    omitted -> legacy ``web.backend``.  Managed Beam rows report Portal
-    entitlement (``needs_beam_auth`` + ``feature``): the GUI has no inline
-    login, so an unentitled selection would write config and never activate.
+    omitted -> legacy ``web.backend``.
     """
     from beam_cli.tools_config import apply_provider_selection, web_provider_capabilities
 

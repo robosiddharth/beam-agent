@@ -2072,16 +2072,6 @@ export const frOverrides = {
       activeBackend: 'Actif',
       activeBackendHint: "Il s'agit de votre backend actif",
       useBackend: 'Utiliser ce backend',
-      beamIncluded: 'Inclus avec un abonnement Beam AI — connectez-vous au portail Beam AI pour activer.',
-      beamAuthNeededTitle: 'Se connecter au portail Beam AI',
-      beamAuthNeededMessage: provider =>
-        `${provider} est enregistré mais ne s'activera pas tant que vous ne vous serez pas connecté au portail Beam AI.`,
-      beamAuthSignIn: 'Se connecter',
-      beamAuthDoneTitle: 'Portail Beam AI connecté',
-      beamAuthDoneMessage: "Vos backends d'abonnement sont maintenant actifs.",
-      beamAuthFailed: "La connexion au portail Beam AI n'a pas été terminée",
-      beamAuthFailedMessage: 'Réessayez.',
-      beamAuthTryAgain: 'Réessayer',
       noApiKeyRequired: 'Aucune clé API requise.',
       postSetupHint: step =>
         `Ce backend nécessite une installation unique (${step}). S'exécute sur cette machine — peut prendre quelques minutes.`,

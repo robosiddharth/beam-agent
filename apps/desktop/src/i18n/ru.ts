@@ -1446,13 +1446,6 @@ export const ruOverrides = {
       activeBackend: 'Активен',
       activeBackendHint: 'Это ваш активный бэкенд',
       useBackend: 'Использовать этот бэкенд',
-      beamIncluded: 'Входит в подписку Beam AI — войдите в Beam AI Portal, чтобы активировать.',
-      beamAuthNeededTitle: 'Войдите в Beam AI Portal',
-      beamAuthNeededMessage: provider => `${provider} сохранён, но не активируется, пока вы не войдёте в Beam AI Portal.`,
-      beamAuthSignIn: 'Войти',
-      beamAuthDoneTitle: 'Beam AI Portal подключён',
-      beamAuthDoneMessage: 'Ваши бэкенды по подписке теперь активны.',
-      beamAuthFailed: 'Вход в Beam AI Portal не завершён',
       noApiKeyRequired: 'API-ключ не требуется.',
       postSetupHint: step =>
         `Этому бэкенду нужна однократная установка (${step}). Выполняется на этой машине — может занять несколько минут.`,

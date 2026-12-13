@@ -1573,15 +1573,6 @@ export interface Translations extends NoticeTranslations {
       activeBackend: string
       activeBackendHint: string
       useBackend: string
-      beamIncluded: string
-      beamAuthNeededTitle: string
-      beamAuthNeededMessage: (provider: string) => string
-      beamAuthSignIn: string
-      beamAuthDoneTitle: string
-      beamAuthDoneMessage: string
-      beamAuthFailed: string
-      beamAuthFailedMessage: string
-      beamAuthTryAgain: string
       noApiKeyRequired: string
       postSetupHint: (step: string) => string
       postSetupInstalledHint: string

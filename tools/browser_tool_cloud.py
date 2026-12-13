@@ -134,7 +134,7 @@ def _resolve_cloud_provider_uncached() -> Optional[CloudBrowserProvider]:
                 _bt._cloud_provider_resolved = True
                 return None
             if provider_key == "beam":
-                # Managed "Beam Subscription" is serviced by the Browser Use provider.
+                # Browser Use cloud backend (direct BROWSER_USE_API_KEY).
                 provider_key = "browser-use"
         if provider_key:
             resolved = _instantiate_explicit_cloud_provider(provider_key)

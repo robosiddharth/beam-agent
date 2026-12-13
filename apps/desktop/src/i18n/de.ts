@@ -2067,16 +2067,6 @@ export const deOverrides = {
       activeBackend: 'Aktiv',
       activeBackendHint: 'Das ist Ihr aktives Backend',
       useBackend: 'Dieses Backend verwenden',
-      beamIncluded: 'In einem Beam AI-Abo enthalten – melden Sie sich im Beam AI Portal an, um es zu aktivieren.',
-      beamAuthNeededTitle: 'Im Beam AI Portal anmelden',
-      beamAuthNeededMessage: provider =>
-        `${provider} ist gespeichert, wird aber erst aktiviert, wenn Sie sich im Beam AI Portal anmelden.`,
-      beamAuthSignIn: 'Anmelden',
-      beamAuthDoneTitle: 'Beam AI Portal verbunden',
-      beamAuthDoneMessage: 'Ihre Abo-Backends sind jetzt aktiv.',
-      beamAuthFailed: 'Die Beam AI-Portal-Anmeldung wurde nicht abgeschlossen',
-      beamAuthFailedMessage: 'Versuchen Sie es erneut.',
-      beamAuthTryAgain: 'Erneut versuchen',
       noApiKeyRequired: 'Kein API-Key erforderlich.',
       postSetupHint: step =>
         `Dieses Backend braucht eine einmalige Installation (${step}). Läuft auf diesem Rechner – kann ein paar Minuten dauern.`,

@@ -1354,14 +1354,6 @@ export const jaOverrides = {
       activeBackend: '使用中',
       activeBackendHint: 'これが現在アクティブなバックエンドです',
       useBackend: 'このバックエンドを使う',
-      beamIncluded: 'Beam AI サブスクリプションに含まれています。有効にするには Beam AI Portal にサインインしてください。',
-      beamAuthNeededTitle: 'Beam AI Portal にサインイン',
-      beamAuthNeededMessage: provider =>
-        `${provider} は保存されましたが、Beam AI Portal にサインインするまで有効になりません。`,
-      beamAuthSignIn: 'サインイン',
-      beamAuthDoneTitle: 'Beam AI Portal に接続しました',
-      beamAuthDoneMessage: 'サブスクリプションのバックエンドが有効になりました。',
-      beamAuthFailed: 'Beam AI Portal のサインインが完了しませんでした',
       noApiKeyRequired: 'API キーは不要です。',
       postSetupHint: step =>
         `このバックエンドは一度だけインストールが必要です (${step})。このマシン上で実行され、数分かかる場合があります。`,

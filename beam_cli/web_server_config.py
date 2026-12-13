@@ -764,7 +764,6 @@ def _apply_main_assignment_sync(cfg: dict, provider: str, model: str, base_url: 
     cfg["model"] = model_cfg
 
     new_provider = provider.strip().lower()
-    gateway_tools = []
     save_config(cfg)
     if new_provider in {"custom", "local"} and base_url and not endpoint_already_known:
         _register_custom_endpoint(base_url, api_key, model)
@@ -775,7 +774,6 @@ def _apply_main_assignment_sync(cfg: dict, provider: str, model: str, base_url: 
         "provider": provider,
         "model": model,
         "base_url": model_cfg.get("base_url", ""),
-        "gateway_tools": gateway_tools,
         "stale_aux": _stale_aux_pins(cfg, new_provider),
     }
 

@@ -1717,16 +1717,6 @@ export const en: Translations = {
       activeBackend: 'Active',
       activeBackendHint: 'This is your active backend',
       useBackend: 'Use this backend',
-      beamIncluded: 'Included with a Beam AI subscription — sign in with your Beam AI account to activate.',
-      beamAuthNeededTitle: 'Sign in with your Beam AI account',
-      beamAuthNeededMessage: provider =>
-        `${provider} is saved but will only work once you sign in with your Beam AI account.`,
-      beamAuthSignIn: 'Sign in',
-      beamAuthDoneTitle: 'Beam AI account connected',
-      beamAuthDoneMessage: 'Your subscription backends are now active.',
-      beamAuthFailed: 'Beam AI sign-in did not complete',
-      beamAuthFailedMessage: 'Try again.',
-      beamAuthTryAgain: 'Try again',
       noApiKeyRequired: 'No API key required.',
       postSetupHint: step =>
         `This backend needs a one-time install (${step}). Runs on this machine — may take a few minutes.`,
