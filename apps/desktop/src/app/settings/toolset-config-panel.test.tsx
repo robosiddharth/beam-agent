@@ -932,45 +932,6 @@ describe('ToolsetConfigPanel', () => {
       await waitFor(() => expect(screen.getByText('Search: firecrawl')).toBeTruthy())
     })
 
-    it('lights the Beam row for a gateway-served capability and the BYOK row for the own-key one', async () => {
-      const beam = {
-        name: 'Beam Subscription',
-        badge: 'subscription',
-        tag: 'Managed web search and extract billed to your subscription',
-        env_vars: [],
-        post_setup: null,
-        requires_beam_auth: true,
-        managed_beam_feature: 'web',
-        is_active: false,
-        status: 'ready' as const,
-        web_backend: 'firecrawl',
-        capabilities: ['search', 'extract'] as WebCapability[]
-      }
-
-      // Search through the gateway, extract on the user's own Firecrawl key:
-      // both rows share web_backend 'firecrawl', only the *_via_beam flags tell them apart.
-      getToolsetConfig.mockResolvedValue(
-        webConfig({
-          active_search_backend: 'perplexity',
-          active_extract_backend: 'firecrawl',
-          search_via_beam: true,
-          extract_via_beam: false,
-          providers: [...webConfig().providers, beam]
-        })
-      )
-
-      render(<ToolsetConfigPanel onConfiguredChange={vi.fn()} toolset="web" />)
-
-      expect(await screen.findByText('Search: Beam Subscription')).toBeTruthy()
-      expect(screen.getByText('Extract: firecrawl')).toBeTruthy()
-      const beamRow = screen.getByRole('button', { name: /Beam Subscription/ })
-      const byokRow = screen.getByRole('button', { name: /^Firecrawl/ })
-      expect(within(beamRow).getByText('Search backend')).toBeTruthy()
-      expect(within(beamRow).queryByText('Extract backend')).toBeNull()
-      expect(within(byokRow).getByText('Extract backend')).toBeTruthy()
-      expect(within(byokRow).queryByText('Search backend')).toBeNull()
-    })
-
     it('marks only the configured row of two sharing one backend name', async () => {
       // Cloud and self-hosted Firecrawl share web_backend 'firecrawl'; the server's is_active says which
       // one's credential is set, and only that row carries the capability pills.

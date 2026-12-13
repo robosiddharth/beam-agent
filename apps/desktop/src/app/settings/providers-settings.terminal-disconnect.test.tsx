@@ -97,19 +97,19 @@ describe('connected external provider row', () => {
     listOAuthProviders.mockResolvedValue({
       providers: [
         {
-          cli_command: 'beam auth add beam',
+          cli_command: 'beam auth add anthropic',
           disconnectable: true,
           docs_url: '',
           flow: 'device_code',
-          id: 'beam',
-          name: 'Beam',
+          id: 'anthropic',
+          name: 'Anthropic',
           status: { logged_in: true }
         }
       ]
     })
 
     await renderAccounts()
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove Beam AI Portal' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Anthropic' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }))
 
     await waitFor(() => expect(disconnectOAuthProvider).toHaveBeenCalled())
