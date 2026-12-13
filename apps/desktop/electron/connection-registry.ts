@@ -28,11 +28,7 @@
  */
 
 import {
-  hostLabelFromBaseUrl,
-  normalizeRemoteBaseUrl,
-  normalizeRemoteHeaders,
-  normalizeSshConfig,
-  normAuthMode
+  normalizeSshConfig
 } from './connection-config'
 import { matchingConnectionId } from './connection-route-identity'
 
@@ -48,21 +44,8 @@ export interface RegistryConnection {
   kind: ConnectionKind
   /** Required, unique (case-insensitive) display name — the "device name". */
   label: string
-  /** remote/cloud: normalized base URL. */
-  url?: string
-  /** remote/cloud: 'token' | 'oauth'. */
-  authMode?: 'oauth' | 'token'
-  /** remote: encrypted token envelope (opaque here; main.ts encrypts/decrypts). */
+  /** ssh: encrypted adopted session-token envelope (opaque here; main.ts encrypts/decrypts). */
   token?: unknown
-  /** remote/cloud: extra gateway headers (Cloudflare Access etc.). Secret
-   * envelopes, same shape as `token`; names pre-filtered through
-   * normalizeRemoteHeaders. Optional and additive — v2 registries written
-   * before this field keep loading unchanged. */
-  headers?: Record<string, unknown>
-  /** cloud: portal org slug/id the instance was discovered under. */
-  org?: string
-  /** Cloud instance name, separate from the user-editable label. */
-  name?: string
   /** ssh fields (normalizeSshConfig shapes). */
   host?: string
   user?: string
@@ -792,21 +775,12 @@ function pickCanonicalConnection<T extends { connection: RegistryConnection; ord
 
 export interface UpdateEligibility {
   eligible: boolean
-  /** Present when not eligible: 'cloud-managed' (platform updates it). */
-  reason?: 'cloud-managed'
 }
 
 /**
- * Whether "Update all instances" may drive this connection. Beam Cloud
- * instances are platform-managed — we never run `beam update` against them.
- * Local, remote, and ssh sources are all eligible (reachability and busy
- * checks happen at dispatch time, not here).
+ * Whether "Update all instances" may drive this connection.
  */
-export function updateEligibility(connection: RegistryConnection): UpdateEligibility {
-  if (connection.kind === 'cloud') {
-    return { eligible: false, reason: 'cloud-managed' }
-  }
-
+export function updateEligibility(_connection: RegistryConnection): UpdateEligibility {
   return { eligible: true }
 }
 
@@ -862,36 +836,13 @@ export interface ConnectionInput {
   id?: string
   kind: ConnectionKind
   label: string
-  url?: string
-  authMode?: string
   token?: unknown
-  headers?: Record<string, unknown>
-  org?: string
-  /** Cloud instance name, separate from the user-editable label. */
-  name?: string
   host?: string
   user?: string
   port?: number | string
   keyPath?: string
   remoteBeamPath?: string
   remoteProfile?: string
-}
-
-/**
- * Validate + normalize a save payload into a RegistryConnection.
- * Throws with a user-facing message on any violation. `registry` supplies the
- * uniqueness context; when `input.id` matches an existing entry this is an
- * edit and that entry is excluded from the label-collision check.
- */
-/**
- * Auth mode a stored remote-shaped entry actually uses. A Beam Cloud gateway
- * signs in through its OAuth session and never keeps a pasted token (the save
- * path drops one), so a cloud entry on token auth with no token has no
- * credential at all and Test can only fail (#89529). Read it as oauth; a cloud
- * entry that does carry a token keeps its mode.
- */
-function storedAuthMode(kind: ConnectionKind, authMode: unknown, token: unknown): 'oauth' | 'token' {
-  return kind === 'cloud' && !token ? 'oauth' : normAuthMode(authMode)
 }
 
 export function normalizeConnectionInput(input: ConnectionInput, registry: ConnectionRegistry): RegistryConnection {
@@ -976,62 +927,6 @@ export function normalizeConnectionInput(input: ConnectionInput, registry: Conne
     return entry
   }
 
-  if (kind === 'remote' || kind === 'cloud') {
-    // normalizeRemoteBaseUrl throws its own user-facing message on bad input.
-    const url = normalizeRemoteBaseUrl(input.url)
-
-    // Duplicate prevention: remote/cloud entries collide on the normalized URL
-    // (trimmed, trailing slashes stripped, lowercased) regardless of kind — a
-    // cloud entry and a remote entry pointing at the same gateway are dupes.
-    const urlKey = (value: string) => value.trim().replace(/\/+$/, '').toLowerCase()
-
-    const urlDupe = registry.connections.find(
-      c => (c.kind === 'remote' || c.kind === 'cloud') && c.id !== id && urlKey(c.url || '') === urlKey(url)
-    )
-
-    if (urlDupe) {
-      throw new Error(`A connection to this gateway URL already exists ("${urlDupe.label}").`)
-    }
-
-    // Cloud never stores a token (below), so it is always oauth.
-    const authMode = storedAuthMode(kind, input.authMode, undefined)
-    const entry: RegistryConnection = { id, kind, label, url, authMode }
-
-    // A token is only meaningful for token-auth remotes. Dropping it here is
-    // what clears the stale envelope when an entry is switched token→oauth
-    // (or is a cloud entry, which authenticates via the portal session) —
-    // otherwise dead secret material rides along on the edited entry.
-    if (input.token !== undefined && kind === 'remote' && authMode === 'token') {
-      entry.token = input.token
-    }
-
-    // Extra gateway headers (access-proxy credentials) apply to any
-    // remote-shaped entry regardless of auth mode — Cloudflare Access sits in
-    // front of both token- and OAuth-gated gateways. Normalization drops
-    // transport-/Beam-managed names; an empty result stores nothing.
-    if (input.headers !== undefined) {
-      const headers = normalizeRemoteHeaders(input.headers)
-
-      if (Object.keys(headers).length > 0) {
-        entry.headers = headers
-      }
-    }
-
-    const name = String(input.name || '').trim()
-
-    if (kind === 'cloud' && name) {
-      entry.name = name
-    }
-
-    const org = String(input.org || '').trim()
-
-    if (kind === 'cloud' && org) {
-      entry.org = org
-    }
-
-    return entry
-  }
-
   throw new Error(`Unknown connection kind: ${String(kind)}`)
 }
 
@@ -1057,25 +952,10 @@ export function mergeConnectionInput(input: ConnectionInput, existing?: null | R
     }
   }
 
-  inherit('url')
-  inherit('authMode')
-  inherit('org')
-
-  if (
-    input.kind === 'cloud' &&
-    (input.url === undefined || normalizeRemoteBaseUrl(input.url) === normalizeRemoteBaseUrl(existing.url))
-  ) {
-    inherit('name')
-  }
-
   inherit('host')
   inherit('keyPath')
   inherit('remoteBeamPath')
   inherit('remoteProfile')
-  // Headers inherit like other dial fields: an edit payload that omits the
-  // field keeps the stored set; an explicit payload (even {}) is
-  // authoritative so the editor can clear them.
-  inherit('headers')
 
   // ssh user/port: the editor shows ONE composite host field (user@host:port),
   // and normalizeSshConfig gives explicit user/port fields precedence over the
@@ -1105,9 +985,6 @@ export function connectionDialFieldsChanged(before: RegistryConnection, after: R
   }
 
   const fields: (keyof RegistryConnection)[] = [
-    'url',
-    'authMode',
-    'org',
     'host',
     'user',
     'port',
@@ -1125,13 +1002,7 @@ export function connectionDialFieldsChanged(before: RegistryConnection, after: R
   // Token envelopes are opaque here (main.ts encrypts). An edit that carries
   // no new token inherits the stored envelope verbatim, so structural
   // equality is exact for the label-only case.
-  if (JSON.stringify(before.token ?? null) !== JSON.stringify(after.token ?? null)) {
-    return true
-  }
-
-  // Headers are dial material too: a changed access-proxy credential means
-  // every open socket/backend authenticated with the OLD set.
-  return JSON.stringify(before.headers ?? null) !== JSON.stringify(after.headers ?? null)
+  return JSON.stringify(before.token ?? null) !== JSON.stringify(after.token ?? null)
 }
 
 // ── Registry-level operations (all pure: return a new registry) ────────────
@@ -1230,8 +1101,7 @@ export function normalizeRegistry(raw: unknown): ConnectionRegistry {
       if (!label) {
         // Defensive: registry entries are always written with labels, but a
         // hand-edited file may drop one. Derive rather than discard.
-        label =
-          kind === 'ssh' ? String(entry.host || 'ssh') : hostLabelFromBaseUrl(String(entry.url || '')) || String(kind)
+        label = kind === 'ssh' ? String(entry.host || 'ssh') : String(kind)
       }
 
       label = uniqueLabel(label, seenLabels)
@@ -1251,40 +1121,7 @@ export function normalizeRegistry(raw: unknown): ConnectionRegistry {
 
       const clean: RegistryConnection = { id, kind, label }
 
-      if (kind === 'remote' || kind === 'cloud') {
-        const url = String(entry.url || '').trim()
-
-        if (!url) {
-          quarantine('entry-missing-url', item)
-
-          continue
-        }
-
-        clean.url = url
-        clean.authMode = storedAuthMode(kind, entry.authMode, entry.token)
-
-        if (entry.token !== undefined) {
-          clean.token = entry.token
-        }
-
-        const storedHeaders = normalizeRemoteHeaders(entry.headers)
-
-        if (Object.keys(storedHeaders).length > 0) {
-          clean.headers = storedHeaders
-        }
-
-        const name = String(entry.name || '').trim()
-
-        if (kind === 'cloud' && name) {
-          clean.name = name
-        }
-
-        const org = String(entry.org || '').trim()
-
-        if (kind === 'cloud' && org) {
-          clean.org = org
-        }
-      } else if (kind === 'ssh') {
+      if (kind === 'ssh') {
         const ssh = normalizeSshConfig({ ...entry, mode: 'ssh' })
 
         if (!ssh) {

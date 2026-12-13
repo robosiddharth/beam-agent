@@ -1753,8 +1753,6 @@ export const esOverrides = {
       remoteDesc: 'Conecta esta shell de escritorio a un backend remoto de Beam.',
       remoteAuthHint:
         'Los gateways alojados usan OAuth o usuario y contraseña; los autohospedados pueden usar un token de sesión.',
-      remoteUrlTitle: 'URL remota',
-      remoteUrlDesc: 'URL base del backend del dashboard remoto. Se admiten prefijos de ruta, por ejemplo /beam.',
       probing: 'Comprobando cómo se autentica este gateway…',
       probeError:
         'Beam no puede llegar a esa dirección. Comprueba la URL y que el otro equipo esté ejecutando Beam; las opciones de inicio de sesión aparecen cuando responde.',
@@ -4095,9 +4093,6 @@ export const esOverrides = {
     remoteSetupTitle: 'Conectar con un Beam existente',
     remoteSetupDesc:
       'Introduce la URL de tu gateway. Beam detectará si necesita un token o iniciar sesión en el navegador.',
-    remoteUrlTitle: 'URL del gateway',
-    remoteUrlDesc: 'Usa la URL base del gateway de Beam e incluye https:// si es remoto.',
-    remoteUrlPlaceholder: 'https://gateway.example.com/beam',
     probing: 'Detectando la autenticación del gateway…',
     probeError:
       'Beam no puede llegar a esa dirección. Comprueba la URL y que el otro equipo esté ejecutando Beam; las opciones de inicio de sesión aparecen cuando responde.',

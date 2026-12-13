@@ -1066,9 +1066,6 @@ export const jaOverrides = {
       remoteTitle: 'リモートゲートウェイ',
       remoteDesc:
         'このデスクトップシェルをリモートの Beam バックエンドに接続します。ホスト型ゲートウェイは OAuth またはユーザー名とパスワードを使用します。自己ホスト型はセッショントークンを使用する場合があります。',
-      remoteUrlTitle: 'リモート URL',
-      remoteUrlDesc:
-        'リモートダッシュボードバックエンドのベース URL。/beam などのパスプレフィックスもサポートしています。',
       probing: 'このゲートウェイの認証方法を確認中…',
       probeError: 'このゲートウェイにまだ到達できません。URL を確認してください。応答後に認証方法が表示されます。',
       signedIn: 'サインイン済み',
@@ -2918,9 +2915,6 @@ export const jaOverrides = {
     remoteSetupTitle: '既存の Beam に接続',
     remoteSetupDesc:
       'ゲートウェイ URL を入力してください。Beam がトークンとブラウザーサインインのどちらが必要かを検出します。',
-    remoteUrlTitle: 'ゲートウェイ URL',
-    remoteUrlDesc: 'Beam ゲートウェイのベース URL を使用します。リモートの場合は https:// を含めてください。',
-    remoteUrlPlaceholder: 'https://gateway.example.com/beam',
     probing: 'ゲートウェイ認証方式を検出中...',
     probeError: 'その Beam ゲートウェイに到達できませんでした。',
     identityProvider: 'ID プロバイダー',

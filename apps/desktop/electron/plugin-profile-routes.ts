@@ -1,9 +1,7 @@
 import crypto from 'node:crypto'
 
 export interface ProfileRouteConfig {
-  cloudOrg: string
-  mode: 'cloud' | 'local' | 'remote' | 'ssh'
-  remoteUrl: string
+  mode: 'local' | 'ssh'
   sshHost: string
   sshPort: null | number
   sshRemoteBeamPath: string
@@ -34,7 +32,7 @@ interface RegistryProfileRouteAgent {
 interface RegistryProfileRouteSource {
   [field: string]: unknown
   id: string
-  kind: 'cloud' | 'local' | 'remote' | 'ssh'
+  kind: 'local' | 'ssh'
   remoteProfile?: string
 }
 

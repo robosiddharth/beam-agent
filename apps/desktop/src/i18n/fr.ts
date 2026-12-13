@@ -1757,9 +1757,6 @@ export const frOverrides = {
       remoteDesc: 'Connecter ce shell desktop à un backend Beam distant.',
       remoteAuthHint:
         "Les gateways hébergés utilisent OAuth ou un nom d'utilisateur et un mot de passe ; les auto-hébergés peuvent utiliser un jeton de session.",
-      remoteUrlTitle: 'URL distante',
-      remoteUrlDesc:
-        'URL de base du backend de tableau de bord distant. Les préfixes de chemin sont pris en charge, par exemple /beam.',
       probing: "Vérification de la méthode d'authentification de ce gateway…",
       probeError:
         "Impossible d'atteindre ce gateway pour le moment. Vérifiez l'URL — la méthode d'authentification apparaîtra une fois qu'il répondra.",
@@ -4108,9 +4105,6 @@ export const frOverrides = {
     remoteSetupTitle: 'Se connecter à un Beam existant',
     remoteSetupDesc:
       "Entrez l'URL du gateway. Beam détectera s'il a besoin d'un jeton ou d'une connexion par navigateur.",
-    remoteUrlTitle: 'URL du gateway',
-    remoteUrlDesc: "Utilisez l'URL de base du gateway Beam, y compris https:// pour les connexions distantes.",
-    remoteUrlPlaceholder: 'https://gateway.example.com/beam',
     probing: "Détection de l'authentification du gateway...",
     probeError: "Impossible d'atteindre ce gateway Beam.",
     probeErrorDetails: 'Détails',

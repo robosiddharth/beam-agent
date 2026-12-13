@@ -1046,12 +1046,8 @@ export interface DesktopActiveProfile {
 
 export interface DesktopConnectionConfig {
   envOverride: boolean
-  // The saved connection mode. 'cloud' is a Beam Cloud connection: it carries
-  // a remote-shaped block (remoteUrl = the selected agent's dashboardUrl,
-  // remoteAuthMode 'oauth') but is remembered as cloud so settings reopens into
-  // the cloud picker. Resolution treats cloud exactly as remote
-  // (cloud-auto-discovery Q3/Q6).
-  mode: 'local' | 'remote' | 'cloud' | 'ssh'
+  // The saved connection mode ('local' or 'ssh').
+  mode: 'local' | 'ssh'
   // The profile this config describes, or null for the global/default
   // connection. Per-profile entries let a profile point at its own backend.
   profile: null | string
@@ -1059,20 +1055,9 @@ export interface DesktopConnectionConfig {
   remoteOauthConnected: boolean
   remoteTokenPreview: string | null
   remoteTokenSet: boolean
-  // Whether OS-keychain-backed encryption (Electron safeStorage) is currently
-  // available on this machine. When false, a persisted remote token can only be
-  // stored as plain text on disk (with an explicit opt-in).
   secureTokenStorage: boolean
-  // Whether the currently-persisted remote token is stored with encoding
-  // 'plain' AND this machine cannot secure it (plain text on disk in
-  // connection.json on a keyring-less machine). Stays false while keychain
-  // encryption is opted out — plain text is the chosen mode there.
   remoteTokenPlainText: boolean
   remoteUrl: string
-  // For a 'cloud' connection: the persisted Beam Cloud org (slug or id) the
-  // connected instance was discovered under, so Settings → Gateway can reopen
-  // into that org. Empty string for remote/local.
-  cloudOrg: string
   sshHost: string
   sshUser: string
   sshPort: number | null
@@ -1082,21 +1067,10 @@ export interface DesktopConnectionConfig {
 }
 
 export interface DesktopConnectionConfigInput {
-  mode: 'local' | 'remote' | 'cloud' | 'ssh'
+  mode: 'local' | 'ssh'
   // When set, the save/apply/test targets this profile's per-profile remote
   // override instead of the global connection.
   profile?: null | string
-  remoteAuthMode?: 'oauth' | 'token'
-  remoteToken?: string
-  // When true and secure (OS-keychain) storage is unavailable, persist the
-  // remote token as plain text on disk instead of failing. Requires an explicit
-  // user opt-in from the renderer.
-  allowPlainTextToken?: boolean
-  remoteUrl?: string
-  // For a 'cloud' connection: the selected Beam Cloud org (slug or id) to
-  // persist so Settings can reopen into it. Ignored for remote/local modes.
-  cloudOrg?: string
-  cloudName?: string
   sshHost?: string
   sshUser?: string
   sshPort?: number | null

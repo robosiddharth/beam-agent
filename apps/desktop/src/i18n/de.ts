@@ -1753,8 +1753,6 @@ export const deOverrides = {
       remoteDesc: 'Verbindet diese Desktop-Shell mit einem entfernten Beam-Backend.',
       remoteAuthHint:
         'Gehostete Gateways verwenden OAuth oder Benutzername und Passwort; selbst gehostete können ein Session-Token verwenden.',
-      remoteUrlTitle: 'Remote-URL',
-      remoteUrlDesc: 'Basis-URL für das Remote-Dashboard-Backend. Pfad-Präfixe werden unterstützt, z. B. /beam.',
       probing: 'Authentifizierungsmethode dieses Gateways wird geprüft…',
       probeError:
         'Dieses Gateway ist noch nicht erreichbar. Prüfen Sie die URL – die Authentifizierungsmethode erscheint, sobald es antwortet.',
@@ -4098,9 +4096,6 @@ export const deOverrides = {
     remoteSetupTitle: 'Mit bestehendem Beam verbinden',
     remoteSetupDesc:
       'Geben Sie die URL Ihres Gateways ein. Beam erkennt, ob ein Token oder eine Browser-Anmeldung nötig ist.',
-    remoteUrlTitle: 'Gateway-URL',
-    remoteUrlDesc: 'Verwenden Sie die Basis-URL des Beam Gateways, bei Remote-Gateways einschließlich https://.',
-    remoteUrlPlaceholder: 'https://gateway.example.com/beam',
     probing: 'Gateway-Authentifizierung wird erkannt...',
     probeError: 'Dieses Beam Gateway konnte nicht erreicht werden.',
     probeErrorDetails: 'Details',

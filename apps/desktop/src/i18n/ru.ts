@@ -1152,8 +1152,6 @@ export const ruOverrides = {
       remoteDesc: 'Подключает это приложение к удалённому бэкенду Beam.',
       remoteAuthHint:
         'Хостинговые шлюзы используют OAuth или логин/пароль; самохостинговые могут использовать токен сессии.',
-      remoteUrlTitle: 'Удалённый URL',
-      remoteUrlDesc: 'Базовый URL удалённого бэкенда дашборда. Поддерживаются префиксы пути, например /beam.',
       probing: 'Проверяем, как аутентифицируется этот шлюз…',
       probeError:
         'Пока не удалось связаться с этим шлюзом. Проверьте URL — способ аутентификации появится, когда он ответит.',
@@ -3172,9 +3170,6 @@ export const ruOverrides = {
     localStartUnavailable: 'Не удалось начать локальную установку. Перезапустите Beam и попробуйте снова.',
     remoteSetupTitle: 'Подключиться к существующему Beam',
     remoteSetupDesc: 'Введите URL вашего шлюза. Beam определит, нужен токен или вход через браузер.',
-    remoteUrlTitle: 'URL шлюза',
-    remoteUrlDesc: 'Используйте базовый URL шлюза Beam, включая https:// для удалённых.',
-    remoteUrlPlaceholder: 'https://gateway.example.com/beam',
     probing: 'Определяем аутентификацию шлюза...',
     probeError: 'Не удалось подключиться к этому шлюзу Beam.',
     identityProvider: 'ваш провайдер аутентификации',

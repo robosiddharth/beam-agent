@@ -1178,8 +1178,6 @@ export interface Translations extends NoticeTranslations {
       remoteTitle: string
       remoteDesc: string
       remoteAuthHint: string
-      remoteUrlTitle: string
-      remoteUrlDesc: string
       probing: string
       probeError: string
       signedIn: string
@@ -3172,9 +3170,6 @@ export interface Translations extends NoticeTranslations {
     localStartUnavailable: string
     remoteSetupTitle: string
     remoteSetupDesc: string
-    remoteUrlTitle: string
-    remoteUrlDesc: string
-    remoteUrlPlaceholder: string
     probing: string
     probeError: string
     probeErrorDetails: string

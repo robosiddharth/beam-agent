@@ -6,7 +6,7 @@
  * but must never reconstruct a stronger identity from post-dial metadata.
  */
 
-import { normalizeRemoteBaseUrl, normalizeRemoteHeaders, normalizeSshConfig, normAuthMode } from './connection-config'
+import { normalizeSshConfig } from './connection-config'
 import type { ConnectionRegistry, RegistryConnection } from './connection-registry'
 
 interface SshRouteConfig {
@@ -19,16 +19,7 @@ interface SshRouteConfig {
   user?: string
 }
 
-export type StoredRoute =
-  | {
-      authMode?: unknown
-      headers?: Record<string, unknown>
-      kind: 'cloud' | 'remote'
-      org?: unknown
-      token?: unknown
-      url?: unknown
-    }
-  | ({ kind: 'ssh' } & Partial<SshRouteConfig>)
+export type StoredRoute = { kind: 'ssh' } & Partial<SshRouteConfig>
 
 function stableValue(value: unknown): string {
   if (!value || typeof value !== 'object') {
@@ -45,47 +36,22 @@ function stableValue(value: unknown): string {
     .join(',')}}`
 }
 
-function canonicalHeaders(headers: unknown): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(normalizeRemoteHeaders(headers))
-      .map(([name, value]): [string, unknown] => [name.toLowerCase(), value])
-      .sort(([left], [right]) => left.localeCompare(right))
-  )
-}
-
 function routeIdentity(route: StoredRoute): null | string {
-  if (route.kind === 'ssh') {
-    const ssh = normalizeSshConfig({ ...route, mode: 'ssh' })
+  const ssh = normalizeSshConfig({ ...route, mode: 'ssh' })
 
-    if (!ssh) {
-      return null
-    }
-
-    return stableValue({
-      host: ssh.host.trim().toLowerCase(),
-      keyPath: ssh.keyPath || '',
-      kind: 'ssh',
-      port: ssh.port || 22,
-      remoteBeamPath: ssh.remoteBeamPath || '',
-      remoteProfile: ssh.remoteProfile || '',
-      user: (ssh.user || '').trim().toLowerCase()
-    })
-  }
-
-  try {
-    const authMode = normAuthMode(route.authMode)
-
-    return stableValue({
-      authMode,
-      headers: canonicalHeaders(route.headers),
-      kind: route.kind,
-      org: route.kind === 'cloud' ? String(route.org || '').trim() : '',
-      token: authMode === 'token' ? (route.token ?? null) : null,
-      url: normalizeRemoteBaseUrl(route.url)
-    })
-  } catch {
+  if (!ssh) {
     return null
   }
+
+  return stableValue({
+    host: ssh.host.trim().toLowerCase(),
+    keyPath: ssh.keyPath || '',
+    kind: 'ssh',
+    port: ssh.port || 22,
+    remoteBeamPath: ssh.remoteBeamPath || '',
+    remoteProfile: ssh.remoteProfile || '',
+    user: (ssh.user || '').trim().toLowerCase()
+  })
 }
 
 function registryRoute(connection: RegistryConnection): null | StoredRoute {

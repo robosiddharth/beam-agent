@@ -1419,8 +1419,6 @@ export const en: Translations = {
       remoteTitle: 'Remote gateway',
       remoteDesc: 'Connect this desktop shell to a remote Beam backend.',
       remoteAuthHint: 'Hosted gateways use OAuth or a username and password; self-hosted ones may use a session token.',
-      remoteUrlTitle: 'Remote URL',
-      remoteUrlDesc: 'Base URL for the remote dashboard backend. Path prefixes are supported, for example /beam.',
       probing: 'Checking how this gateway authenticates…',
       probeError:
         "Beam can't reach that address. Check the URL and that the other computer is running Beam — sign-in options appear once it answers.",
@@ -3667,9 +3665,6 @@ export const en: Translations = {
     localStartUnavailable: 'Local installation could not start. Restart Beam and try again.',
     remoteSetupTitle: 'Connect to existing Beam',
     remoteSetupDesc: 'Enter your gateway URL. Beam will detect whether it needs a token or browser sign-in.',
-    remoteUrlTitle: 'Gateway URL',
-    remoteUrlDesc: 'Use the base URL of the Beam gateway, including https:// when remote.',
-    remoteUrlPlaceholder: 'https://gateway.example.com/beam',
     probing: 'Detecting gateway authentication...',
     probeError:
       "Beam can't reach that address. Check the URL and that the other computer is running Beam — sign-in options appear once it answers.",
