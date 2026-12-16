@@ -50,14 +50,14 @@ async function openDialog(profile = 'work') {
   render(<ProfileRemoteOverrideDialog profileNames={[profile]} />)
   openRemoteOverrideDialog(profile)
   await waitFor(() => expect(getConnectionConfig).toHaveBeenCalledWith(profile))
-  await screen.findByLabelText(/SSH host/)
+  await screen.findByLabelText(/^(SSH host|Host)$/i)
 }
 
 describe('ProfileRemoteOverrideDialog', () => {
   it('walks the first-time connect through the risk confirmation before writing', async () => {
     await openDialog()
 
-    fireEvent.change(screen.getByLabelText(/SSH host/), { target: { value: 'ops@box.example.com:2222' } })
+    fireEvent.change(screen.getByLabelText(/^(SSH host|Host)$/i), { target: { value: 'ops@box.example.com:2222' } })
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
 
     expect(applyConnectionConfig).not.toHaveBeenCalled()
@@ -86,7 +86,7 @@ describe('ProfileRemoteOverrideDialog', () => {
     })
     await openDialog()
 
-    fireEvent.change(screen.getByLabelText(/SSH host/), { target: { value: 'newbox.example.com' } })
+    fireEvent.change(screen.getByLabelText(/^(SSH host|Host)$/i), { target: { value: 'newbox.example.com' } })
     fireEvent.click(screen.getByRole('button', { name: 'Connect' }))
 
     await waitFor(() =>

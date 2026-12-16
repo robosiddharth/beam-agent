@@ -30,7 +30,7 @@ interface LoadedScope {
 export function ProfileRemoteOverrideDialog({ profileNames }: { profileNames: string[] }) {
   const { t } = useI18n()
   const p = t.profiles.remoteOverride
-  const g = t.settings.gateway
+  const g = t.settings?.gateway
   const profile = useStore($remoteOverrideDialogProfile)
   const open = profile !== null
 
@@ -203,7 +203,7 @@ export function ProfileRemoteOverrideDialog({ profileNames }: { profileNames: st
 
             <div className="flex flex-col gap-3">
               <label className="flex flex-col gap-1 text-xs">
-                <span className="text-(--ui-text-secondary)">{g.sshHostTitle}</span>
+                <span className="text-(--ui-text-secondary)">{g?.sshHostTitle ?? 'SSH host'}</span>
                 <Input
                   autoCorrect="off"
                   onChange={event => setSshHost(event.target.value)}
@@ -216,7 +216,7 @@ export function ProfileRemoteOverrideDialog({ profileNames }: { profileNames: st
               </label>
 
               <label className="flex flex-col gap-1 text-xs">
-                <span className="text-(--ui-text-secondary)">{g.sshKeyTitle}</span>
+                <span className="text-(--ui-text-secondary)">{g?.sshKeyTitle ?? 'Identity file'}</span>
                 <Input
                   autoCorrect="off"
                   onChange={event => setSshKeyPath(event.target.value)}

@@ -587,7 +587,7 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
     window.location.hash = '#/settings?tab=providers&pview=local'
   }
 
-  const overlay = (
+  return (
     <div className="grid gap-2">
       <div className="grid max-h-[60dvh] gap-2 overflow-y-auto p-1">
         {/* The no-account path: everything runs on this machine. Shipped
@@ -611,8 +611,6 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
       </div>
     </div>
   )
-
-  return portalOverlay(overlay)
 }
 
 // "I'll choose a provider later" — dismisses the first-run picker and persists

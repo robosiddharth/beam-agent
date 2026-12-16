@@ -1057,13 +1057,6 @@ def _no_auth_provider_message(host: str) -> str:
     unconfigured provider is not reported as merely "no providers".
     """
     skip_reasons: list[str] = []
-    try:
-        from plugins.dashboard_auth import beam as _beam_plugin
-
-        if _beam_plugin.LAST_SKIP_REASON:
-            skip_reasons.append(f"  • beam: {_beam_plugin.LAST_SKIP_REASON}")
-    except Exception:
-        pass
 
     if host in _LOOPBACK_HOST_VALUES:
         public_url = ""

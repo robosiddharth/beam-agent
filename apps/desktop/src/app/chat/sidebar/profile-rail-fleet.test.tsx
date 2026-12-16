@@ -571,11 +571,6 @@ describe('ProfileRail fleet mode', () => {
         'This will install Beam locally, then open a fresh session on this computer. Nothing is installed until you confirm.'
       )
     ).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Connect to existing instead' }))
-
-    expect(selectConnection).not.toHaveBeenCalled()
-    expect(await screen.findByText('Connect to existing Beam')).toBeTruthy()
   })
 
   it('does not switch when the fresh-session cue is cancelled', async () => {

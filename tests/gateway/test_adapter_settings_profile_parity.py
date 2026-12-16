@@ -78,8 +78,6 @@ _SETTINGS = [
      lambda m: (m._env_enablement() or {}).get("port")),
     ("plugins.platforms.buzz.adapter", "BUZZ_RELAY_URL", "wss://default.relay", "wss://secondary.relay",
      lambda m: (m._env_enablement() or {}).get("relay_url")),
-    ("plugins.platforms.a2a.adapter", "A2A_AGENT_NAME", "default-agent", "secondary-agent",
-     lambda m: m._default_agent_name()),
     ("plugins.platforms.discord.adapter", "DISCORD_COMMAND_SYNC_POLICY", "full", "off",
      lambda m: _discord(m, "_get_discord_command_sync_policy")),
     ("plugins.platforms.discord.adapter", "DISCORD_ALLOW_MENTION_EVERYONE", "true", "false",

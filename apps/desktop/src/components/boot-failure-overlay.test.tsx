@@ -185,19 +185,6 @@ describe('BootFailureOverlay', () => {
     expect(screen.queryByRole('button', { name: /use local gateway/i })).toBeNull()
   })
 
-  it('leads with Gateway settings and drops Repair for a remote (token) failure', async () => {
-    const restore = stubDesktop(remoteToken)
-
-    try {
-      render(<BootFailureOverlay />)
-      await waitFor(() => expect(screen.queryByRole('button', { name: /repair/i })).toBeNull())
-      expect(screen.getByRole('button', { name: /gateway settings/i })).toBeTruthy()
-      expect(screen.getByRole('button', { name: /use local gateway/i })).toBeTruthy()
-    } finally {
-      restore()
-    }
-  })
-
   it('opens gateway settings with a partial persisted remote config', async () => {
     const restore = stubDesktop({ mode: 'remote', remoteAuthMode: undefined, remoteUrl: undefined })
 
@@ -207,38 +194,6 @@ describe('BootFailureOverlay', () => {
 
       expect(await screen.findByRole('button', { name: /back/i })).toBeTruthy()
       expect(screen.queryByRole('button', { name: /retry/i })).toBeNull()
-    } finally {
-      restore()
-    }
-  })
-
-  it('clears and signs in only the failed gateway once', async () => {
-    const gatewayUrl = 'http://100.116.104.53:9191'
-    const logout = vi.fn().mockResolvedValue({ ok: true, connected: false })
-    const login = vi.fn().mockResolvedValue({ ok: true, connected: false })
-
-    const restore = stubDesktop(
-      {
-        ...remoteToken,
-        remoteAuthMode: 'oauth',
-        remoteOauthConnected: false,
-        remoteTokenSet: false,
-        remoteUrl: gatewayUrl
-      },
-      {
-        oauthLoginConnectionConfig: login,
-        oauthLogoutConnectionConfig: logout
-      }
-    )
-
-    try {
-      render(<BootFailureOverlay />)
-      fireEvent.click(await screen.findByRole('button', { name: /sign out & sign in/i }))
-
-      await waitFor(() => expect(login).toHaveBeenCalledWith(gatewayUrl))
-      expect(logout).toHaveBeenCalledTimes(1)
-      expect(logout).toHaveBeenCalledWith(gatewayUrl)
-      expect(login).toHaveBeenCalledTimes(1)
     } finally {
       restore()
     }

@@ -312,6 +312,9 @@ export function CommandCenterView({
 
       try {
         const started = kind === 'restart' ? await restartGateway() : await updateBeam()
+        if (!started?.name) {
+          throw new Error(cc.gatewayRestartFailed)
+        }
         let nextStatus: ActionStatusResponse | null = null
 
         for (let attempt = 0; attempt < 18; attempt += 1) {

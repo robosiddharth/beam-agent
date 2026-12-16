@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+
+import { test } from 'vitest'
 
 import { locateBeam } from './remote-lifecycle'
 
@@ -13,10 +14,10 @@ function fakeSsh(rules: Array<[RegExp, string]>): SshRunner & { calls: string[] 
       calls.push(command)
       for (const [pattern, stdout] of rules) {
         if (pattern.test(command)) {
-          return { code: 0, stdout, stderr: '' }
+          return stdout
         }
       }
-      return { code: 1, stdout: '', stderr: '' }
+      return ''
     }
   }
 }
@@ -24,7 +25,7 @@ function fakeSsh(rules: Array<[RegExp, string]>): SshRunner & { calls: string[] 
 test('locateBeam prefers the bootstrap-complete marker launcher first', async () => {
   const ssh = fakeSsh([
     [/\.beam-bootstrap-complete/, JSON.stringify({ launcher: '/home/u/.beam/beam-agent/.beam/bin/beam' })],
-    [/\[ -x \/home\/u\/\.beam\/beam-agent\/\.beam\/bin\/beam/, 'OK'],
+    [/\[ -x .*\/home\/u\/\.beam\/beam-agent\/\.beam\/bin\/beam/, 'OK'],
     [/command -v beam/, '/home/u/.local/bin/beam\n']
   ])
 
@@ -34,7 +35,7 @@ test('locateBeam prefers the bootstrap-complete marker launcher first', async ()
 test('locateBeam derives private launcher from installRoot in bootstrap-complete marker', async () => {
   const ssh = fakeSsh([
     [/\.beam-bootstrap-complete/, JSON.stringify({ installRoot: '/srv/beam' })],
-    [/\[ -x \/srv\/beam\/\.beam\/bin\/beam/, 'OK']
+    [/\[ -x .*\/srv\/beam\/\.beam\/bin\/beam/, 'OK']
   ])
 
   assert.equal(await locateBeam(ssh, ''), '/srv/beam/.beam/bin/beam')

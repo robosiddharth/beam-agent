@@ -342,10 +342,8 @@ def _print_anthropic_401_diagnostics(agent: Any, key: Any) -> None:
         f"     • Check ANTHROPIC_TOKEN in {_dhh}/.env for beam-managed OAuth/setup tokens",
         f"     • Check ANTHROPIC_API_KEY in {_dhh}/.env for API keys or legacy token values",
         "     • For API keys: verify at https://platform.claude.com/settings/keys",
-        "     • beam login (OAuth): run 'beam auth add anthropic' to sign in again, then retry",
-        "     • Inspect what beam holds: beam auth list anthropic",
-        "     • Legacy cleanup: beam config set ANTHROPIC_TOKEN \"\"",
-        "     • Clear stale keys: beam config set ANTHROPIC_API_KEY \"\"",
+        "     • OAuth: re-authenticate Anthropic in Settings → Providers, then retry",
+        "     • Clear stale keys in Settings → Providers or your profile .env",
     )
 
 

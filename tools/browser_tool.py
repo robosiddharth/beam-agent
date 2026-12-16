@@ -1340,7 +1340,16 @@ def browser_vision(question: str, annotate: bool = False, task_id: Optional[str]
 
 
 def browser_exec(code: str, tab_id: Optional[str] = None, task_id: Optional[str] = None, **kwargs) -> str:
-    """Execute a bounded multi-step Python script to interact with the browser via BBIE."""
+    """Execute a bounded multi-step Python script to interact with the browser via BBIE or browser-use."""
+    if _is_browser_use_cli_mode():
+        from tools.browser_use_cli import _DEFAULT_TIMEOUT_S, browser_exec as _bu_exec
+        return _bu_exec(
+            code=code,
+            session=kwargs.get("session", "") or "",
+            timeout_s=kwargs.get("timeout_s", _DEFAULT_TIMEOUT_S),
+            task_id=task_id,
+            local=bool(kwargs.get("local", False)),
+        )
     from tools.browser.bbie.exec_engine import execute_browser_script
     from tools.browser_tool_session import _run_browser_command
     from tools.bot_desktop import lease as _bd_lease
@@ -1374,6 +1383,8 @@ _BROWSER_SCHEMA_MAP = {s["name"]: s for s in BROWSER_TOOL_SCHEMAS}
 
 def check_browser_routed_requirements(action: str = "browser_snapshot") -> bool:
     """Availability gate for tools that can use either browser backend."""
+    if action == "browser_exec" and _is_browser_use_cli_mode():
+        return True
     return _install.check_browser_requirements() or extension_controller_available(action)
 
 

@@ -46,15 +46,14 @@ export function registerHudIpc({
     event.returnValue = hudWindowingView(hudWindowing())
   })
 
-  // Safe fallbacks for HUD modifier & screenshot IPCs so renderer settings/capture
-  // probes never reject with "No handler registered" on platforms without native hooks.
-  ipcMain.handle('beam:hud-modifier:settings:get', () => ({ enabled: false, supported: false }))
-  ipcMain.handle('beam:hud-modifier:settings:set', () => ({ enabled: false, supported: false }))
-  ipcMain.handle('beam:hud-modifier:permission', () => ({ granted: false, supported: false }))
-  ipcMain.handle('beam:screenshot:settings:get', () => ({ enabled: false, supported: isMac }))
-  ipcMain.handle('beam:screenshot:settings:set', () => ({ enabled: false, supported: isMac }))
-  ipcMain.handle('beam:screenshot:permission', () => ({ granted: false, supported: isMac }))
-  ipcMain.handle('beam:screenshot:capture', () => ({ ok: false, supported: isMac }))
+  // Safe fallbacks for screenshot IPCs on platforms where installCommandScreenshot
+  // returns early (non-macOS), so renderer probes never reject with "No handler registered".
+  if (!isMac) {
+    ipcMain.handle('beam:screenshot:settings:get', () => ({ enabled: false, supported: false }))
+    ipcMain.handle('beam:screenshot:settings:set', () => ({ enabled: false, supported: false }))
+    ipcMain.handle('beam:screenshot:permission', () => ({ granted: false, supported: false }))
+    ipcMain.handle('beam:screenshot:capture', () => ({ ok: false, supported: false }))
+  }
 
   // X11/KWin window transfer: a renderer-driven grab is temporarily sticky so
   // the user can keep Ctrl+primary-button held while invoking KDE's desktop

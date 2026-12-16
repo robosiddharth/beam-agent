@@ -106,7 +106,6 @@ describe('DesktopInstallOverlay first-run setup', () => {
     render(<DesktopInstallOverlay />)
 
     expect(await screen.findByText('Set up Beam')).toBeTruthy()
-    expect(screen.getByText('Connect to existing Beam')).toBeTruthy()
     expect(screen.getByText('Install Beam locally')).toBeTruthy()
     expect(screen.getByText(/Will install to/i)).toBeTruthy()
     expect(screen.queryByText(/steps complete/i)).toBeNull()

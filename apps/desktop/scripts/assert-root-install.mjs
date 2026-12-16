@@ -50,10 +50,12 @@ export { BUILD_CRITICAL_PACKAGES }
 // `./package.json` is not resolvable by path even when correctly installed, and
 // that must not read as "missing". Scoped names (`@scope/name`) are a nested
 // directory under `node_modules`, which `join` handles.
-function packageIsInstalled(name, fromDir) {
+function packageIsInstalled(name, fromDir, stopDir) {
   let dir = fromDir
+  const limit = stopDir ? resolve(stopDir) : null
   for (;;) {
     if (existsSync(join(dir, "node_modules", name, "package.json"))) return true
+    if (limit && resolve(dir) === limit) return false
     const parent = dirname(dir)
     if (parent === dir) return false
     dir = parent
@@ -80,7 +82,7 @@ export function requiredPackages(appDir) {
 // Kept side-effect-free so it can be unit tested without spawning a process.
 export function checkRootInstall(appDir, rootDir) {
   const wanted = [...new Set([...BUILD_CRITICAL_PACKAGES, ...requiredPackages(appDir)])]
-  const missing = wanted.filter(pkg => !packageIsInstalled(pkg, appDir))
+  const missing = wanted.filter(pkg => !packageIsInstalled(pkg, appDir, rootDir))
   if (missing.length > 0) {
     return {
       ok: false,
