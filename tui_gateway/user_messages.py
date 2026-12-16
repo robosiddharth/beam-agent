@@ -100,6 +100,7 @@ def busy_message(command: str, compressing: bool = False) -> str:
 # credentials that are perfectly fine.
 _AUTH_LOCK_TIMEOUT_PREFIXES = (
     "Timed out waiting for auth store lock",
+    "Timed out waiting for shared Beam auth lock",
 )
 
 

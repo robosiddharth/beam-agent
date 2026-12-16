@@ -13,7 +13,7 @@ from beam_cli.cli_model_switch_mixin import stored_session_route
 from beam_state import SessionDB
 from tui_gateway.server import _stored_session_runtime_overrides
 
-BEAM_ROUTE = {"base_url": "https://inference-api.beam.eco/v1", "api_mode": "chat_completions"}
+BEAM_ROUTE = {"base_url": "https://api.openai.com/v1", "api_mode": "chat_completions"}
 
 
 @pytest.mark.parametrize("row_origin", ["gateway_model_switch", "row_written_by_older_build"])
@@ -21,7 +21,7 @@ def test_resume_drops_previous_providers_endpoint(tmp_path, row_origin):
     db = SessionDB(db_path=tmp_path / "state.db")
     db.create_session("s1", source="telegram", model="openai/gpt-6-luna")
     if row_origin == "gateway_model_switch":
-        db.update_session_meta("s1", json.dumps({"model": "openai/gpt-6-luna", "provider": "beam", **BEAM_ROUTE}),
+        db.update_session_meta("s1", json.dumps({"model": "openai/gpt-6-luna", "provider": "openai-api", **BEAM_ROUTE}),
                                "openai/gpt-6-luna")
         db.update_session_model("s1", "gpt-6-luna-900k", provider="openai-codex")
     else:
@@ -31,7 +31,7 @@ def test_resume_drops_previous_providers_endpoint(tmp_path, row_origin):
 
     desktop = _stored_session_runtime_overrides(row)["model_override"]
     assert (desktop["provider"], desktop["base_url"], desktop["api_mode"]) == ("openai-codex", None, None)
-    assert stored_session_route(row, current_model="openai/gpt-6-luna", current_provider="beam") == (
+    assert stored_session_route(row, current_model="openai/gpt-6-luna", current_provider="openai-api") == (
         "gpt-6-luna-900k", "openai-codex", None, None, True)
 
 

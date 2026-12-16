@@ -478,6 +478,8 @@ def _create_session(rid, params: dict, *, copy_parent_history: bool = False) -> 
 def _(rid, params: dict) -> dict:
     try:
         return _create_session(rid, params)
+    except ProfileUnavailableError:
+        raise
     except Exception as exc:
         logger.exception("session.create failed")
         return _err(rid, -32603, f"session create failed: {exc}")
