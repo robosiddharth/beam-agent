@@ -52,7 +52,7 @@ def flavored_assets(icons: Path, assets: Path):
 
 
 def release_version(_repo: Path, tag: str) -> str:
-    from scripts.termux.deb_version import channel_for_tag
+    from scripts.releases.r2 import channel_for_tag
 
     channel_for_tag(tag)  # shared release tag grammar, not a second version parser
     return tag[1:]

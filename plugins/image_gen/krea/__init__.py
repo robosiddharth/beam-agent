@@ -167,7 +167,7 @@ def _poll_krea_job(
     status) / ``timeout`` / ``invalid_json`` / ``deadline`` (detail = last status seen).
     """
     job_url = f"{base_url}/jobs/{job_id}"
-    headers = _headers(auth_token, managed=False, json_body=False)
+    headers = _headers(auth_token, json_body=False)
     interval = _POLL_INITIAL_INTERVAL
     deadline = time.monotonic() + timeout_seconds
     last_status: Optional[str] = None

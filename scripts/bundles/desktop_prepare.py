@@ -108,7 +108,7 @@ class BuildRequest:
         from scripts.bundles.desktop import release_version
         from scripts.releases.bundle_env import validate
         from scripts.releases.commit_build import require_commit, version_at
-        from scripts.termux.deb_version import channel_for_tag
+        from scripts.releases.r2 import channel_for_tag
 
         if channel_request is not None:
             channel_request = validate_channel_request(channel_request)
