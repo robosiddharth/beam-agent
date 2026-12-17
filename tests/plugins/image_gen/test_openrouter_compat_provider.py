@@ -94,14 +94,6 @@ class TestProviderClass:
         assert _openrouter()._resolve_model_chain() == ["black-forest-labs/flux.2-pro"]
 
 
-    def test_beam_honors_top_level_model(self):
-        from plugins.image_gen.openrouter import _build_providers
-
-        cfg = {"model": "openai/gpt-image-2"}
-        beam = {p.name: p for p in _build_providers()}["beam"]
-        with patch("plugins.image_gen.openrouter._load_image_gen_config", return_value=cfg):
-            assert beam._resolve_model_chain() == ["openai/gpt-image-2"]
-
     def test_explicit_model_kwarg_wins_over_config(self):
         cfg = {"model": "openai/gpt-image-2"}
         with patch("plugins.image_gen.openrouter._load_image_gen_config", return_value=cfg):
@@ -219,19 +211,6 @@ class TestLiveCatalog:
         assert "bytedance-seed/seedream-4.5" in ids        # Image-API-only model present
         assert "google/gemini-3-pro-image" in ids          # chat-catalog model present
         assert len(ids) == len(set(ids))                   # deduped
-
-    def test_beam_portal_picker_excludes_image_api_catalog(self):
-        """Beam Portal has no /images route; its picker must not offer
-        Image-API-only models it cannot serve."""
-        from plugins.image_gen.openrouter import _build_providers
-
-        beam = {p.name: p for p in _build_providers()}["beam"]
-        with patch(_RUNTIME, side_effect=RuntimeError("no creds")):
-            ids = [m["id"] for m in beam.list_models()]
-        from plugins.image_gen.openrouter import DEFAULT_MODEL, _FALLBACK_MODEL
-
-        assert ids == [DEFAULT_MODEL, _FALLBACK_MODEL]
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -362,22 +341,22 @@ class TestGenerate:
         assert mock_post.call_args.kwargs["json"]["model"] == "openai/gpt-image-2"
 
     def test_posts_to_resolved_base_url(self):
-        """Beam routes to its own base URL — proves the same code serves both."""
-        beam_runtime = _runtime_ok(
-            provider="beam", base_url="https://beam.example.test/v1", api_key="beam-tok"
+        """Provider routes to its resolved base URL."""
+        or_runtime = _runtime_ok(
+            provider="openrouter", base_url="https://or.example.test/v1", api_key="or-tok"
         )
-        with patch(_RUNTIME, return_value=beam_runtime), \
+        with patch(_RUNTIME, return_value=or_runtime), \
              patch("requests.post", return_value=_mock_chat_response([_PNG_DATA_URI])) as mock_post, \
              patch("plugins.image_gen.openrouter.save_b64_image", return_value=Path("/tmp/x.png")):
             from plugins.image_gen.openrouter import _build_providers
 
-            beam = {p.name: p for p in _build_providers()}["beam"]
-            result = beam.generate(prompt="a pet")
+            provider = {p.name: p for p in _build_providers()}["openrouter"]
+            result = provider.generate(prompt="a pet", model="google/gemini-3-pro-image")
 
         assert result["success"] is True
-        assert result["provider"] == "beam"
+        assert result["provider"] == "openrouter"
         url = mock_post.call_args[0][0]
-        assert url == "https://beam.example.test/v1/chat/completions"
+        assert url == "https://or.example.test/v1/chat/completions"
 
     def test_api_error(self):
         import requests as req_lib
@@ -551,22 +530,6 @@ class TestImageApiSurface:
 
         assert result["success"] is True
         assert mock_post.call_args[0][0].endswith("/chat/completions")
-
-    def test_beam_never_uses_the_image_api(self):
-        """Beam Portal proxies chat-completions and has no /images route."""
-        from plugins.image_gen.openrouter import _build_providers
-
-        beam_runtime = _runtime_ok(
-            provider="beam", base_url="https://beam.example.test/v1", api_key="beam-tok"
-        )
-        with patch(_RUNTIME, return_value=beam_runtime), \
-             patch("requests.post", return_value=_mock_chat_response([_PNG_DATA_URI])) as mock_post, \
-             patch("plugins.image_gen.openrouter.save_b64_image", return_value=Path("/tmp/x.png")):
-            beam = {p.name: p for p in _build_providers()}["beam"]
-            result = beam.generate(prompt="a pet", model="openai/gpt-image-2")
-
-        assert result["success"] is True
-        assert mock_post.call_args[0][0] == "https://beam.example.test/v1/chat/completions"
 
     # -- per-model parameter filtering ------------------------------------
 
@@ -790,23 +753,21 @@ class TestImageApiSurface:
         with patch(_RUNTIME, return_value=_runtime_ok(base_url="", api_key="")):
             by_name = {p.name: p for p in _build_providers()}
             openrouter_ids = {m["id"] for m in by_name["openrouter"].list_models()}
-            beam_ids = {m["id"] for m in by_name["beam"].list_models()}
         assert set(_IMAGE_API_MODELS) <= openrouter_ids
-        assert not (set(_IMAGE_API_MODELS) & beam_ids)
+        assert "beam" not in by_name
 
 
 
 class TestRegistration:
-    def test_register_both(self):
+    def test_register_openrouter(self):
         from plugins.image_gen.openrouter import register
 
         ctx = MagicMock()
         register(ctx)
         registered = [c.args[0].name for c in ctx.register_image_gen_provider.call_args_list]
-        assert set(registered) == {"openrouter", "beam"}
+        assert set(registered) == {"openrouter"}
 
-    def test_both_are_reference_capable_for_pets(self):
+    def test_openrouter_is_reference_capable_for_pets(self):
         from agent.pet.generate.imagegen import _REF_CAPABLE
 
         assert "openrouter" in _REF_CAPABLE
-        assert "beam" in _REF_CAPABLE
