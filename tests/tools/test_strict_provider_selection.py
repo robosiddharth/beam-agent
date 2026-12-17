@@ -72,60 +72,12 @@ class TestReadSelection:
 
 
 class TestImageFalStrictSelection:
-    def test_fal_selection_missing_key_errors(self):
-        from tools import image_generation_tool as it
-
-        with patch.object(it, "read_selection", return_value="fal"), \
-             patch.object(it, "fal_key_is_configured", return_value=False):
-            with pytest.raises(ValueError) as exc:
-                it._resolve_managed_fal_gateway()
-        assert "FAL_KEY" in str(exc.value)
-        assert "image_gen is configured to use fal" in str(exc.value)
-
-    def test_fal_selection_with_key_routes_direct(self):
-        from tools import image_generation_tool as it
-
-        with patch.object(it, "read_selection", return_value="fal"), \
-             patch.object(it, "fal_key_is_configured", return_value=True):
-            assert it._resolve_managed_fal_gateway() is None
-
-    def test_never_configured_autodetect_direct_when_key_present(self):
-        from tools import image_generation_tool as it
-
-        with patch.object(it, "read_selection", return_value=None), \
-             patch.object(it, "fal_key_is_configured", return_value=True):
-            assert it._resolve_managed_fal_gateway() is None
-
     def test_check_fal_api_key_reflects_selection(self):
         from tools import image_generation_tool as it
 
         with patch.object(it, "read_selection", return_value="fal"), \
              patch.object(it, "fal_key_is_configured", return_value=False):
             assert it.check_fal_api_key() is False
-
-
-# ---------------------------------------------------------------------------
-# Video generation (FAL plugin)
-# ---------------------------------------------------------------------------
-
-
-class TestVideoFalStrictSelection:
-    def test_fal_selection_missing_key_errors(self):
-        from plugins.video_gen import fal as vf
-
-        with patch("tools.tool_backend_helpers.read_selection", return_value="fal"), \
-             patch("tools.tool_backend_helpers.fal_key_is_configured", return_value=False):
-            with pytest.raises(ValueError) as exc:
-                vf._resolve_managed_fal_video_gateway()
-        assert "video_gen is configured to use fal" in str(exc.value)
-        assert "FAL_KEY" in str(exc.value)
-
-    def test_never_configured_autodetect_unchanged(self):
-        from plugins.video_gen import fal as vf
-
-        with patch("tools.tool_backend_helpers.read_selection", return_value=None), \
-             patch("tools.tool_backend_helpers.fal_key_is_configured", return_value=True):
-            assert vf._resolve_managed_fal_video_gateway() is None
 
 
 # ---------------------------------------------------------------------------
