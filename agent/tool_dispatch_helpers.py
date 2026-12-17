@@ -133,7 +133,6 @@ def _peel_bridge_call(tool_name: str, function_args: dict) -> tuple[str, dict]:
     """
     try:
         from tools.tool_search import (
-            CONNECTOR_BATCH_SENTINEL,
             TOOL_CALL_NAME,
             resolve_underlying_call,
         )
@@ -141,8 +140,6 @@ def _peel_bridge_call(tool_name: str, function_args: dict) -> tuple[str, dict]:
             return tool_name, function_args
         underlying, underlying_args, err = resolve_underlying_call(function_args)
         if err is not None or not underlying:
-            return tool_name, function_args
-        if underlying == CONNECTOR_BATCH_SENTINEL:
             return tool_name, function_args
         return underlying, underlying_args
     except Exception:

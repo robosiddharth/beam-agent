@@ -922,6 +922,10 @@ class TestSkillTextDescription:
 class TestBrowserExec:
     def test_missing_cli_returns_install_hint(self, monkeypatch):
         monkeypatch.setattr(bu_cli, "_find_cli", lambda: None)
+        monkeypatch.setattr(
+            "tools.browser.bbie.exec_engine.execute_browser_script",
+            lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("no bbie")),
+        )
         result = json.loads(bu_cli.browser_exec("print(page_info())"))
         assert result["error"]
 

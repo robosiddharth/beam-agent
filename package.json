@@ -50,7 +50,7 @@
   },
   "engines": {
     "node": "^22.22.0 || ^24.11.0 || >=26.0.0",
-    "npm": ">=10.0.0"
+    "npm": ">=10.0.0 <11.10.0 || >=11.17.0"
   },
   "allowScripts": {
     "unicode-animations": false,
