@@ -121,7 +121,7 @@ def _probe_voices() -> list[str]:
         completed = subprocess.run(
             [*command, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
              "-Command", _VOICE_PROBE_SCRIPT],
-            capture_output=True, timeout=VOICE_PROBE_TIMEOUT_SECONDS, check=False,
+            stdin=subprocess.DEVNULL, capture_output=True, timeout=VOICE_PROBE_TIMEOUT_SECONDS, check=False,
             creationflags=windows_hide_flags())
     except (OSError, subprocess.SubprocessError) as exc:
         logger.debug("SAPI voice probe failed: %s", exc)
@@ -210,7 +210,7 @@ def synthesize_sapi(text: str, output_path: str, tts_config: dict[str, Any]) -> 
              "-File", str(script_path),
              "-TextPath", str(text_path), "-OutPath", wav_path,
              "-VoiceName", voice, "-Rate", str(rate)],
-            capture_output=True, timeout=SPEAK_TIMEOUT_SECONDS, check=False,
+            stdin=subprocess.DEVNULL, capture_output=True, timeout=SPEAK_TIMEOUT_SECONDS, check=False,
             creationflags=windows_hide_flags())
         if completed.returncode != 0:
             detail = (completed.stderr or b"").decode("utf-8", errors="replace").strip()

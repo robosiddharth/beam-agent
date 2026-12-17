@@ -38,6 +38,7 @@ def resolve_mac_from_arp(ip: str) -> str:
         output = subprocess.check_output(
             ["arp", "-a", ip],
             timeout=2.0,
+            stdin=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             text=True,
         )
