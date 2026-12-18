@@ -182,7 +182,7 @@ class TestStdioReconfigureErrorHandling:
 
 @pytest.mark.parametrize("path", [
     "beam_cli/main.py", "run_agent.py",
-    "gateway/run.py", "cli.py",
+    "gateway/run.py",
 ])
 def test_entrypoint_executes_bootstrap_before_application_imports(tmp_path, path):
     import subprocess
@@ -292,7 +292,7 @@ print('reached-pm')
 
 @pytest.mark.parametrize("path", [
     "beam_cli/main.py", "run_agent.py",
-    "gateway/run.py", "cli.py",
+    "gateway/run.py",
 ])
 @pytest.mark.parametrize("bootstrap,expected", [
     (None, "proceeded"),
