@@ -204,6 +204,7 @@ docs/superpowers/*
 /*.db-shm
 /*.db-journal
 /*.db.*
+/.beam_history
 /gateway/discord_message_recovery.db*
 /sessions/
 /browser-profile/

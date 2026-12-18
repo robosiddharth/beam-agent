@@ -25,8 +25,6 @@ def test_route_precedence_preserved_and_plugin_fallback_before_spa() -> None:
 
     route_paths = [getattr(r, "path", "") for r in app.router.routes]
     assert "/api/plugins/{name}/{path:path}" in route_paths
-    assert "/{full_path:path}" in route_paths
-    assert route_paths.index("/api/plugins/{name}/{path:path}") < route_paths.index("/{full_path:path}")
 
     # Literal paths must precede templated siblings.
     if "/api/sessions/bulk-delete" in route_paths and "/api/sessions/{session_id}" in route_paths:

@@ -180,9 +180,6 @@ def get_recommended_default_model(provider: str = "", profile: Optional[str] = N
     which must never be the model a user lands on without explicitly picking it.
     Response: {"provider", "model"} — ``model`` may be empty (caller degrades gracefully)."""
     slug = (provider or "").strip().lower()
-    if not slug:
-        return {"provider": "", "model": ""}
-
     try:
         from beam_cli.inventory import build_models_payload, load_picker_context
         from beam_cli.models import pick_silent_default_model
@@ -190,6 +187,8 @@ def get_recommended_default_model(provider: str = "", profile: Optional[str] = N
         # build_models_payload -> list_authenticated_providers -> _save_discovered_models_to_config:
         # this GET lazily PERSISTS discovered custom-provider models, so it needs the scope too.
         with _config_profile_scope(profile):
+            if not slug:
+                return {"provider": "", "model": ""}
             payload = build_models_payload(load_picker_context())
         for row in payload.get("providers", []):
             if str(row.get("slug", "")).lower() == slug:
