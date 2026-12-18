@@ -32,9 +32,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable, Union
 
-from beam_cli.observability.shared_metrics_consent import OFFER_VERSION
-
 MODEL_ID = "fake-model"
+OFFER_VERSION = 1
 
 
 # Scripted responses ---------------------------------------------------------
