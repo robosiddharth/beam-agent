@@ -23,8 +23,6 @@ def isolated_home(tmp_path, monkeypatch):
                 "OPENROUTER_BASE_URL", "BEAM_INFERENCE_PROVIDER", "BEAM_API_KEY"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setattr("agent.bedrock_adapter.has_aws_credentials", lambda: False)
-    from beam_cli import free_tier_bootstrap as fb
-    fb.reset_for_tests()
     return home
 
 
