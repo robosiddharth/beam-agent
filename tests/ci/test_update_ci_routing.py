@@ -771,7 +771,7 @@ def _python_script_seeds(entries: tuple[str, ...]) -> set[str]:
 
 def test_build_scripts_the_update_runs_start_the_upgrade_suite():
     reached = _js_closure(_python_script_seeds(cc._UPDATE_ENTRY_POINTS))
-    assert "scripts/build/web.mjs" in reached, "seed scan broke: source_build runs web.mjs"
+    assert "scripts/build/node-deps.mjs" in reached, "seed scan broke: source_build runs node-deps.mjs"
     unowned = sorted(f for f in reached if not cc.classify([f])["e2e_upgrade"])
     assert unowned == []
 
