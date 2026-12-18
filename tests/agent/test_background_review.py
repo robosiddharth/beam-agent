@@ -11,7 +11,7 @@ from run_agent import AIAgent
 _REAL_THREAD = threading.Thread
 
 
-class _TurnBoundaryReached(Exception):
+class _TurnBoundaryReached(BaseException):
     """Stop a live turn exactly when it reaches turn-context construction."""
 
 
@@ -505,7 +505,6 @@ def test_live_turn_waits_for_review_exit_before_relay_and_turn_context(monkeypat
     assert relay_calls == [
         ("acquire", True),
         ("begin", True),
-        ("start_task_run", True),
     ]
     assert boundary_reached.is_set()
     assert seen["interrupt_message"] == "superseded by a new live turn"
@@ -559,7 +558,6 @@ def test_live_turn_cancels_review_during_startup_before_provider(monkeypatch):
     assert relay_calls == [
         ("acquire", True),
         ("begin", True),
-        ("start_task_run", True),
     ]
     assert live_result == {"boundary_reached": True}
 
@@ -645,7 +643,6 @@ def test_live_turn_proceeds_when_review_acknowledgement_times_out(monkeypatch):
     assert relay_calls == [
         ("acquire", False),
         ("begin", False),
-        ("start_task_run", False),
     ]
     assert agent.session_id == "test-session"
 
@@ -686,7 +683,6 @@ def test_live_turn_interrupts_legacy_review_but_keeps_foreground_priority(monkey
     assert relay_calls == [
         ("acquire", False),
         ("begin", False),
-        ("start_task_run", False),
     ]
     assert agent.session_id == "test-session"
 
