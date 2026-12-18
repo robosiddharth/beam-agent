@@ -252,17 +252,14 @@ def test_boot_migrates_legacy_conveniences_to_selected_runtime(tmp_path, monkeyp
                    f'#!/usr/bin/env bash\nunset PYTHONPATH\nunset PYTHONHOME\n'
                    f'exec "{repo}/venv/bin/beam" "$@"\n')
     (out / "beam").write_text(old_wrapper, encoding="utf-8")
-    (out / "beam-acp").write_text(
-        '#!/usr/bin/env bash\n# Beam Agent — ACP launcher (written by `beam update`).\n'
-        f'exec "{out}/beam" acp "$@"\n', encoding="utf-8")
     # Mentions this install only in a comment and runs another checkout's venv.
     foreign = f'#!/bin/sh\n# user note about {repo}/venv/bin/beam\nexec "{tmp_path}/other/venv/bin/beam" "$@"\n'
     (out / "beam-agent").write_text(foreign, encoding="utf-8")
 
     result = _launchers.expose_cli()
     assert result["ok"], result
-    assert set(result["written"]) == {"beam", "beam-acp"}
-    for name in ("beam", "beam-acp"):
+    assert set(result["written"]) == {"beam"}
+    for name in ("beam",):
         run = subprocess.run([str(out / name), "quoted argument"], cwd=tmp_path,
                              capture_output=True, text=True, timeout=30, encoding="utf-8", check=False)
         assert run.returncode == 7, run.stderr
