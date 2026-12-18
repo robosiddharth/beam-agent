@@ -22,7 +22,7 @@ class _PortTakenAdapter(BasePlatformAdapter):
     """Loses the bind race exactly like api_server: fatal AND non-retryable, so it is parked."""
 
     def __init__(self):
-        super().__init__(PlatformConfig(enabled=True, extra={"port": 8642}), Platform.API_SERVER)
+        super().__init__(PlatformConfig(enabled=True, token="***"), Platform.DISCORD)
 
     async def connect(self, *, is_reconnect: bool = False) -> bool:
         self._set_fatal_error(
@@ -80,11 +80,11 @@ def _runner_with_one_parked_platform(monkeypatch, tmp_path) -> GatewayRunner:
     return _runner(
         monkeypatch, tmp_path,
         {
-            Platform.API_SERVER: PlatformConfig(enabled=True, extra={"port": 8642}),
+            Platform.DISCORD: PlatformConfig(enabled=True, token="***"),
             Platform.TELEGRAM: PlatformConfig(enabled=True, token="***"),
         },
         lambda platform, platform_config: (
-            _PortTakenAdapter() if platform is Platform.API_SERVER else _HealthyAdapter()
+            _PortTakenAdapter() if platform is Platform.DISCORD else _HealthyAdapter()
         ),
     )
 
@@ -101,13 +101,13 @@ async def test_parked_platform_is_logged_at_error_and_the_run_is_degraded(monkey
         assert ok is True, "the working platform keeps the gateway alive; only reporting changes"
         assert runner.should_exit_cleanly is False
         assert any(
-            record.levelno >= logging.ERROR and "api_server" in record.getMessage()
+            record.levelno >= logging.ERROR and "discord" in record.getMessage()
             for record in caplog.records
         )
         state = read_runtime_status()
         assert state["gateway_state"] == "degraded"
-        assert state["platforms"]["api_server"]["state"] == "fatal"
-        assert state["platforms"]["api_server"]["error_code"] == "api_server_port_in_use"
+        assert state["platforms"]["discord"]["state"] == "fatal"
+        assert state["platforms"]["discord"]["error_code"] == "api_server_port_in_use"
         assert state["platforms"]["telegram"]["state"] == "connected"
     finally:
         await runner.stop()
