@@ -41,7 +41,7 @@ APPROVED_CATALOG_URLS = (
     "docs/",
 )
 
-FORBIDDEN_IDENTITY_TOKENS = ("beam", "beam", "beam")
+FORBIDDEN_IDENTITY_TOKENS = ("hermes",)
 
 FIXTURE_TOOL_NAMES = (
     "read_file",
@@ -164,8 +164,8 @@ def test_beam_system_prompt_no_legacy_tokens(beam_home, deterministic_env):
 
     # The whitelist is narrow: the URLs themselves may carry the upstream name,
     # but the assembled text must not hide a second copy behind them.
-    assert "beam agent" not in lowered
-    assert "beam" not in lowered
+    assert "hermes agent" not in lowered
+    assert "hermes" not in lowered
 
 
 def test_beam_prompt_assembly_bounds(beam_home, deterministic_env):

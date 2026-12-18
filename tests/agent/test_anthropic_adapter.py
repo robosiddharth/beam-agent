@@ -1814,7 +1814,7 @@ def test_oauth_system_prompt_sanitizer_preserves_docs_url():
                 "role": "system",
                 "content": (
                     "Beam Agent by Beam uses beam-agent skills. "
-                    "Docs: docs/ ; "
+                    "Docs: https://beam.eco/docs ; "
                     "interpreter ~/.beam/beam-agent/venv/bin/python ; "
                     "source docs//beam-agent ; mail beam-agent@example.com ; "
                     "skill_view(name='beam-agent') ; beam-agent's docs ; built by beam-agent."
