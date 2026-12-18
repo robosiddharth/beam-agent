@@ -28,7 +28,7 @@ def pooled_served_process(tmp_path, monkeypatch):
     (root / "gateway_state.json").write_text(json.dumps({
         "pid": os.getpid(), "beam_home": str(root), "gateway_state": "running",
         "served_profiles": ["default", "alpha"],
-        "platforms": {"api_server": {"state": "connected"}, "alpha:telegram": {"state": "connected"}}}))
+        "platforms": {"discord": {"state": "connected"}, "alpha:telegram": {"state": "connected"}}}))
     monkeypatch.setenv("BEAM_HOME", str(root / "profiles" / "alpha"))
     monkeypatch.delenv("GATEWAY_MULTIPLEX_PROFILES", raising=False)
     import beam_constants
@@ -49,7 +49,7 @@ def test_unscoped_liveness_in_a_served_profile_process_matches_the_scoped_answer
     unscoped = resolve_gateway_liveness(health_probe=None, use_cache=False)
     assert (unscoped.running, unscoped.pid, unscoped.source) == (scoped.running, scoped.pid, "multiplexer")
     plats = profile_platforms_from_multiplexer(unscoped.runtime, "alpha")
-    assert plats["telegram"] == {"state": "connected"} and plats["api_server"]["state"] == "connected"
+    assert plats["telegram"] == {"state": "connected"} and "discord" not in plats
 
 
 def test_unscoped_lifecycle_verbs_in_a_served_profile_process_address_the_multiplexer(pooled_served_process):

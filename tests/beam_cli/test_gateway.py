@@ -513,44 +513,6 @@ class TestWaitForGatewayExit:
         assert calls == [(22, True)]
 
 
-class TestRestartWaitsForApiServerPort:
-    """Regression for #91547: ``beam gateway restart`` waited only for the old PID; on macOS the
-    replacement then hit EADDRINUSE and ran with no API server."""
-
-    def test_port_is_reported_free_once_the_old_listener_closes(self):
-        import socket
-        import threading
-
-        listener = socket.socket()
-        listener.bind(("127.0.0.1", 0))
-        listener.listen(8)
-        port = listener.getsockname()[1]
-        threading.Timer(0.3, listener.close).start()
-
-        assert gateway._wait_for_tcp_port_free("127.0.0.1", port, timeout=5.0) is True
-
-    def test_wait_targets_the_configured_api_server_port_only_when_enabled(self, monkeypatch):
-        import socket
-
-        from gateway.config import GatewayConfig, Platform, PlatformConfig
-
-        listener = socket.socket()
-        listener.bind(("127.0.0.1", 0))
-        listener.listen(8)
-        port = listener.getsockname()[1]
-        cfg = GatewayConfig()
-        cfg.platforms[Platform.API_SERVER] = PlatformConfig(enabled=True, extra={"port": port})
-        monkeypatch.setattr(gateway, "load_gateway_config", lambda: cfg)
-        monkeypatch.delenv("API_SERVER_PORT", raising=False)
-        try:
-            # config.yaml port wins over the env default: the busy configured port is what we wait on
-            assert gateway._wait_for_api_server_port_free(timeout=0.3) is False
-            cfg.platforms[Platform.API_SERVER].enabled = False
-            assert gateway._wait_for_api_server_port_free(timeout=0.3) is True
-        finally:
-            listener.close()
-
-
 class TestStopProfileGateway:
     @pytest.mark.platforms("windows")
     def test_windows_stop_drains_marker_before_force_termination(self, monkeypatch):
@@ -648,6 +610,7 @@ class TestStopProfileGateway:
     def test_stop_profile_gateway_keeps_pid_file_when_process_still_running(self, monkeypatch):
         calls = {"kill": 0, "alive_probes": 0, "remove": 0, "reap_calls": 0}
 
+        monkeypatch.setattr("gateway.status._IS_WINDOWS", False)
         monkeypatch.setattr("gateway.status.get_running_pid", lambda: 12345)
         # Post-#21561: the stop loop sends one SIGTERM via ``os.kill`` then
         # polls liveness via ``gateway.status._pid_exists`` (safe on

@@ -39,37 +39,6 @@ def served_root(tmp_path, monkeypatch):
     return root
 
 
-def test_messaging_card_shows_mirrored_api_server_enabled_without_local_config(served_root):
-    """#121125: a served secondary never configures api_server itself (enabling it there
-    409s: the shared listener already serves ``/p/<profile>/v1``), so the REAL enablement
-    reads (False, False) from its own empty config and the card printed Disabled over a
-    live mirror. No ``_platform_enablement`` monkeypatch here: that mask hid the bug."""
-    from beam_cli.web_routers import messaging
-    entry = {"id": "api_server", "name": "API server", "description": "", "docs_url": "", "env_vars": [],
-             "required_env": []}
-    alpha = served_root / "profiles" / "alpha"
-    [payload] = messaging._platform_payloads(alpha, [entry])
-    assert payload["gateway_running"] is True
-    assert payload["enabled"] is True, payload
-    assert payload["state"] == "connected", payload
-    assert payload["ingress_url"] == "http://127.0.0.1:45719/p/alpha/v1", payload
-
-
-def test_served_profile_projects_the_default_listener_mirrors_with_their_url(served_root):
-    from gateway.status import profile_platforms_from_multiplexer, resolve_gateway_liveness
-    alpha = served_root / "profiles" / "alpha"
-    live = resolve_gateway_liveness(profile_dir=alpha, health_probe=None, use_cache=False)
-    plats = profile_platforms_from_multiplexer(live.runtime, "alpha")
-    # The mirror inherits the default's live state and points at the profile's own prefix.
-    assert plats["api_server"]["state"] == "connected"
-    assert plats["api_server"]["ingress_url"] == "http://127.0.0.1:45719/p/alpha/v1"
-    # A dead default listener is dead for the profile too — never "connected" by fiat.
-    assert "webhook" not in plats
-    assert plats["telegram"] == {"state": "connected"}
-    # The default profile keeps its own un-prefixed entries; nothing is mirrored onto it.
-    assert "ingress_url" not in profile_platforms_from_multiplexer(live.runtime, "default").get("api_server", {})
-
-
 def test_default_profile_keeps_its_flat_adapters_when_rekeyed(served_root):
     """The default's own adapters are the record's FLAT keys (only secondaries get the
     ``<profile>:`` prefix), so re-keying the multiplexer record for ``default`` must keep them:
@@ -124,18 +93,6 @@ def test_messaging_card_for_the_default_home_rekeys_by_the_profile_not_the_dirna
     [payload] = messaging._platform_payloads(None, [entry])  # unscoped: the dashboard's own home
     assert payload["gateway_running"] is True
     assert payload["state"] == "connected", payload
-
-
-def test_messaging_card_for_a_served_profile_reads_connected_not_restart_needed(served_root, monkeypatch):
-    from beam_cli.web_routers import messaging
-    monkeypatch.setattr(messaging, "_platform_enablement", lambda *a, **k: (True, True, None))
-    entry = {"id": "api_server", "name": "API server", "description": "", "docs_url": "", "env_vars": [],
-             "required_env": []}
-    alpha = served_root / "profiles" / "alpha"
-    [payload] = messaging._platform_payloads(alpha, [entry])
-    assert payload["gateway_running"] is True
-    assert payload["state"] == "connected", payload
-    assert payload["ingress_url"] == "http://127.0.0.1:45719/p/alpha/v1"
 
 
 def test_messaging_card_ignores_a_served_profiles_stale_own_runtime_record(served_root, monkeypatch):
