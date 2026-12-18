@@ -18,7 +18,6 @@ USER_CHOICES = {
     "agent.verify_on_stop": "true",
     "curator.stale_after_days": "30",
     "curator.archive_after_days": "90",
-    "model_catalog.ttl_hours": "24",
 }
 WATCHED = [*USER_CHOICES, "display.personality", "plugins.enabled"]
 
