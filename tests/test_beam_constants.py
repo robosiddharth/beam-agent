@@ -69,15 +69,15 @@ class TestGetDefaultBeamRoot:
         assert get_default_beam_root() == local_appdata / "beam"
 
     def test_zero_fallback_to_beam_home(self, tmp_path, monkeypatch):
-        """Setting BEAM_HOME must have zero effect when BEAM_HOME is unset."""
+        """Setting HERMES_HOME must have zero effect when BEAM_HOME is unset."""
         monkeypatch.delenv("BEAM_HOME", raising=False)
-        monkeypatch.setenv("BEAM_HOME", str(tmp_path / "ignored_beam_home"))
+        monkeypatch.setenv("HERMES_HOME", str(tmp_path / "ignored_hermes_home"))
         local_appdata = tmp_path / "LocalAppData"
         monkeypatch.setenv("LOCALAPPDATA", str(local_appdata))
         monkeypatch.setattr(Path, "home", lambda: tmp_path / "Home")
-        # Ensure it falls back to native beam location, ignoring BEAM_HOME completely
-        assert "ignored_beam_home" not in str(get_default_beam_root())
-        assert "ignored_beam_home" not in str(get_beam_home())
+        # Ensure it falls back to native beam location, ignoring HERMES_HOME completely
+        assert "ignored_hermes_home" not in str(get_default_beam_root())
+        assert "ignored_hermes_home" not in str(get_beam_home())
 
 
 class TestGetBeamHome:

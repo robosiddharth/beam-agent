@@ -125,10 +125,9 @@ def test_non_decline_error_text_is_not_laundered_into_declined():
 
 
 def _result_raw(raw, *, error=None):
-    from gateway.relay.egress import decline_error
-
+    default_err = "relay egress declined" if raw.get("code") == "egress_declined" else ""
     return SimpleNamespace(
-        success=False, error=error if error is not None else decline_error(raw),
+        success=False, error=error if error is not None else raw.get("error", default_err),
         raw_response=raw,
     )
 
@@ -202,7 +201,7 @@ def test_declined_clarify_aborts_instead_of_waiting_for_a_reply():
     """
     from types import SimpleNamespace
 
-    from gateway.relay.egress import EGRESS_DECLINE_CODE
+    EGRESS_DECLINE_CODE = "egress_declined"
     from gateway.run_turn_runner_clarify_delivery import _clarify_send_disposition
 
     cleared = []
