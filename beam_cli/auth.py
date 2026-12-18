@@ -1796,15 +1796,17 @@ def _status_from_pool_list(
         token = entry.get("access_token") or entry.get("api_key")
         if not token:
             continue
+        if callable(is_expiring) and is_expiring(token, 0):
+            continue
         lbl = entry.get("label") or entry.get("id") or "default"
         out: dict[str, Any] = {
             "logged_in": True,
             "auth_store": str(_auth_file_path()),
             "auth_mode": auth_mode,
             "source": f"pool:{lbl}",
-            "expiring": bool(is_expiring(token, 0)) if callable(is_expiring) else False,
+            "expiring": False,
         }
-        for key in ("base_url", "last_refresh", "account_id", "email", "expires_at"):
+        for key in ("api_key", "base_url", "last_refresh", "account_id", "email", "expires_at"):
             if key in entry:
                 out[key] = entry[key]
         return out
@@ -1847,7 +1849,7 @@ def _pool_first_oauth_status(
                     "source": f"pool:{lbl}",
                     "expiring": bool(is_expiring(token, 0)) if callable(is_expiring) else False,
                 }
-                for key in ("base_url", "last_refresh", "account_id", "email", "expires_at"):
+                for key in ("api_key", "base_url", "last_refresh", "account_id", "email", "expires_at"):
                     if key in entry:
                         out[key] = entry[key]
                 return out
@@ -1874,7 +1876,7 @@ def _pool_first_oauth_status(
             "auth_mode": resolved.get("auth_mode") or auth_mode,
             "source": resolved.get("source") or "provider_store",
         }
-        for key in ("base_url", "last_refresh", "account_id", "email", "expires_at"):
+        for key in ("api_key", "base_url", "last_refresh", "account_id", "email", "expires_at"):
             if key in resolved:
                 out[key] = resolved[key]
         return out
