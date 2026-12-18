@@ -136,10 +136,10 @@ def build_update_products(project_root: Path, *, desktop: bool) -> None:
 
     attempt("feature dependencies", lambda: _install_configured_features_missing_deps(project_root))
     frontends = source_frontends(project_root)
-    if frontends:
+    workspaces = frontends + (("apps/desktop",) if desktop else ())
+    if workspaces:
         desktop_built = False
         env: dict = {}
-        workspaces = frontends + (("apps/desktop",) if desktop else ())
         publish_stage("Updating Node dependencies")
 
         def node_dependencies(selected: tuple[str, ...]) -> None:
@@ -152,9 +152,9 @@ def build_update_products(project_root: Path, *, desktop: bool) -> None:
         # Every product compiles from these node_modules: without them there is nothing to build.
         prepared = attempt("Node dependencies", lambda: node_dependencies(workspaces))
         desktop_skipped = False
-        if not prepared and desktop and env:
+        if not prepared and desktop and env and frontends:
             # Only apps/desktop brings native addons (node-pty, electron) into the union: a host
-            # whose compiler cannot build them must still get the TUI and web UI it runs.
+            # whose compiler cannot build them must still get the remaining frontends.
             print("  → Retrying Node dependencies without the desktop app")
             failed = failures.pop()
             prepared = desktop_skipped = attempt("Node dependencies", lambda: node_dependencies(frontends))
