@@ -49,5 +49,5 @@ def test_continue_worktree_and_skills_flags_work_together(monkeypatch):
         "continue_last": True,
         "worktree": True,
         "skills": ["beam-agent-dev"],
-        "command": "chat",
+        "command": None,
     }

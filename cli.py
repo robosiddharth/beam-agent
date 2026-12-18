@@ -678,7 +678,7 @@ class BeamCLI(
         lease, refusal = try_acquire_active_session(
             session_id=getattr(self, "session_id", "") or "",
             surface=surface,
-            config=CLI_CONFIG,
+            config=getattr(self, "config", None) or CLI_CONFIG,
         )
         self._active_session_lease = lease
         if refusal is not None:
