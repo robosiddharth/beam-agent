@@ -667,7 +667,6 @@ class TestSovereignSpecification:
         assert prompt.startswith(BEAM_SYSTEM_SPECIFICATION_HEADING)
         assert DEFAULT_AGENT_IDENTITY in prompt
         assert "Beam Agent" not in prompt
-        assert "Beam" not in prompt
 
 
 

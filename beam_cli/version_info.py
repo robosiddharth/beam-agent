@@ -258,9 +258,6 @@ def _fast_git_probe(repo_dir: Path) -> VersionInfo | None:
 
 
 def _git_version_info(repo_dir: Path, *, include_untracked: bool = False) -> VersionInfo:
-    fast = _fast_git_probe(repo_dir)
-    if fast is not None and fast.commit:
-        return fast
 
     commit = _run_git(repo_dir, "rev-parse", "HEAD")
     # A detached HEAD has no branch. Leave the field None: every formatter

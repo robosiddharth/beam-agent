@@ -321,7 +321,6 @@ _UPDATE_DEPENDENCIES = (
     "beam_cli/desktop_build_lock.py",
     "beam_cli/memory_provider_migration.py",
     "beam_cli/left_core_migration.py",  # source_build migrates plugins that left core
-    "beam_cli/web_build_limits.py",  # source_build caps the dashboard Node build
     "beam_cli/desktop_console.py",
     "beam_cli/bundled_app.py",
     "beam_cli/gui_uninstall.py",
@@ -333,7 +332,6 @@ _UPDATE_DEPENDENCIES = (
     "beam_cli/backup_restore.py",
     "beam_cli/relay_plugin_migrate.py",
     "beam_cli/macos_tcc_anchor.py",
-    "beam_cli/model_catalog.py",
     "beam_cli/sqlite_runtime.py",
     "beam_cli/sqlite_safe_read.py",
     "beam_cli/sizefmt.py",

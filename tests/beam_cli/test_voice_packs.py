@@ -19,14 +19,14 @@ def _isolate(tmp_path, monkeypatch):
 @pytest.mark.asyncio
 async def test_list_reports_all_packs_and_active(monkeypatch):
     from beam_cli.web_routers import audio
-    from tools.voice_pack_manager import PACK_OFFLINE_LIGHTWEIGHT, PACK_ONLINE_FREE
+    from tools.voice_pack_manager import PACK_BEAM_PACK, PACK_OFFLINE_LIGHTWEIGHT, PACK_ONLINE_FREE
 
     monkeypatch.setattr("tools.voice_pack_manager.get_active_pack", lambda: PACK_OFFLINE_LIGHTWEIGHT)
     result = await audio.get_voice_packs()
     assert result["ok"] is True
     assert result["active_pack"] == PACK_OFFLINE_LIGHTWEIGHT
     by_id = {row["pack_id"]: row for row in result["packs"]}
-    assert set(by_id) == {PACK_OFFLINE_LIGHTWEIGHT, "offline-studio", PACK_ONLINE_FREE}
+    assert set(by_id) == {PACK_BEAM_PACK, PACK_OFFLINE_LIGHTWEIGHT, "offline-studio", PACK_ONLINE_FREE}
     assert by_id[PACK_OFFLINE_LIGHTWEIGHT]["active"] is True
     assert by_id[PACK_ONLINE_FREE]["installed"] is True
     assert by_id[PACK_ONLINE_FREE]["size_bytes"] == 0
