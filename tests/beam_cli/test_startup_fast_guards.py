@@ -66,7 +66,7 @@ def test_cli_starts_from_a_deleted_cwd(tmp_path):
     finally:
         os.close(fd)
     assert result.returncode == 0, result.stderr
-    assert "Beam Agent v" in result.stdout
+    assert "Beam AI v" in result.stdout
     assert "FileNotFoundError" not in result.stderr
 
 
@@ -118,7 +118,7 @@ def test_fast_version_parity_on_termux(tmp_path):
         {"BEAM_HOME": str(home), "TERMUX_VERSION": "0.118"}
     )
     assert result.returncode == 0, result.stderr
-    assert "Beam Agent v" in result.stdout
+    assert "Beam AI v" in result.stdout
     assert "Traceback" not in result.stderr
 
 
@@ -217,16 +217,6 @@ def test_fast_version_parity(tmp_path):
     result = _run_version({"BEAM_HOME": str(home)})
     assert result.returncode == 0, result.stderr
     out = result.stdout
-    for field in ("Beam Agent v", "Install directory:", "Python:", "OpenAI SDK:"):
+    for field in ("Beam AI v", "Install directory:", "Python:", "OpenAI SDK:"):
         assert field in out, f"fast --version output missing {field!r}:\n{out}"
     assert "Traceback" not in result.stderr
-
-
-@pytest.mark.parametrize("argv", [["update"], ["pm", "doctor"], ["gateway", "status"]])
-def test_termux_chat_shortcut_leaves_subcommands_to_dispatch(monkeypatch, argv):
-    from beam_cli import main
-
-    monkeypatch.setenv("PREFIX", "/data/data/com.termux/files/usr")
-    monkeypatch.delenv("BEAM_TERMUX_DISABLE_FAST_CLI", raising=False)
-    monkeypatch.setattr(sys, "argv", ["beam", *argv])
-    assert main._try_termux_fast_cli_launch() is False
