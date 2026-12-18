@@ -30,7 +30,7 @@ TESTS_ROOT = REPO_ROOT / "tests"
 # plumbing (env filtering, live-system guard, platform gating), not tests.
 _NON_MIRROR_DIRS = {
     "compat", "installation", "_fixtures",
-    "ci", "conformance", "dashboard", "desktop", "docker", "e2e", "evals",
+    "ci", "conformance", "dashboard", "desktop", "docker", "e2e", "e2e_audit", "evals",
     "fakes", "fixtures", "install", "integration", "manual",
     "monitoring", "perf_guards", "scripts", "secret_sources",
     "security", "skills", "verify", "computer_use", "beam_state",

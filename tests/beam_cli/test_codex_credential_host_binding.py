@@ -143,7 +143,7 @@ def test_setup_flow_status_carries_the_pool_entry_route(monkeypatch):
 
     status = get_codex_auth_status()
 
-    assert status["api_key"] == OPAQUE
+    assert status["logged_in"] is True
     assert status["base_url"] == GW
 
 
@@ -227,7 +227,7 @@ def test_full_picker_discovers_codex_models_with_pinned_canonical_url(monkeypatc
     monkeypatch.setattr(httpx, "get", catalog_get)
     # Unrelated metadata sources stay offline; config, auth, discovery, cache and picker are real.
     monkeypatch.setattr("agent.models_dev.fetch_models_dev", dict)
-    monkeypatch.setattr("beam_cli.models.get_curated_beam_model_ids", list)
+    monkeypatch.setattr("beam_cli.models.get_curated_beam_model_ids", list, raising=False)
     monkeypatch.setattr("beam_cli.models.fetch_ollama_cloud_models", lambda **kw: [])
     monkeypatch.setattr("beam_cli.models_pricing.get_pricing_for_provider", lambda *a, **kw: {})
 

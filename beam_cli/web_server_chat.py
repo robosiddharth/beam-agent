@@ -1,134 +1,19 @@
-"""Chat/terminal WebSocket plumbing: PTY bridge selection and registry, WS
-client/origin/auth gates, chat argv resolution, gateway/sidecar URL building.
-"""
+"""Chat WebSocket plumbing: WS client/origin/auth gates and gateway/sidecar URL building."""
 
-import logging
-import asyncio
 import atexit
 import concurrent.futures
-import contextlib
 import hmac
+import logging
 import os
 import re
-import sys
-import tempfile
 import threading
 import urllib.request
 from typing import Optional
 
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from pathlib import Path
-from typing import Optional
-from beam_cli.pty_session import PtySessionRegistry
+from fastapi import FastAPI, Request, WebSocket
 
 # Same logger the code used before extraction (record parity).
 _log = logging.getLogger("beam_cli.web_server")
-
-
-# /api/pty spawns ``beam --tui`` behind a pseudo-terminal and forwards bytes +
-# resize escapes to xterm.js.  POSIX uses pty_bridge (fcntl/termios); native
-# Windows uses win_pty_bridge (pywinpty/ConPTY); same surface, no handler guards.
-try:
-    if sys.platform.startswith("win"):
-        from beam_cli.win_pty_bridge import WinPtyBridge as PtyBridge, PtyUnavailableError
-    else:
-        from beam_cli.pty_bridge import PtyBridge, PtyUnavailableError
-    _PTY_BRIDGE_AVAILABLE = True
-except ImportError:  # pragma: no cover - pywinpty / ptyprocess missing
-    PtyBridge = None  # type: ignore[assignment]
-    _PTY_BRIDGE_AVAILABLE = False
-
-    class PtyUnavailableError(RuntimeError):  # type: ignore[no-redef]
-        """Stub when the platform PTY bridge cannot be imported."""
-_RESIZE_RE = re.compile(rb"\x1b\[RESIZE:(\d+);(\d+)\]")
-_PTY_READ_CHUNK_TIMEOUT = 0.2
-
-# Back-off between idle PTY reads so a quiet terminal does not spin the event
-# loop (keeps dashboard idle CPU low).
-# A positive sleep lets other coroutines run and keeps dashboard idle CPU low (#42627).
-_PTY_IDLE_BACKOFF = 0.05
-PTY_REGISTRY = PtySessionRegistry(
-    ttl=30 * 60, max_sessions=16, buffer_cap=1 * 1024 * 1024, read_timeout=_PTY_READ_CHUNK_TIMEOUT)
-
-
-async def _close_stalled_pty_input(ws: WebSocket, *, path: str) -> None:
-    """Close only the terminal socket when its child stops accepting input."""
-    _log.warning("pty input stalled path=%s; recycling terminal session", path)
-    try:
-        await ws.close(code=1013, reason="PTY input stalled")
-    except Exception:
-        pass
-
-
-async def _legacy_pump(ws: WebSocket, bridge) -> None:
-    """Original 1:1 socket<->PTY pump: stream until disconnect, then close the
-    bridge. Used when no ``?attach=`` token is supplied (keep-alive opt-in).
-
-    Behavior is identical to the pre-keep-alive ``pty_ws`` body, including the 54028 half-open-socket
-    protection (reader EOF → close the WS so the writer's ``ws.receive()`` unparks) and the #53227
-    ``to_thread`` offloads for the blocking ``bridge.close()``.
-    """
-    loop = asyncio.get_running_loop()
-
-    async def pump_pty_to_ws() -> None:
-        try:
-            while True:
-                chunk = await loop.run_in_executor(None, bridge.read, _PTY_READ_CHUNK_TIMEOUT)
-                if chunk is None:  # EOF
-                    return
-                if not chunk:  # no data this tick; yield control and retry
-                    await asyncio.sleep(_PTY_IDLE_BACKOFF)
-                    continue
-                try:
-                    await ws.send_bytes(chunk)
-                except Exception:
-                    return
-        finally:
-            # Close the WS so the writer's ``ws.receive()`` returns instead of
-            # blocking forever on a half-open browser socket (fds would leak and
-            # auto-reconnect stacks a fresh PTY on each orphan).  Reap the bridge
-            # here too (idempotent): cancelling the handler the instant the WS
-            # closes can skip the writer's ``finally``.
-            with contextlib.suppress(Exception):
-                # The child has exited (EOF) or the send side broke. Closing from the EOF path makes the
-                # reap independent of that cancellation race (#54028).
-                await asyncio.to_thread(bridge.close)
-            with contextlib.suppress(Exception):
-                await ws.close()
-
-    reader_task = asyncio.create_task(pump_pty_to_ws())
-
-    try:
-        while True:
-            try:
-                msg = await ws.receive()
-            except RuntimeError:
-                # ws.receive() after the socket is already disconnected
-                # (e.g. closed by the reader task above).
-                break
-            if msg.get("type") == "websocket.disconnect":
-                break
-            raw = msg.get("bytes")
-            if raw is None:
-                text = msg.get("text")
-                raw = text.encode("utf-8") if isinstance(text, str) else b""
-            if not raw:
-                continue
-            # Resize escape is consumed locally, never written to the PTY.
-            match = _RESIZE_RE.match(raw)
-            if match and match.end() == len(raw):
-                bridge.resize(cols=int(match.group(1)), rows=int(match.group(2)))
-                continue
-            if not await bridge.write(raw):
-                await _close_stalled_pty_input(ws, path="legacy")
-                break
-    except WebSocketDisconnect:
-        pass
-    finally:
-        reader_task.cancel()
-        with contextlib.suppress(asyncio.CancelledError, Exception):
-            await reader_task
-        await asyncio.to_thread(bridge.close)
 
 
 # Starlette's TestClient reports the peer as "testclient"; treat it as
@@ -428,17 +313,6 @@ def _build_gateway_ws_url() -> Optional[str]:
 def _build_sidecar_url(channel: str) -> Optional[str]:
     """ws:// URL a publisher uses for its channel, or None when unbound."""
     return _server_internal_ws_url("/api/pub", channel=channel)
-
-
-def _active_session_file_for_channel(app: FastAPI, channel: str) -> Path:
-    """Return the per-channel file where a dashboard TUI writes its active sid."""
-    from beam_cli.web_server import _get_pty_active_session_files
-    files = _get_pty_active_session_files(app)
-    if files.get(channel) is None:
-        fd, raw_path = tempfile.mkstemp(prefix="beam-pty-active-", suffix=".json")
-        os.close(fd)
-        files[channel] = Path(raw_path)
-    return files[channel]
 
 
 # On timeout asyncio cancels the awaitable but the console thread keeps running;

@@ -23,7 +23,6 @@ export const arOverrides = {
       signInFailed: 'تعذّر الاتصال. انقر لإعادة المحاولة'
     }
   },
-  sharedMetrics: arCommon.sharedMetrics,
   externalOpenFailed: arChrome.externalOpenFailed,
   sessionImport: arConnectors.sessionImport,
   sendDiagnostics: arDiagnostics.sendDiagnostics,
@@ -80,14 +79,6 @@ export const arOverrides = {
     localText: (model: string) =>
       `${model} يناسب أجهزتك. يعمل مجانًا، ولا تغادر المحادثات جهازك. اختره من هنا، من قائمة النماذج، متى شئت.`
   },
-  freeTier: {
-    offer: {
-      heading: 'واصل مع Beam',
-      body: 'أنت تستخدم الحصة المجانية. إذا واصلت استخدام Beam فستبدأ بمواجهة حدود الاستخدام. سجّل الدخول بحساب Beam AI مجاني للحصول على حصة أكبر.',
-      signIn: 'تسجيل الدخول',
-      notNow: 'ليس الآن'
-    }
-  }
 } satisfies TranslationOverrides
 
 export const ar = defineLocale(arOverrides)

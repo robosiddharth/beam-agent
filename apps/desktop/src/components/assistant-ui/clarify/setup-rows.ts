@@ -1,4 +1,4 @@
-import type { ConnectorRow, SetupChooseKind, SetupChooseOption } from '@beam/shared'
+import type { SetupChooseKind, SetupChooseOption } from '@beam/shared'
 import { useMemo } from 'react'
 
 import { MODE_OPTIONS } from '@/app/settings/constants'
@@ -17,6 +17,7 @@ import { $accentOverride, setAccentOverride } from '@/themes/accent-override'
 import { normalizeHex } from '@/themes/color'
 import type { ThemeMode } from '@/themes/context'
 import { persistAccent } from '@/themes/persist-accent'
+import type { ConnectorRow } from '@/types/connectors-compat'
 
 export type SetupRow = SetupChooseOption
 

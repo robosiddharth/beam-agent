@@ -963,10 +963,6 @@ def _complete_turn_payload(session: dict, st: _TurnRun, status_note: str | None,
     # this payload as the authoritative replacement even without a prefix relationship.
     if result.get("response_transformed"):
         payload["response_transformed"] = True
-    # Structured billing-wall descriptor: the client renders recovery without re-parsing text.
-    if _billing_block := result.get("billing_block"):
-        payload["billing"] = _billing_block
-        payload["failure_reason"] = result.get("failure_reason")
     if rendered := render_message(raw, cols):
         payload["rendered"] = rendered
     error_value = result.get("error")
@@ -1188,10 +1184,6 @@ def _run_prompt_submit(
             status_note = _absorb_turn_result(
                 sid, session, st, text, display_kind, display_metadata)
             payload, raw, status = _complete_turn_payload(session, st, status_note, cols)
-            if status == "complete":
-                # Before message.complete: the desktop re-reads the sign-in offer on that event.
-                from tui_gateway.free_tier_task_done import note_task_done
-                note_task_done(session, st.result, st.agent, display_kind)
             _emit("message.complete", sid, payload)
             goal_followup = _goal_followup_after_turn(sid, session, st.result, status, raw)
             if status == "complete":

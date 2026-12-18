@@ -33,7 +33,7 @@ _SLACK_DIRECTORY_WARNING_INTERVAL_SECONDS = 3600
 _slack_directory_warning_last: dict[tuple[str, str], float] = {}
 
 # Platforms whose historical session origins must never become send targets.
-_SKIP_SESSION_DISCOVERY = frozenset({"local", "api_server", "webhook"})
+_SKIP_SESSION_DISCOVERY = frozenset({"local"})
 _SLACK_RAW_ID_PREFIXES = ("C0", "D0", "G0")
 
 

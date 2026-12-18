@@ -6,19 +6,9 @@ Root TypeScript style rules apply.
 ## The desktop is its own chat surface on a `beam serve` backend
 
 Electron + React + nanostores (`@assistant-ui/react`) talking to a `tui_gateway` backend over
-JSON-RPC (`requestGateway(method, params)`); transport lives in the framework-agnostic `apps/shared`
-(`@beam/shared`: `JsonRpcGatewayClient` + WS URL helpers), which the web dashboard also consumes.
-The desktop has **no build/runtime dependency on the dashboard frontend**: it spawns a headless
-`beam serve` (`headless_backend=True` → `cmd_dashboard` skips `_build_web_ui` and exports
-`BEAM_SERVE_HEADLESS=1` so `mount_spa()` disables the SPA even if a stray `web_dist/` exists).
-`dashboard` and `serve` share `cmd_dashboard`/`start_server` but neither launches the other. It does
-NOT embed `beam --tui` — own composer, transcript, slash pipeline.
-
-**One backward-compat fallback:** `serve` is newer, so the spawn (`electron/backend-command.ts` +
-`createBackendServeSupportResolver()` in `electron/backend-serve-support.ts`) checks whether the runtime registers `serve`
-and ONLY when it does not (older managed install / PATH `beam` not yet updated) rewrites argv to
-legacy `dashboard --no-open`. Without it a new app against an un-upgraded runtime crashes on an
-unknown subcommand and bricks every mid-upgrade user. Keep it narrow and tested.
+JSON-RPC (`requestGateway(method, params)`); transport lives in `@beam/shared`
+(`JsonRpcGatewayClient` + WS URL helpers).
+The desktop spawns a headless backend (`beam serve`), with its own composer, transcript, and slash pipeline.
 
 Lifecycle: `serve` dies with the app by design; the messaging gateway survives it (spawned detached
 via `/api/gateway/*`). Never re-parent the gateway under the backend — `gateway/AGENTS.md`.
@@ -97,13 +87,3 @@ in `src/plugins/beam-bots/`: `canonical-chat-registry.test.ts` (tripwire: the op
 reads/writes a stored pointer), `canonical-chat-creation.test.ts`, `canonical-chat-adopt-on-conflict.test.ts`,
 `bot-row-opens-canonical-chat.test.ts`, `hide-bot-chats.test.ts`; plus repo-root
 `tests/tui_gateway/test_profiles_list_canonical_session.py`.
-
-## Free tier surfaces (`src/store/free-tier*.ts`, Billing, statusbar chip, onboarding ready screen)
-
-`$freeTierStatus` mirrors `free_tier.status` (pull; refreshed with the status snapshot and after a
-sign-in). `deriveBillingView` branches on `billing.free_tier_account` BEFORE `logged_in` (status
-`free_tier`: notice + one Sign in, Plan/Model/Connectors summary, no payment or usage rows); the
-`logged_out` notice's Sign in opens the same dialog, never a portal link (a link writes no
-credential). The sign-in dialog is a single claimed owner (first mount wins, like the
-real-profile consent prompt); its states map 1:1 to the poll route's `status` + `reason`. Copy is the ruled free-tier copy: never
-"guest", "anonymous", "claim" or "Beam" in user-facing text.

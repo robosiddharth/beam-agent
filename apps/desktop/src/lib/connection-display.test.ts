@@ -12,7 +12,7 @@ import {
 const connection = (
   id: string,
   label: string,
-  kind: DesktopRegistryConnection['kind'] = 'remote'
+  kind: DesktopRegistryConnection['kind'] = 'ssh'
 ): DesktopRegistryConnection => ({ id, kind, label, tokenPreview: null, tokenSet: false })
 
 describe('connection display helpers', () => {
@@ -58,25 +58,19 @@ describe('connection display helpers', () => {
   })
 
   it('keeps technical endpoints available on demand without exposing secrets', () => {
-    const remote = {
-      ...connection('work', 'Work gateway'),
-      tokenPreview: 'sec...ret',
-      tokenSet: true,
-      url: 'https://work.example.test:9443'
-    }
-
     const ssh = {
       ...connection('studio', 'Studio over SSH', 'ssh'),
       host: 'studio.example.test',
       keyPath: '/secret/key',
       port: 2222,
+      tokenPreview: 'sec...ret',
+      tokenSet: true,
       user: 'beam'
     }
 
-    expect(connectionEndpoint(remote)).toBe('https://work.example.test:9443')
-    expect(connectionTooltip(remote)).toBe('Work gateway\nhttps://work.example.test:9443')
-    expect(connectionTooltip(remote)).not.toContain('sec...ret')
     expect(connectionEndpoint(ssh)).toBe('beam@studio.example.test:2222')
+    expect(connectionTooltip(ssh)).toBe('Studio over SSH\nbeam@studio.example.test:2222')
+    expect(connectionTooltip(ssh)).not.toContain('sec...ret')
     expect(connectionTooltip(ssh)).not.toContain('/secret/key')
     expect(connectionTooltip(connection('local', 'This device', 'local'))).toBe('This device')
   })

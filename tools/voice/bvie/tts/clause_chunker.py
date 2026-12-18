@@ -7,7 +7,7 @@ Splits incoming streaming LLM tokens on the first natural syntactic boundary
 from __future__ import annotations
 
 import re
-from typing import Generator, List
+from typing import Generator, List, Optional
 
 
 class ClauseChunker:

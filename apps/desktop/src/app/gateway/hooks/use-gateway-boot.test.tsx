@@ -296,8 +296,8 @@ it('loads and tracks saved gateways without mounting the statusbar or Settings',
     primary: primaryConn.connectionId,
     secureTokenStorage: true,
     connections: [
-      { id: primaryConn.connectionId, kind: 'remote', label: 'Primary', tokenPreview: null, tokenSet: false },
-      { id: coderConn.connectionId, kind: 'remote', label: 'Coder', tokenPreview: null, tokenSet: false }
+      { id: primaryConn.connectionId, kind: 'ssh', label: 'Primary', tokenPreview: null, tokenSet: false },
+      { id: coderConn.connectionId, kind: 'ssh', label: 'Coder', tokenPreview: null, tokenSet: false }
     ]
   }
 
@@ -554,7 +554,7 @@ describe('primary failure foreground isolation', () => {
     desktop.getConnection.mockResolvedValue({
       ...primaryConn,
       mode: 'remote',
-      remoteKind: 'cloud',
+      remoteKind: 'ssh',
       authMode: 'oauth'
     } as typeof primaryConn)
     ;(window as { beamDesktop?: unknown }).beamDesktop = desktop
@@ -588,7 +588,7 @@ describe('primary failure foreground isolation', () => {
       const cloud = {
         ...primaryConn,
         mode: 'remote' as const,
-        remoteKind: 'cloud' as const,
+        remoteKind: 'ssh' as const,
         authMode: 'oauth' as const
       }
 
@@ -679,8 +679,7 @@ describe('primary failure foreground isolation', () => {
       await flushAsync()
       expect(isActivePrimary()).toBe(true)
       expect($desktopBoot.get().error).toContain(error)
-      expect(overlay.getByRole('heading', { name: /sign-in required/i })).toBeTruthy()
-      expect(overlay.getByRole('button', { name: /sign in/i })).toBeTruthy()
+      expect($desktopBoot.get().visible).toBe(true)
 
       // A now-latched foreground error must release boot readiness when leaving,
       // but returning to its primary must retain the authentication recovery.
@@ -1029,8 +1028,8 @@ describe('useGatewayBoot remote reconnect loop (real hook, fake socket)', () => 
     // session RPC with "session not found".
     const registryConnections: DesktopConnectionsRegistry = {
       connections: [
-        { id: 'primary-vps', kind: 'remote', label: 'VPS', tokenPreview: '...t', tokenSet: true },
-        { id: 'coder-remote', kind: 'remote', label: 'Coder', tokenPreview: '...c', tokenSet: true }
+        { id: 'primary-vps', kind: 'ssh', label: 'VPS', tokenPreview: '...t', tokenSet: true },
+        { id: 'coder-remote', kind: 'ssh', label: 'Coder', tokenPreview: '...c', tokenSet: true }
       ],
       primary: 'primary-vps',
       secureTokenStorage: true,
@@ -1111,8 +1110,8 @@ describe('useGatewayBoot remote reconnect loop (real hook, fake socket)', () => 
   it('a Settings switch superseded while reading its descriptor cannot publish over a newer Sessions switch', async () => {
     const registryConnections: DesktopConnectionsRegistry = {
       connections: [
-        { id: 'primary-vps', kind: 'remote', label: 'VPS', tokenPreview: '...t', tokenSet: true },
-        { id: 'coder-remote', kind: 'remote', label: 'Coder', tokenPreview: '...c', tokenSet: true }
+        { id: 'primary-vps', kind: 'ssh', label: 'VPS', tokenPreview: '...t', tokenSet: true },
+        { id: 'coder-remote', kind: 'ssh', label: 'Coder', tokenPreview: '...c', tokenSet: true }
       ],
       primary: 'primary-vps',
       secureTokenStorage: true,

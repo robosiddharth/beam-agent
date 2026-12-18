@@ -37,8 +37,6 @@ _OAUTH_PROVIDER_CATALOG = LateState("_OAUTH_PROVIDER_CATALOG", "beam_cli.web_ser
 # test's monkeypatch on web_server_oauth must win at spawn time, not router-import time.
 # A direct import here made those mocks no-ops — the real poller then hit the network
 # from the leaked thread and segfaulted a later test's collection (CI flake, 2026-09-09).
-_beam_plain_poller = late("_beam_plain_poller", "beam_cli.web_server_oauth")
-_beam_promotion_poller = late("_beam_promotion_poller", "beam_cli.web_server_oauth")
 _minimax_poller = late("_minimax_poller", "beam_cli.web_server_oauth")
 _xai_device_poller = late("_xai_device_poller", "beam_cli.web_server_oauth")
 
@@ -108,31 +106,10 @@ def _drop_oauth_session(sid: str) -> None:
 
 
 def _start_poller(target, sid: str, prefix: str = "oauth-poll") -> None:
-    with _oauth_sessions_lock:
-        sess = _oauth_sessions.get(sid)
-
     def run() -> None:
-        try:
-            target(sid)
-        finally:  # the session's status is final once its poller returns
-            from beam_cli.observability.shared_metrics_setup import settle_oauth_setup
-            settle_oauth_setup(sess)
+        target(sid)
 
     threading.Thread(target=run, daemon=True, name=f"{prefix}-{sid[:6]}").start()
-
-
-def _track_oauth_setup(flow, session_id: str) -> None:
-    """Hand the setup flow to its session; settle it now if the poller already ended."""
-    from beam_cli.observability.shared_metrics_setup import (
-        attach_oauth_setup, finish_provider_setup, settle_oauth_setup,
-    )
-    with _oauth_sessions_lock:
-        sess = _oauth_sessions.get(session_id)
-    if sess is None:  # cancelled before the start response even returned
-        finish_provider_setup(flow, "abandoned")
-        return
-    attach_oauth_setup(sess, flow)
-    settle_oauth_setup(sess)
 
 
 def _device_session_started(
@@ -340,11 +317,9 @@ def _codex_full_login_worker(session_id: str) -> None:
             sess["status"] = "approved"
         _log.info("oauth/device: openai-codex login completed (session=%s)", session_id)
     except Exception as e:
-        from beam_cli.observability.shared_metrics_setup import note_oauth_failure
         _log.warning("codex device-code worker failed (session=%s): %s", session_id, e)
         with _oauth_sessions_lock:
             s = _oauth_sessions.get(session_id)
-            note_oauth_failure(s, e)
             if s:
                 s["status"] = "error"
                 s["error_message"] = str(e)
@@ -376,10 +351,6 @@ def _epoch_ms_to_iso(value: Any) -> Optional[str]:
 # refresh. xai: source_label is a human-readable origin (auth-store path /
 # credential source), not the internal auth_mode string ("oauth_pkce").
 _PROVIDER_STATUS: dict[str, tuple[str, Callable[[dict], dict]]] = {
-    "beam": ("get_beam_auth_status_local", lambda r: {**_status_card(
-        r, "beam_portal", r.get("portal_base_url") or "Beam Portal",
-        _truncate_token(r.get("access_token")), r.get("access_expires_at"), bool(r.get("has_refresh_token")),
-    ), "free_tier": bool(r.get("free_tier")), "account_tier": r.get("account_tier")}),
     "openai-codex": ("get_codex_auth_status", lambda r: _status_card(
         r, r.get("source") or "openai_codex", r.get("auth_mode") or "OpenAI Codex",
         _truncate_token(r.get("api_key")), None, False, r.get("last_refresh"),
@@ -427,89 +398,6 @@ def _resolve_provider_status(provider_id: str, status_fn) -> dict[str, Any]:
     return {"logged_in": False}
 
 
-async def _start_beam_device_code(profile: Optional[str]) -> dict[str, Any]:
-    """Start a Beam sign-in. Over a free-tier identity (``beam.guest`` on) the whole sign-in is the
-    shared ``anon_auth.run_sign_in`` flow: this route creates the generator, pulls its first state
-    (the transfer's consent link and code) and hands that to the UI, then the poller drains the rest.
-    Without a free-tier identity it is the plain device-code flow."""
-    from beam_cli import anon_auth
-    from beam_cli.auth import PROVIDER_REGISTRY, _request_device_code
-    from beam_cli.web_server_profiles import _config_profile_scope, _profile_scope
-    pconfig = PROVIDER_REGISTRY["beam"]
-    portal_base_url = (
-        os.getenv("BEAM_PORTAL_BASE_URL") or os.getenv("BEAM_PORTAL_BASE_URL") or pconfig.portal_base_url
-    ).rstrip("/")
-    with _profile_scope(_oauth_profile_name(profile)):
-        guest = anon_auth.current_beam_state() if anon_auth.guest_enabled() else None
-
-    if not anon_auth.is_guest_state(guest):
-        device_data = await _httpx_call(lambda client: _request_device_code(
-            client=client, portal_base_url=portal_base_url, client_id=pconfig.client_id,
-            scope=pconfig.scope))
-        expires_in, interval = int(device_data["expires_in"]), int(device_data["interval"])
-        fields = dict(
-            device_code=str(device_data["device_code"]), portal_base_url=portal_base_url,
-            client_id=pconfig.client_id, scope=pconfig.scope,
-            interval=interval, expires_at=time.time() + expires_in)
-        return _device_session_started(
-            "beam", profile, _beam_plain_poller, fields, str(device_data["user_code"]),
-            str(device_data["verification_uri_complete"]), expires_in, interval)
-
-    # The session is registered BEFORE the generator exists, so a cancel landing in the start
-    # window is already visible to the flow's own cancel check and persist guard.
-    sid, sess = _new_oauth_session("beam", "device_code", profile=profile)
-
-    def _cancelled() -> bool:
-        with _oauth_sessions_lock:
-            return bool(sess.get("cancelled"))
-
-    @contextlib.contextmanager
-    def _persist_guard():
-        # The desktop's guarantee: the final cancellation check and the save share one lock.
-        with _oauth_sessions_lock:
-            if sess.get("cancelled"):
-                sess["status"] = "cancelled"
-                yield False
-            else:
-                yield True
-
-    gen = anon_auth.run_sign_in(
-        timeout_seconds=15.0,
-        cancelled=_cancelled,
-        # A DELETE from this machine means "not here": nothing is persisted and the install
-        # re-mints a free tier on next use.
-        cancel_wins_after_promotion=True,
-        persist_guard=_persist_guard,
-        # Config + auth store only, so the light contextvar scope -- never the skills-module one,
-        # whose process-global lock would be held across the whole wait.
-        scope=lambda: _config_profile_scope(_oauth_profile_name(profile)),
-    )
-    try:
-        first = await _httpx_call(lambda _client: next(gen))
-    except Exception:
-        with contextlib.suppress(Exception):
-            gen.close()
-        _drop_oauth_session(sid)
-        raise
-    if getattr(first, "kind", "") != "code":     # already signed in, or the free tier is unavailable
-        with contextlib.suppress(Exception):
-            gen.close()
-        _drop_oauth_session(sid)
-        raise HTTPException(400, detail=first.copy_terminal)
-    with _oauth_sessions_lock:
-        # ``device_code`` stays present because other routes read it; the generator owns the real one.
-        sess.update(dict(
-            portal_base_url=portal_base_url, client_id=pconfig.client_id, scope=pconfig.scope,
-            device_code="", claim_code=first.code, interval=first.interval,
-            expires_at=time.time() + first.expires_in, _sign_in=gen))
-    _start_poller(_beam_promotion_poller, sid)   # last: nothing observes `sess` before it is complete
-    return {
-        "session_id": sid, "flow": "device_code", "user_code": first.code,
-        "verification_url": first.link, "expires_in": first.expires_in,
-        "poll_interval": first.interval,
-    }
-
-
 async def _start_codex_device_code(profile: Optional[str]) -> dict[str, Any]:
     # The full Codex helper polls inline, so it runs in a worker thread and
     # proxies user_code + verification_url back via the session dict; block
@@ -526,9 +414,8 @@ async def _start_codex_device_code(profile: Optional[str]) -> dict[str, Any]:
     with _oauth_sessions_lock:
         s = _oauth_sessions.get(sid, {})
     if s.get("status") == "error":
-        from beam_cli.observability.shared_metrics_setup import _OAUTH_FAILURE_KEY
         err = HTTPException(status_code=500, detail=s.get("error_message") or "device-auth failed")
-        err.setup_failure_class = s.get(_OAUTH_FAILURE_KEY) or "other"  # the worker's class, not "500"
+        err.setup_failure_class = s.get("setup_failure_class") or "other"
         raise err
     if not s.get("user_code"):
         raise HTTPException(status_code=504, detail="device-auth timed out before returning a user code")
@@ -591,7 +478,7 @@ async def _start_xai_device_code(profile: Optional[str]) -> dict[str, Any]:
 
 
 _DEVICE_CODE_STARTERS = {
-    "beam": _start_beam_device_code, "openai-codex": _start_codex_device_code,
+    "openai-codex": _start_codex_device_code,
     "minimax-oauth": _start_minimax_device_code, "xai-oauth": _start_xai_device_code,
 }
 
@@ -763,10 +650,8 @@ async def disconnect_oauth_provider(provider_id: str, request: Request, profile:
             _log.info("oauth/disconnect: %s", provider_id)
             return {"ok": True, "provider": provider_id}
         try:
-            from beam_cli.auth import clear_provider_auth, invalidate_beam_auth_status_cache
+            from beam_cli.auth import clear_provider_auth
             cleared = clear_provider_auth(provider_id)
-            if provider_id == "beam":
-                invalidate_beam_auth_status_cache()
             if not cleared:
                 raise _disconnect_http_error(409, provider["name"])
             _log.info("oauth/disconnect: %s (cleared=%s)", provider_id, cleared)
@@ -816,44 +701,13 @@ async def start_oauth_login(provider_id: str, request: Request, profile: Optiona
         raise HTTPException(400, f"{provider_id} uses an external CLI; run `{catalog_entry['cli_command']}` manually")
     if catalog_entry["flow"] != "device_code":
         raise HTTPException(status_code=400, detail="Unsupported flow")
-    flow = await _begin_oauth_setup_metric(provider_id, profile)
     try:
-        body = await _start_device_code_flow(provider_id, profile=profile)
+        return await _start_device_code_flow(provider_id, profile=profile)
     except Exception as e:
-        await _end_oauth_setup_metric(flow, e)
         if isinstance(e, HTTPException):
             raise
         _log.exception("oauth/start %s failed", provider_id)
         raise HTTPException(status_code=500, detail=str(e))
-    if flow is not None:
-        await asyncio.get_running_loop().run_in_executor(None, _track_oauth_setup, flow, body["session_id"])
-    return body
-
-
-async def _begin_oauth_setup_metric(provider_id: str, profile: Optional[str]):
-    """Start the provider-setup metric off the event loop (a cold metrics runtime blocks); None when the
-    owning profile does not collect. Never raises: the start route's own validation owns errors."""
-    from beam_cli.observability.shared_metrics_setup import begin_oauth_setup, collection_enabled
-    try:
-        profile_name = _oauth_profile_name(profile)
-        home = _resolve_profile_dir(profile_name) if profile_name else None
-        if not collection_enabled(home):
-            return None
-        return await asyncio.get_running_loop().run_in_executor(None, begin_oauth_setup, provider_id, home)
-    except Exception:
-        return None
-
-
-async def _end_oauth_setup_metric(flow, exc: Exception) -> None:
-    if flow is None:
-        return
-    from beam_cli.observability.shared_metrics_setup import finish_provider_setup, setup_failure_class
-    with contextlib.suppress(Exception):
-        # A 401/403 from the start route is the provider refusing this account/client; a 504 is the
-        # provider not answering in time.
-        status = exc.status_code if isinstance(exc, HTTPException) else None
-        failure = {401: "auth", 403: "auth", 504: "network"}.get(status) or setup_failure_class(exc)
-        await asyncio.get_running_loop().run_in_executor(None, finish_provider_setup, flow, "failed", failure)
 
 
 @router.post("/api/providers/oauth/{provider_id}/submit")
@@ -909,7 +763,4 @@ async def cancel_oauth_session(session_id: str, request: Request, profile: Optio
             _oauth_sessions.pop(session_id, None)
     if sess is None:
         return {"ok": False, "message": "session not found"}
-    # Recorded now, not when the poller next wakes: a Beam/xAI poll can block for the code's lifetime.
-    from beam_cli.observability.shared_metrics_setup import settle_oauth_setup
-    await asyncio.get_running_loop().run_in_executor(None, settle_oauth_setup, sess)
     return {"ok": True, "session_id": session_id}

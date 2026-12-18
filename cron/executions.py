@@ -22,7 +22,6 @@ from typing import Any, Dict, Iterator, List, Optional
 from beam_constants import get_beam_home
 from beam_time import now as _beam_now
 from cron.constants import CLAIM_TTL_INACTIVITY_HEADROOM
-from beam_cli.observability.shared_metrics_gateway import record_cron_finish
 
 logger = logging.getLogger(__name__)
 
@@ -331,7 +330,6 @@ def finish_execution(
         _prune_unlocked(conn)
         record = _fetch(conn, execution_id)
     _emit_execution_state(record, delivery_outcome=delivery_outcome)
-    record_cron_finish(record, delivery_outcome)
     return record
 
 

@@ -27,7 +27,6 @@ HEAVY_BACKEND_MODULES: tuple[str, ...] = (
     "cron.scheduler_provider",
     "beam_cli.dashboard_procs",
     "beam_cli.local_runtime.bootstrap",
-    "beam_cli.free_tier_bootstrap",
     "agent.jiter_preload",
 )
 

@@ -1485,38 +1485,6 @@ CONFIG_SCHEMA = ProviderConfigSchema(
         assert data["model"] == "moonshotai/kimi-k2.6"
 
 
-    def test_model_set_flips_a_stale_setup_record(self, monkeypatch):
-        """POST /api/model/set landed a provider on disk; the serve process's boot record
-        (``provider_configured: false`` since a failed boot-time mint) must follow at once, with
-        the ``setup.ready`` broadcast, or the web chat stays gated on "need setup" until a restart
-        (setup.status answers from the record)."""
-        from beam_cli import free_tier_bootstrap as fb
-
-        fb.reset_for_tests()
-        monkeypatch.setattr("beam_cli.model_cost_guard.expensive_model_warning", lambda *_a, **_k: None)
-        monkeypatch.setattr("agent.bedrock_adapter.has_aws_credentials", lambda: False)
-        broadcasts = []
-        monkeypatch.setattr(fb, "_broadcast", broadcasts.append)
-        with fb._lock:
-            fb._record = fb.SetupRecord(provider_configured=False, inference_provider="", free_tier_account=False,
-                                        has_identity=False, other_providers=False)
-            fb._started = True
-            fb._done.set()
-        try:
-            resp = self.client.post(
-                "/api/model/set",
-                json={"scope": "main", "provider": "custom", "model": "local-model",
-                      "base_url": "http://127.0.0.1:8081/v1", "api_key": "sk-local"},
-            )
-            assert resp.status_code == 200 and resp.json()["ok"] is True
-            record = fb.current_record()
-            assert record.provider_configured is True and record.other_providers is True
-            assert record.inference_provider == "custom"
-            assert broadcasts == [record]
-        finally:
-            fb.reset_for_tests()
-
-
     def test_reveal_env_var(self, tmp_path):
         """POST /api/env/reveal should return the real unredacted value."""
         from beam_cli.config import save_env_value
@@ -3181,15 +3149,7 @@ class TestNewEndpoints:
         state so keyless ≠ ready.
         """
         from beam_cli import tools_config
-        from beam_cli.beam_account import NousPortalAccountInfo
 
-        # Logged out of Beam Portal → managed subscription rows need sign-in.
-        monkeypatch.setattr(
-            "beam_cli.beam_subscription.get_beam_portal_account_info",
-            lambda *a, **k: NousPortalAccountInfo(
-                logged_in=False, source="none", fresh=False, paid_service_access=None
-            ),
-        )
         # No xAI credentials → the Grok OAuth-backed row needs sign-in.
         from beam_cli import tools_config_post_setup
 
@@ -3208,48 +3168,11 @@ class TestNewEndpoints:
         # Genuinely-free keyless row stays Ready.
         assert by_name["Microsoft Edge TTS"]["status"] == "ready"
         # Keyless ≠ ready for gated rows:
-        assert by_name["Beam Subscription"]["status"] == "needs_auth"
         assert by_name["xAI TTS"]["status"] == "needs_auth"
         assert by_name["KittenTTS"]["status"] == "needs_setup"
         assert by_name["Piper"]["status"] == "needs_setup"
         # Keyed row with the key unset:
         assert by_name["ElevenLabs"]["status"] == "needs_keys"
-
-
-    def test_select_managed_beam_provider_reports_needs_beam_auth(self, monkeypatch):
-        """Selecting a managed Beam row while logged out flags needs_beam_auth.
-
-        Regression: the GUI PUT wrote browser.cloud_provider + use_gateway
-        but skipped the Portal entitlement handshake the CLI runs inline
-        (ensure_beam_portal_access) — so the row never activated and nothing
-        told the user to sign in. The endpoint now reports the entitlement
-        gap so the client can drive the existing Beam OAuth flow.
-        """
-        from beam_cli.beam_account import NousPortalAccountInfo
-
-        monkeypatch.setattr(
-            "beam_cli.beam_subscription.get_beam_portal_account_info",
-            lambda *a, **k: NousPortalAccountInfo(
-                logged_in=False, source="none", fresh=False, paid_service_access=None
-            ),
-        )
-
-        resp = self.client.put(
-            "/api/tools/toolsets/browser/provider",
-            json={"provider": "Beam Subscription (Browser Use cloud)"},
-        )
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["ok"] is True
-        assert data["needs_beam_auth"] is True
-        assert data["feature"] == "browser"
-        # The selection is still persisted — activation is what's gated.
-        # Managed rows store the single 'beam' provider string (the runtime
-        # maps it to the Browser Use cloud through the Beam Tool Gateway).
-        from beam_cli.config import load_config
-        cfg = load_config()
-        assert cfg["browser"]["cloud_provider"] == "beam"
-        assert "use_gateway" not in cfg["browser"]
 
 
     # -- Web capability split (search vs extract backends) ------------------
@@ -3776,10 +3699,10 @@ class TestDenormalizeProviderSwitch:
         })
 
         with _patch("beam_cli.models_detect.provider_has_credentials", lambda p: p == "openrouter"):
-            result = _denormalize_config_from_web({"model": "google/gemini-2.5-flash"})
+            result = _denormalize_config_from_web({"model": "google/gemini-3.5-flash"})
         model = result["model"]
         assert model["provider"] == "openrouter"
-        assert model["default"] == "google/gemini-2.5-flash"
+        assert model["default"] == "google/gemini-3.5-flash"
         # The old ollama-local endpoint must not carry over to openrouter (the switch resolves
         # the aggregator's own endpoint instead of leaving the field blank or stale).
         assert model.get("base_url") != "http://localhost:11434/v1"
@@ -3796,7 +3719,7 @@ class TestDenormalizeProviderSwitch:
 
         with _patch("beam_cli.models_detect.provider_has_credentials", lambda p: p == "openrouter"):
             result = _denormalize_config_from_web({
-                "model": "google/gemini-2.5-flash",
+                "model": "google/gemini-3.5-flash",
                 "model_context_length": 128000,
             })
         model = result["model"]
@@ -4295,63 +4218,6 @@ class TestDiscoverUserThemes:
             reset_beam_home_override(token)
 
         assert [r["name"] for r in results] == ["mine"]
-
-
-class TestThemeBootstrapCSS:
-    """Tests for _render_active_theme_bootstrap_css() and its injection
-    into index.html via _serve_index() — the critical-CSS shim that kills
-    the default-teal first-paint flash for user YAML themes."""
-
-    @staticmethod
-    def _write_theme(beam_home, name="ocean"):
-        themes_dir = beam_home / "dashboard-themes"
-        themes_dir.mkdir(exist_ok=True)
-        (themes_dir / f"{name}.yaml").write_text(
-            f"name: {name}\n"
-            "label: Ocean\n"
-            "palette:\n"
-            "  background:\n"
-            "    hex: \"#0a1628\"\n"
-            "  midground:\n"
-            "    hex: \"#dbe4f0\"\n"
-            "typography:\n"
-            "  fontSans: \"Inter, sans-serif\"\n"
-            "  baseSize: \"17px\"\n",
-            encoding="utf-8",
-        )
-
-
-    @staticmethod
-    def _mount_spa_client(tmp_path, monkeypatch):
-        from fastapi import FastAPI
-        from starlette.testclient import TestClient
-        import beam_cli.web_server as ws
-
-        dist = tmp_path / "web_dist"
-        (dist / "assets").mkdir(parents=True)
-        (dist / "index.html").write_text(
-            "<html><head><title>t</title></head><body>SPA</body></html>",
-            encoding="utf-8",
-        )
-        monkeypatch.setattr(ws, "WEB_DIST", dist)
-        spa_app = FastAPI()
-        _web_server_dashboard.mount_spa(spa_app)
-        return TestClient(spa_app)
-
-    def test_serve_index_injects_bootstrap_for_user_theme(self, tmp_path, monkeypatch):
-        monkeypatch.setenv("BEAM_HOME", str(tmp_path))
-        self._write_theme(tmp_path)
-        monkeypatch.setattr(
-            _cfg_mod, "load_config", lambda: {"dashboard": {"theme": "ocean"}}
-        )
-        client = self._mount_spa_client(tmp_path, monkeypatch)
-        resp = client.get("/chat")
-        assert resp.status_code == 200
-        assert '<style id="beam-theme-bootstrap">' in resp.text
-        assert "--background-base:#0a1628;" in resp.text
-        # Injected inside <head>, before the closing tag.
-        head = resp.text.split("</head>")[0]
-        assert "beam-theme-bootstrap" in head
 
 
 class TestNormaliseThemeExtensions:
@@ -5360,225 +5226,6 @@ class TestDesktopCronTicker:
             assert called.wait(3.0), "expected cron tick under a Desktop-owned backend"
 
 
-class TestServeIndexMissingIndex:
-    """_serve_index must not raise per-request when index.html vanishes
-    (partial build, wiped dist) after mount_spa saw an existing dist dir.
-    It should return the same JSON 404 payload mount_spa emits for a
-    fully-missing dist."""
-
-    @staticmethod
-    def _client_with_dist(tmp_path, monkeypatch, *, write_index: bool):
-        from fastapi import FastAPI
-        from starlette.testclient import TestClient
-        import beam_cli.web_server as ws
-
-        dist = tmp_path / "web_dist"
-        (dist / "assets").mkdir(parents=True)
-        if write_index:
-            (dist / "index.html").write_text(
-                "<html><head></head><body>SPA</body></html>", encoding="utf-8"
-            )
-        monkeypatch.setattr(ws, "WEB_DIST", dist)
-        monkeypatch.delenv("BEAM_SERVE_HEADLESS", raising=False)
-        spa_app = FastAPI()
-        _web_server_dashboard.mount_spa(spa_app)
-        return TestClient(spa_app), dist
-
-    def test_missing_index_inside_existing_dist_returns_json_404(
-        self, tmp_path, monkeypatch
-    ):
-        client, _dist = self._client_with_dist(
-            tmp_path, monkeypatch, write_index=False
-        )
-        for route in ("/", "/chat"):
-            resp = client.get(route)
-            assert resp.status_code == 404
-            assert resp.json()["error"]
-
-    def test_index_deleted_after_mount_returns_json_404(self, tmp_path, monkeypatch):
-        client, dist = self._client_with_dist(tmp_path, monkeypatch, write_index=True)
-        assert client.get("/chat").status_code == 200  # healthy first
-        (dist / "index.html").unlink()
-        resp = client.get("/chat")
-        assert resp.status_code == 404
-        assert resp.json()["error"]
-        # And recovers once the index reappears (e.g. a rebuild finished).
-        (dist / "index.html").write_text(
-            "<html><head></head><body>SPA-rebuilt</body></html>", encoding="utf-8"
-        )
-        resp = client.get("/chat")
-        assert resp.status_code == 200
-        assert "SPA-rebuilt" in resp.text
-
-    def test_index_uses_ssh_token_applied_after_spa_mount(
-        self, tmp_path, monkeypatch
-    ):
-        import beam_cli.web_server as ws
-
-        monkeypatch.setattr(ws, "_SESSION_TOKEN", "before-mount")
-        client, _dist = self._client_with_dist(
-            tmp_path, monkeypatch, write_index=True
-        )
-
-        ws._apply_ssh_session_token("after-mount")
-        resp = client.get("/chat")
-
-        assert resp.status_code == 200
-        assert 'window.__BEAM_SESSION_TOKEN__="after-mount"' in resp.text
-
-
-class TestHeadlessServeTokenPage:
-    """Headless `beam serve` must serve the Desktop token handshake page
-    at `/` when the dashboard auth gate is off (#94227).
-
-    The Electron renderer boots by fetching `/` and extracting
-    ``window.__BEAM_SESSION_TOKEN__`` for WebSocket auth. Headless serve
-    used to 404 every path, so after an update replaced the backend (and
-    the spawn-token env pin no longer matched the token the new backend
-    generated) the renderer was stuck with a stale token, /api/ws rejected
-    it, and the window white-screened (#95575).
-    """
-
-    @staticmethod
-    def _headless_client(monkeypatch, *, gated: bool):
-        from fastapi import FastAPI
-        from starlette.testclient import TestClient
-        import beam_cli.web_server as ws
-
-        monkeypatch.setenv("BEAM_SERVE_HEADLESS", "1")
-        spa_app = FastAPI()
-        spa_app.state.auth_required = gated
-        _web_server_dashboard.mount_spa(spa_app)
-        return TestClient(spa_app), ws
-
-    def test_root_serves_token_page_when_not_gated(self, monkeypatch):
-        import re
-
-        client, ws = self._headless_client(monkeypatch, gated=False)
-        resp = client.get("/")
-        assert resp.status_code == 200
-        assert resp.headers["content-type"].startswith("text/html")
-        assert "no-store" in resp.headers.get("cache-control", "")
-        # Must match the desktop's extraction regex exactly
-        # (apps/desktop/electron/dashboard-token.ts).
-        match = re.search(
-            r'window\.__BEAM_SESSION_TOKEN__\s*=\s*("(?:\\.|[^"\\])*")',
-            resp.text,
-        )
-        assert match, resp.text
-        import json as _json
-
-        assert _json.loads(match.group(1)) == ws._SESSION_TOKEN
-        assert "window.__BEAM_AUTH_REQUIRED__=false" in resp.text
-
-    def test_root_uses_ssh_token_applied_after_spa_mount(self, monkeypatch):
-        import json
-        import re
-
-        import beam_cli.web_server as ws
-
-        monkeypatch.setattr(ws, "_SESSION_TOKEN", "before-mount")
-        client, ws = self._headless_client(monkeypatch, gated=False)
-
-        ws._apply_ssh_session_token("after-mount")
-        resp = client.get("/")
-        match = re.search(
-            r'window\.__BEAM_SESSION_TOKEN__\s*=\s*("(?:\\.|[^"\\])*")',
-            resp.text,
-        )
-
-        assert match, resp.text
-        assert json.loads(match.group(1)) == "after-mount"
-
-    def test_root_stays_404_json_when_auth_gated(self, monkeypatch):
-        client, ws = self._headless_client(monkeypatch, gated=True)
-        resp = client.get("/")
-        assert resp.status_code == 404
-        assert ws._SESSION_TOKEN not in resp.text
-
-    def test_non_root_paths_stay_404_json(self, monkeypatch):
-        client, ws = self._headless_client(monkeypatch, gated=False)
-        for route in ("/chat", "/api/status-page", "/assets/index-abc.js"):
-            resp = client.get(route)
-            assert resp.status_code == 404
-            assert ws._SESSION_TOKEN not in resp.text
-
-
-class TestHashedAssetCacheHeaders:
-    """Hashed /assets/* responses must be immutable-cacheable; index.html
-    must stay no-store so it always references the current hashes
-    (salvaged from PR #28543)."""
-
-    _IMMUTABLE = "public, max-age=31536000, immutable"
-
-    @staticmethod
-    def _client(tmp_path, monkeypatch):
-        from fastapi import FastAPI
-        from starlette.testclient import TestClient
-        import beam_cli.web_server as ws
-
-        dist = tmp_path / "web_dist"
-        (dist / "assets").mkdir(parents=True)
-        (dist / "index.html").write_text(
-            "<html><head></head><body>SPA</body></html>", encoding="utf-8"
-        )
-        (dist / "assets" / "index-abc123.js").write_text(
-            "console.log('bundle');", encoding="utf-8"
-        )
-        (dist / "assets" / "index-abc123.css").write_text(
-            "body{background:url(/ds-assets/bg.png);"
-            "font-family:url(/fonts-terminal/x.woff2)}",
-            encoding="utf-8",
-        )
-        monkeypatch.setattr(ws, "WEB_DIST", dist)
-        monkeypatch.delenv("BEAM_SERVE_HEADLESS", raising=False)
-        spa_app = FastAPI()
-        _web_server_dashboard.mount_spa(spa_app)
-        return TestClient(spa_app)
-
-    def test_hashed_js_asset_is_immutable(self, tmp_path, monkeypatch):
-        client = self._client(tmp_path, monkeypatch)
-        resp = client.get("/assets/index-abc123.js")
-        assert resp.status_code == 200
-        assert resp.headers["cache-control"] == self._IMMUTABLE
-
-    def test_serve_css_is_immutable_and_keeps_prefix_rewrites(
-        self, tmp_path, monkeypatch
-    ):
-        client = self._client(tmp_path, monkeypatch)
-        resp = client.get("/assets/index-abc123.css")
-        assert resp.status_code == 200
-        assert resp.headers["cache-control"] == self._IMMUTABLE
-
-        # The proxy-prefix rewrite path (main's ds-assets/fonts-terminal
-        # handling) must survive the header change.
-        prefixed = client.get(
-            "/assets/index-abc123.css",
-            headers={"X-Forwarded-Prefix": "/beam"},
-        )
-        assert prefixed.status_code == 200
-        assert prefixed.headers["cache-control"] == self._IMMUTABLE
-        assert "url(/beam/ds-assets/bg.png)" in prefixed.text
-        assert "url(/beam/fonts-terminal/x.woff2)" in prefixed.text
-
-    def test_index_html_stays_no_store(self, tmp_path, monkeypatch):
-        client = self._client(tmp_path, monkeypatch)
-        for route in ("/", "/chat"):
-            resp = client.get(route)
-            assert resp.status_code == 200
-            cache_control = resp.headers["cache-control"]
-            assert "no-store" in cache_control
-            assert "immutable" not in cache_control
-
-    def test_missing_asset_is_not_marked_immutable(self, tmp_path, monkeypatch):
-        """A 404 must never be cached for a year — a later rebuild can
-        legitimately create the file."""
-        client = self._client(tmp_path, monkeypatch)
-        resp = client.get("/assets/nope-000000.js")
-        assert resp.status_code == 404
-        assert "immutable" not in resp.headers.get("cache-control", "")
-
-
 class TestDashboardComponentHealth:
     """Component-health rollup: error middleware, /api/status components, self-test."""
 
@@ -5718,31 +5365,6 @@ class TestSessionPatchUnread:
         assert bool(next(s for s in rows if s["id"] == "s1")["hidden"]) is False
 
 
-def test_mount_spa_dynamic_web_dist_recheck(tmp_path, monkeypatch):
-    from fastapi import FastAPI
-    from fastapi.testclient import TestClient
-    from beam_cli import web_server
-
-    app = FastAPI()
-    dist = tmp_path / "web_dist"
-    monkeypatch.setattr(web_server, "WEB_DIST", dist)
-
-    _web_server_dashboard.mount_spa(app)
-    client = TestClient(app)
-
-    # 1. missing build -> 404
-    res1 = client.get("/")
-    assert res1.status_code == 404
-    assert res1.json()["error"]
-
-    # 2. build created dynamically -> 200
-    dist.mkdir(parents=True, exist_ok=True)
-    (dist / "index.html").write_text("<html><body>Test</body></html>")
-    res2 = client.get("/")
-    assert res2.status_code == 200
-    assert "Test" in res2.text
-
-
 class TestSubmittedCustomEndpointSurvivesAssignment:
     """#115661 follow-up: a bare-``custom`` main-slot pick carries the submitted endpoint as the
     current one (see ``_validated_main_model_selection``). Once the switch's credential step
@@ -5773,130 +5395,4 @@ class TestSubmittedCustomEndpointSurvivesAssignment:
 
 
 
-class TestNousRecommendedDefaultCostSafePolicy:
-    """Paid-tier Beam recommended default must never land on an Anthropic frontier
-    tier (Opus / Fable) — the user gets no opt-out before it pins their main model
-    (#51491). Regression tests from PR #51493."""
 
-    def test_recommended_default_beam_paid_uses_curated_default(self, monkeypatch):
-        """A paid Beam user gets the cost-safe silent default from the list.
-
-        With no preferred catalog label present in the curated list and no
-        Anthropic frontier entries, the first curated entry is selected.
-        """
-        import beam_cli.models as models_mod
-        from beam_cli.web_routers.models import get_recommended_default_model
-
-        monkeypatch.setattr(models_mod, "get_curated_beam_model_ids", lambda: ["top/model", "other/model"])
-        import beam_cli.models_pricing as mp
-        monkeypatch.setattr(mp, "get_pricing_for_provider", lambda provider: {})
-        monkeypatch.setattr(models_mod, "check_beam_free_tier", lambda *, force_fresh=False: False)
-        monkeypatch.setattr(
-            models_mod, "union_with_portal_paid_recommendations",
-            lambda ids, pricing, url: (ids, pricing),
-        )
-        # Keep the catalog preferred out of this list so we exercise the
-        # non-frontier fallback rather than the preferred-hit branch.
-        monkeypatch.setattr(
-            models_mod, "get_preferred_silent_default_model",
-            lambda provider="openrouter": "z-ai/glm-5.2",
-        )
-
-        result = get_recommended_default_model(provider="beam")
-        assert result["provider"] == "beam"
-        assert result["model"] == "top/model"
-        assert result["free_tier"] is False
-
-    @pytest.mark.parametrize(
-        "model_ordering, expected_model",
-        [
-            # Opus-first ordering (historical PR-branch catalog shape).
-            (
-                [
-                    "anthropic/claude-opus-4.8",
-                    "anthropic/claude-sonnet-5",
-                    "anthropic/claude-haiku-4.5",
-                ],
-                "anthropic/claude-sonnet-5",
-            ),
-            # Fable-first ordering (current origin/main catalog shape).
-            (
-                [
-                    "anthropic/claude-fable-5",
-                    "anthropic/claude-opus-4.8",
-                    "anthropic/claude-sonnet-5",
-                    "anthropic/claude-haiku-4.5",
-                ],
-                "anthropic/claude-sonnet-5",
-            ),
-            # Preferred silent default present in the list always wins,
-            # independent of relative ordering / frontiers.
-            (
-                [
-                    "anthropic/claude-fable-5",
-                    "anthropic/claude-opus-4.8",
-                    "z-ai/glm-5.2",
-                    "anthropic/claude-sonnet-5",
-                ],
-                "z-ai/glm-5.2",
-            ),
-        ],
-        ids=["opus_first", "fable_first_main", "override_beats_ordering"],
-    )
-    def test_recommended_default_beam_paid_cost_safe_policy(
-        self, monkeypatch, model_ordering, expected_model,
-    ):
-        """Regression for PR #51493 maintainer feedback (Teknium + DavidMetcalfe).
-
-        The interactive Beam recommended default must use the shared
-        cost-safe silent policy: preferred catalog label when present,
-        else first non-frontier (Opus / Fable) entry. Covers both the
-        current Fable-first catalog and a future Opus-first catalog.
-        """
-        import beam_cli.models as models_mod
-        from beam_cli.web_routers.models import get_recommended_default_model
-
-        monkeypatch.setattr(
-            models_mod, "get_curated_beam_model_ids", lambda: list(model_ordering),
-        )
-        import beam_cli.models_pricing as mp
-        monkeypatch.setattr(mp, "get_pricing_for_provider", lambda provider: {})
-        monkeypatch.setattr(models_mod, "check_beam_free_tier", lambda *, force_fresh=False: False)
-        monkeypatch.setattr(
-            models_mod, "union_with_portal_paid_recommendations",
-            lambda ids, pricing, url: (ids, pricing),
-        )
-        monkeypatch.setattr(
-            models_mod, "get_preferred_silent_default_model",
-            lambda provider="openrouter": "z-ai/glm-5.2",
-        )
-
-        result = get_recommended_default_model(provider="beam")
-        assert result["provider"] == "beam"
-        assert result["model"] == expected_model
-        assert result["free_tier"] is False
-
-    def test_recommended_default_beam_paid_falls_back_when_all_frontier(self, monkeypatch):
-        """If every curated entry is a frontier tier (Opus / Fable), fall
-        back to the head of the list so the picker is never empty."""
-        import beam_cli.models as models_mod
-        from beam_cli.web_routers.models import get_recommended_default_model
-
-        monkeypatch.setattr(
-            models_mod, "get_curated_beam_model_ids",
-            lambda: ["anthropic/claude-fable-5", "anthropic/claude-opus-4.8"],
-        )
-        import beam_cli.models_pricing as mp
-        monkeypatch.setattr(mp, "get_pricing_for_provider", lambda provider: {})
-        monkeypatch.setattr(models_mod, "check_beam_free_tier", lambda *, force_fresh=False: False)
-        monkeypatch.setattr(
-            models_mod, "union_with_portal_paid_recommendations",
-            lambda ids, pricing, url: (ids, pricing),
-        )
-        monkeypatch.setattr(
-            models_mod, "get_preferred_silent_default_model",
-            lambda provider="openrouter": "z-ai/glm-5.2",
-        )
-
-        result = get_recommended_default_model(provider="beam")
-        assert result["model"] == "anthropic/claude-fable-5"

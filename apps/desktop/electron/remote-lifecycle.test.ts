@@ -77,7 +77,7 @@ function ownedLock(over: any = {}) {
     pid: 333,
     port: 40000,
     profile: '',
-    beamPath: '~/.local/bin/beam',
+    beamPath: '~/.beam/beam-agent/.beam/bin/beam',
     beamHome: '~/.beam',
     logPath: spawnLogPath(OWNERSHIP_ID, SPAWN_NONCE),
     tokenFingerprint: fingerprintToken('stored-token'),

@@ -26,7 +26,6 @@ import {
   normalizeConnectionInput,
   normalizeRegistry,
   parseRemoteProfileListing,
-  reconcileAppliedGlobalConnection,
   reconcileRegistryDrift,
   REGISTRY_VERSION,
   registryDialConnectionId,
@@ -42,7 +41,6 @@ import {
   shouldDeferLocalEnumeration,
   shouldRetrySshInventory,
   uniqueLabel,
-  updateEligibility,
   upsertConnection
 } from './connection-registry'
 import { matchingConnectionId } from './connection-route-identity'
@@ -60,70 +58,6 @@ const shared = (await import(String('@beam/shared'))) as {
 function emptyRegistry(): ConnectionRegistry {
   return normalizeRegistry(null)
 }
-
-test('Cloud apply upgrades only host labels without changing connection identity', () => {
-  const url = 'https://agent.example.com'
-  const name = 'Research cloud'
-
-  const first = reconcileAppliedGlobalConnection(emptyRegistry(), {
-    mode: 'cloud',
-    remote: { url, authMode: 'oauth' }
-  })
-
-  const named = reconcileAppliedGlobalConnection(first, {
-    mode: 'cloud',
-    remote: { url, authMode: 'oauth', name }
-  })
-
-  assert.equal(named.primary, first.primary)
-  assert.equal(named.connections.find(c => c.id === named.primary)?.label, name)
-  const restored = normalizeRegistry(JSON.parse(JSON.stringify(named)))
-  assert.equal(restored.connections.find(c => c.id === named.primary)?.name, name)
-
-  const custom = upsertConnection(restored, {
-    ...restored.connections.find(c => c.id === named.primary)!,
-    label: 'My device'
-  })
-
-  const reapplied = reconcileAppliedGlobalConnection(custom, {
-    mode: 'cloud',
-    remote: { url, authMode: 'oauth', name: 'New portal name' }
-  })
-
-  assert.equal(reapplied.primary, first.primary)
-  assert.equal(reapplied.connections.find(c => c.id === first.primary)?.label, 'My device')
-
-  const other = reconcileAppliedGlobalConnection(reapplied, {
-    mode: 'cloud',
-    remote: { url: 'https://other.example.com', authMode: 'oauth' }
-  })
-
-  assert.notEqual(other.primary, first.primary)
-  assert.equal(other.connections.find(c => c.id === other.primary)?.name, undefined)
-})
-
-test('Cloud name survives partial edits but never inherits across gateway URLs', () => {
-  const registry = reconcileAppliedGlobalConnection(emptyRegistry(), {
-    mode: 'cloud',
-    remote: { url: 'https://agent.example.com', authMode: 'oauth', name: 'Research cloud' }
-  })
-
-  const existing = registry.connections.find(c => c.id === registry.primary)!
-
-  const renamed = normalizeConnectionInput(
-    mergeConnectionInput({ id: existing.id, kind: 'cloud', label: 'Mine' }, existing),
-    registry
-  )
-
-  assert.equal(renamed.name, 'Research cloud')
-
-  const retargeted = normalizeConnectionInput(
-    mergeConnectionInput({ id: existing.id, kind: 'cloud', label: 'Mine', url: 'https://other.example.com' }, existing),
-    registry
-  )
-
-  assert.equal(retargeted.name, undefined)
-})
 
 // --- labels, slugs, handles ---
 
@@ -303,266 +237,11 @@ test('registry primary reuses a matching primary backend descriptor', () => {
   assert.equal(registrySourceOwnsPrimaryBackend(registry, LOCAL_CONNECTION_ID, descriptor), false)
 })
 
-test('resolvedConnectionId identifies local and migrated remote descriptors', () => {
-  const registry = migrateV1ToRegistry({
-    mode: 'local',
-    profiles: {
-      personal: { mode: 'remote', url: 'https://personal.example:9443/', authMode: 'token' },
-      work: { mode: 'ssh', host: 'work-host', user: 'root' }
-    }
-  })
-
-  const personal = registry.connections.find(connection => connection.kind === 'remote')
-  const work = registry.connections.find(connection => connection.kind === 'ssh')
-
-  assert.equal(resolvedConnectionId(registry, { mode: 'local' }), LOCAL_CONNECTION_ID)
-  assert.equal(
-    resolvedConnectionId(registry, {
-      baseUrl: 'https://personal.example:9443',
-      mode: 'remote',
-      remoteKind: 'url'
-    }),
-    personal?.id
-  )
-  assert.equal(
-    resolvedConnectionId(registry, {
-      baseUrl: 'http://127.0.0.1:49152',
-      mode: 'remote',
-      remoteHost: 'ROOT@WORK-HOST',
-      remoteKind: 'ssh'
-    }),
-    work?.id
-  )
-
-  const ambiguousLocal: ConnectionRegistry = {
-    ...registry,
-    connections: [...registry.connections, { id: 'local-copy', kind: 'local', label: 'Local copy' }]
-  }
-
-  assert.equal(resolvedConnectionId(ambiguousLocal, { mode: 'local' }), null)
-})
-
-test('resolvedConnectionId does not guess an unregistered remote', () => {
-  assert.equal(
-    resolvedConnectionId(emptyRegistry(), {
-      baseUrl: 'https://unknown.example',
-      mode: 'remote',
-      remoteKind: 'url'
-    }),
-    null
-  )
-})
-
 test('agentHandle bare when unique, @name-device shape when duplicated', () => {
   assert.equal(agentHandle('research', 'Homelab', false), 'research')
   assert.equal(agentHandle('research', 'Homelab', true), 'research-homelab')
   assert.equal(agentHandle('research', 'Work Laptop', true), 'research-work-laptop')
   assert.equal(agentHandle('', 'Homelab', false), 'default')
-})
-
-test('resolvedConnectionId accepts only a current exact descriptor id and never falls back', () => {
-  const registry: ConnectionRegistry = {
-    version: REGISTRY_VERSION,
-    primary: 'remote-a',
-    launchMode: 'primary',
-    lastUsed: 'remote-a',
-    connections: [
-      { id: LOCAL_CONNECTION_ID, kind: 'local', label: 'This device' },
-      {
-        id: 'remote-a',
-        kind: 'remote',
-        label: 'Remote A',
-        url: 'https://shared.example',
-        authMode: 'token',
-        token: { encoding: 'safeStorage', value: 'token-a' },
-        headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'header-a' } }
-      },
-      {
-        id: 'remote-b',
-        kind: 'remote',
-        label: 'Remote B',
-        url: 'https://shared.example',
-        authMode: 'oauth',
-        headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'header-b' } }
-      }
-    ]
-  }
-
-  assert.equal(
-    resolvedConnectionId(registry, {
-      authMode: 'token',
-      baseUrl: 'https://shared.example',
-      connectionId: 'remote-b',
-      headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'header-a' } },
-      mode: 'remote',
-      remoteKind: 'url',
-      token: { encoding: 'safeStorage', value: 'token-a' }
-    }),
-    'remote-b'
-  )
-
-  const inferableRemoteA = {
-    authMode: 'token',
-    baseUrl: 'https://shared.example',
-    headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'header-a' } },
-    mode: 'remote' as const,
-    remoteKind: 'url' as const,
-    token: { encoding: 'safeStorage', value: 'token-a' }
-  }
-
-  // Only true absence enters compatibility inference. Every explicitly
-  // present invalid value remains unresolved even though the remaining
-  // envelope uniquely identifies remote-a.
-  assert.equal(resolvedConnectionId(registry, inferableRemoteA), 'remote-a')
-
-  for (const connectionId of ['', '   ', null, undefined, 42, {}, 'unknown-source', 'retired-source']) {
-    assert.equal(resolvedConnectionId(registry, { ...inferableRemoteA, connectionId }), null)
-  }
-
-  // Registry order is never authority for either an exact current id or a
-  // rejected explicit claim.
-  const reordered = { ...registry, connections: [...registry.connections].reverse() }
-
-  assert.equal(
-    resolvedConnectionId(reordered, {
-      ...inferableRemoteA,
-      connectionId: 'remote-b'
-    }),
-    'remote-b'
-  )
-  assert.equal(resolvedConnectionId(reordered, { ...inferableRemoteA, connectionId: 'retired-source' }), null)
-})
-
-test('resolvedConnectionId reuses the exact URL envelope and rejects weak or duplicate matches', () => {
-  const sharedUrl = 'https://shared.example/gateway'
-
-  const registry: ConnectionRegistry = {
-    version: REGISTRY_VERSION,
-    primary: 'remote-token',
-    launchMode: 'primary',
-    lastUsed: 'remote-token',
-    connections: [
-      { id: LOCAL_CONNECTION_ID, kind: 'local', label: 'This device' },
-      {
-        id: 'remote-token',
-        kind: 'remote',
-        label: 'Token remote',
-        url: sharedUrl,
-        authMode: 'token',
-        token: { encoding: 'safeStorage', value: 'token-a' },
-        headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'header-a' } }
-      },
-      {
-        id: 'remote-oauth',
-        kind: 'remote',
-        label: 'OAuth remote',
-        url: `${sharedUrl}/`,
-        authMode: 'oauth',
-        headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'header-b' } }
-      },
-      {
-        id: 'cloud-beam',
-        kind: 'cloud',
-        label: 'Beam cloud',
-        url: sharedUrl,
-        authMode: 'oauth',
-        headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'header-cloud' } },
-        org: 'beam'
-      },
-      {
-        id: 'cloud-labs',
-        kind: 'cloud',
-        label: 'Labs cloud',
-        url: sharedUrl,
-        authMode: 'oauth',
-        headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'header-cloud' } },
-        org: 'labs'
-      }
-    ]
-  }
-
-  assert.equal(
-    resolvedConnectionId(registry, {
-      authMode: 'token',
-      baseUrl: sharedUrl,
-      headers: { 'cf-access-client-id': { encoding: 'safeStorage', value: 'header-a' } },
-      mode: 'remote',
-      remoteKind: 'url',
-      token: { encoding: 'safeStorage', value: 'token-a' }
-    }),
-    'remote-token'
-  )
-  assert.equal(
-    resolvedConnectionId(registry, {
-      authMode: 'oauth',
-      baseUrl: sharedUrl,
-      headers: { 'CF-ACCESS-CLIENT-ID': { encoding: 'safeStorage', value: 'header-b' } },
-      mode: 'remote',
-      remoteKind: 'url'
-    }),
-    'remote-oauth'
-  )
-  assert.equal(
-    resolvedConnectionId(registry, {
-      authMode: 'oauth',
-      baseUrl: sharedUrl,
-      headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'header-cloud' } },
-      mode: 'remote',
-      org: 'beam',
-      remoteKind: 'cloud'
-    }),
-    'cloud-beam'
-  )
-  assert.equal(
-    resolvedConnectionId(registry, {
-      authMode: 'oauth',
-      baseUrl: sharedUrl,
-      headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'header-cloud' } },
-      mode: 'remote',
-      org: 'labs',
-      remoteKind: 'cloud'
-    }),
-    'cloud-labs'
-  )
-
-  // Post-dial URL-only shapes do not contain enough proof to choose a source.
-  assert.equal(resolvedConnectionId(registry, { baseUrl: sharedUrl, mode: 'remote', remoteKind: 'url' }), null)
-  assert.equal(resolvedConnectionId(registry, { baseUrl: sharedUrl, mode: 'remote', remoteKind: 'cloud' }), null)
-
-  // Even a complete envelope fails closed when two registrations are exact twins.
-  const duplicate: ConnectionRegistry = {
-    ...registry,
-    connections: [
-      ...registry.connections,
-      { ...registry.connections.find(connection => connection.id === 'remote-token')!, id: 'remote-token-copy' }
-    ]
-  }
-
-  assert.equal(
-    resolvedConnectionId(duplicate, {
-      authMode: 'token',
-      baseUrl: sharedUrl,
-      headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'header-a' } },
-      mode: 'remote',
-      remoteKind: 'url',
-      token: { encoding: 'safeStorage', value: 'token-a' }
-    }),
-    null
-  )
-  assert.equal(
-    resolvedConnectionId(
-      { ...duplicate, connections: [...duplicate.connections].reverse() },
-      {
-        authMode: 'token',
-        baseUrl: sharedUrl,
-        headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'header-a' } },
-        mode: 'remote',
-        remoteKind: 'url',
-        token: { encoding: 'safeStorage', value: 'token-a' }
-      }
-    ),
-    null
-  )
 })
 
 test('resolvedConnectionId keeps same-host SSH routes distinct by port, key, path, and profile', () => {
@@ -661,7 +340,7 @@ test('connectionIdForPendingLogin: an explicit draft id wins (trimmed)', () => {
 
 test('connectionIdForPendingLogin: mints the save-time id for an unpersisted draft', () => {
   let registry = emptyRegistry()
-  const entry = normalizeConnectionInput({ kind: 'remote', label: 'Homelab', url: 'http://10.0.0.5:9119' }, registry)
+  const entry = normalizeConnectionInput({ kind: 'ssh', label: 'Homelab', host: '10.0.0.5' }, registry)
   registry = upsertConnection(registry, entry)
 
   // Label-derived and collision-suffixed exactly like normalizeConnectionInput.
@@ -671,10 +350,10 @@ test('connectionIdForPendingLogin: mints the save-time id for an unpersisted dra
   // The save must land on the same id the login used.
   const saved = normalizeConnectionInput(
     {
-      kind: 'remote',
+      kind: 'ssh',
       id: connectionIdForPendingLogin({ label: 'Mac mini', registry }),
       label: 'Mac mini',
-      url: 'http://10.0.0.6:9119'
+      host: '10.0.0.6'
     },
     registry
   )
@@ -686,10 +365,9 @@ test('connectionIdForPendingLogin: an unnamed draft still gets a stable unique i
   let registry = emptyRegistry()
   registry = upsertConnection(registry, {
     id: 'connection',
-    kind: 'remote',
+    kind: 'ssh',
     label: 'Taken',
-    url: 'http://10.0.0.7:9119',
-    authMode: 'oauth'
+    host: '10.0.0.7'
   })
 
   // labelSlug('') is 'connection'; the collision suffixes just like a label.
@@ -876,7 +554,7 @@ test('local enumeration: forced-local route defers until a local child exists (r
 
 test('roster: unique profiles keep bare handles; duplicates get @name-device', () => {
   const local = { id: 'local', kind: 'local' as const, label: 'This device' }
-  const homelab = { id: 'homelab', kind: 'remote' as const, label: 'Homelab', url: 'http://h:1' }
+  const homelab = { id: 'homelab', kind: 'ssh' as const, label: 'Homelab', host: 'h' }
 
   const roster = buildAgentRoster([
     { connection: local, profiles: ['default', 'research'] },
@@ -896,7 +574,7 @@ test('roster: unique profiles keep bare handles; duplicates get @name-device', (
 
 test('roster: source profile metadata follows the connection-qualified row', () => {
   const local = { id: 'local', kind: 'local' as const, label: 'This device' }
-  const vps = { id: 'vps', kind: 'remote' as const, label: 'VPS', url: 'http://vps:8642' }
+  const vps = { id: 'vps', kind: 'ssh' as const, label: 'VPS', host: 'vps' }
 
   const vpsMeta = {
     display_name: 'Emma',
@@ -925,7 +603,7 @@ test('rememberSshEnumeration: live list wins, cache then seed default', () => {
     profiles: ['default'],
     error: 'connect-on-demand'
   })
-  assert.deepEqual(rememberSshEnumeration({ profiles: null, error: 'connect-on-demand' }, null, 'remote'), {
+  assert.deepEqual(rememberSshEnumeration({ profiles: null, error: 'connect-on-demand' }, null, 'local'), {
     profiles: null,
     error: 'connect-on-demand'
   })
@@ -936,15 +614,9 @@ test('rememberSshEnumeration: a bounced remote source keeps its last-known roste
   // last successful enumeration must keep painting so the roster does not
   // silently drop that source's bots mid-outage.
   assert.deepEqual(
-    rememberSshEnumeration({ profiles: null, error: 'unreachable' }, ['default', 'ceo', 'accounter'], 'remote'),
+    rememberSshEnumeration({ profiles: null, error: 'unreachable' }, ['default', 'ceo', 'accounter'], 'ssh'),
     { profiles: ['default', 'ceo', 'accounter'], error: 'unreachable' }
   )
-  // Never-seen remote source: no seed — an unreachable URL is not evidence a
-  // backend exists there.
-  assert.deepEqual(rememberSshEnumeration({ profiles: null, error: 'unreachable' }, null, 'remote'), {
-    profiles: null,
-    error: 'unreachable'
-  })
   // Local enumeration failures never reuse a cache (the local runtime answers
   // authoritatively or not at all).
   assert.deepEqual(rememberSshEnumeration({ profiles: null, error: 'boom' }, ['default'], 'local'), {
@@ -974,7 +646,7 @@ test('parseRemoteProfileListing: empty listing is still the default agent', () =
 
 test('roster: unreachable sources contribute no rows and cannot fake duplicates', () => {
   const local = { id: 'local', kind: 'local' as const, label: 'This device' }
-  const dead = { id: 'dead', kind: 'remote' as const, label: 'Dead box', url: 'http://d:1' }
+  const dead = { id: 'dead', kind: 'ssh' as const, label: 'Dead box', host: 'd' }
 
   const roster = buildAgentRoster([
     { connection: local, profiles: ['research'] },
@@ -988,7 +660,7 @@ test('roster: unreachable sources contribute no rows and cannot fake duplicates'
 
 test('roster: duplicate profiles from one connection remain one routable agent', () => {
   const local = { id: 'local', kind: 'local' as const, label: 'This device' }
-  const homelab = { id: 'homelab', kind: 'remote' as const, label: 'Homelab', url: 'http://h:1' }
+  const homelab = { id: 'homelab', kind: 'ssh' as const, label: 'Homelab', host: 'h' }
 
   const roster = buildAgentRoster([
     { connection: local, profiles: ['default', 'research', 'default'] },
@@ -1015,8 +687,8 @@ test('roster: duplicate profiles from one connection remain one routable agent',
 // --- buildAgentRoster: same-backend (install_id) collapse ---
 
 test('roster: two connections with the same install_id collapse to one row per profile', () => {
-  const hostname = { id: 'spark', kind: 'remote' as const, label: 'Spark', url: 'http://spark:8642' }
-  const tailscale = { id: 'spark-ts', kind: 'remote' as const, label: 'Spark TS', url: 'http://100.1.2.3:8642' }
+  const hostname = { id: 'spark', kind: 'ssh' as const, label: 'Spark', host: 'spark' }
+  const tailscale = { id: 'spark-ts', kind: 'ssh' as const, label: 'Spark TS', host: '100.1.2.3' }
 
   const roster = buildAgentRoster([
     { connection: hostname, profiles: ['default', 'research'], installId: 'aaa' },
@@ -1033,8 +705,8 @@ test('roster: two connections with the same install_id collapse to one row per p
 })
 
 test('roster: collapse prefers the active (primary) connection', () => {
-  const hostname = { id: 'spark', kind: 'remote' as const, label: 'Spark', url: 'http://spark:8642' }
-  const tailscale = { id: 'spark-ts', kind: 'remote' as const, label: 'Spark TS', url: 'http://100.1.2.3:8642' }
+  const hostname = { id: 'spark', kind: 'ssh' as const, label: 'Spark', host: 'spark' }
+  const tailscale = { id: 'spark-ts', kind: 'ssh' as const, label: 'Spark TS', host: '100.1.2.3' }
 
   const roster = buildAgentRoster(
     [
@@ -1048,16 +720,12 @@ test('roster: collapse prefers the active (primary) connection', () => {
   assert.equal(roster[0].connectionId, 'spark-ts')
 })
 
-test('roster: collapse pick order is local > ssh > remote > cloud, then registration order', () => {
+test('roster: collapse pick order is local > ssh, then registration order', () => {
   const local = { id: 'local', kind: 'local' as const, label: 'This device' }
-  const remote = { id: 'loop', kind: 'remote' as const, label: 'Loopback', url: 'http://127.0.0.1:8642' }
-  const cloud = { id: 'cl', kind: 'cloud' as const, label: 'Cloud twin', url: 'http://cl:1' }
   const ssh = { id: 'tun', kind: 'ssh' as const, label: 'Tunnel', host: 'box' }
 
-  // Same box registered four ways; primary is NOT one of them (unset).
+  // Same box registered two ways; primary is NOT one of them (unset).
   const roster = buildAgentRoster([
-    { connection: cloud, profiles: ['default'], installId: 'aaa' },
-    { connection: remote, profiles: ['default'], installId: 'aaa' },
     { connection: ssh, profiles: ['default'], installId: 'aaa' },
     { connection: local, profiles: ['default'], installId: 'aaa' }
   ])
@@ -1065,29 +733,20 @@ test('roster: collapse pick order is local > ssh > remote > cloud, then registra
   assert.equal(roster.length, 1)
   assert.equal(roster[0].connectionId, 'local')
 
-  // Without the local candidate, ssh wins over remote/cloud.
-  const noLocal = buildAgentRoster([
-    { connection: cloud, profiles: ['default'], installId: 'aaa' },
-    { connection: remote, profiles: ['default'], installId: 'aaa' },
-    { connection: ssh, profiles: ['default'], installId: 'aaa' }
-  ])
-
-  assert.equal(noLocal[0].connectionId, 'tun')
-
   // Same kind → earliest-registered (enumeration order) wins.
-  const twin = { id: 'loop2', kind: 'remote' as const, label: 'Loopback 2', url: 'http://[::1]:8642' }
+  const twin = { id: 'tun2', kind: 'ssh' as const, label: 'Tunnel 2', host: 'box2' }
 
   const sameKind = buildAgentRoster([
-    { connection: remote, profiles: ['default'], installId: 'aaa' },
+    { connection: ssh, profiles: ['default'], installId: 'aaa' },
     { connection: twin, profiles: ['default'], installId: 'aaa' }
   ])
 
-  assert.equal(sameKind[0].connectionId, 'loop')
+  assert.equal(sameKind[0].connectionId, 'tun')
 })
 
 test('roster: missing install_id bypasses the collapse (older backends keep current behavior)', () => {
-  const hostname = { id: 'spark', kind: 'remote' as const, label: 'Spark', url: 'http://spark:8642' }
-  const tailscale = { id: 'spark-ts', kind: 'remote' as const, label: 'Spark TS', url: 'http://100.1.2.3:8642' }
+  const hostname = { id: 'spark', kind: 'ssh' as const, label: 'Spark', host: 'spark' }
+  const tailscale = { id: 'spark-ts', kind: 'ssh' as const, label: 'Spark TS', host: '100.1.2.3' }
 
   // Neither reports an id → both rows survive, handles disambiguate.
   const roster = buildAgentRoster([
@@ -1108,8 +767,8 @@ test('roster: missing install_id bypasses the collapse (older backends keep curr
 })
 
 test('roster: different install_ids stay separate rows with disambiguated handles', () => {
-  const spark = { id: 'spark', kind: 'remote' as const, label: 'Spark', url: 'http://spark:8642' }
-  const mini = { id: 'mini', kind: 'remote' as const, label: 'Mini', url: 'http://mini:8642' }
+  const spark = { id: 'spark', kind: 'ssh' as const, label: 'Spark', host: 'spark' }
+  const mini = { id: 'mini', kind: 'ssh' as const, label: 'Mini', host: 'mini' }
 
   const roster = buildAgentRoster([
     { connection: spark, profiles: ['default'], installId: 'aaa' },
@@ -1125,9 +784,9 @@ test('roster: collapse also folds a third same-box connection from a per-profile
   // migration imports per-profile override blocks as EXTRA connections, so a
   // cron profile pinned to the same box via a third URL becomes a third
   // registry entry. Same install_id → still one row per profile.
-  const hostname = { id: 'spark', kind: 'remote' as const, label: 'Spark', url: 'http://spark:8642' }
-  const tailscale = { id: 'spark-ts', kind: 'remote' as const, label: 'Spark TS', url: 'http://100.1.2.3:8642' }
-  const override = { id: 'spark-lan', kind: 'remote' as const, label: 'Spark LAN', url: 'http://192.168.1.5:8642' }
+  const hostname = { id: 'spark', kind: 'ssh' as const, label: 'Spark', host: 'spark' }
+  const tailscale = { id: 'spark-ts', kind: 'ssh' as const, label: 'Spark TS', host: '100.1.2.3' }
+  const override = { id: 'spark-lan', kind: 'ssh' as const, label: 'Spark LAN', host: '192.168.1.5' }
 
   const roster = buildAgentRoster([
     { connection: hostname, profiles: ['default', 'cron-bot'], installId: 'aaa' },
@@ -1143,96 +802,12 @@ test('roster: collapse also folds a third same-box connection from a per-profile
 
 // --- updateEligibility ---
 
-test('update fan-out: cloud is platform-managed, everything else eligible', () => {
-  assert.deepEqual(updateEligibility({ id: 'c', kind: 'cloud', label: 'Cloud' }), {
-    eligible: false,
-    reason: 'cloud-managed'
-  })
-  assert.equal(updateEligibility({ id: 'local', kind: 'local', label: 'x' }).eligible, true)
-  assert.equal(updateEligibility({ id: 'r', kind: 'remote', label: 'x' }).eligible, true)
-  assert.equal(updateEligibility({ id: 's', kind: 'ssh', label: 'x' }).eligible, true)
-})
-
-// --- normalizeConnectionInput ---
-
 test('save rejects the reserved "local" id on non-local kinds', () => {
   assert.throws(
     () =>
-      normalizeConnectionInput({ id: 'local', kind: 'remote', label: 'Sneaky', url: 'http://x:1' }, emptyRegistry()),
+      normalizeConnectionInput({ id: 'local', kind: 'ssh', label: 'Sneaky', host: 'x' }, emptyRegistry()),
     /reserved/
   )
-})
-
-test('token only persists on token-auth remotes; oauth/cloud drop it', () => {
-  const registry = emptyRegistry()
-
-  const tokenAuth = normalizeConnectionInput(
-    { kind: 'remote', label: 'A', url: 'http://a:1', authMode: 'token', token: { enc: 'x' } },
-    registry
-  )
-
-  assert.deepEqual(tokenAuth.token, { enc: 'x' })
-
-  const oauth = normalizeConnectionInput(
-    { kind: 'remote', label: 'B', url: 'http://b:1', authMode: 'oauth', token: { enc: 'x' } },
-    registry
-  )
-
-  assert.equal(oauth.token, undefined)
-
-  const cloud = normalizeConnectionInput(
-    { kind: 'cloud', label: 'C', url: 'https://c.beam.cloud', authMode: 'oauth', token: { enc: 'x' } },
-    registry
-  )
-
-  assert.equal(cloud.token, undefined)
-})
-
-test('a cloud entry is saved as oauth even when the payload says token (#89529)', () => {
-  // Cloud never keeps a pasted token (above), so token auth would leave the
-  // entry with no credential and Test failing with "no saved session token".
-  for (const authMode of [undefined, 'token'] as const) {
-    const cloud = normalizeConnectionInput(
-      { kind: 'cloud', label: 'C', url: 'https://c.beam.cloud', authMode, token: { enc: 'x' } },
-      emptyRegistry()
-    )
-
-    assert.equal(cloud.authMode, 'oauth')
-    assert.equal(cloud.token, undefined)
-  }
-
-  // Remote keeps its explicit choice and its token default.
-  const remote = normalizeConnectionInput({ kind: 'remote', label: 'R', url: 'http://r:1' }, emptyRegistry())
-
-  assert.equal(remote.authMode, 'token')
-})
-
-test('a stored cloud entry left on token auth with no token reads back as oauth (#89529)', () => {
-  const registry = normalizeRegistry({
-    version: REGISTRY_VERSION,
-    primary: 'local',
-    connections: [
-      { id: 'local', kind: 'local', label: 'This device' },
-      { id: 'cloud-bare', kind: 'cloud', label: 'Bare cloud', url: 'https://a.beam.cloud', authMode: 'token' },
-      {
-        id: 'cloud-keyed',
-        kind: 'cloud',
-        label: 'Keyed cloud',
-        url: 'https://b.beam.cloud',
-        authMode: 'token',
-        token: { v: 1 }
-      },
-      { id: 'homelab', kind: 'remote', label: 'Homelab', url: 'http://10.0.0.5:9119', authMode: 'token' }
-    ]
-  })
-
-  const byId = Object.fromEntries(registry.connections.map(c => [c.id, c]))
-
-  assert.equal(byId['cloud-bare'].authMode, 'oauth')
-  // A real saved credential is never discarded, and remotes are untouched.
-  assert.equal(byId['cloud-keyed'].authMode, 'token')
-  assert.deepEqual(byId['cloud-keyed'].token, { v: 1 })
-  assert.equal(byId.homelab.authMode, 'token')
 })
 
 test('an ssh entry keeps its session token through a label rename', () => {
@@ -1264,41 +839,6 @@ test('an ssh entry keeps its session token through a label rename', () => {
 
 // --- mergeConnectionInput (edit inheritance) ---
 
-test('merge preserves fields the editor does not carry (org, ssh extras)', () => {
-  const cloud = {
-    authMode: 'oauth' as const,
-    id: 'c',
-    kind: 'cloud' as const,
-    label: 'Cloud',
-    org: 'beam',
-    url: 'https://a.cloud'
-  }
-
-  const renamed = mergeConnectionInput({ id: 'c', kind: 'cloud', label: 'Renamed', url: 'https://a.cloud' }, cloud)
-
-  assert.equal(renamed.org, 'beam')
-
-  const ssh = {
-    host: 'homelab.lan',
-    id: 's',
-    keyPath: '/k/id',
-    kind: 'ssh' as const,
-    label: 'Box',
-    port: 2222,
-    remoteBeamPath: '/opt/beam',
-    remoteProfile: 'research',
-    user: 'k'
-  }
-
-  const labelOnly = mergeConnectionInput({ id: 's', kind: 'ssh', label: 'Renamed box' }, ssh)
-
-  assert.equal(labelOnly.remoteBeamPath, '/opt/beam')
-  assert.equal(labelOnly.remoteProfile, 'research')
-  assert.equal(labelOnly.host, 'homelab.lan')
-  assert.equal(labelOnly.user, 'k')
-  assert.equal(labelOnly.port, 2222)
-})
-
 test('merge: a supplied ssh host string beats stored user/port', () => {
   const ssh = { host: 'spark1', id: 's', kind: 'ssh' as const, label: 'Spark', port: 2222, user: 'tek' }
   const merged = mergeConnectionInput({ host: 'admin@newbox:2200', id: 's', kind: 'ssh', label: 'Spark' }, ssh)
@@ -1316,7 +856,7 @@ test('merge: a supplied ssh host string beats stored user/port', () => {
 
 test('save rejects a missing label with a device-name message', () => {
   assert.throws(
-    () => normalizeConnectionInput({ kind: 'remote', label: '  ', url: 'http://10.0.0.5:9119' }, emptyRegistry()),
+    () => normalizeConnectionInput({ kind: 'ssh', label: '  ', host: '10.0.0.5' }, emptyRegistry()),
     /device name/
   )
 })
@@ -1325,54 +865,27 @@ test('save rejects a duplicate label case-insensitively', () => {
   let registry = emptyRegistry()
   registry = upsertConnection(
     registry,
-    normalizeConnectionInput({ kind: 'remote', label: 'Homelab', url: 'http://10.0.0.5:9119' }, registry)
+    normalizeConnectionInput({ kind: 'ssh', label: 'Homelab', host: '10.0.0.5' }, registry)
   )
 
   assert.throws(
-    () => normalizeConnectionInput({ kind: 'remote', label: ' homelab ', url: 'http://10.0.0.9:9119' }, registry),
+    () => normalizeConnectionInput({ kind: 'ssh', label: ' homelab ', host: '10.0.0.9' }, registry),
     /must be unique/
   )
 })
 
 test('editing an entry does not collide with its own label', () => {
   let registry = emptyRegistry()
-  const entry = normalizeConnectionInput({ kind: 'remote', label: 'Homelab', url: 'http://10.0.0.5:9119' }, registry)
+  const entry = normalizeConnectionInput({ kind: 'ssh', label: 'Homelab', host: '10.0.0.5' }, registry)
   registry = upsertConnection(registry, entry)
 
   const edited = normalizeConnectionInput(
-    { id: entry.id, kind: 'remote', label: 'Homelab', url: 'http://10.0.0.6:9119' },
+    { id: entry.id, kind: 'ssh', label: 'Homelab', host: '10.0.0.6' },
     registry
   )
 
   assert.equal(edited.id, entry.id)
-  assert.equal(edited.url, 'http://10.0.0.6:9119')
-})
-
-test('duplicate gateway URLs are rejected across remote and cloud kinds', () => {
-  let registry = emptyRegistry()
-  registry = upsertConnection(
-    registry,
-    normalizeConnectionInput({ kind: 'remote', label: 'Homelab', url: 'http://10.0.0.5:9119' }, registry)
-  )
-
-  // Same URL modulo trailing slash → dupe, even as a different kind.
-  assert.throws(
-    () => normalizeConnectionInput({ kind: 'remote', label: 'Twin', url: 'http://10.0.0.5:9119/' }, registry),
-    /already exists/
-  )
-  assert.throws(
-    () => normalizeConnectionInput({ kind: 'cloud', label: 'Cloud twin', url: 'http://10.0.0.5:9119' }, registry),
-    /already exists/
-  )
-  // Editing the entry itself keeps its own URL without self-colliding.
-  const existing = registry.connections.find(c => c.kind === 'remote')!
-
-  const edited = normalizeConnectionInput(
-    { id: existing.id, kind: 'remote', label: 'Homelab', url: 'http://10.0.0.5:9119' },
-    registry
-  )
-
-  assert.equal(edited.id, existing.id)
+  assert.equal(edited.host, '10.0.0.6')
 })
 
 test('duplicate ssh targets are rejected on user@host:port + remote profile', () => {
@@ -1398,27 +911,6 @@ test('duplicate ssh targets are rejected on user@host:port + remote profile', ()
   )
 
   assert.equal(otherProfile.kind, 'ssh')
-})
-
-test('remote input normalizes URL and auth mode; cloud keeps org', () => {
-  const registry = emptyRegistry()
-
-  const remote = normalizeConnectionInput(
-    { kind: 'remote', label: 'LAN box', url: '10.0.0.5:9119', authMode: 'weird' },
-    registry
-  )
-
-  assert.equal(remote.url, 'http://10.0.0.5:9119')
-  assert.equal(remote.authMode, 'token')
-
-  const cloud = normalizeConnectionInput(
-    { kind: 'cloud', label: 'Cloud', url: 'https://foo.beam.cloud', authMode: 'oauth', org: 'beam' },
-    registry
-  )
-
-  assert.equal(cloud.kind, 'cloud')
-  assert.equal(cloud.org, 'beam')
-  assert.equal(cloud.authMode, 'oauth')
 })
 
 test('ssh input requires a host; local input only carries the label', () => {
@@ -1458,9 +950,9 @@ test('normalizeRegistry guarantees local, dedupes labels, fixes dangling primary
     version: 2,
     primary: 'ghost',
     connections: [
-      { id: 'a', kind: 'remote', label: 'Homelab', url: 'http://10.0.0.5:9119' },
-      { id: 'b', kind: 'remote', label: 'homelab', url: 'http://10.0.0.6:9119' },
-      { id: 'c', kind: 'remote', label: 'No URL entry' },
+      { id: 'a', kind: 'ssh', label: 'Homelab', host: '10.0.0.5' },
+      { id: 'b', kind: 'ssh', label: 'homelab', host: '10.0.0.6' },
+      { id: 'c', kind: 'ssh', label: 'No URL entry' },
       { kind: 'nonsense', label: 'x' }
     ]
   })
@@ -1471,8 +963,8 @@ test('normalizeRegistry guarantees local, dedupes labels, fixes dangling primary
   const labels = registry.connections.map(c => labelKey(c.label))
 
   assert.equal(new Set(labels).size, labels.length)
-  // The url-less remote entry is dropped, the junk kind is dropped.
-  assert.equal(registry.connections.filter(c => c.kind === 'remote').length, 2)
+  // The host-less ssh entry is dropped, the junk kind is dropped.
+  assert.equal(registry.connections.filter(c => c.kind === 'ssh').length, 2)
 })
 
 test('normalizeRegistry round-trips a valid registry unchanged in shape', () => {
@@ -1485,18 +977,16 @@ test('normalizeRegistry round-trips a valid registry unchanged in shape', () => 
       { id: 'local', kind: 'local', label: 'This device' },
       {
         id: 'homelab',
-        kind: 'remote',
+        kind: 'ssh',
         label: 'Homelab',
-        url: 'http://10.0.0.5:9119',
-        authMode: 'token',
+        host: '10.0.0.5',
         token: { v: 1 }
       },
       {
         id: 'cloud-1',
-        kind: 'cloud',
+        kind: 'ssh',
         label: 'Beam Cloud',
-        url: 'https://a.beam.cloud',
-        authMode: 'oauth',
+        host: 'a.beam.cloud',
         org: 'beam'
       },
       { id: 'spark', kind: 'ssh', label: 'Spark', host: 'spark1', user: 'tek', port: 2222 }
@@ -1525,7 +1015,7 @@ test('normalizeRegistry falls back to Primary when the last-used source is missi
     lastUsed: 'retired-host',
     connections: [
       { id: 'local', kind: 'local', label: 'This device' },
-      { id: 'homelab', kind: 'remote', label: 'Homelab', url: 'http://10.0.0.5:9119' }
+      { id: 'homelab', kind: 'ssh', label: 'Homelab', host: '10.0.0.5' }
     ]
   })
 
@@ -1582,51 +1072,6 @@ test('migrate: v1 local-only config → local-only registry', () => {
   assert.equal(registry.connections.length, 1)
 })
 
-test('migrate: v1 global remote becomes a labeled entry and the primary', () => {
-  const registry = migrateV1ToRegistry({
-    mode: 'remote',
-    remote: { url: 'http://homelab.lan:9119', authMode: 'token', token: { enc: 'x' } }
-  })
-
-  const remote = registry.connections.find(c => c.kind === 'remote')
-
-  assert.ok(remote)
-  assert.equal(registry.primary, remote.id)
-  assert.equal(remote.label, 'homelab.lan:9119')
-  assert.deepEqual(remote.token, { enc: 'x' })
-})
-
-test('migrate: v1 cloud keeps cloud provenance + org', () => {
-  const registry = migrateV1ToRegistry({
-    mode: 'cloud',
-    remote: { url: 'https://a.beam.cloud', authMode: 'oauth', org: 'beam' }
-  })
-
-  const cloud = registry.connections.find(c => c.kind === 'cloud')
-
-  assert.ok(cloud)
-  assert.equal(registry.primary, cloud.id)
-  assert.equal(cloud.org, 'beam')
-})
-
-test('migrate: per-profile overrides become extra sources, deduped by URL', () => {
-  const registry = migrateV1ToRegistry({
-    mode: 'remote',
-    remote: { url: 'http://homelab.lan:9119', authMode: 'token', token: { enc: 'x' } },
-    profiles: {
-      research: { mode: 'remote', url: 'http://homelab.lan:9119', authMode: 'token', token: { enc: 'x' } },
-      coder: { mode: 'remote', url: 'http://other.lan:9119', authMode: 'token', token: { enc: 'y' } },
-      sparky: { mode: 'ssh', host: 'spark1', user: 'tek' },
-      plain: { mode: 'local', savedSsh: { mode: 'ssh', host: 'spark1', user: 'tek' } }
-    }
-  })
-
-  // homelab (global+research deduped), other.lan, spark ssh (override+savedSsh deduped), local
-  assert.equal(registry.connections.length, 4)
-  assert.equal(registry.connections.filter(c => c.kind === 'remote').length, 2)
-  assert.equal(registry.connections.filter(c => c.kind === 'ssh').length, 1)
-})
-
 test('migrate: v1 global ssh becomes the primary', () => {
   const registry = migrateV1ToRegistry({
     mode: 'ssh',
@@ -1642,10 +1087,10 @@ test('migrate: v1 global ssh becomes the primary', () => {
 
 test('migrate: duplicate host labels are suffixed, not dropped', () => {
   const registry = migrateV1ToRegistry({
-    mode: 'remote',
-    remote: { url: 'http://box.lan:9119', authMode: 'token', token: {} },
+    mode: 'ssh',
+    remote: { mode: 'ssh', host: 'box.lan' },
     profiles: {
-      a: { mode: 'ssh', host: 'box.lan' }
+      a: { mode: 'ssh', host: 'box.lan', port: 2222 }
     }
   })
 
@@ -1659,7 +1104,7 @@ test('migrate: duplicate host labels are suffixed, not dropped', () => {
 
 test('removeConnection: local refuses, primary and last-used retarget safely', () => {
   let registry = emptyRegistry()
-  const entry = normalizeConnectionInput({ kind: 'remote', label: 'Homelab', url: 'http://10.0.0.5:9119' }, registry)
+  const entry = normalizeConnectionInput({ kind: 'ssh', label: 'Homelab', host: '10.0.0.5' }, registry)
   registry = upsertConnection(registry, entry)
   registry = setPrimaryConnection(registry, entry.id)
   registry = setLastUsedConnection(registry, entry.id)
@@ -1684,7 +1129,7 @@ test('setPrimaryConnection validates the target id', () => {
 
 test('last-used source and launch mode validate their persisted values', () => {
   let registry = emptyRegistry()
-  const entry = normalizeConnectionInput({ kind: 'remote', label: 'Homelab', url: 'http://10.0.0.5:9119' }, registry)
+  const entry = normalizeConnectionInput({ kind: 'ssh', label: 'Homelab', host: '10.0.0.5' }, registry)
   registry = upsertConnection(registry, entry)
 
   assert.throws(() => setLastUsedConnection(registry, 'ghost'), /No connection/)
@@ -1695,184 +1140,15 @@ test('last-used source and launch mode validate their persisted values', () => {
 
 test('upsertConnection replaces by id and appends new ids', () => {
   let registry = emptyRegistry()
-  const a = normalizeConnectionInput({ kind: 'remote', label: 'A', url: 'http://a:1' }, registry)
+  const a = normalizeConnectionInput({ kind: 'ssh', label: 'A', host: 'a' }, registry)
   registry = upsertConnection(registry, a)
-  registry = upsertConnection(registry, { ...a, url: 'http://a:2' })
+  registry = upsertConnection(registry, { ...a, host: 'b' })
 
   assert.equal(registry.connections.filter(c => c.id === a.id).length, 1)
-  assert.equal(registry.connections.find(c => c.id === a.id)?.url, 'http://a:2')
-})
-
-test('Apply remote inserts into an existing local-only registry and becomes primary/current', () => {
-  const registry = reconcileAppliedGlobalConnection(emptyRegistry(), {
-    mode: 'remote',
-    remote: { url: 'https://gateway.example.com/', authMode: 'oauth' }
-  })
-
-  const remote = registry.connections.find(connection => connection.kind === 'remote')
-
-  assert.ok(remote)
-  assert.equal(registry.primary, remote.id)
-  assert.equal(registry.lastUsed, remote.id)
-  assert.equal(
-    resolvedConnectionId(registry, {
-      authMode: 'oauth',
-      baseUrl: 'https://gateway.example.com',
-      headers: {},
-      mode: 'remote',
-      remoteKind: 'url'
-    }),
-    remote.id
-  )
-})
-
-test('Apply remote preserves an existing URL identity and label without duplicates', () => {
-  let registry = emptyRegistry()
-
-  registry = upsertConnection(registry, {
-    id: 'beam-alex',
-    kind: 'remote',
-    label: 'Existing gateway',
-    url: 'https://gateway.example.com',
-    authMode: 'token',
-    token: { old: true }
-  })
-
-  const applied = reconcileAppliedGlobalConnection(registry, {
-    mode: 'remote',
-    remote: { url: 'https://GATEWAY.example.com/', authMode: 'oauth' }
-  })
-
-  const matches = applied.connections.filter(connection => connection.url === 'https://gateway.example.com')
-
-  assert.equal(matches.length, 1)
-  assert.equal(matches[0].id, 'beam-alex')
-  assert.equal(matches[0].label, 'Existing gateway')
-  assert.equal(matches[0].authMode, 'oauth')
-  assert.equal(applied.primary, 'beam-alex')
-  assert.equal(applied.lastUsed, 'beam-alex')
-})
-
-test('Apply local moves primary/current to This device without deleting registered remotes', () => {
-  const remoteRegistry = reconcileAppliedGlobalConnection(emptyRegistry(), {
-    mode: 'remote',
-    remote: { url: 'https://one.example.com', authMode: 'oauth' }
-  })
-
-  const localRegistry = reconcileAppliedGlobalConnection(remoteRegistry, { mode: 'local', remote: {} })
-
-  assert.equal(localRegistry.primary, LOCAL_CONNECTION_ID)
-  assert.equal(localRegistry.lastUsed, LOCAL_CONNECTION_ID)
-  assert.equal(localRegistry.connections.filter(connection => connection.kind === 'remote').length, 1)
-  assert.equal(resolvedConnectionId(localRegistry, { mode: 'local' }), LOCAL_CONNECTION_ID)
-})
-
-test('Apply between two remotes keeps each real registration once and activates the latest', () => {
-  const first = reconcileAppliedGlobalConnection(emptyRegistry(), {
-    mode: 'remote',
-    remote: { url: 'https://one.example.com', authMode: 'oauth' }
-  })
-
-  const second = reconcileAppliedGlobalConnection(first, {
-    mode: 'remote',
-    remote: { url: 'https://two.example.com/', authMode: 'oauth' }
-  })
-
-  const remotes = second.connections.filter(connection => connection.kind === 'remote')
-
-  assert.deepEqual(remotes.map(connection => connection.url).sort(), [
-    'https://one.example.com',
-    'https://two.example.com'
-  ])
-  assert.equal(new Set(remotes.map(connection => connection.id)).size, 2)
-  assert.equal(second.primary, remotes.find(connection => connection.url === 'https://two.example.com')?.id)
-  assert.equal(second.lastUsed, second.primary)
+  assert.equal(registry.connections.find(c => c.id === a.id)?.host, 'b')
 })
 
 // --- reconcileRegistryDrift (v1 ↔ v2 healing) ---
-
-test('drift heal registers a v1 remote the registry never learned about and makes it primary', () => {
-  // The exact shape users keep reporting: registry migrated while local-only,
-  // then Settings → Gateway pointed v1 at a remote. connections.json still
-  // says primary 'local', so every launch force-switches off the live remote.
-  const drifted = reconcileRegistryDrift(emptyRegistry(), {
-    mode: 'remote',
-    remote: { url: 'https://agent.example.com:4443', authMode: 'oauth' }
-  })
-
-  assert.equal(drifted.changed, true)
-
-  const remote = drifted.registry.connections.find(connection => connection.kind === 'remote')
-
-  assert.ok(remote)
-  assert.equal(drifted.registry.primary, remote.id)
-  assert.equal(drifted.registry.lastUsed, remote.id)
-  // The whole point: the live v1 descriptor can now be named, so the boot pick
-  // resolves to the remote instead of re-homing to 'local'. Descriptor shape
-  // matches what buildRemoteConnection emits for an oauth remote.
-  assert.equal(
-    resolvedConnectionId(drifted.registry, {
-      authMode: 'oauth',
-      baseUrl: 'https://agent.example.com:4443',
-      headers: {},
-      mode: 'remote',
-      remoteKind: 'url'
-    }),
-    remote.id
-  )
-})
-
-test('drift heal leaves a registry that already knows the v1 route untouched', () => {
-  const registered = reconcileAppliedGlobalConnection(emptyRegistry(), {
-    mode: 'remote',
-    remote: { url: 'https://agent.example.com', authMode: 'oauth' }
-  })
-
-  const drifted = reconcileRegistryDrift(registered, {
-    mode: 'remote',
-    remote: { url: 'https://AGENT.example.com/', authMode: 'oauth' }
-  })
-
-  assert.equal(drifted.changed, false)
-  assert.equal(drifted.registry, registered)
-})
-
-test('drift heal respects a deliberate primary pick on a registered route', () => {
-  // Route IS registered, but the user chose This device in the Connections
-  // panel. That is a choice, not drift — never override it.
-  let registry = reconcileAppliedGlobalConnection(emptyRegistry(), {
-    mode: 'remote',
-    remote: { url: 'https://agent.example.com', authMode: 'oauth' }
-  })
-
-  registry = setPrimaryConnection(registry, LOCAL_CONNECTION_ID)
-
-  const drifted = reconcileRegistryDrift(registry, {
-    mode: 'remote',
-    remote: { url: 'https://agent.example.com', authMode: 'oauth' }
-  })
-
-  assert.equal(drifted.changed, false)
-  assert.equal(drifted.registry.primary, LOCAL_CONNECTION_ID)
-})
-
-test('drift heal ignores local and unparseable v1 routes', () => {
-  const registry = emptyRegistry()
-
-  for (const v1 of [
-    { mode: 'local', remote: {} },
-    { mode: 'ssh', remote: {} },
-    { mode: 'ssh', remote: { host: '   ' } },
-    { mode: 'remote', remote: { url: 'not a url' } },
-    { mode: 'remote', remote: {} },
-    null
-  ]) {
-    const drifted = reconcileRegistryDrift(registry, v1)
-
-    assert.equal(drifted.changed, false, `expected no heal for ${JSON.stringify(v1)}`)
-    assert.equal(drifted.registry, registry)
-  }
-})
 
 test('drift heal registers a v1 SSH route the registry never learned about and makes it primary', () => {
   // mgallmur-glitch's shape: registry migrated while local-only, then Settings
@@ -1983,10 +1259,9 @@ test('drift heal adds the missing SSH source without disturbing other registered
 
   registry = upsertConnection(registry, {
     id: 'homelab',
-    kind: 'remote',
+    kind: 'ssh',
     label: 'Homelab',
-    url: 'https://homelab.example.com',
-    authMode: 'token',
+    host: 'homelab.example.com',
     token: { keep: true }
   })
 
@@ -2000,61 +1275,20 @@ test('drift heal adds the missing SSH source without disturbing other registered
   assert.ok(drifted.registry.connections.some(connection => connection.kind === 'ssh'))
 })
 
-test('drift heal adds the missing remote without disturbing other registered sources', () => {
-  let registry = emptyRegistry()
-
-  registry = upsertConnection(registry, {
-    id: 'homelab',
-    kind: 'remote',
-    label: 'Homelab',
-    url: 'https://homelab.example.com',
-    authMode: 'token',
-    token: { keep: true }
-  })
-
-  const drifted = reconcileRegistryDrift(registry, {
-    mode: 'remote',
-    remote: { url: 'https://agent.example.com:4443', authMode: 'oauth' }
-  })
-
-  assert.equal(drifted.changed, true)
-  assert.equal(drifted.registry.connections.filter(connection => connection.kind === 'remote').length, 2)
-  assert.ok(drifted.registry.connections.some(connection => connection.id === 'homelab'))
-})
-
 // --- connectionDialFieldsChanged (edit → recycle decision) ---
 
 test('connectionDialFieldsChanged: label-only edits do not recycle', () => {
   const before = {
     id: 'homelab',
-    kind: 'remote',
+    kind: 'ssh',
     label: 'Homelab',
-    url: 'http://10.0.0.5:9119',
-    authMode: 'token',
+    host: '10.0.0.5',
     token: { encoding: 'safeStorage', value: 'abc' }
   } as const
 
   assert.equal(connectionDialFieldsChanged(before, { ...before, label: 'Home lab (renamed)' }), false)
   // Identity edit is also a no-op.
   assert.equal(connectionDialFieldsChanged(before, { ...before }), false)
-})
-
-test('connectionDialFieldsChanged: url / auth / token changes recycle', () => {
-  const before = {
-    id: 'homelab',
-    kind: 'remote',
-    label: 'Homelab',
-    url: 'http://10.0.0.5:9119',
-    authMode: 'token',
-    token: { encoding: 'safeStorage', value: 'abc' }
-  } as const
-
-  assert.equal(connectionDialFieldsChanged(before, { ...before, url: 'http://10.0.0.9:9119' }), true)
-  assert.equal(connectionDialFieldsChanged(before, { ...before, authMode: 'oauth', token: undefined }), true)
-  assert.equal(
-    connectionDialFieldsChanged(before, { ...before, token: { encoding: 'safeStorage', value: 'NEW' } }),
-    true
-  )
 })
 
 test('connectionDialFieldsChanged: ssh routing fields recycle, kind change recycles', () => {
@@ -2065,145 +1299,12 @@ test('connectionDialFieldsChanged: ssh routing fields recycle, kind change recyc
   assert.equal(connectionDialFieldsChanged(before, { ...before, port: 2222 }), true)
   assert.equal(connectionDialFieldsChanged(before, { ...before, remoteProfile: 'work' }), true)
   assert.equal(
-    connectionDialFieldsChanged(before, { id: 'box', kind: 'remote', label: 'Box', url: 'http://x:1' }),
+    connectionDialFieldsChanged(before, { id: 'box', kind: 'ssh', label: 'Box', host: 'x' }),
     true
   )
 })
 
 // --- remote gateway headers (Cloudflare Access etc., #74466 / PR #74468) ---
-
-test('normalizeConnectionInput keeps filtered headers on remote/cloud, drops them elsewhere', () => {
-  const registry = emptyRegistry()
-
-  const remote = normalizeConnectionInput(
-    {
-      kind: 'remote',
-      label: 'CF box',
-      url: 'https://beam.example.com',
-      authMode: 'token',
-      token: { enc: 'x' },
-      headers: {
-        'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'id' },
-        Authorization: { encoding: 'plain', value: 'blocked' }
-      }
-    },
-    registry
-  )
-
-  assert.deepEqual(remote.headers, {
-    'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'id' }
-  })
-
-  const ssh = normalizeConnectionInput(
-    {
-      kind: 'ssh',
-      label: 'Box',
-      host: 'box.lan',
-      headers: { 'CF-Access-Client-Id': { encoding: 'plain', value: 'id' } }
-    } as any,
-    registry
-  )
-
-  assert.equal((ssh as any).headers, undefined)
-})
-
-test('mergeConnectionInput inherits stored headers when the editor payload omits them', () => {
-  const stored = {
-    id: 'cf',
-    kind: 'remote' as const,
-    label: 'CF box',
-    url: 'https://beam.example.com',
-    authMode: 'token' as const,
-    headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'id' } }
-  }
-
-  const renamed = mergeConnectionInput({ id: 'cf', kind: 'remote', label: 'Renamed' }, stored)
-
-  assert.deepEqual(renamed.headers, stored.headers)
-
-  // An explicit headers payload (even empty) is authoritative — clearing works.
-  const cleared = mergeConnectionInput({ id: 'cf', kind: 'remote', label: 'CF box', headers: {} }, stored)
-
-  assert.deepEqual(cleared.headers, {})
-})
-
-test('connectionDialFieldsChanged: a header change recycles live backends', () => {
-  const before = {
-    id: 'cf',
-    kind: 'remote',
-    label: 'CF box',
-    url: 'https://beam.example.com',
-    authMode: 'token',
-    token: { enc: 'x' },
-    headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'id' } }
-  } as const
-
-  assert.equal(connectionDialFieldsChanged(before, { ...before }), false)
-  assert.equal(
-    connectionDialFieldsChanged(before, {
-      ...before,
-      headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'OTHER' } }
-    }),
-    true
-  )
-  assert.equal(connectionDialFieldsChanged(before, { ...before, headers: undefined }), true)
-})
-
-test('normalizeRegistry preserves stored headers on remote entries (v2 additive field)', () => {
-  const registry = normalizeRegistry({
-    version: REGISTRY_VERSION,
-    primary: 'cf',
-    connections: [
-      { id: 'local', kind: 'local', label: 'This device' },
-      {
-        id: 'cf',
-        kind: 'remote',
-        label: 'CF box',
-        url: 'https://beam.example.com',
-        authMode: 'token',
-        token: { enc: 'x' },
-        headers: {
-          'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'id' },
-          Cookie: { encoding: 'plain', value: 'blocked' }
-        }
-      }
-    ]
-  })
-
-  const remote = registry.connections.find(c => c.id === 'cf')
-
-  assert.ok(remote)
-  assert.deepEqual(remote.headers, {
-    'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'id' }
-  })
-})
-
-test('migrateV1ToRegistry carries v1 remote headers into the registry entry', () => {
-  const registry = migrateV1ToRegistry({
-    mode: 'remote',
-    remote: {
-      url: 'https://beam.example.com',
-      authMode: 'token',
-      token: { enc: 'x' },
-      headers: { 'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'id' } }
-    }
-  })
-
-  const remote = registry.connections.find(c => c.kind === 'remote')
-
-  assert.ok(remote)
-  assert.deepEqual(remote.headers, {
-    'CF-Access-Client-Id': { encoding: 'safeStorage', value: 'id' }
-  })
-})
-
-// --- normalizeRegistry per-entry quarantine (#94246 remainder) ---
-//
-// One malformed entry must never cost the user the rest of the registry, and
-// malformed entries are USER DATA: they are preserved under `quarantined`
-// (with the raw entry verbatim) instead of being silently deleted on the next
-// registry write. "Only deleting connections.json recovers" was the reported
-// failure shape; the recovery must never be data loss.
 
 test('normalizeRegistry quarantines malformed entries instead of silently dropping them', () => {
   const registry = normalizeRegistry({
@@ -2211,8 +1312,8 @@ test('normalizeRegistry quarantines malformed entries instead of silently droppi
     primary: 'a',
     connections: [
       { id: 'local', kind: 'local', label: 'This device' },
-      { id: 'a', kind: 'remote', label: 'Homelab', url: 'http://10.0.0.5:9119' },
-      { id: 'c', kind: 'remote', label: 'No URL entry' },
+      { id: 'a', kind: 'ssh', label: 'Homelab', host: '10.0.0.5' },
+      { id: 'c', kind: 'ssh', label: 'No URL entry' },
       { kind: 'nonsense', label: 'Mystery box', extra: 'still my data' },
       { id: 's', kind: 'ssh', label: 'No host ssh' }
     ]
@@ -2230,7 +1331,7 @@ test('normalizeRegistry quarantines malformed entries instead of silently droppi
 
   const reasons = registry.quarantined!.map(q => q.reason).sort()
 
-  assert.deepEqual(reasons, ['entry-missing-ssh-host', 'entry-missing-url', 'entry-unrecognized-kind'])
+  assert.deepEqual(reasons, ['entry-missing-ssh-host', 'entry-missing-ssh-host', 'entry-unrecognized-kind'])
 
   const mystery = registry.quarantined!.find(q => q.reason === 'entry-unrecognized-kind')
 
@@ -2240,7 +1341,7 @@ test('normalizeRegistry quarantines malformed entries instead of silently droppi
 test('normalizeRegistry preserves previously quarantined entries across round trips', () => {
   const first = normalizeRegistry({
     version: 2,
-    connections: [{ id: 'c', kind: 'remote', label: 'No URL entry' }]
+    connections: [{ id: 'c', kind: 'ssh', label: 'No URL entry' }]
   })
 
   assert.equal((first.quarantined || []).length, 1)
@@ -2249,11 +1350,11 @@ test('normalizeRegistry preserves previously quarantined entries across round tr
   const second = normalizeRegistry(JSON.parse(JSON.stringify(first)))
 
   assert.equal((second.quarantined || []).length, 1)
-  assert.deepEqual(second.quarantined![0].entry, { id: 'c', kind: 'remote', label: 'No URL entry' })
+  assert.deepEqual(second.quarantined![0].entry, { id: 'c', kind: 'ssh', label: 'No URL entry' })
 })
 
 test('normalizeRegistry quarantines an entry that explodes during normalization (no whole-load abort)', () => {
-  const poisoned: any = { id: 'boom', kind: 'remote', url: 'http://10.0.0.9:9119' }
+  const poisoned: any = { id: 'boom', kind: 'ssh', host: '10.0.0.9' }
 
   Object.defineProperty(poisoned, 'label', {
     enumerable: true,
@@ -2265,13 +1366,13 @@ test('normalizeRegistry quarantines an entry that explodes during normalization 
   const registry = normalizeRegistry({
     version: 2,
     primary: 'a',
-    connections: [poisoned, { id: 'a', kind: 'remote', label: 'Homelab', url: 'http://10.0.0.5:9119' }]
+    connections: [poisoned, { id: 'a', kind: 'ssh', label: 'Homelab', host: '10.0.0.5' }]
   })
 
   // The healthy entry still loads and keeps primary; the poisoned one is
   // quarantined rather than aborting the whole registry load.
   assert.deepEqual(
-    registry.connections.filter(c => c.kind === 'remote').map(c => c.id),
+    registry.connections.filter(c => c.kind === 'ssh').map(c => c.id),
     ['a']
   )
   assert.equal(registry.primary, 'a')
@@ -2282,14 +1383,14 @@ test('normalizeRegistry quarantines an entry that explodes during normalization 
 test('normalizeRegistry keeps a clean registry free of the quarantined key and caps quarantine growth', () => {
   const clean = normalizeRegistry({
     version: 2,
-    connections: [{ id: 'a', kind: 'remote', label: 'Homelab', url: 'http://10.0.0.5:9119' }]
+    connections: [{ id: 'a', kind: 'ssh', label: 'Homelab', host: '10.0.0.5' }]
   })
 
   assert.equal('quarantined' in clean, false)
 
   const flooded = normalizeRegistry({
     version: 2,
-    connections: Array.from({ length: 100 }, (_, i) => ({ id: `q${i}`, kind: 'remote', label: `No URL ${i}` }))
+    connections: Array.from({ length: 100 }, (_, i) => ({ id: `q${i}`, kind: 'ssh', label: `No URL ${i}` }))
   })
 
   assert.ok((flooded.quarantined || []).length <= 20)
@@ -2298,12 +1399,12 @@ test('normalizeRegistry keeps a clean registry free of the quarantined key and c
 test('normalizeRegistry quarantines non-object junk items that could still be user data', () => {
   const registry = normalizeRegistry({
     version: 2,
-    connections: ['{ mangled json fragment }', null, false, { id: 'a', kind: 'remote', label: 'A', url: 'http://x:1' }]
+    connections: ['{ mangled json fragment }', null, false, { id: 'a', kind: 'ssh', label: 'A', host: 'x' }]
   })
 
   assert.deepEqual(
     registry.connections.map(c => c.kind),
-    ['local', 'remote']
+    ['local', 'ssh']
   )
   // null/false carry no data and are dropped; the string is preserved.
   assert.equal((registry.quarantined || []).length, 1)

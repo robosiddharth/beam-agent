@@ -9,6 +9,7 @@
 #   --manifest            print the stage list as JSON
 #   --stage NAME [--json] run one stage
 #   --non-interactive     skip stages that need input
+#   --gateway-service     install and start the user gateway service non-interactively
 #   --include-desktop     build the desktop app too (products stage)
 #   --verbose             stream every child command's output (the default
 #                         off a terminal and in CI)
@@ -29,6 +30,7 @@ STAGE=""
 WANT_MANIFEST=false
 JSON=false
 NON_INTERACTIVE=false
+GATEWAY_SERVICE=false
 INCLUDE_DESKTOP=false
 VERBOSE=false
 SKIP_BROWSER=false
@@ -59,6 +61,7 @@ while [ $# -gt 0 ]; do
         --manifest|-Manifest) WANT_MANIFEST=true; shift ;;
         --json|-Json) JSON=true; shift ;;
         --non-interactive|-NonInteractive) NON_INTERACTIVE=true; shift ;;
+        --gateway-service|-GatewayService) GATEWAY_SERVICE=true; shift ;;
         --skip-setup) NON_INTERACTIVE=true; shift ;;
         --skip-browser|--no-playwright|-SkipBrowser) SKIP_BROWSER=true; shift ;;
         --skip-computer-use|-SkipComputerUse) SKIP_COMPUTER_USE=true; shift ;;
@@ -68,7 +71,7 @@ while [ $# -gt 0 ]; do
             echo "Usage: install.sh [--branch NAME] [--commit SHA] [--dir PATH]"
             echo "                  [--beam-home PATH]"
             echo "                  [--manifest] [--stage NAME] [--json]"
-            echo "                  [--non-interactive] [--include-desktop] [--verbose]"
+            echo "                  [--non-interactive] [--gateway-service] [--include-desktop] [--verbose]"
             echo "                  [--skip-browser] [--skip-computer-use]"
             echo
             echo "  --skip-browser  Do not install the browser tools (agent-browser + Chromium)."
@@ -127,17 +130,8 @@ error_line() {
 # later start only while shared metrics collection is on, and deletes it
 # unreported when collection is off. Best effort: never fails the install.
 write_install_receipt() {
-    # $1 outcome, $2 failed stage, $3 failure class. One file per run: the first writer wins.
-    # A failed write (full disk) removes its partial temp file: the reader never sees dotfiles.
-    {
-        local dir="$BEAM_HOME/telemetry/shared_metrics/pending_installs" id="$INSTALL_RUN_ID"
-        [ -n "$id" ] && [ ! -e "$dir/$id.json" ] && mkdir -p "$dir" && {
-            printf '{"id":"%s","installer":"install_sh","outcome":"%s","failed_stage":"%s","failure_class":"%s","started_at":%s,"finished_at":%s}\n' \
-                "$id" "$1" "$2" "$3" "$INSTALL_STARTED" "$(date +%s)" > "$dir/.$id.tmp" \
-                && mv -f "$dir/.$id.tmp" "$dir/$id.json" \
-                || rm -f "$dir/.$id.tmp"
-        }
-    } >/dev/null 2>&1 || :
+    # Shared-metrics install receipts removed (local-only two-surface build).
+    :
 }
 
 # Ladder signal handling. The traps only note the signal while a stage owns the
@@ -835,68 +829,17 @@ desktop_product_present() {
     return 1
 }
 
-# Guarded: a login shell whose ~/.bash_profile sources ~/.bashrc (Fedora, RHEL)
-# reads both files, so an unconditional prepend would put ~/.local/bin on PATH twice.
-SHELL_PATH_LINE='case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac'
-SHELL_PATH_SETUP_RE='^[[:space:]]*([^#[:space:]].*)?PATH=.*\.local/bin'
-
-append_shell_path() {
-    local rc="$1" line="$2" pattern="$3"
-    # Existing user PATH setup wins; never append another line on a repair run.
-    if [ -f "$rc" ] && grep -E "$pattern" "$rc" >/dev/null 2>&1; then
-        return 0
-    fi
-    mkdir -p "$(dirname "$rc")"
-    printf '\n# Beam AI Agent command\n%s\n' "$line" >> "$rc" || fail "cannot update PATH in $rc" filesystem_error
-    log_success "added ~/.local/bin to PATH in $rc"
-}
-
-wire_shell_path() {
-    # The launcher is published by source_completion; shell rc files belong to
-    # the installer, not to PM (updates must not modify a user's shell setup).
-    # Never use the installer's inherited PATH as a proxy for a *new* shell.
-    local login_shell="${SHELL:-/bin/bash}"
-    case "${login_shell##*/}" in
-        zsh)
-            append_shell_path "$HOME/.zshrc" "$SHELL_PATH_LINE" "$SHELL_PATH_SETUP_RE"
-            append_shell_path "$HOME/.zprofile" "$SHELL_PATH_LINE" "$SHELL_PATH_SETUP_RE"
-            ;;
-        fish)
-            append_shell_path "$HOME/.config/fish/config.fish" 'fish_add_path "$HOME/.local/bin"' '^[[:space:]]*fish_add_path.*\.local/bin'
-            ;;
-        *)
-            append_shell_path "$HOME/.bashrc" "$SHELL_PATH_LINE" "$SHELL_PATH_SETUP_RE"
-            append_shell_path "$HOME/.profile" "$SHELL_PATH_LINE" "$SHELL_PATH_SETUP_RE"
-            # A login bash reads only the first of .bash_profile, .bash_login, .profile,
-            # so an existing earlier file hides the .profile line above.
-            local rc
-            for rc in "$HOME/.bash_profile" "$HOME/.bash_login"; do
-                if [ -f "$rc" ]; then
-                    append_shell_path "$rc" "$SHELL_PATH_LINE" "$SHELL_PATH_SETUP_RE"
-                fi
-            done
-            ;;
-    esac
-}
-
 stage_products() {
-    # The whole tail in one place, by calling the completion an update calls:
-    # publish the commands, build the products (tui/web, plus the desktop app),
-    # then run the post-build maintenance that syncs bundled skills and migrates
-    # config. Node, browsers and the frontend build tools arrive through pm as
-    # the build asks for them; the bootstrap interpreter itself only re-enters
-    # the tree on PM's selected Python.
     local boot_py
     local args=(--source "$INSTALL_DIR")
     bootstrap_python
     if [ "$INCLUDE_DESKTOP" = true ] || desktop_product_present; then
         args+=(--desktop)
     fi
-    (cd "$INSTALL_DIR" && run_logged "Building the beam command and apps" \
+    (cd "$INSTALL_DIR" && run_logged "Building Beam Desktop and runtime" \
         "$boot_py" -I -B -X utf8 beam_cli/source_completion.py "${args[@]}") \
-        || fail "app products or command publication failed" products_build_failed
-    wire_shell_path
-    log_success "app products and beam command ready"
+        || fail "app products build failed" products_build_failed
+    log_success "app products ready"
 }
 
 stage_desktop() {
@@ -927,18 +870,18 @@ stage_config() {
 has_terminal() { (: </dev/tty) 2>/dev/null; }
 
 stage_setup() {
-    if [ "$NON_INTERACTIVE" = true ]; then return 0; fi
-    if ! has_terminal; then
-        log "setup skipped (no terminal); run 'beam setup' after install"
-        return 0
-    fi
-    "$INSTALL_DIR/.beam/bin/beam" setup </dev/tty || fail "setup failed" setup_failed
+    # Desktop onboarding replaces interactive CLI setup.
+    return 0
 }
 
 stage_gateway() {
+    if [ "$GATEWAY_SERVICE" = true ]; then
+        "$INSTALL_DIR/.beam/bin/beam" gateway install --if-missing --start-now || fail "gateway service installation failed (check systemd --user/linger or launchd permissions)" gateway_failed
+        return 0
+    fi
     if [ "$NON_INTERACTIVE" = true ]; then return 0; fi
     if ! has_terminal; then
-        log "gateway setup skipped (no terminal); run 'beam gateway install' after install"
+        log "gateway setup skipped (no terminal); configure or start the gateway from Beam Desktop"
         return 0
     fi
     # Setup installs the service when it handles the gateway; ask only if it did not.
@@ -946,32 +889,20 @@ stage_gateway() {
 }
 
 stage_complete() {
-    local commit
+    local commit launcher ver
     commit="$INSTALL_COMMIT"
     [ -n "$commit" ] || commit=$(git -C "$INSTALL_DIR" rev-parse HEAD 2>/dev/null) || commit=""
+    launcher="$INSTALL_DIR/.beam/bin/beam"
+    ver=""
+    if [ -f "$INSTALL_DIR/pyproject.toml" ]; then
+        ver=$(sed -n 's/^version = "\([^"]*\)"/\1/p' "$INSTALL_DIR/pyproject.toml" | head -n 1)
+    fi
     if [ -n "$commit" ]; then
-        printf '{\n  "schemaVersion": 1,\n  "pinnedCommit": "%s",\n  "pinnedBranch": "%s",\n  "completedAt": "%s"\n}\n' \
-            "$commit" "$BRANCH" "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" > "$INSTALL_DIR/.beam-bootstrap-complete.tmp"
+        printf '{\n  "schemaVersion": 1,\n  "pinnedCommit": "%s",\n  "pinnedBranch": "%s",\n  "launcher": "%s",\n  "installRoot": "%s",\n  "version": "%s",\n  "completedAt": "%s"\n}\n' \
+            "$commit" "$BRANCH" "$launcher" "$INSTALL_DIR" "$ver" "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" > "$INSTALL_DIR/.beam-bootstrap-complete.tmp"
         mv -f "$INSTALL_DIR/.beam-bootstrap-complete.tmp" "$INSTALL_DIR/.beam-bootstrap-complete"
     fi
-    log_success "Beam AI Agent install complete. Run: beam"
-}
-
-print_path_reload_hint() {
-    # The rc files only reach shells started later, and this installer is
-    # always a child (`curl | bash`, `bash install.sh`) that cannot change its
-    # parent's PATH. The inherited PATH is the parent's, so it says whether
-    # the user can run `beam` right away.
-    case ":$PATH:" in *":$HOME/.local/bin:"*|*":$HOME/.local/bin/:"*) return 0 ;; esac
-    local rc
-    local login_shell="${SHELL:-}"
-    case "${login_shell##*/}" in
-        zsh) rc="source ~/.zshrc" ;;
-        fish) rc="source ~/.config/fish/config.fish" ;;
-        bash|"") rc="source ~/.bashrc" ;;
-        *) rc=". ~/.profile" ;;
-    esac
-    log "Reload your shell to use beam: open a new terminal, or run: $rc"
+    log_success "Beam AI Agent install complete. Open Beam Desktop to get started."
 }
 
 run_stage() (
@@ -988,7 +919,7 @@ run_stage() (
         trap 'stage_signal "$?" 143' TERM
         trap 'stage_signal "$?" 129' HUP
     fi
-    if [ "$NON_INTERACTIVE" = true ] && { [ "$STAGE" = setup ] || [ "$STAGE" = gateway ]; }; then
+    if [ "$NON_INTERACTIVE" = true ] && { [ "$STAGE" = setup ] || { [ "$STAGE" = gateway ] && [ "$GATEWAY_SERVICE" != true ]; }; }; then
         STAGE_SKIPPED=true
         STAGE_REASON="needs user input"
         exit 0
@@ -1070,5 +1001,4 @@ if [ "${BASH_SOURCE[0]:-$0}" = "$0" ]; then
     # Every stage finished: the receipt says success, and a pending TERM/HUP still ends the run.
     [ -z "$INSTALL_SIGNAL" ] || install_interrupted
     trap - INT TERM HUP
-    print_path_reload_hint
 fi

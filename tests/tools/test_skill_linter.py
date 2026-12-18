@@ -13,7 +13,7 @@ CLEAN = """---
 name: my-skill
 description: Search arXiv papers by keyword, author, or ID.
 version: 1.0.0
-author: Beam Agent
+author: Beam AI Agent
 license: MIT
 metadata:
   beam:
@@ -173,7 +173,7 @@ def test_lint_skill_reads_from_disk(tmp_path):
 
 
 def test_author_caps_warned():
-    content = CLEAN.replace("author: Beam Agent", "author: beam agent")
+    content = CLEAN.replace("author: Beam AI Agent", "author: beam agent")
     findings = lint_content(content)
     assert "author-caps" in _rules(findings)
 

@@ -4,6 +4,7 @@
 /venv.stale.runtime-*/
 /bin/
 /.beam-runtime/
+/.beam/bin/
 /_pycache/
 *.pyc*
 __pycache__/
@@ -203,6 +204,7 @@ docs/superpowers/*
 /*.db-shm
 /*.db-journal
 /*.db.*
+/.beam_history
 /gateway/discord_message_recovery.db*
 /sessions/
 /browser-profile/

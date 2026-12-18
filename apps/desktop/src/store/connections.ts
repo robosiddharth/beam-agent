@@ -1,6 +1,5 @@
 import { atom, computed } from 'nanostores'
 
-import { getProfiles } from '@/api/profiles'
 import type { DesktopConnectionsRegistry } from '@/global'
 import { traceIdentityChange } from '@/lib/identity-trace'
 import { invalidateProfileScopedQueries } from '@/lib/query-client'
@@ -452,24 +451,6 @@ export async function selectConnection(connectionId: string, options: SelectConn
     // they picked last; its socket stays warm for that click or idles out.
     if (revision !== switchRevision) {
       return
-    }
-
-    if (
-      targetConnection.authMode === 'oauth' &&
-      (targetConnection.kind === 'remote' || targetConnection.kind === 'cloud')
-    ) {
-      // Retained sockets can outlive cookie/native OAuth REST auth. Prove the
-      // cheapest protected read the target always serves before wiping. Keep
-      // the exact failure for caller UX (network failures are not sign-in errors).
-      await withTimeout(
-        getProfiles({ connectionId, profile: targetProfile }),
-        SOURCE_SWITCH_DIAL_TIMEOUT_MS,
-        `Timed out connecting to "${targetConnection.label}".`
-      )
-
-      if (revision !== switchRevision) {
-        return
-      }
     }
 
     // Phase 2 — commit. The hook runs inside the activation's serialized

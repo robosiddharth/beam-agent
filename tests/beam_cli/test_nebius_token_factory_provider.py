@@ -55,8 +55,8 @@ def test_nebius_model_catalog_prefers_live_profile_fetch(monkeypatch):
         profile,
         "fetch_models",
         lambda *, api_key=None, base_url=None, timeout=8.0: [
-            "deepseek-ai/DeepSeek-V4-Pro",
-            "Beam/Beam-4-70B",
+            profile.fallback_models[0],
+            profile.fallback_models[1],
             "some-brand-new/Live-Only-Model",
         ],
     )

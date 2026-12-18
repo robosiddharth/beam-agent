@@ -506,7 +506,7 @@ class TestPerResponseRunNonceIsolation:
 
         assert chat_key(self.RESPONSE_1) != chat_key(self.RESPONSE_2)
 
-    @pytest.mark.parametrize("profile_name", ["openrouter", "beam"])
+    @pytest.mark.parametrize("profile_name", ["openrouter"])
     def test_distinct_ids_keep_distinct_provider_sticky_keys(self, profile_name):
         """OpenRouter/Beam route by this key, and it isolates distinct ids.
 

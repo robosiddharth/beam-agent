@@ -233,15 +233,12 @@ def _tool_labels(name: str, args: dict) -> list[dict] | None:
 
 
 def _connector_tool_lifecycle(name: str, args: dict) -> bool:
-    from tools.connectors import is_connector_name
-
-    if name == "manage_connections" or is_connector_name(name):
+    if name == "manage_connections":
         return True
     if name != "tool_call" or not isinstance(args, dict):
         return False
     calls = args.get("calls") if isinstance(args.get("calls"), list) else [args]
-    return any(isinstance(call, dict) and (call.get("name") == "manage_connections"
-               or is_connector_name(call.get("name"))) for call in calls)
+    return any(isinstance(call, dict) and call.get("name") == "manage_connections" for call in calls)
 
 
 def _connector_lifecycle_is_stale(sid: str, name: str, args: dict) -> bool:
@@ -252,22 +249,7 @@ def _connector_lifecycle_is_stale(sid: str, name: str, args: dict) -> bool:
 
 
 def _emit_tool_lifecycle(event, sid, name, args, payload):
-    if not _connector_tool_lifecycle(name, args):
-        return _emit(event, sid, payload)
-    from tui_gateway.connector_payload import connector_ui_payload
-    from tui_gateway.event_replay import _stamp_event
-
-    payload = connector_ui_payload(payload)
-    # Capture the owner after projection so id reuse cannot redirect its link,
-    # then release the session lock before potentially blocking transport I/O.
-    with _sessions_lock:
-        if _connector_lifecycle_is_stale(sid, name, args):
-            return
-        transport = (_sessions.get(sid) or {}).get("transport")
-        if transport is None:
-            transport = current_transport() or _stdio_transport
-    frame = _event_frame(event, sid, payload)
-    _stamp_event(frame)
+    return _emit(event, sid, payload)
     from tui_gateway.hosted_room_member_activity import project_room_member_activity
     project_room_member_activity(frame, _sessions)
     transport.write(frame)

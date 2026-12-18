@@ -11,6 +11,7 @@ interpreter before it publishes either command.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shlex
@@ -99,13 +100,11 @@ def installation_command(repo_root: Path, args=(), *, module: str = "beam_cli.ma
 
 #: Launcher command names — keep in lockstep with scripts/install.ps1
 #: Publish-UserCommand and beam_cli/_install_repair.py.
-WINDOWS_BIN_LAUNCHERS = ("beam", "beam-acp")
+WINDOWS_BIN_LAUNCHERS = ("beam",)
 
-#: command name -> (entry module, callable) — mirrors pyproject.toml
-#: [project.scripts].
+#: command name -> (entry module, callable) for private maintenance launchers.
 ENTRY_POINTS = {
     "beam": ("beam_cli.main", "main"),
-    "beam-acp": ("acp_adapter.entry", "main"),
 }
 
 
@@ -735,196 +734,70 @@ def ensure_install_launchers(repo_root: Path, out_dir: Path) -> list[str]:
             if (path := stage_launcher(name, root, Path(out_dir))) is not None]
 
 
-def expose_cli(project_root: Path | None = None, *, create: bool = True) -> dict:
-    """Repair PATH conveniences without taking over another installation's files.
+def _remove_public_cli_launchers(root: Path) -> list[str]:
+    """One-time cleanup: remove public ``beam*`` commands from PATH bin dirs and strip installer PATH lines.
 
-    macOS CLI-first launches link the bundle's signed shims directly; Electron
-    need not have run. Source installs converge on the store launcher owner.
-    Shell rc/PATH registration remains installer-owned.
-
-    Before dependency sync succeeds, create=False maintains only commands we
-    already own, without loading application config or enabling new exposure.
-    """
-    # Resolved before the platform branch: the Windows path needs it too.
-    from pm.paths import install_root
-
-    root = Path(project_root or install_root()).resolve()
-    if _is_windows():
-        # The installer stages the user-facing commands into $BEAM_HOME\bin
-        # and registers that directory in the User PATH. An update skipped both
-        # (this used to answer "windows-installer-owned"), so a machine updated
-        # from a release predating that convention kept the old
-        # venv\Scripts entry and never converged on it. Mirror the installer.
-        return _expose_windows_user_bin(root, create=create)
-    if create:
-        try:
-            from beam_cli.config import load_config
-        except ImportError:
-            # Installers expose after sync; never invent a config reader here.
-            return {"ok": True, "skipped": "config-unavailable"}
-        cli_cfg = (load_config() or {}).get("cli", {})
-        if isinstance(cli_cfg, dict) and not cli_cfg.get("expose_on_path", True):
-            return {"ok": True, "skipped": "config-disabled"}
-    from beam_cli.steward import read_install_stamp
-
-    if _is_bundled_payload(root):
-        if create and sys.platform == "darwin":
-            return _symlink_sealed_launchers(root.parent / "bin")
-        return {"ok": True, "skipped": "bundle-owns-launchers"}
-    if read_install_stamp(root).get("updateMechanism") == "external":
-        return {"ok": True, "skipped": "externally-owned"}
-    if resolve_store_python(root, publication=True) is None:
-        return {"ok": True, "skipped": "no-store-python"}
-    try:
-        local = root / ".beam" / "bin"
-        if len(ensure_install_launchers(root, local)) != len(WINDOWS_BIN_LAUNCHERS):
-            return {"ok": False, "error": "source launcher publication failed"}
-        dirs = [Path.home() / ".local" / "bin"]
-        # Repair existing FHS/custom-home exposure, but never create new global
-        # entries or reclaim a convenience that was repointed to another root.
-        from beam_constants import get_default_beam_root
-        for directory in (get_default_beam_root() / "bin", Path("/usr/local/bin")):
-            if directory not in dirs and (not create or _owns_launcher(directory / "beam", root)):
-                dirs.append(directory)
-        written = []
-        for directory in dirs:
-            published = _publish_conveniences(root, directory, (*WINDOWS_BIN_LAUNCHERS, "beam-agent"), create=create)
-            written.extend(path.name for path, changed in published.items() if changed)
-        return {"ok": True, "written": written}
-    except OSError as exc:
-        return {"ok": False, "error": str(exc)}
-
-
-def _merge_user_path(existing: str, entry: str) -> str | None:
-    """``entry`` first, or None when the PATH already names it.
-
-    Windows paths are case-insensitive and may carry a trailing separator, so
-    compare that way rather than by exact string.
-    """
-    wanted = entry.rstrip("\\/")
-    parts = [part for part in (existing or "").split(";") if part]
-    if any(part.rstrip("\\/").casefold() == wanted.casefold() for part in parts):
-        return None
-    return ";".join([entry, *parts])
-
-
-def _register_windows_user_path(entry: Path) -> str:
-    """Put ``entry`` on the User PATH. Returns 'present' or 'added'.
-
-    Preserves the stored value type: install.ps1 writes expandable entries
-    (``%LOCALAPPDATA%\\...``), and rewriting the value as a plain string would
-    freeze those.
-    """
-    import winreg  # type: ignore
-
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0,
-                        winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE) as key:
-        try:
-            current, kind = winreg.QueryValueEx(key, "Path")
-        except FileNotFoundError:
-            current, kind = "", winreg.REG_EXPAND_SZ
-        merged = _merge_user_path(str(current), str(entry))
-        if merged is None:
-            return "present"
-        if kind not in (winreg.REG_SZ, winreg.REG_EXPAND_SZ):
-            kind = winreg.REG_EXPAND_SZ
-        winreg.SetValueEx(key, "Path", 0, kind, merged)
-    _broadcast_environment_change()
-    return "added"
-
-
-def _broadcast_environment_change() -> None:
-    """Tell running processes the environment changed (best effort)."""
-    import ctypes
-
-    try:
-        ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x1A, 0, "Environment", 0x0002, 5000, None)  # type: ignore[attr-defined]
-    except Exception:
-        pass
-
-
-def _expose_windows_user_bin(root: Path, *, create: bool) -> dict:
-    """Windows twin of expose_cli's POSIX half.
-
-    Stage the user-facing commands into ``$BEAM_HOME\\bin`` and register that
-    directory in the User PATH -- the same two things scripts/install.ps1 does --
-    so an update converges a machine installed under the older venv\\Scripts
-    convention instead of leaving it there forever.
+    Keeps ``<install>/.beam/bin`` intact on disk for the Desktop updater and gateway service,
+    and keeps ``~/.beam/bin`` off PATH.
     """
     from beam_constants import get_default_beam_root
 
-    directory = get_default_beam_root() / "bin"
-    try:
-        if not create:
-            # Bootstrap: repair only commands we already own, enable nothing new.
-            published = _publish_conveniences(root, directory, WINDOWS_BIN_LAUNCHERS, create=False)
-            return {"ok": True, "written": [path.name for path, changed in published.items() if changed]}
-        directory.mkdir(parents=True, exist_ok=True)
-        written = ensure_install_launchers(root, directory)
-        if len(written) != len(WINDOWS_BIN_LAUNCHERS):
-            return {"ok": False, "error": "source launcher publication failed"}
-        return {"ok": True, "path": _register_windows_user_path(directory),
-                "written": [Path(path).name for path in written]}
-    except OSError as exc:
-        return {"ok": False, "error": str(exc)}
+    removed: list[str] = []
+    names = ("beam", "beam-agent", "beam-acp", "beam.cmd", "beam-agent.cmd", "beam-acp.cmd",
+             "beam.exe", "beam-agent.exe", "beam-acp.exe")
+    dirs = [Path.home() / ".local" / "bin", get_default_beam_root() / "bin"]
+    if not _is_windows():
+        dirs.append(Path("/usr/local/bin"))
+    for directory in dirs:
+        for name in names:
+            target = directory / name
+            try:
+                if target.is_symlink() or target.is_file():
+                    target.unlink()
+                    removed.append(str(target))
+            except OSError:
+                pass
+    if _is_windows():
+        with contextlib.suppress(OSError, ImportError):
+            from beam_cli._install_repair import migrate_windows_bin_path
+            migrate_windows_bin_path(root)
+    else:
+        for rc in (
+            Path.home() / ".bashrc", Path.home() / ".profile", Path.home() / ".bash_profile",
+            Path.home() / ".bash_login", Path.home() / ".zshrc", Path.home() / ".zprofile",
+            Path.home() / ".config" / "fish" / "config.fish",
+        ):
+            with contextlib.suppress(OSError):
+                if not rc.is_file():
+                    continue
+                text = rc.read_text(encoding="utf-8-sig", errors="ignore")
+                if "# Beam AI Agent command" not in text:
+                    continue
+                lines = text.splitlines(keepends=True)
+                filtered = []
+                skip_next = False
+                for line in lines:
+                    if line.strip() == "# Beam AI Agent command":
+                        skip_next = True
+                        continue
+                    if skip_next and ".local/bin" in line:
+                        skip_next = False
+                        continue
+                    skip_next = False
+                    filtered.append(line)
+                new_text = "".join(filtered)
+                if new_text != text:
+                    rc.write_text(new_text, encoding="utf-8")
+    return removed
 
 
-def _is_bundled_payload(root: Path) -> bool:
-    """Is ``root`` a desktop bundle's agent payload? The stamp is the
-    authority (payload marker / desktop-app distribution), never a
-    sibling-directory sniff; a .git tree is a dev checkout regardless."""
-    if (root / ".git").exists():
-        return False
-    from beam_cli.steward import STEWARD_DESKTOP, read_install_stamp
+def expose_cli(project_root: Path | None = None, *, create: bool = True) -> dict:
+    """Public CLI publishing is retired: clean up legacy PATH launchers and keep private ones."""
+    from pm.paths import install_root
 
-    stamp = read_install_stamp(root)
-    if not stamp:
-        return False
-    return bool(stamp.get("payload")) or stamp.get("distribution") == STEWARD_DESKTOP
-
-
-def _symlink_sealed_launchers(payload_bin) -> dict:
-    """Link ~/.local/bin/{beam,beam-agent,beam-acp} at a sealed
-    bundle's own prebuilt shims (macOS only).
-
-    Symlinks, not copies: the shims are signed as part of the app bundle,
-    and a copy would both orphan the signature's context and go stale on
-    every app update — a symlink into the .app follows the bundle's
-    content wherever Squirrel.Mac swaps it.
-
-    Ownership guard mirrors expose_cli's wrapper logic: an existing
-    entry is replaced only when it is ours — a symlink into THIS app
-    bundle's payload — or missing/broken. A user's own `beam` (pipx,
-    another checkout's wrapper) is never touched.
-    """
-    link_dir = Path.home() / ".local" / "bin"
-    payload_root = payload_bin.parent
-    written: list[str] = []
-    try:
-        link_dir.mkdir(parents=True, exist_ok=True)
-        for name in ("beam", "beam-agent", "beam-acp"):
-            source = payload_bin / name
-            if not source.is_file():
-                continue
-            target = link_dir / name
-            if target.is_symlink():
-                current = os.readlink(target)
-                if current == str(source):
-                    continue  # already ours and current
-                # Ours if it points into this payload (stale app path from
-                # a previous version counts — resolve() of a dangling link
-                # still yields the old path text) — or dangling entirely.
-                points_into_payload = str(Path(current)).startswith(str(payload_root) + os.sep)
-                if not points_into_payload and target.exists():
-                    continue  # a live foreign link — user's arrangement
-            elif target.exists():
-                continue  # a real file we did not write — never clobber
-            target.unlink(missing_ok=True)
-            target.symlink_to(source)
-            written.append(name)
-    except OSError as exc:
-        return {"ok": False, "error": str(exc)}
-    return {"ok": True, "written": written, "mode": "sealed-symlinks"}
+    root = Path(project_root or install_root()).resolve()
+    removed = _remove_public_cli_launchers(root)
+    return {"ok": True, "removed": removed, "written": []}
 
 
 if __name__ == "__main__":

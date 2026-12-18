@@ -18,7 +18,6 @@ from typing import Any, Callable, Optional
 from agent.i18n import t
 
 from gateway.kanban_watchers_common import _list_boards, _to_thread_process_service, logger
-from gateway.wake import session_owned_by_profile
 
 
 def _kbc():
@@ -208,15 +207,7 @@ def _adapter_for_subscription(runner: Any, platform: Any, sub: dict, owner_profi
                          thread_id=thread, parent_chat_id=parent or (route.chat_id if thread_like else None),
                          user_id=user_id or route.user_id):
             return None
-    # A stateless (api_server) subscription carries a RAW session id, not a routable chat, so no
-    # profile_routes entry can anchor it — and a platform-wide api_server route would deny the
-    # default profile's own api_server destinations. The shared listener mirrors /p/<profile>/ for
-    # every served profile, so the owner's own session store is the proof: authorize exactly the
-    # session that lives in the served profile's state.db, never the platform. The default profile
-    # keeps the historical fallthrough below (no store read).
-    if profile != primary_profile and getattr(platform, "value", platform) == "api_server" \
-            and session_owned_by_profile(config, profile, chat):
-        return primary
+    # A primary profile owns its configured platforms; a secondary keeps its own routes.
     return primary if profile == primary_profile else None
 
 
@@ -606,11 +597,7 @@ class _KanbanNotification:
                     self.task_id, self.platform_str, self.sub["chat_id"], self.sub_profile or "default", self.wake_kinds)
 
     def _served_wake_profile(self) -> Optional[str]:
-        """The subscription's profile when THIS gateway is a multiplexer serving it, else ``None``.
-
-        ``None`` keeps the historical path: a standalone ``beam -p <name>`` gateway owns its own
-        listener and key, so its api_server wakes keep using the HTTP self-post.
-        """
+        """The subscription's profile when THIS gateway is a multiplexer serving it, else ``None``."""
         if not self.sub_profile:
             return None
         if not getattr(getattr(self.runner, "config", None), "multiplex_profiles", False):
@@ -713,16 +700,6 @@ class _KanbanNotification:
         for ev in self.d["events"]:
             msg = self.format_event(ev)
             if msg is None:
-                continue
-            # Non-push adapters (api_server) always report SendResult(success=False)
-            # from send(); treating that as failure would drop the sub forever and
-            # make the wake path unreachable. Skip the doomed send; the self-post
-            # IS the delivery and resolves the failure counter.
-            if not self.is_push_adapter and self.wake_agent:
-                logger.debug(
-                    "kanban notifier: adapter %s has no push channel; skipping text ping for %s, relying "
-                    "on wake self-post instead", self.platform_str, self.task_id,
-                )
                 continue
             if not self.send_passive:
                 # Wake-only: the wake path is the sole delivery and resolves the counter.

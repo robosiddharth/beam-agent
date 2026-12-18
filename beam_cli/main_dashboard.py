@@ -640,25 +640,12 @@ def _maybe_setup_dashboard_auth_interactively(args) -> None:
     print()
     print("  How do you want to authenticate the dashboard?")
     print("    [1] Username & password (quickest; for a trusted LAN / VPN)")
-    print("    [2] OAuth via Beam Portal (run `beam dashboard register`)\n    [3] Cancel\n")
+    print("    [2] Cancel\n")
 
     try:
         choice = input("  Choice [1]: ").strip() or "1"
     except (EOFError, KeyboardInterrupt):
         _cancel("\n  Cancelled.")
-
-    if choice == "2":
-        print()
-        print(
-            "  Run this on the host where the dashboard lives, then start "
-            "the dashboard again:\n"
-            "    beam dashboard register\n"
-            "  It provisions a Beam Portal OAuth client and writes "
-            "BEAM_DASHBOARD_OAUTH_CLIENT_ID into ~/.beam/.env for you.\n"
-            "  Docs: "
-            "user-guide/features/web-dashboard#authentication-gated-mode"
-        )
-        sys.exit(0)
 
     if choice != "1":
         _cancel()
@@ -802,17 +789,6 @@ def _read_ssh_session_token_file(path: str) -> str:
             os.close(directory_fd)
         if root_fd >= 0:
             os.close(root_fd)
-
-
-def _is_electron_packaged_web_dist(path: str) -> bool:
-    """True when *path* is an Electron-packaged renderer dist (``app.asar[.unpacked]/dist``).
-
-    A standalone ``beam dashboard`` inheriting that ``BEAM_WEB_DIST`` would
-    serve the desktop frontend in the browser ("Desktop IPC bridge is unavailable").
-    """
-    if not path:
-        return False
-    return "app.asar" in path.replace("\\", "/")
 
 
 def _host_backend_attachment():
@@ -1011,65 +987,6 @@ def _route_named_profile_dashboard(
 
 
 def _resolve_dashboard_web_dist(args, _headless_backend: bool) -> None:
-    """Build or validate the web UI dist before the server imports.
-
-    ``serve`` sets BEAM_SERVE_HEADLESS so mount_spa() stays off. Otherwise build
-    unless BEAM_WEB_DIST / --skip-build promise a dist — then verify index.html
-    (else the server serves 404s). --skip-build on the default location gets ONE
-    recovery build; a caller-managed BEAM_WEB_DIST can't be populated.
-    """
-    from beam_cli.main import PROJECT_ROOT
-    from beam_cli.main_web_build import _build_web_ui
-    skip_build = getattr(args, "skip_build", False)
-    if _headless_backend:
-        os.environ["BEAM_SERVE_HEADLESS"] = "1"  # set before web_server import
-    elif "BEAM_WEB_DIST" not in os.environ and not skip_build:
-        if not _build_web_ui(PROJECT_ROOT / "web", fatal=True):
-            sys.exit(1)
-    elif skip_build:
-        _dist_root = (
-            # --build-mode skip trusts the caller to have pre-built the web UI. Verify the dist actually
-            # exists; otherwise the server will start and serve 404s with no obvious cause (issue #23817).
-            Path(os.environ["BEAM_WEB_DIST"])
-            if "BEAM_WEB_DIST" in os.environ
-            else PROJECT_ROOT / "beam_cli" / "web_dist"
-        )
-        if not (_dist_root / "index.html").exists():
-            # Only the default dist location is recoverable (desktop launches with
-            # --build-mode skip after a wipe of web_dist); a custom BEAM_WEB_DIST
-            # is a caller-managed directory the build cannot populate.
-            # The caller promised a pre-built dist but there isn't one. Instead of hard-failing (issue
-            # #59288 — desktop launches with --build-mode skip after a wipe of web_dist), warn and attempt
-            # ONE recovery build through the normal build path.
-            _recoverable = "BEAM_WEB_DIST" not in os.environ
-            if _recoverable:
-                print(f"⚠ --skip-build was passed but no web dist found at: {_dist_root}")
-                print("  Attempting one recovery build of the web UI...")
-                _build_web_ui(PROJECT_ROOT / "web", fatal=True)
-            if not (_dist_root / "index.html").exists():
-                print(f"✗ --skip-build was passed but no web dist found at: {_dist_root}")
-                if _recoverable:
-                    print("  The recovery build did not produce a usable dist.")
-                print(_PRE_BUILD_HINT)
-                print("  Or drop --skip-build to build automatically.")
-                sys.exit(1)
-            print("  ✓ Recovery build produced a web dist")
-        print(f"→ Skipping web UI build (--skip-build); using dist at {_dist_root}")
-    else:
-        # BEAM_WEB_DIST without --skip-build: the env var points at a
-        # caller-managed dist, so validate it like the --skip-build branch.
-        # BEAM_WEB_DIST is set without --skip-build: the build is skipped (the env var points at a
-        # caller-managed dist), so validate it the same way the --skip-build branch does — otherwise the
-        # server starts and serves 404s with no obvious cause (same failure mode as #23817, via the env-var
-        # path).
-        _dist_root = Path(os.environ["BEAM_WEB_DIST"]).expanduser()
-        if not (_dist_root / "index.html").exists():
-            print(f"✗ BEAM_WEB_DIST is set but no web dist found at: {_dist_root}")
-            print(_PRE_BUILD_HINT)
-            print("  Or unset BEAM_WEB_DIST to build and use the default web UI dist.")
-            sys.exit(1)
-        # web_server reads BEAM_WEB_DIST raw at import (no expanduser), so a
-        # validated "~/dist" would otherwise pass here and still 404 there.
-        os.environ["BEAM_WEB_DIST"] = str(_dist_root)
-        print(f"→ Using web dist from BEAM_WEB_DIST: {_dist_root}")
+    """Keep the backend headless — the browser web dashboard SPA is retired."""
+    os.environ["BEAM_SERVE_HEADLESS"] = "1"  # set before web_server import
 

@@ -1,5 +1,4 @@
 import type { ToolCallMessagePartProps } from '@assistant-ui/react'
-import type { ConnectionOperationTarget, ConnectionRequestPayload } from '@beam/shared'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { atom } from 'nanostores'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,6 +15,7 @@ import {
 import { $gateway, setPrimaryGateway, setPrimaryGatewayConnectionId } from '@/store/gateway'
 import { $profiles } from '@/store/profile'
 import { setSessionOwnerHint } from '@/store/session'
+import type { ConnectionOperationTarget, ConnectionRequestPayload } from '@/types/connectors-compat'
 
 const SESSION_ID = 'session-1'
 const SHA = '5023f3a4ea5023f3a4ea5023f3a4ea5023f3a4ea'

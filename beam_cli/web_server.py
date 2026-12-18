@@ -24,7 +24,6 @@ import urllib.parse
 
 from beam_cli.install_identity import get_install_id as _shared_get_install_id
 from beam_cli.process_identity import is_desktop_owned_backend
-from beam_cli.pty_session import run_reaper
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
@@ -58,7 +57,6 @@ except ImportError:
             "Run beam pm repair, then restart Beam."
         )
 
-WEB_DIST = Path(os.environ["BEAM_WEB_DIST"]) if "BEAM_WEB_DIST" in os.environ else Path(__file__).parent / "web_dist"
 _log = logging.getLogger(__name__)
 
 
@@ -270,8 +268,6 @@ async def _lifespan(app: FastAPI):
         )
         cron_thread.start()
 
-    # Reap idle/dead keep-alive PTY sessions (30-min TTL).
-    pty_reaper_task = asyncio.create_task(run_reaper(PTY_REGISTRY))
     # Periodic authenticated self-test feeding the ``dashboard`` component on /api/status.
     selftest_task = asyncio.create_task(_dashboard_selftest_loop())
     # Live auto-archive timer, independent of list requests.
@@ -292,16 +288,6 @@ async def _lifespan(app: FastAPI):
 
     threading.Thread(target=_boot_local_runtime, daemon=True, name="local-runtime-boot").start()
 
-    # Free tier bootstrap: start the background bootstrap when the optional module ships in this
-    # build, otherwise degrade to a no-op. The module is not part of every distribution, and an
-    # unconditional import here crashed the headless server before Electron could connect.
-    try:
-        from beam_cli.free_tier_bootstrap import start_background_bootstrap
-
-        start_background_bootstrap()
-    except (ImportError, ModuleNotFoundError):
-        _log.debug("Free tier bootstrap module not present; skipping background bootstrap.")
-
     try:
         yield
     finally:
@@ -314,19 +300,8 @@ async def _lifespan(app: FastAPI):
         hosted_room_start_thread.join(timeout=1.0)
         if cron_stop is not None:
             cron_stop.set()
-        pty_reaper_task.cancel()
         selftest_task.cancel()
         auto_archive_task.cancel()
-        await PTY_REGISTRY.close_all()
-
-        # PtySession.close() removes markers owned by live registry sessions.
-        # This second pass cleans any channel markers left in app state,
-        # including stale paths from sessions reaped earlier.
-        for marker in set(_get_pty_active_session_files(app).values()):
-            try:
-                marker.unlink(missing_ok=True)
-            except OSError:
-                pass
 
         # Stop the managed llama-server with its parent (an orphan pins VRAM).
         try:
@@ -352,10 +327,6 @@ def _app_state_default(app: FastAPI, name: str, factory):
         value = factory()
         setattr(app.state, name, value)
         return value
-
-
-def _get_pty_active_session_files(app: FastAPI) -> dict[str, Path]:
-    return _app_state_default(app, "pty_active_session_files", dict)
 
 
 app = FastAPI(title="Beam AI Agent", version=get_version_info().base_version, lifespan=_lifespan)
@@ -438,11 +409,6 @@ def _ssh_runtime_intact() -> bool:
         return False
     return (st.st_dev, st.st_ino) == (device, inode)
 
-
-# In-browser Chat tab (/chat, /api/pty, /api/ws): always enabled. A module
-# constant (not an inlined True) so the WS endpoints and SPA token injection
-# share one testable seam.
-_DASHBOARD_EMBEDDED_CHAT_ENABLED = True
 
 # Desktop file.attach sends a whole base64 data URL in one JSON-RPC frame;
 # uvicorn's 16 MiB default rejects files under the 256 MiB raw attach cap.
@@ -866,9 +832,8 @@ async def _dashboard_selftest_loop() -> None:
 from beam_cli import web_server_gateway as _gateway_mod
 from beam_cli.web_server_gateway import _ACTION_LOG_FILES, _terminate_desktop_managed_gateway
 from beam_cli.web_server_sessions import _auto_archive_ticker_loop
-from beam_cli.web_server_chat import PTY_REGISTRY
 from beam_cli.web_server_dashboard import (
-    _discover_dashboard_plugins, _mount_plugin_api_routes, _register_plugin_api_fallback, mount_spa,
+    _discover_dashboard_plugins, _mount_plugin_api_routes, _register_plugin_api_fallback,
 )
 
 
@@ -1033,12 +998,8 @@ from beam_cli.web_routers import (
     tools as _tools_routes,
     analytics as _analytics_routes,
     chat_ws as _chat_ws_routes,
-    chat_workspaces as _chat_workspaces_routes,
     dashboard_ui as _dashboard_ui_routes,
-    shared_metrics as _shared_metrics_routes,
     delegation as _delegation_routes,
-    ui_preferences as _ui_preferences_routes,
-    uploads as _upload_routes,
     tv as _tv_routes,
 )
 
@@ -1073,12 +1034,8 @@ app.include_router(_skills_routes.router)
 app.include_router(_tools_routes.router)
 app.include_router(_analytics_routes.router)
 app.include_router(_chat_ws_routes.router)
-app.include_router(_chat_workspaces_routes.router)
 app.include_router(_dashboard_ui_routes.router)
-app.include_router(_shared_metrics_routes.router)
 app.include_router(_delegation_routes.router)
-app.include_router(_ui_preferences_routes.router)
-app.include_router(_upload_routes.router)
 
 # Plugin API routes and the dashboard auth routes (/login, /auth/*, /api/auth/*)
 # mount before the SPA catch-all so /{full_path:path} doesn't swallow them. Auth
@@ -1089,7 +1046,6 @@ _register_plugin_api_fallback(app)
 from beam_cli.dashboard_auth.routes import router as _dashboard_auth_router
 
 app.include_router(_dashboard_auth_router)
-mount_spa(app)
 
 
 def _no_auth_provider_message(host: str) -> str:
@@ -1101,13 +1057,6 @@ def _no_auth_provider_message(host: str) -> str:
     unconfigured provider is not reported as merely "no providers".
     """
     skip_reasons: list[str] = []
-    try:
-        from plugins.dashboard_auth import beam as _beam_plugin
-
-        if _beam_plugin.LAST_SKIP_REASON:
-            skip_reasons.append(f"  • beam: {_beam_plugin.LAST_SKIP_REASON}")
-    except Exception:
-        pass
 
     if host in _LOOPBACK_HOST_VALUES:
         public_url = ""
@@ -1140,8 +1089,7 @@ def _no_auth_provider_message(host: str) -> str:
         "    (hash with: python -c \"from "
         "plugins.dashboard_auth.basic import hash_password; "
         "print(hash_password('your-password'))\")\n"
-        "  • OAuth: run `beam dashboard register` (Beam Portal) or "
-        "install a DashboardAuthProvider plugin.\n"
+        "  • OAuth: install a DashboardAuthProvider plugin.\n"
         "There is no unauthenticated public-dashboard option. For "
         "local-only use, bind 127.0.0.1 and leave dashboard.public_url "
         "unset; a configured external public URL requires auth even "
@@ -1714,9 +1662,6 @@ def start_server(
                 start_mcp_discovery_after_bind=start_mcp_discovery_after_bind,
                 ssh_lock_path=ssh_lock_path,
             )
-            if headless:
-                from beam_cli.observability.shared_metrics_startup import record_process_ready
-                record_process_ready("serve_boot", background=True)
 
             await server.main_loop()
             if server.started:

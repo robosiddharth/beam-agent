@@ -5,18 +5,14 @@
   "private": true,
   "workspaces": [
     "apps/*",
-    "web",
     "tests-js"
   ],
   "scripts": {
-    "postinstall": "echo '\u2705 Node dependencies installed. Run: python run_agent.py --help'",
+    "postinstall": "echo '\u2705 Node dependencies installed.'",
     "install:root": "npm install --workspaces=false",
-    "install:web": "npm install --workspace web",
     "install:desktop": "npm install --workspace apps/desktop",
     "audit:root": "npm audit --workspaces=false",
-    "audit:web": "npm audit --workspace web",
     "audit:fix:root": "npm audit fix --workspaces=false",
-    "audit:fix:web": "npm audit fix --workspace web",
     "check": "npm run --ws check",
     "fix": "npm run --ws fix",
     "prepare": "node -e \"const {existsSync}=require('fs');const {spawnSync}=require('child_process');if(existsSync('.git'))spawnSync('lefthook',['install'],{stdio:'inherit',shell:true})\""
@@ -54,7 +50,7 @@
   },
   "engines": {
     "node": "^22.22.0 || ^24.11.0 || >=26.0.0",
-    "npm": ">=10.0.0"
+    "npm": ">=10.0.0 <11.10.0 || >=11.17.0"
   },
   "allowScripts": {
     "unicode-animations": false,

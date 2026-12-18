@@ -16,13 +16,21 @@ from tools.registry import registry, tool_error
 logger = logging.getLogger("beam.tools.composio")
 
 
+def check_composio_requirements() -> bool:
+    """Return True only when Composio API key is configured for the active profile."""
+    try:
+        return ComposioService.get_instance().is_authenticated()
+    except (RuntimeError, OSError, ValueError):
+        return False
+
+
 def composio_apps_tool(category: Optional[str] = None) -> str:
     """Lists connected and available apps via Composio."""
     service = ComposioService.get_instance()
     if not service.is_authenticated():
         return json.dumps({
             "status": "unauthenticated",
-            "message": "Composio is not connected yet. Run `beam composio login` or connect via the Customizations > Apps tab."
+            "message": "Composio is not connected yet. Configure COMPOSIO_API_KEY or connect via the Customizations > Apps tab."
         }, indent=2)
 
     accounts = service.list_connected_accounts()
@@ -198,6 +206,7 @@ registry.register(
     toolset="apps",
     schema=COMPOSIO_APPS_SCHEMA,
     handler=lambda args, **kw: composio_apps_tool(category=args.get("category")),
+    check_fn=check_composio_requirements,
     emoji="🔌"
 )
 
@@ -206,6 +215,7 @@ registry.register(
     toolset="apps",
     schema=COMPOSIO_CONNECT_SCHEMA,
     handler=lambda args, **kw: composio_connect_tool(app=args.get("app")),
+    check_fn=check_composio_requirements,
     emoji="🔗"
 )
 
@@ -218,6 +228,7 @@ registry.register(
         action=args.get("action"),
         params=args.get("params")
     ),
+    check_fn=check_composio_requirements,
     emoji="⚡"
 )
 
@@ -241,5 +252,6 @@ registry.register(
     toolset="apps",
     schema=COMPOSIO_TOOL_INFO_SCHEMA,
     handler=lambda args, **kw: composio_tool_info_tool(tool_slug=args.get("tool_slug")),
+    check_fn=check_composio_requirements,
     emoji="🔍"
 )

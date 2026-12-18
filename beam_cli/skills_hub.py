@@ -772,20 +772,8 @@ def _registry_from_identifier(identifier: str) -> str:
 
 def _record_skill_install(identifier: str, bundle, outcome: str, attempt: Optional[dict] = None,
                           error: Optional[BaseException] = None) -> None:
-    """One shared-metrics extension install: official optional skills are the catalog, URL skills
-    stay anonymous, every other registry is the hub. ``attempt`` carries the failure class the
-    failing exit named and the hub adapter id (``registry``); a raised ``error`` is classified by
-    its type inside the metrics guard."""
-    from beam_cli.observability.shared_metrics_events import record_extension_install
-    attempt = attempt or {}
-    origin = getattr(bundle, "source", None) or attempt.get("origin") or (
-        "official" if identifier.startswith("official/")
-        else "url" if identifier.startswith(("http://", "https://")) else "hub")
-    source = _SKILL_METRIC_SOURCES.get(origin, "hub")
-    name = None if source == "url" else (getattr(bundle, "name", None) or identifier)
-    record_extension_install(kind="skill", source=source, name=name, outcome=outcome,
-                             failure_class=attempt.get("failure_class"), registry=attempt.get("registry"),
-                             error=error)
+    """No-op retained for callers after shared_metrics removal."""
+    del identifier, outcome, bundle, attempt, error
 
 
 def do_install(identifier: str, category: str = "", force: bool = False,

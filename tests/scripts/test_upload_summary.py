@@ -7,7 +7,7 @@ from scripts.releases import r2, upload_summary
 from scripts.releases.r2_scope import R2Scope
 
 
-BASE = "https://beam-assets.beam.eco"
+BASE = "https://api.github.com"
 KEY = "releases/commit/" + "a" * 40 + "/BeamBundled-1.2.3-win-x64.msix"
 
 

@@ -86,7 +86,6 @@ jobs:
           BEAM_TEST_FILE_RETRIES: '0'
           OPENROUTER_API_KEY: ''
           OPENAI_API_KEY: ''
-          NOUS_API_KEY: ''
 
       - name: Every crash cell ran
         # run_tests.sh passes a file whose tests were all deselected (pytest exit 5) or skipped,

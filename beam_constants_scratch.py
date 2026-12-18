@@ -127,32 +127,37 @@ def reap_processes_rooted_in(entry: Path, log_file: Path | None = None) -> int:
 
 
 def _release_git_worktrees(entry: Path) -> None:
-    git_file = entry / ".git"
-    if not git_file.is_file():
+    if not entry.is_dir():
         return
     try:
-        text = git_file.read_text(encoding="utf-8", errors="replace")
+        git_files = [p for p in entry.rglob(".git") if p.is_file()]
     except OSError:
         return
-    for line in text.splitlines():
-        if line.startswith("gitdir:"):
-            gitdir = Path(line.split(":", 1)[1].strip())
-            if not gitdir.is_absolute():
-                gitdir = (entry / gitdir).resolve()
-            # Walk up to repo .git if this is .git/worktrees/<name>
-            if gitdir.parent.name == "worktrees":
-                repo_git = gitdir.parent.parent
-                try:
-                    subprocess.run(
-                        ["git", f"--git-dir={repo_git}", "worktree", "prune"],
-                        capture_output=True,
-                        check=False,
-                        timeout=5,
-                    )
-                except Exception:
-                    pass
-                shutil.rmtree(gitdir, ignore_errors=True)
-            break
+    for git_file in git_files:
+        try:
+            text = git_file.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for line in text.splitlines():
+            if line.startswith("gitdir:"):
+                gitdir = Path(line.split(":", 1)[1].strip())
+                if not gitdir.is_absolute():
+                    gitdir = (git_file.parent / gitdir).resolve()
+                # Walk up to repo .git if this is .git/worktrees/<name>
+                if gitdir.parent.name == "worktrees":
+                    repo_git = gitdir.parent.parent
+                    try:
+                        subprocess.run(
+                            ["git", f"--git-dir={repo_git}", "worktree", "prune"],
+                            capture_output=True,
+                            check=False,
+                            stdin=subprocess.DEVNULL,
+                            timeout=5,
+                        )
+                    except Exception:
+                        pass
+                    shutil.rmtree(gitdir, ignore_errors=True)
+                break
 
 
 def prune_idle_entries(
@@ -184,8 +189,10 @@ def prune_idle_entries(
                 shutil.rmtree(entry)
             else:
                 entry.unlink()
+            if entry.exists():
+                raise PermissionError("entry still exists")
             removed += 1
-            _append_prune_log(log_file, f"removed {_escape_log_path(entry)!r} (idle)")
+            _append_prune_log(log_file, f"removed '{_escape_log_path(entry)}' (idle)")
         except OSError as exc:
-            _append_prune_log(log_file, f"could not fully remove {_escape_log_path(entry)!r}: {exc}")
+            _append_prune_log(log_file, f"could not fully remove '{_escape_log_path(entry)}': {exc}")
     return removed

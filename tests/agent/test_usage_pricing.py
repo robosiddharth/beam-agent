@@ -392,7 +392,7 @@ def test_curated_google_flash_models_resolve_official_snapshot_pricing(monkeypat
         "agent.usage_pricing.fetch_endpoint_model_metadata",
         lambda *_args, **_kwargs: {},
     )
-    curated = {m for m, _desc in OPENROUTER_MODELS} | set(_PROVIDER_MODELS["beam"])
+    curated = {m for m, _desc in OPENROUTER_MODELS} | set(_PROVIDER_MODELS.get("beam", ()))
     flash = sorted(m for m in curated if m.startswith("google/gemini-") and m.endswith("-flash"))
     assert flash, "expected curated google/gemini-*-flash picker entries"
     usage = CanonicalUsage(input_tokens=1_000_000, output_tokens=1_000_000, cache_read_tokens=1_000_000)

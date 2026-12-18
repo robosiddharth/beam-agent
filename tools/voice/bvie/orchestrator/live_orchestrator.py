@@ -111,7 +111,7 @@ class LiveVoiceOrchestrator:
         self,
         tool_fn: Callable[[], Any],
         speak_filler_callback: Optional[Callable[[str], None]] = None,
-    ) -> Tuple[Any, bool]:
+    ) -> tuple[Any, bool]:
         """Runs tool in background, injecting a natural filler if execution exceeds 600ms."""
         self.state = OrchestratorState.TOOL_RUNNING
         time.monotonic()

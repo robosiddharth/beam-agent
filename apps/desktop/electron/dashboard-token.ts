@@ -56,9 +56,18 @@ function dashboardIndexUrl(baseUrl) {
 async function resolveServedDashboardToken(baseUrl, fallbackToken, options: any = {}) {
   const fetchText = options.fetchText || fetchPublicText
 
-  const html = await fetchText(dashboardIndexUrl(baseUrl), {
-    timeoutMs: options.timeoutMs ?? DEFAULT_TOKEN_FETCH_TIMEOUT_MS
-  })
+  let html: string
+  try {
+    html = await fetchText(dashboardIndexUrl(baseUrl), {
+      timeoutMs: options.timeoutMs ?? DEFAULT_TOKEN_FETCH_TIMEOUT_MS
+    })
+  } catch (error) {
+    // Desktop-only backend no longer serves the SPA at `GET /` (returns 404).
+    if (error instanceof Error && /^404\b/.test(error.message)) {
+      return fallbackToken
+    }
+    throw error
+  }
 
   const servedToken = extractInjectedDashboardToken(html)
 

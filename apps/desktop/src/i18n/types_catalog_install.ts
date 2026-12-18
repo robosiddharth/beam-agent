@@ -1,4 +1,4 @@
-import type { InstallPhase } from '@beam/shared'
+import type { InstallPhase } from '@/types/connectors-compat'
 
 /** Copy for the desktop catalog-install card (`manage_catalog`) and its Advanced dialog. */
 export interface CatalogInstallTranslations {

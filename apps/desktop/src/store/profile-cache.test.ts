@@ -85,7 +85,7 @@ it('lets a fresh active-source list land even when the fleet roster arrives firs
   // the active source's own list read; both are reads of the same backend.
   const roster: DesktopAgentRoster = {
     agents: [],
-    sources: [{ connectionId: 'source-a', kind: 'remote', label: 'source-a', reachable: true }]
+    sources: [{ connectionId: 'source-a', kind: 'ssh', label: 'source-a', reachable: true }]
   }
 
   $fleetRoster.set(roster)

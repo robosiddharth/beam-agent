@@ -63,16 +63,22 @@ class KimiProfile(ProviderProfile):
         return extra_body, top_level
 
 
-def _kimi(name: str, aliases: tuple, env_vars: tuple, base_url: str) -> KimiProfile:
+def _kimi(name: str, aliases: tuple, env_vars: tuple, base_url: str, *, refresh_credential=None) -> KimiProfile:
     return KimiProfile(
         name=name, aliases=aliases, env_vars=env_vars, base_url=base_url,
         fixed_temperature=OMIT_TEMPERATURE, default_max_tokens=32000,
         default_headers=dict(_HEADERS), default_aux_model="kimi-k2-turbo-preview",
+        refresh_credential=refresh_credential,
     )
 
 
+def _refresh_kimi_entry(entry):
+    from .oauth import refresh_kimi_credential
+    return refresh_kimi_credential(entry)
+
+
 kimi = _kimi("kimi-coding", ("kimi", "moonshot", "kimi-for-coding"), ("KIMI_API_KEY", "KIMI_CODING_API_KEY"),
-             "https://api.moonshot.ai/v1")
+             "https://api.moonshot.ai/v1", refresh_credential=_refresh_kimi_entry)
 kimi_cn = _kimi("kimi-coding-cn", ("kimi-cn", "moonshot-cn"), ("KIMI_CN_API_KEY",), "https://api.moonshot.cn/v1")
 
 register_provider(kimi)

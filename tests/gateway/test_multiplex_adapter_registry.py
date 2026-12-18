@@ -715,7 +715,6 @@ class TestSecondaryProfileConfigHandling:
             # connection_mode=webhook: with #52563's conditional check merged,
             # default (websocket) Feishu does not bind a port.
             Platform.FEISHU: PlatformConfig(enabled=True, extra={"connection_mode": "webhook"}),
-            Platform.WEBHOOK: PlatformConfig(enabled=True, extra={"port": 8644}),
             Platform.TELEGRAM: PlatformConfig(enabled=True, token="t"),
         }
         monkeypatch.setattr("gateway.config.load_gateway_config", lambda: reviewer_cfg)

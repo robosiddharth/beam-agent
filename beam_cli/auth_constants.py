@@ -51,21 +51,7 @@ else:
 AUTH_STORE_VERSION = 1
 AUTH_LOCK_TIMEOUT_SECONDS = 15.0
 
-# Beam Portal defaults
-DEFAULT_BEAM_PORTAL_URL = "https://portal.beam.com"
-DEFAULT_BEAM_INFERENCE_URL = "https://inference.beam.com"
-# The free tier's (anonymous account) inference host. NAS hands it to the client on every token
-# exchange (``inference_base_url``); this literal is the fallback when that field is absent or fails
-# the host allowlist, because the paid host cross-refuses an anonymous JWT with a 400.
-DEFAULT_BEAM_WELCOME_URL = "https://welcome.beam.com"
-DEFAULT_BEAM_CLIENT_ID = "beam-cli"
-BEAM_INFERENCE_INVOKE_SCOPE = "inference:invoke"
-BEAM_BILLING_MANAGE_SCOPE = "billing:manage"
-DEFAULT_BEAM_SCOPE = BEAM_INFERENCE_INVOKE_SCOPE
-BEAM_DEVICE_CODE_SOURCE = "device_code"
-BEAM_AUTH_PATH_INVOKE_JWT = "invoke_jwt"
 ACCESS_TOKEN_REFRESH_SKEW_SECONDS = 120       # refresh 2 min before expiry
-BEAM_INVOKE_JWT_MIN_TTL_SECONDS = ACCESS_TOKEN_REFRESH_SKEW_SECONDS
 DEVICE_AUTH_POLL_INTERVAL_CAP_SECONDS = 1     # poll at most every 1s
 DEVICE_CODE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type:device_code"
 _FORM_JSON_HEADERS = {"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"}
@@ -146,7 +132,6 @@ def _provider_error_factory(provider: str) -> Callable[..., AuthError]:
 
 
 # Per-provider AuthError constructors: ``_xai_err(message, code, relogin=True)``.
-_beam_err = _provider_error_factory("beam")
 _xai_err = _provider_error_factory("xai-oauth")
 _codex_err = _provider_error_factory("openai-codex")
 _qwen_err = _provider_error_factory("qwen-oauth")

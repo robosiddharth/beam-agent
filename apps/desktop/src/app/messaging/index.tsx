@@ -1016,12 +1016,8 @@ const PLATFORM_INTRO: Record<string, string> = {
   wecom_callback:
     'Set up a WeCom self-built app, expose its callback URL, and provide the corp ID, secret, agent ID, and AES key.',
   weixin:
-    "Run `beam gateway setup`, select Weixin, then scan and confirm the QR code with a personal WeChat account. Beam connects through Tencent's iLink Bot API and saves the credentials.",
-  qqbot: 'Register an app on the QQ Open Platform (q.qq.com) and copy the App ID and Client Secret.',
-  api_server:
-    'Expose Beam as an OpenAI-compatible API. Set an auth key, then point Open WebUI / LobeChat / etc. at the host:port.',
-  webhook:
-    'Run an HTTP server that other tools (GitHub, GitLab, custom apps) can POST to. Use the secret to verify signatures.'
+    "Connect Weixin via QR scan with a personal WeChat account. Beam connects through Tencent's iLink Bot API and saves the credentials.",
+  qqbot: 'Register an app on the QQ Open Platform (q.qq.com) and copy the App ID and Client Secret.'
 }
 
 const introCopy = (platform: MessagingPlatformInfo, m: Translations['messaging']) =>

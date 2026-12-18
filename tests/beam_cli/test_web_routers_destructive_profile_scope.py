@@ -130,7 +130,7 @@ def seams(monkeypatch):
     class _Proc:
         pid = 4242
 
-    def _spawn(argv, name):
+    def _spawn(argv, name, **_kwargs):
         record["spawn"].append((name, list(argv)))
         return _Proc()
 
@@ -196,7 +196,7 @@ def _body_profile(profile):
 # Every destructive/privileged route, as a call taking (client, profile-name-or-"", tmp_path).
 DESTRUCTIVE = {
     "memory-reset": lambda c, p, t: c.post(f"/api/memory/reset{_q(p)}", json={"target": "all"}),
-    "webhook-delete": lambda c, p, t: c.delete(f"/api/webhooks/alerts{_q(p)}"),
+    # (webhook_subscriptions.json removed with webhook platform)
     "hook-delete": lambda c, p, t: c.request(
         "DELETE", f"/api/ops/hooks{_q(p)}", json={"event": "pre_tool_call", "command": "/bin/true"}),
     "hook-create": lambda c, p, t: c.post(
@@ -235,8 +235,7 @@ def test_destructive_route_refuses_an_unnamed_profile_while_multiplexing(
 FILE_EFFECTS = {
     "memory-reset": (DESTRUCTIVE["memory-reset"],
                      lambda home: not (home / "memories" / "MEMORY.md").exists()),
-    "webhook-delete": (DESTRUCTIVE["webhook-delete"],
-                       lambda home: "alerts" not in json.loads((home / "webhook_subscriptions.json").read_text())),
+    # (webhook-delete removed with webhook platform)
     "hook-delete": (DESTRUCTIVE["hook-delete"], lambda home: not _hooks(home)),
     "hook-create": (DESTRUCTIVE["hook-create"],
                     lambda home: any(e.get("command") == "/bin/armed"

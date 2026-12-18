@@ -1199,7 +1199,7 @@ class TestStandaloneSendUserDmResolution:
 
         assert result["success"] is True
         payload = session.post.call_args.kwargs["json"]
-        assert payload["text"] == "<docs/>"
+        assert payload["text"] == "<docs/|Beam>"
         assert payload["unfurl_links"] is False
         assert payload["unfurl_media"] is False
 

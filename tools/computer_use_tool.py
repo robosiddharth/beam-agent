@@ -32,31 +32,28 @@ registry.register(
 
 
 COMPUTER_EXEC_SCHEMA = {
-    "type": "function",
-    "function": {
-        "name": "computer_exec",
-        "description": (
-            "Execute a bounded multi-step Python-syntax script to interact with the computer. "
-            "Supported methods on the `computer` object: "
-            "computer.click(x, y), computer.type(text), computer.find(role, name).click(), "
-            "computer.press_hotkey(key), computer.wait(seconds). "
-            "Batching actions reduces latency and model roundtrips. "
-            "Strictly enforced safety: imports, reflection, and unrestricted builtins are forbidden."
-        ),
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "code": {
-                    "type": "string",
-                    "description": "Python script containing bounded `computer.*` calls to execute.",
-                },
-                "task_id": {
-                    "type": "string",
-                    "description": "Optional task identifier for persistent contract tracking.",
-                },
+    "name": "computer_exec",
+    "description": (
+        "Execute a bounded multi-step Python-syntax script to interact with the computer. "
+        "Supported methods on the `computer` object: "
+        "computer.click(x, y), computer.type(text), computer.find(role, name).click(), "
+        "computer.press_hotkey(key), computer.wait(seconds). "
+        "Batching actions reduces latency and model roundtrips. "
+        "Strictly enforced safety: imports, reflection, and unrestricted builtins are forbidden."
+    ),
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "code": {
+                "type": "string",
+                "description": "Python script containing bounded `computer.*` calls to execute.",
             },
-            "required": ["code"],
+            "task_id": {
+                "type": "string",
+                "description": "Optional task identifier for persistent contract tracking.",
+            },
         },
+        "required": ["code"],
     },
 }
 

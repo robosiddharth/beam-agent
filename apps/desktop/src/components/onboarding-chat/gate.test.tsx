@@ -26,8 +26,11 @@ const unseenFirstRun = async <T,>(method: string): Promise<T> => {
 
 const neverKicksOff = () => new Promise<never>(() => {})
 
-beforeEach(() => {
+let win: Awaited<ReturnType<typeof loadWindow>>
+
+beforeEach(async () => {
   Object.assign(window, { beamDesktop: { guestOnboardingEnabled: true } })
+  win = await loadWindow()
 })
 
 afterEach(() => {
@@ -37,7 +40,7 @@ afterEach(() => {
 
 describe('OnboardingChatGate', () => {
   it('lets a window that does not run the intro open the provider picker once the state is read', async () => {
-    const { OnboardingChatGate, gate, onboarding } = await loadWindow()
+    const { OnboardingChatGate, gate, onboarding } = win
 
     onboarding.requestDesktopOnboarding('No provider configured')
     render(<OnboardingChatGate enabled onKickoff={neverKicksOff} requestGateway={unseenFirstRun} runsIntro={false} />)
@@ -48,7 +51,7 @@ describe('OnboardingChatGate', () => {
   })
 
   it('queues the guided first run in the window that runs the intro', async () => {
-    const { OnboardingChatGate, gate, onboarding } = await loadWindow()
+    const { OnboardingChatGate, gate, onboarding } = win
 
     onboarding.requestDesktopOnboarding('No provider configured')
     render(<OnboardingChatGate enabled onKickoff={neverKicksOff} requestGateway={unseenFirstRun} runsIntro />)

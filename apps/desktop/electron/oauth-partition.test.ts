@@ -74,26 +74,16 @@ describe('resolveOauthPartition (#92183 per-connection cookie jars)', () => {
     )
   })
 
-  it('keeps cloud connections on the legacy partition (silent portal cascade needs the shared jar)', () => {
-    const reg = registry('local', [
-      { id: 'cloud-1', kind: 'cloud', url: 'https://agent.beam.eco', authMode: 'oauth' }
-    ])
-
-    expect(resolveOauthPartition('https://agent.beam.eco/api/status', { registry: reg })).toBe(
-      LEGACY_OAUTH_PARTITION
-    )
-  })
-
   it('keeps token-auth registry remotes on the legacy partition (no cookies involved)', () => {
     const reg = registry('local', [remote('tok-1', 'https://gw-t.example.com', { authMode: 'token' })])
 
     expect(resolveOauthPartition('https://gw-t.example.com', { registry: reg })).toBe(LEGACY_OAUTH_PARTITION)
   })
 
-  it('falls back to the legacy partition for unmatched, portal, and malformed inputs', () => {
+  it('falls back to the legacy partition for unmatched and malformed inputs', () => {
     const reg = registry('local', [remote('conn-a', 'https://gw-a.example.com')])
 
-    expect(resolveOauthPartition('https://portal.beam.eco/api/agents', { registry: reg })).toBe(
+    expect(resolveOauthPartition('https://unmatched.example.com/api/agents', { registry: reg })).toBe(
       LEGACY_OAUTH_PARTITION
     )
     expect(resolveOauthPartition('not a url', { registry: reg })).toBe(LEGACY_OAUTH_PARTITION)
@@ -215,12 +205,11 @@ describe('resolveOauthPartition with connectionId (pre-save sign-in identity)', 
     expect(got).not.toBe(LEGACY_OAUTH_PARTITION)
   })
 
-  it('keeps the primary, the local entry, cloud, and token-auth identities on the legacy jar', () => {
+  it('keeps the primary, the local entry, and token-auth identities on the legacy jar', () => {
     const reg = registry('conn-a', [
       { id: 'local', kind: 'local' },
       remote('conn-a', 'https://gw-a.example.com'),
-      remote('tok-1', 'https://gw-t.example.com', { authMode: 'token' }),
-      { id: 'cloud-1', kind: 'cloud', url: 'https://agent.beam.eco', authMode: 'oauth' }
+      remote('tok-1', 'https://gw-t.example.com', { authMode: 'token' })
     ])
 
     expect(resolveOauthPartition('https://gw-a.example.com', { registry: reg, connectionId: 'conn-a' })).toBe(
@@ -230,9 +219,6 @@ describe('resolveOauthPartition with connectionId (pre-save sign-in identity)', 
       LEGACY_OAUTH_PARTITION
     )
     expect(resolveOauthPartition('https://gw-t.example.com', { registry: reg, connectionId: 'tok-1' })).toBe(
-      LEGACY_OAUTH_PARTITION
-    )
-    expect(resolveOauthPartition('https://agent.beam.eco', { registry: reg, connectionId: 'cloud-1' })).toBe(
       LEGACY_OAUTH_PARTITION
     )
   })

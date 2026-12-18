@@ -30,7 +30,7 @@ def loop_thread():
     loop.close()
 
 
-@pytest.mark.parametrize("lane", ["native", "relay", "native-fallback", "relay-failure", "standalone", "standalone-async"])
+@pytest.mark.parametrize("lane", ["native", "native-fallback", "standalone", "standalone-async"])
 @pytest.mark.parametrize("setting,for_failure", [(None, True), (False, True), (True, True), (True, False)])
 def test_warning_policy_at_real_transport_boundary(tmp_path, monkeypatch, loop_thread, lane, setting, for_failure):
     monkeypatch.setenv("BEAM_HOME", str(tmp_path))

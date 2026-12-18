@@ -1,3 +1,14 @@
+import { useQuery } from '@tanstack/react-query'
+
+import { resolveSessionOwner } from '@/app/session/hooks/use-session-actions/utils'
+import { translateNow } from '@/i18n'
+import { isMissingRpcMethod, isOutOfSyncRpcParams } from '@/lib/gateway-rpc'
+import { queryClient } from '@/lib/query-client'
+import { requestGatewayForAgent } from '@/store/gateway'
+import { notifyError } from '@/store/notifications'
+import { $activeGatewayProfile } from '@/store/profile'
+import { assertSessionOwnerResolved } from '@/store/session-owner-resolution'
+import { isSessionOwnerRoute } from '@/store/session-request-router'
 /**
  * The live connector catalog for a chat session, read once per session and cached.
  *
@@ -17,18 +28,7 @@
  * and the probe runs once they arrive, so the card never waits on a request
  * that was never sent.
  */
-import type { ConnectorRow } from '@beam/shared'
-import { useQuery } from '@tanstack/react-query'
-
-import { resolveSessionOwner } from '@/app/session/hooks/use-session-actions/utils'
-import { translateNow } from '@/i18n'
-import { isMissingRpcMethod, isOutOfSyncRpcParams } from '@/lib/gateway-rpc'
-import { queryClient } from '@/lib/query-client'
-import { requestGatewayForAgent } from '@/store/gateway'
-import { notifyError } from '@/store/notifications'
-import { $activeGatewayProfile } from '@/store/profile'
-import { assertSessionOwnerResolved } from '@/store/session-owner-resolution'
-import { isSessionOwnerRoute } from '@/store/session-request-router'
+import type { ConnectorRow } from '@/types/connectors-compat'
 
 type ConnectorCatalog = { status: 'loading' } | { status: 'ready'; rows: ConnectorRow[] } | { status: 'unavailable' }
 

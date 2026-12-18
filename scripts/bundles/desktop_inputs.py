@@ -95,7 +95,7 @@ def packaging_environment(build: Mapping[str, str], inherited: Mapping[str, str]
 
 
 def select_variant(prepared: PreparedDesktop, variant: str | None) -> str:
-    from scripts.termux.deb_version import channel_for_tag
+    from scripts.releases.r2 import channel_for_tag
 
     request = prepared.request
     variant = variant or request.variant

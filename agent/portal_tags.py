@@ -1,10 +1,7 @@
-"""Centralized Beam Portal request tags.
+"""Centralized request affinity and attribution context tags.
 
-Every Beam request to the Beam Portal (main loop, auxiliary client, fallback
-paths) must carry the same product-attribution tags, sent in OpenAI-compatible
-``extra_body['tags']``: ``["product=beam-agent", "client=beam-client-v<base_version>"]``.
-The value comes from the canonical runtime identity's base version so build
-provenance never leaks into this compatibility tag.
+Tracks conversation and affinity scope for OpenRouter / OpenCode / xAI requests
+across the main loop, auxiliary client, and fallback paths.
 """
 
 from __future__ import annotations
@@ -19,9 +16,8 @@ from typing import List, Optional
 # see each other's id; ``propagate_context_to_thread`` workers inherit it.
 _conversation_id: ContextVar[Optional[str]] = ContextVar("beam_portal_conversation_id", default=None)
 
-# Ambient affinity scope (ROUTING value): OpenRouter's sticky ``session_id``, Beam
-# Portal's sticky key and xAI's ``x-grok-conv-id`` pin a conversation to one
-# backend/prompt cache. Usually equal to the conversation id, but a host that mints
+# Ambient affinity scope (ROUTING value): OpenRouter's sticky ``session_id``
+# and xAI's ``x-grok-conv-id`` pin a conversation to one backend/prompt cache. Usually equal to the conversation id, but a host that mints
 # one physical session per RESPONSE must route on the key it declared for the whole
 # chat (``prompt_cache_scope.declared_conversation_scope``). Only that declared value
 # is published; unset means consumers fall back to the conversation id, so delegate
@@ -68,20 +64,3 @@ def reset_conversation_context(token) -> None:
 
 def get_conversation_context() -> Optional[str]:
     return _conversation_id.get()
-
-
-def beam_client_tag() -> str:
-    """``client=beam-client-v<MAJOR>.<MINOR>.<PATCH>`` from canonical runtime identity."""
-    from beam_cli.version_info import get_version_info
-    return f"client=beam-client-v{get_version_info().base_version}"
-
-
-def conversation_tag(session_id: str) -> str:
-    """``conversation=<session_id>`` — high-cardinality, so only appended when a
-    session id is actually available, never in the always-on base set."""
-    return f"conversation={session_id}"
-
-
-def beam_portal_tags(session_id: str | None = None) -> list[str]:
-    """Canonical Beam Portal tags (neutralized)."""
-    return []

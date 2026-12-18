@@ -232,7 +232,9 @@ class TestForceFullRedraw:
         previous = MagicMock()
         previous.height = 8
 
-        result = cli_mod._beam_call_output_screen_diff(
+        from beam_cli.cli_terminal_input import _beam_call_output_screen_diff
+
+        result = _beam_call_output_screen_diff(
             fake_osd,
             app=None,
             output=None,

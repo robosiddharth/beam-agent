@@ -13,35 +13,16 @@ from __future__ import annotations
 
 import argparse
 
-from beam_cli.subcommands.dashboard import build_dashboard_parser
+from beam_cli.subcommands.dashboard import build_serve_parser
 
 
 def _dash(args):  # sentinel handler — identity-compared, never invoked
     return args
 
 
-def _register(args):
-    return args
-
-
-def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser()
-    build_dashboard_parser(
-        parser.add_subparsers(dest="command"),
-        cmd_dashboard=_dash,
-        cmd_dashboard_register=_register,
-    )
-    return parser
-
-
-
-
-
-
-
-
-def test_serve_is_a_headless_backend_but_dashboard_is_not():
-    # `headless_backend` is the flag cmd_dashboard reads to skip the web UI
-    # build; only `serve` carries it.
-    assert getattr(_parser().parse_args(["serve"]), "headless_backend", False) is True
-    assert getattr(_parser().parse_args(["dashboard"]), "headless_backend", False) is False
+def test_serve_is_a_headless_backend():
+    parser = build_serve_parser(cmd_dashboard=_dash)
+    ns = parser.parse_args([])
+    assert getattr(ns, "headless_backend", False) is True
+    assert getattr(ns, "no_open", False) is True
+    assert ns.func is _dash

@@ -346,7 +346,7 @@ const REGISTRY_DESKTOP_SURFACE: Readonly<Record<string, string | null>> = deskto
 export const TS_ONLY_NO_DESKTOP_SURFACE: Record<DesktopUnavailableReason, readonly string[]> = {
   advanced: [],
   'composer-voice': [],
-  messaging: [],
+  messaging: ['/login'],
   settings: ['/pets'],
   terminal: ['/density', '/details', '/logs', '/mouse']
 }

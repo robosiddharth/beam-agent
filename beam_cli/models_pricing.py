@@ -1,10 +1,9 @@
 """Live model pricing.
 
 OpenRouter-compatible ``/v1/models`` pricing fetch with a per-endpoint/per-credential cache,
-Beam Portal sale chrome and org-policy filtering, and the Vercel AI Gateway / Novita / Fireworks /
-DeepInfra pricing adapters. Split out of ``beam_cli.models``; helpers still defined there are
-looked up on ``beam_cli.models`` at call time so ``patch("beam_cli.models.<name>")`` mocks keep
-intercepting.
+and the Vercel AI Gateway / Novita / Fireworks / DeepInfra pricing adapters. Split out of
+``beam_cli.models``; helpers still defined there are looked up on ``beam_cli.models`` at call time so
+``patch("beam_cli.models.<name>")`` mocks keep intercepting.
 """
 
 from __future__ import annotations
@@ -142,41 +141,6 @@ def _price_float(raw: Any, *, positive: bool) -> float | None:
     return n
 
 
-def _sale_pct(current: Any, original: Any) -> int | None:
-    """Percent discount when *current* is strictly below *original* (both positive finite)."""
-    cur, orig = _price_float(current, positive=True), _price_float(original, positive=True)
-    if cur is None or orig is None or cur >= orig:
-        return None
-    return round((1.0 - (cur / orig)) * 100)
-
-
-def compute_sale_discount(prompt: str, completion: str, original: Any) -> tuple[int, str, str] | None:
-    """Sale chrome from gateway ``pricing.original`` (Beam Portal only; callers gate on the provider
-    and opted in via ``include_sale_original=True``): ``(discount_percent, was_prompt_raw,
-    was_completion_raw)`` when ``original`` is a dict and the current prompt (fallback: completion)
-    rate is strictly below the original. Free / $0 models get a flat 100% off, with "was" prices
-    only when the gateway served an original (a natively-free stealth model gets bare "-100%")."""
-    orig_dict = original if isinstance(original, dict) else {}
-    was_prompt = orig_dict.get("prompt")
-    was_completion = orig_dict.get("completion")
-    was_prompt_str = str(was_prompt) if was_prompt not in (None, "") else ""
-    was_completion_str = str(was_completion) if was_completion not in (None, "") else ""
-
-    if _price_float(prompt, positive=False) == 0 and _price_float(completion, positive=False) in (0, None):
-        return (100, was_prompt_str, was_completion_str)
-
-    if not isinstance(original, dict) or (not was_prompt_str and not was_completion_str):
-        return None
-
-    pct = _sale_pct(prompt, was_prompt)
-    if pct is not None:
-        return (pct, was_prompt_str, was_completion_str) if pct >= 1 else None
-    pct = _sale_pct(completion, was_completion)
-    if pct is not None:
-        return (pct, was_prompt_str, was_completion_str) if pct >= 1 else None
-    return None
-
-
 def _get_json(url: str, headers: dict[str, str], timeout: float, opener=None) -> Optional[dict]:
     """GET *url* as JSON via the origin's catalog opener (or *opener*); None on any failure."""
     from beam_cli.models import _urlopen_model_catalog_request
@@ -217,15 +181,12 @@ def fetch_models_with_pricing(
     timeout: float = 8.0,
     *,
     force_refresh: bool = False,
-    include_sale_original: bool = False,
     cache_ttl_seconds: Optional[float] = None,
 ) -> dict[str, dict[str, Any]]:
     """Fetch ``/v1/models`` (any OpenRouter-compatible endpoint) → ``{model_id: {prompt, completion,
     ...}}``, cached per *base_url* and per credential so one caller's catalog never answers
-    another's read. *include_sale_original* (Beam Portal only) copies the gateway's pre-discount
-    ``pricing.original`` rates through as a nested ``original`` dict for sale chrome."""
-    from beam_cli.chat_catalog import catalog_item_is_generation
-    from beam_cli.models import _BEAM_USER_AGENT, _openrouter_model_supports_tools
+    another's read."""
+    from beam_cli.models import _BEAM_USER_AGENT
     url_root = (base_url or "").rstrip("/")
     cache_key = url_root + _pricing_auth_fingerprint(api_key)
     if not force_refresh:
@@ -249,24 +210,7 @@ def fetch_models_with_pricing(
     for item in payload.get("data", []):
         mid, pricing = item.get("id"), item.get("pricing")
         if mid and isinstance(pricing, dict):
-            entry = _pricing_entry(pricing)
-            # Sale chrome is Beam Portal-only; never copy pricing.original for other catalogs.
-            original = pricing.get("original") if include_sale_original else None
-            if isinstance(original, dict):
-                orig_entry = {key: str(original[key]) for key in ("prompt", "completion", "input_cache_read", "input_cache_write")
-                              if original.get(key) not in (None, "")}
-                if orig_entry.get("prompt") or orig_entry.get("completion"):
-                    entry["original"] = orig_entry
-            # Beam Portal-only: the gateway bills this row to a subscription the account holds, not to credits.
-            if include_sale_original and item.get("billing_mode") == "subscription":
-                entry["billing_mode"] = "subscription"
-            # Beam Portal-only: on-sale rows join the picker, which must not offer a tool-less model.
-            if include_sale_original and not _openrouter_model_supports_tools(item):
-                entry["tools"] = False
-            # ...nor an image/video generation model (the chat-catalog rule, applied to the row itself).
-            if include_sale_original and catalog_item_is_generation(item):
-                entry["generation"] = True
-            result[mid] = entry
+            result[mid] = _pricing_entry(pricing)
 
     return _cache_catalog(cache_key, result, cache_ttl_seconds)
 
@@ -297,93 +241,6 @@ def fetch_ai_gateway_pricing(timeout: float = 8.0, *, force_refresh: bool = Fals
 def _resolve_openrouter_api_key() -> str:
     """Best-effort OpenRouter API key for pricing fetch."""
     return os.getenv("OPENROUTER_API_KEY", "").strip()
-
-
-_DEFAULT_BEAM_INFERENCE_BASE = "https://inference-api.beam.eco"
-
-
-def _resolve_beam_pricing_credentials() -> tuple[str, str]:
-    """``(api_key, base_url)`` for Beam Portal pricing; base_url is the bare origin (no ``/v1``).
-    Precedence mirrors runtime credential resolution: ``BEAM_INFERENCE_BASE_URL`` (staging /
-    preview) → resolved credential ``base_url`` → production default. Without the override a
-    staging profile's sale ``pricing.original`` would never reach the pickers."""
-    try:
-        from beam_cli.auth import _beam_inference_env_override
-
-        env_base = _beam_inference_env_override()
-    except Exception:
-        env_base = None
-    api_key = creds_base = ""
-    try:
-        from beam_cli.anon_challenge import background_caller
-        from beam_cli.auth import resolve_beam_runtime_credentials
-
-        with background_caller():  # a pricing read never opens a free-tier challenge
-            creds = resolve_beam_runtime_credentials()
-        if creds:
-            api_key = creds.get("api_key", "") or ""
-            creds_base = (creds.get("base_url", "") or "").strip()
-    except Exception:
-        pass
-    base_url = (env_base or creds_base or _DEFAULT_BEAM_INFERENCE_BASE).rstrip("/")
-    base_url = base_url.removesuffix("/v1")
-    return (api_key, base_url)
-
-
-# How long a Beam catalog stays trusted. Its contents depend on the org's policy, which an admin
-# can change at any time and the client cannot observe, so a long-lived process must re-ask.
-# Other providers' catalogs carry no such state and keep the default no-expiry caching.
-_BEAM_CATALOG_TTL_SECONDS = 300.0
-
-
-def _fetch_beam_pricing(api_key: str, base_url: str, *, force_refresh: bool) -> dict[str, dict[str, Any]]:
-    """Shared by pricing and policy lookups so both read one cache entry."""
-    return fetch_models_with_pricing(
-        api_key=api_key,
-        base_url=base_url,
-        force_refresh=force_refresh,
-        include_sale_original=True,  # Sale chrome (pricing.original) is Beam Portal-only.
-        cache_ttl_seconds=_BEAM_CATALOG_TTL_SECONDS,
-    )
-
-
-def beam_policy_allowed_ids(*, force_refresh: bool = False) -> Optional[set[str]]:
-    from beam_cli.beam_account import beam_policy_present
-
-    if beam_policy_present() is not True:
-        return None
-    api_key, base_url = _resolve_beam_pricing_credentials()
-    if not api_key:
-        return None
-    pricing = fetch_models_with_pricing(api_key=api_key, base_url=base_url, force_refresh=force_refresh)
-    if not isinstance(pricing, dict) or not pricing:
-        return None
-    return set(pricing.keys())
-
-
-# Past this size an allowed set reads as a whole catalog rather than an allowlist, and is not
-# worth showing in place of an empty picker.
-_BEAM_POLICY_APPEND_MAX = 64
-
-
-def restrict_to_beam_policy(
-    model_ids: list[str],
-    allowed: Optional[set[str]],
-    *,
-    rescue_empty: bool = False,
-) -> list[str]:
-    """*model_ids* narrowed to *allowed*, preserving order. A ``:free`` sibling is kept when its
-    base model is reachable (the gateway admits a row when any requestable id passes); over-listing
-    costs a 403 from the authoritative gate, hiding a servable row is unrecoverable client-side.
-    *rescue_empty*: an allowlist naming only models the curated manifest lacks would leave an empty
-    picker — worse than no filter — so return the allowlist itself. Opt-in per list: an already-
-    empty list (a paid tier's gated models) means "nothing to gate", not "nothing survived"."""
-    if not allowed:
-        return list(model_ids)
-    kept = [mid for mid in model_ids if mid in allowed or mid.split(":", 1)[0] in allowed]
-    if rescue_empty and not kept and len(allowed) <= _BEAM_POLICY_APPEND_MAX:
-        return sorted(allowed)
-    return kept
 
 
 def _remember_provider_cache_key(provider: str, cache_key: str) -> None:
@@ -482,21 +339,6 @@ def _fetch_kilocode_pricing_for_provider(*, force_refresh: bool = False) -> dict
     return _fetch_kilocode_pricing(force_refresh=force_refresh)
 
 
-def _fetch_beam_pricing_for_provider(*, force_refresh: bool = False) -> dict[str, dict[str, Any]]:
-    api_key, base_url = _resolve_beam_pricing_credentials()
-    if not base_url:
-        return {}
-    # Register the SAME key fetch_models_with_pricing writes (base + credential fingerprint):
-    # _cached_only_pricing resolves cache entries through this map, and a logged-in account's
-    # catalog lands under the fingerprinted key — a bare base here meant the picker's
-    # cached_only read never saw the rows the prewarm filled (review on #132015).
-    # pricing_cache_scope's last-resort fallback reads this value too; there it serves only as
-    # an identity token for the prewarm single-flight, where including the credential is
-    # equally correct (a key rotation means a new catalog and deserves a fresh worker).
-    _remember_provider_cache_key("beam", base_url.rstrip("/") + _pricing_auth_fingerprint(api_key))
-    return _fetch_beam_pricing(api_key, base_url, force_refresh=force_refresh)
-
-
 _OPENROUTER_PRICING_BASE = "https://openrouter.ai/api"
 _FIREWORKS_PRICING_KEY = "models.dev/fireworks"
 
@@ -510,21 +352,7 @@ def _novita_pricing_scope() -> str:
     return (os.getenv("NOVITA_BASE_URL", "").strip() or "https://api.novita.ai/openai/v1").rstrip("/")
 
 
-def get_cached_beam_inference_base_url() -> str:
-    """The profile's persisted Beam endpoint (bare origin, no ``/v1``) without refreshing auth."""
-    try:
-        from beam_cli.auth import (
-            _load_auth_store, _load_provider_state, _optional_base_url, _validate_beam_inference_url_from_network,
-        )
-
-        state = _load_provider_state(_load_auth_store(), "beam") or {}
-        url = _validate_beam_inference_url_from_network(_optional_base_url(state.get("inference_base_url"))) or ""
-        return url.rstrip("/").removesuffix("/v1")
-    except Exception:
-        return ""
-
-
-# Static endpoint identity per provider; dynamic ones (deepinfra, beam) are resolved in pricing_cache_scope.
+# Static endpoint identity per provider; dynamic ones (deepinfra) are resolved in pricing_cache_scope.
 _STATIC_PRICING_SCOPES = {
     "openrouter": lambda: _OPENROUTER_PRICING_BASE,
     "ai-gateway": _ai_gateway_pricing_scope,
@@ -572,28 +400,13 @@ def pricing_cache_scope(
     """The current endpoint identity a provider's pricing cache is keyed on. Resolves local configuration
     only, never fetches: picker prewarm single-flight uses it so an endpoint rotation can start a new
     worker while the previous endpoint is still slow or unreachable."""
-    from beam_cli.models import _deepinfra_catalog_url, _pricing_profile_key, normalize_provider
+    from beam_cli.models import _deepinfra_catalog_url
     normalized = resolve_pricing_provider(provider, base_url=base_url)
     static = _STATIC_PRICING_SCOPES.get(normalized)
     if static:
         return static()
     if normalized == "deepinfra":
         return _deepinfra_catalog_url()[0]
-    if normalized == "beam":
-        try:
-            from beam_cli.auth import _beam_inference_env_override
-
-            env_base = _beam_inference_env_override()
-        except Exception:
-            env_base = None
-        if env_base:
-            return env_base.rstrip("/").removesuffix("/v1")
-        if normalize_provider(current_provider) == "beam" and current_base_url:
-            return current_base_url.rstrip("/").removesuffix("/v1")
-        persisted_base = get_cached_beam_inference_base_url()
-        if persisted_base:
-            return persisted_base
-        return _pricing_provider_cache_keys.get((_pricing_profile_key(), normalized), _DEFAULT_BEAM_INFERENCE_BASE)
     return ""
 
 
@@ -612,7 +425,7 @@ def _cached_only_pricing(normalized: str) -> dict[str, dict[str, str]]:
 def get_pricing_for_provider(
     provider: str, *, base_url: str = "", force_refresh: bool = False, cached_only: bool = False
 ) -> dict[str, dict[str, str]]:
-    """Return live pricing for providers that support it (openrouter, beam, ai-gateway, novita,
+    """Return live pricing for providers that support it (openrouter, ai-gateway, novita,
     deepinfra, fireworks, kilocode); ``{}`` for everything else. ``cached_only`` never starts
     provider I/O: normal picker opens use it so cold endpoints cannot hold the response path,
     while a background prewarm fills the same caches for later opens."""
@@ -715,6 +528,5 @@ _PRICING_FETCHERS = {
     "deepinfra": _fetch_deepinfra_pricing,
     "fireworks": _fetch_fireworks_pricing_for_provider,
     "kilocode": _fetch_kilocode_pricing_for_provider,
-    "beam": _fetch_beam_pricing_for_provider,
 }
 

@@ -124,6 +124,9 @@ export async function runGatewayRestart(profile?: string): Promise<boolean> {
 
   try {
     const started: ActionResponse = await restartGateway(profile)
+    if (!started?.name) {
+      throw new Error(translateNow('commandCenter.gatewayRestartFailed'))
+    }
     await awaitAction(started.name, profile)
 
     if (shared) {

@@ -1640,39 +1640,6 @@ class TestExplicitOpenaiSelectionError:
             "tools.tool_backend_helpers.resolve_openai_audio_api_key",
             lambda: None,
         )
-        monkeypatch.setattr(
-            "tools.managed_tool_gateway.resolve_managed_tool_gateway",
-            lambda vendor: None,
-        )
-
-
-    def test_dispatch_returns_selection_specific_error(self, monkeypatch):
-        """The final transcription result carries the managed-route error and
-        its beam tools remediation instead of the all-provider install
-        hint."""
-        self._no_openai_credentials(monkeypatch)
-        monkeypatch.setattr(
-            "tools.tool_backend_helpers.managed_beam_tools_enabled", lambda: True
-        )
-        monkeypatch.setattr(
-            "tools.transcription_tools._load_stt_config", dict
-        )
-        with patch("tools.transcription_tools._HAS_OPENAI", True), \
-             patch("tools.transcription_tools._HAS_FASTER_WHISPER", False), \
-             patch(
-                 "tools.tool_backend_helpers.beam_tool_gateway_unavailable_message",
-                 lambda what: f"managed route down for {what}; run `beam tools`",
-             ):
-            from tools.transcription_tools import _dispatch_stt_provider
-
-            result = _dispatch_stt_provider(
-                "/tmp/nonexistent.wav", "none", {"provider": "openai"}
-            )
-
-        assert result["success"] is False
-        assert "managed route down" in result["error"]
-        assert "beam tools" in result["error"]
-        assert "No STT provider available" not in result["error"]
 
     def test_auto_detect_none_keeps_generic_hint(self, monkeypatch):
         """Auto-detect with no credentials at all still returns the generic

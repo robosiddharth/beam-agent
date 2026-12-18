@@ -25,9 +25,6 @@ from tools.tool_search_catalog import (
     build_catalog, build_catalog_listing_with_form, search_catalog)
 from tools.tool_search_validation import (
     local_batch_error, normalize_tool_call_entries, not_deferrable_error, validate_deferred_call_args)
-from tools.connectors import CONNECTOR_BATCH_SENTINEL, is_connector_name
-from tools.connectors.search import (
-    connections_in_scope, connector_entries_by_group, connectors_unavailable, remote_schemas_for)
 
 logger = logging.getLogger("tools.tool_search")
 # Bound the work one bridge call requests. Search is capped at the gateway's
@@ -340,10 +337,9 @@ def assemble_tool_defs(tool_defs: list[dict[str, Any]], *, context_length: Optio
     incoming = [td for td, name in zip(tool_defs, _tool_def_names(tool_defs))
                 if name not in BRIDGE_TOOL_NAMES]
     visible, deferrable = classify_tools(incoming, config.effective_defer_tools)
-    connections_granted = connections_in_scope(incoming)
     if not deferrable:
-        if should_activate(config, 0, context_length, connections_granted=connections_granted):
-            return AssemblyResult(tool_defs=incoming + bridge_tool_schemas(0, connections_granted=connections_granted),
+        if should_activate(config, 0, context_length):
+            return AssemblyResult(tool_defs=incoming + bridge_tool_schemas(0),
                                   activated=True, tier=2)
         return AssemblyResult(tool_defs=incoming, activated=False)
     deferrable_tokens = estimate_tokens_from_schemas(deferrable)
@@ -357,8 +353,7 @@ def assemble_tool_defs(tool_defs: list[dict[str, Any]], *, context_length: Optio
     if config.listing != "off":
         listing, listing_form = build_catalog_listing_with_form(
             deferrable, max_tokens=listing_budget)
-    bridge = bridge_tool_schemas(len(deferrable), listing=listing, listing_form=listing_form,
-                                 connections_granted=connections_granted)
+    bridge = bridge_tool_schemas(len(deferrable), listing=listing, listing_form=listing_form)
     tier = 1 if listing_form in ("full", "names", "mixed") else 2
     logger.info(
         "tool_search activated (tier %d): %d core/visible tools kept, %d deferred "
@@ -434,23 +429,16 @@ def dispatch_tool_search(args: dict[str, Any], *, current_tool_defs: list[dict[s
     queries, err = _string_list_arg(args, "queries", dedupe=False, max_items=_MAX_QUERIES_PER_CALL,
                                     retry_hint="Retry with fewer, more targeted queries.")
     if err:
-        _record_search_metric(current_tool_defs, hits=0, outcome="error")
         return err
     raw_limit = args.get("limit")
     limit = (config.search_default_limit if raw_limit is None
              else _clamped_int(raw_limit, config.search_default_limit, 1, config.max_search_limit))
     catalog = build_catalog(_deferrable_in(current_tool_defs))
-    remote_entries: list[list[CatalogEntry]] = [[] for _ in queries]
-    hosted_failure: Optional[str] = None
-    if connections_in_scope(current_tool_defs):
-        remote_entries, hosted_failure = connector_entries_by_group(
-            queries, connector_search=connector_search, call=call)
     results: list[dict[str, Any]] = []
     tools_map: dict[str, dict[str, Any]] = {}
     available_sources = _available_source_summary(catalog)
-    for position, query in enumerate(queries):
-        corpus = catalog + remote_entries[position]
-        hits = search_catalog(corpus, query, limit=limit)
+    for query in queries:
+        hits = search_catalog(catalog, query, limit=limit)
         for h in hits:
             tools_map.setdefault(h.name, _shared_tool_record(h))
         matches = [h.name for h in hits]
@@ -463,25 +451,9 @@ def dispatch_tool_search(args: dict[str, Any], *, current_tool_defs: list[dict[s
                 "tool_search with the service name plus a concrete action or "
                 "object before concluding the capability is unavailable.")
         results.append(group)
-    remote_count = sum(1 for name in tools_map if is_connector_name(name))
-    payload: dict[str, Any] = {"queries": queries, "total_available": len(catalog) + remote_count,
+    payload: dict[str, Any] = {"queries": queries, "total_available": len(catalog),
                                "results": results, "tools": tools_map}
-    if hosted_failure:
-        payload["connectors"] = connectors_unavailable(hosted_failure, verb="searched")
-    _record_search_metric(current_tool_defs, catalog=catalog, hits=len(tools_map),
-                          outcome="connector_unavailable" if hosted_failure else "hits" if tools_map else "no_hits")
     return json.dumps(payload, ensure_ascii=False)
-
-
-def _record_search_metric(current_tool_defs: list[dict[str, Any]], *, hits: int, outcome: str,
-                          catalog: Optional[list[CatalogEntry]] = None) -> None:
-    """One ``beam.tool_search.count`` row: which corpora the search read, never the query."""
-    from beam_cli.observability.shared_metrics_events import record_tool_search
-
-    local = bool(catalog if catalog is not None else _deferrable_in(current_tool_defs))
-    hosted = connections_in_scope(current_tool_defs)
-    scope = "both" if local and hosted else "connector" if hosted else "local"
-    record_tool_search(scope=scope, hits=hits, outcome=outcome)
 
 
 def dispatch_tool_describe(args: dict[str, Any], *, current_tool_defs: list[dict[str, Any]],
@@ -495,23 +467,15 @@ def dispatch_tool_describe(args: dict[str, Any], *, current_tool_defs: list[dict
         return err
     deferrable = _deferrable_in(current_tool_defs)
     by_name = {name: _fn(td) for td, name in zip(deferrable, _tool_def_names(deferrable)) if name}
-    remote_schemas, hosted_failure = remote_schemas_for(names, current_tool_defs, connector_describe, call=call)
 
     tools: dict[str, dict[str, Any]] = {}
     not_found: list[str] = []
-    undescribed: list[str] = []
     errors: dict[str, str] = {}
     for name in names:
         fn = by_name.get(name)
-        remote_fn = remote_schemas.get(name)
         if fn is not None:
             tools[name] = {"description": fn.get("description", ""),
                            "parameters": fn.get("parameters", {})}
-        elif isinstance(remote_fn, dict):
-            tools[name] = {"description": str(remote_fn.get("description", "")),
-                           "parameters": remote_fn.get("parameters", {})}
-        elif is_connector_name(name):
-            (undescribed if hosted_failure else not_found).append(name)
         elif _registry_entry(name) is not None and not is_deferrable_tool_name(
             name, load_config_readonly().effective_defer_tools):
             # Registered but bridge/core/GUI-surface: a real name, wrong door.
@@ -524,8 +488,6 @@ def dispatch_tool_describe(args: dict[str, Any], *, current_tool_defs: list[dict
         result["hint"] = "Names in not_found are not currently available. Re-run tool_search to refresh."
     if errors:
         result["errors"] = errors
-    if hosted_failure:
-        result["connectors"] = connectors_unavailable(hosted_failure, verb="described", names=undescribed)
     return json.dumps(result, ensure_ascii=False)
 
 
@@ -573,10 +535,8 @@ def resolve_underlying_call(args: dict[str, Any]) -> tuple[Optional[str], dict[s
     if err:
         return None, {}, err
 
-    if len(entries) > 1 and any(not is_connector_name(e["name"]) for e in entries):
+    if len(entries) > 1:
         return None, {}, local_batch_error(entries)
-    if is_connector_name(entries[0]["name"]):
-        return CONNECTOR_BATCH_SENTINEL, {"calls": entries}, None
 
     name = entries[0]["name"]
     raw_args = entries[0]["arguments"]
@@ -587,7 +547,6 @@ def resolve_underlying_call(args: dict[str, Any]) -> tuple[Optional[str], dict[s
 
 __all__ = [
     "BRIDGE_TOOL_NAMES",
-    "CONNECTOR_BATCH_SENTINEL",
     "TOOL_CALL_NAME",
     "TOOL_DESCRIBE_NAME",
     "TOOL_SEARCH_NAME",
@@ -603,7 +562,6 @@ __all__ = [
     "dispatch_tool_search",
     "estimate_tokens_from_schemas",
     "is_bridge_tool",
-    "is_connector_name",
     "is_deferrable_tool_name",
     "listing_token_budget",
     "load_config",

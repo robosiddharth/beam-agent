@@ -1,4 +1,4 @@
-# Beam AI Agent bootstrap: git checkout + venv + beam command on PATH.
+# Beam AI Agent bootstrap: git checkout + venv + private launcher (.beam\bin\beam).
 # Heavy dependencies (tool binaries, browsers, node) are pm's job after
 # this: `beam pm install`. Stage protocol kept for Beam-Setup:
 #   -Manifest             print the stage list as JSON
@@ -777,22 +777,10 @@ function Fail([string]$msg, [string]$Class = "other") {
 # a later start only while shared metrics collection is on, and deletes it
 # unreported when collection is off. Best effort: never fails the install.
 function Write-InstallReceipt([string]$Outcome, [string]$FailedStage, [string]$Class) {
+    # Shared-metrics install receipts removed (local-only two-surface build).
     if ($script:InstallReceiptWritten) { return }
     $script:InstallReceiptWritten = $true
-    $tmp = $null  # never a caller's $tmp (dynamic scope) in the catch below
-    try {
-        $dir = Join-Path $BeamHome "telemetry\shared_metrics\pending_installs"
-        New-Item -ItemType Directory -Force -Path $dir | Out-Null
-        $id = [guid]::NewGuid().ToString("N")
-        $json = '{{"id":"{0}","installer":"install_ps1","outcome":"{1}","failed_stage":"{2}","failure_class":"{3}","started_at":{4},"finished_at":{5}}}' -f `
-            $id, $Outcome, ($FailedStage -replace '-', '_'), $Class, $script:InstallStarted, [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-        $tmp = Join-Path $dir ".$id.tmp"
-        [IO.File]::WriteAllText($tmp, $json, (New-Object System.Text.UTF8Encoding $false))
-        Move-Item -LiteralPath $tmp -Destination (Join-Path $dir "$id.json") -Force
-    } catch {
-        # A full disk leaves a partial temp file the reader never looks at (it skips dotfiles).
-        if ($tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
-    }
+    $null = $Outcome, $FailedStage, $Class
 }
 
 # The receipt class for a ladder stage that threw. A native child Ctrl-C ended
@@ -1141,73 +1129,10 @@ function Invoke-SourceCompletion([bool]$Desktop) {
     Write-Ok "app products and beam command ready"
 }
 
-function Publish-UserCommand {
-    # PATH exposure stays installer-owned on Windows: expose_cli() answers
-    # "windows-installer-owned" rather than creating the user-facing command,
-    # so the install-scoped launchers the completion publishes are not the ones
-    # the user's PATH points at.
-    $binDir = Join-Path $BeamHome "bin"
-    $bootPy = Get-BootstrapPython
-    Push-Location $InstallDir
-    try {
-        Invoke-Logged "Publishing the beam command" { & $bootPy -I -X utf8 beam_cli/_launchers.py $binDir }
-        $code = $LASTEXITCODE
-    } finally {
-        Pop-Location
-    }
-    if ($code) { Fail "launcher staging failed" products_build_failed }
-    Set-LauncherUserPath $binDir
-    Write-Ok "beam command installed at $binDir"
-}
-
-function Test-DesktopProductPresent {
-    # Does this checkout already carry a built desktop app? A plain repair or
-    # upgrade rerun on a desktop install must REBUILD it rather than leave a
-    # bundle built by the previous code: the app is part of that install and its
-    # artifacts live inside the tree, so an update makes them stale, not gone.
-    # electron-builder suffixes the output dir with the arch on every non-x64
-    # target (win-arm64-unpacked, linux-arm64-unpacked, mac-arm64), so the x64
-    # names alone miss a desktop build on ARM64 (#94703).
-    $release = Join-Path $InstallDir "apps/desktop/release"
-    foreach ($candidate in @("win-unpacked", "win-ia32-unpacked", "win-arm64-unpacked",
-                             "linux-unpacked", "linux-arm64-unpacked", "mac", "mac-arm64")) {
-        if (Test-Path (Join-Path $release $candidate)) { return $true }
-    }
-    return $false
-}
-
 function Stage-Products {
     $desktop = [bool]$IncludeDesktop -or [bool](Test-DesktopProductPresent)
     Invoke-SourceCompletion $desktop
-    Publish-UserCommand
     if ($desktop) { Confirm-DesktopArtifact }
-}
-
-function Set-LauncherUserPath([string]$binDir) {
-    $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-    if ($userPath -notlike "*$binDir*") {
-        [Environment]::SetEnvironmentVariable("Path", "$binDir;$userPath", "User")
-        Write-Ok "added $binDir to your user PATH (new shells pick it up)"
-    }
-    # The registry write only reaches shells started later. $env:Path is
-    # process-wide, so prepending it here makes `beam` resolve in the
-    # caller's own window whenever this code runs in the caller's process
-    # (`irm | iex`, `& .\install.ps1`); a -File child just discards it.
-    # Recorded before the first prepend only (the -IncludeDesktop ladder
-    # publishes twice): it is what the caller's shell inherited.
-    $sessionEntries = @($env:Path -split ';' | ForEach-Object { $_.TrimEnd('\') })
-    $onPath = $sessionEntries -contains $binDir.TrimEnd('\')
-    if ($null -eq $script:BinDirOnCallerPath) { $script:BinDirOnCallerPath = $onPath }
-    if (-not $onPath) { $env:Path = "$binDir;$env:Path" }
-}
-
-function Write-PathReloadHint {
-    # A script file may be a separate powershell.exe (-File), whose $env:Path
-    # dies with it; the parent keeps the PATH it started with until reloaded.
-    # iex'd text always runs in the caller's process, where the prepend in
-    # Set-LauncherUserPath already made `beam` resolvable.
-    if (-not $script:RunAsFile -or $script:BinDirOnCallerPath -ne $false) { return }
-    Log 'Restart your terminal to use beam, or run: $env:Path = [Environment]::GetEnvironmentVariable(''Path'',''User'') + '';'' + [Environment]::GetEnvironmentVariable(''Path'',''Machine'')'
 }
 
 function Stage-Config {
@@ -1243,8 +1168,8 @@ function Invoke-InstalledBeam([string[]]$CommandArgs) {
 }
 
 function Stage-Setup {
-    if ($NonInteractive) { return }
-    Invoke-InstalledBeam @('setup')
+    # Desktop onboarding replaces CLI setup.
+    return
 }
 
 function Stage-Gateway {
@@ -1259,7 +1184,6 @@ function Stage-Desktop {
     # desktop product selected. Voice and wake extras are not synced here: pm
     # lazy-installs them at first use (policy: Teknium, July 2026, #70509).
     Invoke-SourceCompletion $true
-    Publish-UserCommand
     Confirm-DesktopArtifact
 }
 
@@ -1312,14 +1236,27 @@ function Stage-Complete {
         $commit = Invoke-Native { git -C $InstallDir rev-parse HEAD 2>$null }
     }
     if ($commit) {
+        $launcher = Join-Path $InstallDir ".beam\bin\beam.exe"
+        if (-not (Test-Path $launcher)) {
+            $launcher = Join-Path $InstallDir ".beam\bin\beam.cmd"
+        }
+        $ver = ""
+        $pyproject = Join-Path $InstallDir "pyproject.toml"
+        if (Test-Path $pyproject) {
+            $m = Select-String -Path $pyproject -Pattern '^version\s*=\s*"([^"]+)"' | Select-Object -First 1
+            if ($m) { $ver = $m.Matches[0].Groups[1].Value }
+        }
         $marker = [ordered]@{
             schemaVersion = 1
             pinnedCommit = "$commit"
             pinnedBranch = $Branch
+            launcher = $launcher
+            installRoot = $InstallDir
+            version = $ver
             completedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ")
         }
         $marker | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $InstallDir ".beam-bootstrap-complete") -Encoding UTF8
-        Write-Ok "Beam AI Agent install complete (pinned $commit). Run: beam"
+        Write-Ok "Beam AI Agent install complete (pinned $commit). Open Beam Desktop to get started."
     }
 }
 
@@ -1477,7 +1414,6 @@ try {
         Invoke-StageByName $s.name
     }
     Write-InstallReceipt "success" "none" "none"
-    Write-PathReloadHint
 } catch {
     Write-InstallReceipt "failed" $script:InstallStage (Get-StageFailureClass)
     Write-Err "$_"

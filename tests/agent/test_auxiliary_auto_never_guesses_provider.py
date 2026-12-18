@@ -23,8 +23,7 @@ def beam_is_the_only_working_provider():
     with patch.object(aux, "_try_main_provider_route", return_value=None), \
          patch.object(aux, "_try_configured_fallback_chain", return_value=(None, None, "")), \
          patch.object(aux, "_try_main_fallback_chain", return_value=(None, None, "")), \
-         patch.object(aux, "_try_openrouter", return_value=(None, None)), \
-         patch.object(aux, "_try_beam", return_value=(MagicMock(name="beam"), "beam-model")):
+         patch.object(aux, "_try_openrouter", return_value=(MagicMock(name="openrouter"), "or-model")):
         yield
 
 
@@ -56,4 +55,4 @@ def test_quarantined_fallback_hands_over_to_the_next_configured_entry():
 def test_no_selected_main_provider_still_discovers(beam_is_the_only_working_provider):
     with patch.object(aux, "_read_main_provider", return_value="auto"):
         client, model, label = aux._resolve_auto_route(main_runtime={"provider": "auto"}, task="compression")
-    assert client is not None and (model, label) == ("beam-model", "beam")
+    assert client is not None and (model, label) == ("or-model", "openrouter")

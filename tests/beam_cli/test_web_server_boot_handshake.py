@@ -35,33 +35,6 @@ def _make_slow_drain(seconds: float):
     return _slow
 
 
-def test_lifespan_warmup_is_synchronous(monkeypatch):
-    """_warm_gateway_module must finish on the event-loop thread before the
-    lifespan yields (#73083/#73291). On Windows + Python 3.11 the heavy import
-    holds the GIL, so moving it to run_in_executor / a background task froze
-    the loop after the socket opened and the Desktop's ready-probe timed out.
-    Running it before the yield means no request is served until it is done."""
-    from fastapi.testclient import TestClient
-
-    warm: dict[str, object] = {}
-
-    def _record_warm():
-        try:
-            asyncio.get_running_loop()
-            warm["on_loop_thread"] = True
-        except RuntimeError:
-            warm["on_loop_thread"] = False
-        warm["done"] = True
-
-    monkeypatch.setattr(web_server_mod, "_warm_gateway_module", _record_warm)
-    with TestClient(web_server_mod.app, raise_server_exceptions=False):
-        assert warm.get("done") is True, "startup completed before the gateway warmup ran"
-        assert warm.get("on_loop_thread") is True, (
-            "gateway warmup was moved off the lifespan (executor/background) — "
-            "the socket now accepts probes while the GIL-holding import runs"
-        )
-
-
 def test_hosted_room_recovery_cannot_block_or_abort_backend_startup(monkeypatch):
     from fastapi.testclient import TestClient
     from tui_gateway import methods_groups
@@ -74,7 +47,7 @@ def test_hosted_room_recovery_cannot_block_or_abort_backend_startup(monkeypatch)
         release.wait(timeout=2.0)
         raise RuntimeError("state.db is locked")
 
-    monkeypatch.setattr(web_server_mod, "_warm_gateway_module", lambda: None)
+    monkeypatch.setattr(web_server_mod, "warm_backend_modules", lambda: None)
     monkeypatch.setattr(methods_groups, "stop_hosted_room_service", lambda **_kwargs: True)
     # Warm lifespan imports first so the bound below measures the recovery hook, not cold imports.
     monkeypatch.setattr(methods_groups, "start_hosted_room_service", lambda *a, **k: None)
@@ -103,7 +76,7 @@ def test_lifespan_shutdown_joins_statedb_reconcile_worker(monkeypatch):
         time.sleep(SLOW_SECONDS)
         finished.set()
 
-    monkeypatch.setattr(web_server_mod, "_warm_gateway_module", lambda: None)
+    monkeypatch.setattr(web_server_mod, "warm_backend_modules", lambda: None)
     monkeypatch.setattr(web_server_mod, "_eager_reconcile_own_session_db", slow_reconcile)
 
     before = time.perf_counter()

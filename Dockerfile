@@ -293,26 +293,13 @@ COPY scripts/generate_icons.py scripts/
 COPY assets/ assets/
 RUN /opt/beam/.venv/bin/python -I scripts/generate_icons.py --source /opt/beam --out /tmp/beam-icons
 
-# Frontend dependencies never enter the runtime layers.
+# Frontend build deps (standalone TypeScript for runtime sidecars).
 FROM runtime_base AS frontend_build
 COPY package.json package-lock.json ./
-COPY web/package.json web/
-COPY ui-tui/package.json ui-tui/
-COPY ui-tui/packages/beam-ink/ ui-tui/packages/beam-ink/
 COPY apps/shared/ apps/shared/
 COPY scripts/build/node-deps.mjs scripts/build/node-deps.mjs
 ENV npm_config_install_links=false
-RUN node scripts/build/node-deps.mjs --source /opt/beam --workspace ui-tui --workspace web
-
-COPY pyproject.toml uv.lock ./
-COPY web/ web/
-COPY ui-tui/ ui-tui/
-COPY scripts/build/*.mjs scripts/build/
-COPY scripts/generate-icons.mjs scripts/generate_icons.py scripts/
-COPY assets/ assets/
-COPY --from=icons /tmp/beam-icons /tmp/beam-icons
-RUN node scripts/build/tui.mjs --source /opt/beam --out /opt/products/tui && \
-    node scripts/build/web.mjs --source /opt/beam --icons /tmp/beam-icons --out /opt/products/web
+RUN node scripts/build/node-deps.mjs --source /opt/beam
 
 FROM python_deps AS runtime
 # Standalone TypeScript linting is a runtime feature; Vite/esbuild are not.
@@ -336,9 +323,6 @@ RUN cd plugins/platforms/photon/sidecar && \
     npm ci --no-audit --fetch-retries=5 && \
     npm cache clean --force
 
-# Shared product outputs are independent of application dependency assembly.
-COPY --from=frontend_build /opt/products/tui /opt/beam/ui-tui
-COPY --from=frontend_build /opt/products/web /opt/beam/beam_cli/web_dist
 # ---------- Bot Screen X socket directory ----------
 # Xvnc would create this itself (/tmp is 1777); pre-creating it keeps ownership
 # deterministic when BEAM_UID is remapped between boots.
@@ -434,24 +418,6 @@ COPY --chmod=0755 docker/cont-init.d/015-supervise-perms /etc/cont-init.d/015-su
 COPY --chmod=0755 docker/cont-init.d/02-reconcile-profiles /etc/cont-init.d/02-reconcile-profiles
 
 # ---------- Runtime ----------
-ENV BEAM_WEB_DIST=/opt/beam/beam_cli/web_dist
-# Point the TUI launcher at the prebuilt bundle baked at build time (Layer 8:
-# `ui-tui && npm run build`). This makes _make_tui_argv take the prebuilt-bundle
-# fast path (`node --expose-gc /opt/beam/ui-tui/dist/entry.js`) and skip the
-# _tui_need_npm_install / runtime `npm install` branch entirely — exactly the
-# nix/packaged-release path the launcher was designed for.
-#
-# Why this is required (not just an optimization): the root package-lock.json
-# describes the WHOLE monorepo workspace set (root + web + ui-tui + apps/*),
-# but the image only installs root/web/ui-tui (apps/* — the desktop app — is
-# never `npm install`ed here). So the actualized node_modules permanently
-# disagrees with the canonical lock, _tui_need_npm_install() returns True on
-# every launch, and the runtime `npm install` it triggers (a) can never
-# converge against the partial monorepo and (b) races itself across concurrent
-# embedded-chat (/api/pty) connections → ENOTEMPTY → the chat tab dies with a
-# 502 / "[session ended]". Pointing at the prebuilt bundle sidesteps the whole
-# check. (A separate launcher hardening is tracked independently.)
-ENV BEAM_TUI_DIR=/opt/beam/ui-tui
 ENV BEAM_HOME=/opt/data
 ENV BEAM_WRITE_SAFE_ROOT=/opt/data
 # Opt-in backend SDKs install on first use into PM dependency generations under

@@ -59,12 +59,9 @@ A small, deterministic Electron suite that guards three issue classes end to end
   cold relaunch (#121148). `lineage-compaction-prompt.spec.ts`: a redirect
   prompt acknowledged mid-turn whose turn then compacts; the refresh passes
   through `preserveLocalPendingTurnMessages` (#121088).
-- **Remote topology** — `remote-topology.spec.ts`: the whole app on a remote
-  `beam serve` (`BEAM_DESKTOP_REMOTE_URL` + token): a client-only image is
-  shipped as bytes, never as a client path (#120730, env-remote shape); remote
-  backend restart keeps the session. `remote-secondary.spec.ts`: the Bot-Mode
+- **Remote topology** — `remote-secondary.spec.ts`: the Bot-Mode
   shape of #120730 — local primary backend + a remote secondary connection in
-  `connections.json`, the chat owned by the remote connection. Both hide the
+  `connections.json`, the chat owned by the remote connection. It hides the
   client's picture folder from the backend with a private mount namespace
   (unprivileged user namespaces; without them the test is annotated
   `fidelity` because a same-host path would resolve on the backend).

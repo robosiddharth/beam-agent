@@ -36,7 +36,7 @@ test('primary remote descriptor preserves a resolved registry connection id', ()
       authMode: 'token',
       baseUrl: 'https://gateway.example.com',
       connectionId: 'skateway',
-      remoteKind: 'url',
+      remoteKind: 'ssh',
       source: 'settings',
       token: 'secret',
       wsUrl: 'wss://gateway.example.com/api/ws'
@@ -63,7 +63,7 @@ test('primary remote descriptor preserves the gateway extra headers for REST cal
       baseUrl: 'https://gateway.example.com',
       connectionId: 'gateway',
       headers,
-      remoteKind: 'url',
+      remoteKind: 'ssh',
       source: 'settings',
       token: 'secret',
       wsUrl: 'wss://gateway.example.com/api/ws?token=secret'

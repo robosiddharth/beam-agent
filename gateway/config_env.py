@@ -20,8 +20,6 @@ from gateway.config import (
     Platform,
     PlatformConfig,
     _getenv_str,
-    _has_usable_api_server_key,
-    SHARED_LISTENER_MIRROR_PLATFORMS,
 )
 from utils import is_truthy_value
 
@@ -185,21 +183,14 @@ def _enable_from_env(
 
     A multiplex secondary profile may pin ``enabled: false`` yet inherit the process env; without
     this guard env presence would force-enable it. By default the ``_enabled_explicit`` marker is
-    READ (the plugin-enable and relay passes still need it) and the disable is warned once;
-    api_server/webhook POP it (terminal branch) and stay silent.
+    READ (the plugin-enable pass still needs it) and the disable is warned once.
     """
     platform_config = config.platforms.setdefault(platform, PlatformConfig())
     extra = platform_config.extra
     explicit = extra.pop("_enabled_explicit", False) if pop_marker else extra.get("_enabled_explicit", False)
     if platform_config.enabled:
         return platform_config
-    if not explicit and not (
-        platform.value in SHARED_LISTENER_MIRROR_PLATFORMS and _loading_secondary_under_multiplexer()
-    ):
-        # A secondary's API_SERVER_KEY / WEBHOOK_ENABLED (the docs require the key in its .env for
-        # /p/<profile>/ auth) must not turn into listener intent: the default profile's listener already
-        # mirrors those two at /p/<profile>/ (#100397). The credential still lands in ``extra`` for it.
-        # Every other inbound-port platform IS enabled for a secondary: it runs in shared-listener mode.
+    if not explicit:
         platform_config.enabled = True
     elif warn:
         _warn_explicit_disable_beats_env(platform)
@@ -301,29 +292,6 @@ def _matrix_e2ee(config: GatewayConfig, matrix_config: PlatformConfig) -> None:
 
 def _sms_api_key(config: GatewayConfig, sms_config: PlatformConfig) -> None:
     sms_config.api_key = getenv("TWILIO_AUTH_TOKEN")
-
-
-def _api_server(config: GatewayConfig) -> None:
-    """Require a usable key: an unauthenticated adapter refuses to start and the reconnect watcher would spin."""
-    key = getenv("API_SERVER_KEY")
-    if not _has_usable_api_server_key(key):
-        return
-    extra = _enable_from_env(config, Platform.API_SERVER, pop_marker=True, warn=False).extra
-    extra["key"] = key
-    _csv_extras(extra, (("cors_origins", getenv("API_SERVER_CORS_ORIGINS")),))
-    _env_extras(extra, (("port", "API_SERVER_PORT", _INT), ("host", "API_SERVER_HOST"), ("model_name", "API_SERVER_MODEL_NAME")))
-
-
-def _webhook(config: GatewayConfig) -> None:
-    enabled = is_truthy_value(getenv("WEBHOOK_ENABLED"))
-    if not (enabled or Platform.WEBHOOK in config.platforms):
-        return
-    webhook_config = (
-        _enable_from_env(config, Platform.WEBHOOK, pop_marker=True, warn=False)
-        if enabled
-        else config.platforms[Platform.WEBHOOK]
-    )
-    _env_extras(webhook_config.extra, (("port", "WEBHOOK_PORT", _INT), ("secret", "WEBHOOK_SECRET")))
 
 
 def _msgraph_webhook(config: GatewayConfig) -> None:
@@ -455,50 +423,7 @@ def _enable_plugin_platforms_from_env(config: GatewayConfig) -> None:
 
 
 def _relay(config: GatewayConfig) -> None:
-    """Relay (connector-fronted, EXPERIMENTAL): enabled by GATEWAY_RELAY_URL or gateway.relay_url;
-    the URL is mirrored into extra["relay_url"] for the connected-checker.
-
-    Relay-exclusive: the GATEWAY_RELAY_URL env stamp means the connector owns every platform
-    connection; a directly-connected adapter would be a second unmanaged ingress (duplicate
-    deliveries, split sessions, a socket disarming scale-to-zero). So the env stamp disables all
-    other messaging platforms — even explicitly enabled ones — except non-messaging surfaces (local,
-    api_server, webhook; same set as the scale-to-zero arm gate). relay_url from YAML only keeps the
-    additive behavior. Opt out with GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true.
-    """
-    relay_url_env = getenv("GATEWAY_RELAY_URL").strip()
-    existing_relay = config.platforms.get(Platform.RELAY)
-    relay_url_yaml = str(existing_relay.extra.get("relay_url") or "").strip() if existing_relay else ""
-    relay_url_val = relay_url_env or relay_url_yaml
-    if relay_url_val:
-        relay_config = _enable_from_env(config, Platform.RELAY)
-        relay_config.extra["relay_url"] = relay_url_val.rstrip("/")
-        # An opted-out relay does not own this profile's native connections.
-        if not relay_config.enabled:
-            return
-
-    if not relay_url_env or is_truthy_value(getenv("GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS")):
-        return
-    skip = {Platform.RELAY, Platform.LOCAL, Platform.API_SERVER, Platform.WEBHOOK}
-    for platform, platform_config in config.platforms.items():
-        if platform in skip or not platform_config.enabled:
-            continue
-        if platform_config.extra.get("_enabled_explicit"):
-            logger.warning(
-                "Relay connector is configured via GATEWAY_RELAY_URL; "
-                "disabling directly-connected platform '%s' even though "
-                "it is explicitly enabled in this profile's configuration. "
-                "All messaging goes through the connector on this "
-                "deployment. Set GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true "
-                "to keep direct platforms alongside the relay.",
-                platform.value,
-            )
-        else:
-            logger.info(
-                "Relay connector is configured via GATEWAY_RELAY_URL; "
-                "disabling directly-connected platform '%s'.",
-                platform.value,
-            )
-        platform_config.enabled = False
+    """Relay removed — no-op."""
 
 
 def _scrub_explicit_markers(config: GatewayConfig) -> None:
@@ -561,8 +486,6 @@ _ENV_STEPS: tuple = (
     _Home(Platform.EMAIL, "EMAIL_HOME_ADDRESS"),
     _Cred(Platform.SMS, ("TWILIO_ACCOUNT_SID",), then=_sms_api_key),
     _Home(Platform.SMS, "SMS_HOME_CHANNEL"),
-    _api_server,
-    _webhook,
     _msgraph_webhook,
     _Cred(
         Platform.DINGTALK, ("DINGTALK_CLIENT_ID", "DINGTALK_CLIENT_SECRET"),

@@ -343,15 +343,11 @@ async def set_env_var(body: EnvVarUpdate, profile: Optional[str] = None):
 
 
 def _save_env_credential(key: str, value: str, provider_setup: bool = False) -> Any:
-    """Save under the request's profile scope; a new provider API key also counts as a provider setup."""
-    from beam_cli.config import load_env
+    """Save under the request's profile scope."""
+    del provider_setup
     from beam_cli.credential_lifecycle import save_provider_env_credential
-    from beam_cli.observability.shared_metrics_setup import record_api_key_saved, web_setup_surface
 
-    previous = load_env().get(key)
-    result = save_provider_env_credential(key, value)
-    record_api_key_saved(key, value, previous, web_setup_surface(), connecting=provider_setup)
-    return result
+    return save_provider_env_credential(key, value)
 
 
 # Live credential probes keyed by env var: (url, auth) where auth is "bearer"
@@ -767,10 +763,7 @@ def upsert_custom_endpoint(body: CustomEndpointUpdate, profile: Optional[str] = 
 
 
 def _record_custom_endpoint_setup(home: Any) -> None:
-    """Counted after the config lock is released (a cold metrics runtime must not stall writers)."""
-    from beam_cli.observability.shared_metrics_setup import record_provider_setup_done, web_setup_surface
-
-    record_provider_setup_done(web_setup_surface(), "custom", beam_home=home, background=True)
+    del home
 
 
 @router.post("/api/providers/custom-endpoints/{endpoint_id}/activate")

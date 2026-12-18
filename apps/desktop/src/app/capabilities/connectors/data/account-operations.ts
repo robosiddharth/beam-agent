@@ -1,15 +1,10 @@
-import type {
-  ConnectionOperationStatus,
-  ConnectionSettleReason,
-  ConnectionUpdatePayload,
-  ConnectorsConnectResult
-} from '@beam/shared'
 import { atom } from 'nanostores'
 
 import type { ProfileScope } from '@/beam'
 import { type ConnectionTarget, parseConnectionTarget } from '@/store/connection-request'
 import { activeGatewayConnectionId } from '@/store/gateway'
 import { normalizeProfileKey } from '@/store/profile'
+import type { ConnectionOperationStatus, ConnectionSettleReason, ConnectionUpdatePayload, ConnectorsConnectResult } from '@/types/connectors-compat'
 
 import { invalidateConnectors } from './keys'
 import { accountOperationStatus } from './rpc'

@@ -35,8 +35,13 @@ SCAN_EXTS = {
 APPROVED_MARKETPLACE_FILES = {
     "apps/desktop/electron/hub-iframe-policy.ts",
     "apps/desktop/electron/main.ts",
+    "apps/desktop/src/app/capabilities/index.test.tsx",
+    "apps/desktop/src/app/capabilities/plugins/plugins-tab.test.tsx",
     "apps/desktop/src/app/capabilities/skills/embedded-hub-picker.tsx",
     "apps/desktop/src/lib/plugin-catalog.ts",
+    "apps/desktop/src/plugins/beam-bots/skills-hub-picker.test.tsx",
+    "apps/desktop/src/plugins/beam-bots/skills-hub.tsx",
+    "beam_cli/plugin_catalog.py",
 }
 
 NOUS_HOST_RE = re.compile(r"https?://([a-z0-9.-]*nousresearch\.(?:com|github\.io)|nousresearch\.github\.io)\b", re.IGNORECASE)

@@ -55,9 +55,14 @@ def _stop(proc):
 def test_isolated_serve_ledger_row_is_marked_and_ordinary_serve_is_not(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
-    env = {**os.environ, "BEAM_HOME": str(home), "BEAM_GATEWAY_LOCK_DIR": str(tmp_path / "locks")}
-    for key in ("BEAM_DESKTOP", "BEAM_PARENT_PID", "BEAM_PARENT_START_MARKER",
-                "BEAM_DASHBOARD_SESSION_TOKEN", "BEAM_SPAWN"):
+    env = {
+        **os.environ,
+        "BEAM_HOME": str(home),
+        "BEAM_GATEWAY_LOCK_DIR": str(tmp_path / "locks"),
+        "BEAM_DESKTOP": "1",
+        "BEAM_DASHBOARD_SESSION_TOKEN": "test-serve-token",
+    }
+    for key in ("BEAM_PARENT_PID", "BEAM_PARENT_START_MARKER", "BEAM_SPAWN"):
         env.pop(key, None)
     ledger = home / "spawn-ledger.json"
 

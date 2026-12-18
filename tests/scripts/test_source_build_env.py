@@ -31,7 +31,7 @@ def _stamp_probe(tmp_path, shell):
     env = dict(os.environ, HOME=str(tmp_path), BEAM_HOME=str(tmp_path / "home"),
                GIT_CONFIG_GLOBAL=str(tmp_path / "gitconfig"), GIT_CONFIG_NOSYSTEM="1")
     (tmp_path / "gitconfig").write_text('[url "file:///staged/serve.git"]\n'
-                                      '\tinsteadOf = docs/',
+                                      '\tinsteadOf = https://github.com/BeamResearch/beam-agent.git\n',
                                       encoding="utf-8")
 
     def git(*args):

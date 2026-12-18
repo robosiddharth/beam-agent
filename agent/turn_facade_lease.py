@@ -86,8 +86,7 @@ class DurableTurnLease:
         # Stamp the activity clock at turn entry: `_last_activity_ts` persists across turns, so
         # without this the watchdog would measure idle from the PREVIOUS turn and abort a fresh one.
         self.agent._touch_activity("starting new turn")
-        from beam_cli.observability.shared_metrics_process import arm_turn
-        arm_turn(self.agent)
+        # Turn lease active (shared_metrics removed).
         from agent.periodic_scheduler import schedule
 
         self.timer_handles.append(schedule(self.refresh_tick, self.refresh_interval))

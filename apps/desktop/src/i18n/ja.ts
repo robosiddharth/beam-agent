@@ -10,7 +10,6 @@ import { jaNotices } from './ja_notices'
 import { jaOnboarding } from './ja_onboarding'
 import { jaPluginSettings } from './ja_plugins'
 import { jaProjects } from './ja_projects'
-import { jaSharedMetrics } from './ja_shared_metrics'
 import { jaUpdateChannel } from './ja_update_channel'
 
 export const jaOverrides = {
@@ -21,7 +20,6 @@ export const jaOverrides = {
     copyUrl: 'リンクをコピー',
     close: '閉じる'
   },
-  sharedMetrics: jaSharedMetrics,
   intro: introJa,
   sessionImport: jaConnectors.sessionImport,
   common: {
@@ -236,14 +234,6 @@ export const jaOverrides = {
 
   ...jaNotices,
 
-  billingBlock: {
-    titleBeam: 'Beam AI クレジットが不足しています',
-    titleProvider: provider => `クレジット不足 — ${provider}`,
-    fallbackMessage: 'アカウントのクレジットが不足しています。続行するにはクレジットを追加してください。',
-    openBilling: '請求を開く',
-    addCredits: 'クレジットを追加',
-    dismiss: '閉じる'
-  },
 
   sendDiagnostics: {
     title: 'Beam AI に診断情報を送信',
@@ -1068,21 +1058,14 @@ export const jaOverrides = {
       unavailableTitle: 'ゲートウェイ設定は利用できません',
       unavailableDesc: 'デスクトップ IPC ブリッジはゲートウェイ設定を公開していません。',
       title: 'ゲートウェイ接続',
-      envOverride: 'env オーバーライド',
       intro:
         'Beam はデフォルトで独自のローカルゲートウェイを起動します。別のマシンや信頼できるプロキシの背後で既に動作している Beam バックエンドをこのアプリで制御する場合は、リモートゲートウェイを使用してください。ゲートウェイ接続はマシン単位の設定で、プロファイルは接続したゲートウェイから検出されます。',
-      envOverrideTitle: '環境変数がこのデスクトップセッションを制御しています。',
-      envOverrideDesc:
-        '保存された設定を使用するには BEAM_DESKTOP_REMOTE_URL と BEAM_DESKTOP_REMOTE_TOKEN の設定を解除してください。',
       localTitle: 'ローカルゲートウェイ',
       localDesc:
         'ローカルホストでプライベートな Beam バックエンドを起動します。これがデフォルトで、オフラインでも動作します。',
       remoteTitle: 'リモートゲートウェイ',
       remoteDesc:
         'このデスクトップシェルをリモートの Beam バックエンドに接続します。ホスト型ゲートウェイは OAuth またはユーザー名とパスワードを使用します。自己ホスト型はセッショントークンを使用する場合があります。',
-      remoteUrlTitle: 'リモート URL',
-      remoteUrlDesc:
-        'リモートダッシュボードバックエンドのベース URL。/beam などのパスプレフィックスもサポートしています。',
       probing: 'このゲートウェイの認証方法を確認中…',
       probeError: 'このゲートウェイにまだ到達できません。URL を確認してください。応答後に認証方法が表示されます。',
       signedIn: 'サインイン済み',
@@ -1368,14 +1351,6 @@ export const jaOverrides = {
       activeBackend: '使用中',
       activeBackendHint: 'これが現在アクティブなバックエンドです',
       useBackend: 'このバックエンドを使う',
-      beamIncluded: 'Beam AI サブスクリプションに含まれています。有効にするには Beam AI Portal にサインインしてください。',
-      beamAuthNeededTitle: 'Beam AI Portal にサインイン',
-      beamAuthNeededMessage: provider =>
-        `${provider} は保存されましたが、Beam AI Portal にサインインするまで有効になりません。`,
-      beamAuthSignIn: 'サインイン',
-      beamAuthDoneTitle: 'Beam AI Portal に接続しました',
-      beamAuthDoneMessage: 'サブスクリプションのバックエンドが有効になりました。',
-      beamAuthFailed: 'Beam AI Portal のサインインが完了しませんでした',
       noApiKeyRequired: 'API キーは不要です。',
       postSetupHint: step =>
         `このバックエンドは一度だけインストールが必要です (${step})。このマシン上で実行され、数分かかる場合があります。`,
@@ -2350,7 +2325,6 @@ export const jaOverrides = {
       archive: 'アーカイブ',
       unarchive: 'アーカイブを解除',
       newWindow: '新しいウィンドウ',
-      openInTerminal: 'ターミナルで開く',
       copyIdFailed: 'セッション ID をコピーできませんでした',
 
       sessionActions: 'セッションアクション',
@@ -2533,8 +2507,6 @@ export const jaOverrides = {
       '/browser': 'エージェントのブラウザーを管理 [connect|disconnect|status|use]',
       '/palette': 'コマンドパレットを開く',
       '/usage': 'このセッションのトークン使用量を表示',
-      '/subscription': 'Beam AI のプランを確認し、ブラウザーで変更',
-      '/topup': 'Beam AI の残高を表示し、請求を管理',
       '/platform': '問題のあるゲートウェイプラットフォームを一時停止、再開、一覧表示',
       '/version': 'Beam AI のバージョンを表示',
       '/debug': 'デバッグレポートを作成',
@@ -2943,9 +2915,6 @@ export const jaOverrides = {
     remoteSetupTitle: '既存の Beam に接続',
     remoteSetupDesc:
       'ゲートウェイ URL を入力してください。Beam がトークンとブラウザーサインインのどちらが必要かを検出します。',
-    remoteUrlTitle: 'ゲートウェイ URL',
-    remoteUrlDesc: 'Beam ゲートウェイのベース URL を使用します。リモートの場合は https:// を含めてください。',
-    remoteUrlPlaceholder: 'https://gateway.example.com/beam',
     probing: 'ゲートウェイ認証方式を検出中...',
     probeError: 'その Beam ゲートウェイに到達できませんでした。',
     identityProvider: 'ID プロバイダー',
@@ -3963,14 +3932,6 @@ export const jaOverrides = {
       toggle: open => `サイドバーを${open ? '表示' : '非表示'}`
     }
   },
-  freeTier: {
-    offer: {
-      heading: 'Beam を使い続ける',
-      body: '現在は無料枠をご利用中です。Beam を使い続けると、いずれ上限に達します。無料の Beam AI アカウントでサインインすると、より多くの利用枠が使えます。',
-      signIn: 'サインイン',
-      notNow: '今はしない'
-    }
-  }
 } satisfies TranslationOverrides
 
 export const ja = defineLocale(jaOverrides)

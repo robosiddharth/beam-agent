@@ -107,7 +107,8 @@ class TestLoadCliConfigExpansion:
         config_file.write_text(config_yaml)
 
         monkeypatch.delenv("UNSET_CLI_VAR_ABC", raising=False)
-        monkeypatch.setattr("cli._beam_home", tmp_path)
+        monkeypatch.setenv("BEAM_HOME", str(tmp_path))
+        monkeypatch.setattr("cli._beam_home", tmp_path, raising=False)
 
         from cli import load_cli_config
         config = load_cli_config()

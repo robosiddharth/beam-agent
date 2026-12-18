@@ -1,15 +1,14 @@
-# tui_gateway/ + ui-tui/ — the TUI and its JSON-RPC backend
+# tui_gateway/ — the JSON-RPC backend
 
-Applies on top of the root `AGENTS.md`. The TUI fully replaces the classic prompt_toolkit CLI;
-activate with `beam --tui` or `BEAM_TUI=1`. `tui_gateway` is ALSO the backend the Desktop app
-and the dashboard `/chat` talk to — changes here have three consumers.
+Applies on top of the root `AGENTS.md`. `tui_gateway` is the JSON-RPC backend the Desktop app
+talks to.
 
 ## Process model
 
 ```
-beam --tui
-  └─ Node (Ink)  ──stdio JSON-RPC──  Python (tui_gateway)
-       │                                  └─ AIAgent + tools + sessions
+Beam Desktop (Electron)
+  └─ Renderer    ──WebSocket JSON-RPC──  Python (tui_gateway)
+       │                                      └─ AIAgent + tools + sessions
        └─ renders transcript, composer, prompts, activity
 ```
 
@@ -45,7 +44,7 @@ shape) and `gateway-contract.openrpc.json` are rendered by `scripts/gen_gateway_
 regenerate → `tsc` shows every consumer the field moved. `apps/shared/src/gateway-events.ts` only adds
 the client-local synthetic events and the `GatewayEvent` envelope on top.
 New question for the user = `_ask("<method>", sid, params, timeout)` in the emitter, a handler in
-`apps/desktop/.../gateway-event/server-requests.ts` and `ui-tui/src/app/createServerRequestHandler.ts`,
+`apps/desktop/.../gateway-event/server-requests.ts`,
 and a `server_request(...)` in `contracts/server_requests.py`.
 New event = `event("<type>", Payload)` in `contracts/events.py`; the emitter is checked against it.
 
@@ -132,21 +131,6 @@ themselves come from `beam_cli/commands.py` (`beam_cli/AGENTS.md`).
 
 ## Dev commands
 
-```bash
-cd ui-tui
-npm install       # first time
-npm run dev       # watch mode (rebuilds beam-ink + tsx --watch)
-npm start         # production
-npm run build     # full build (beam-ink + tsc)
-npm run typecheck # tsc --noEmit
-npm run lint      # eslint
-npm run fmt       # prettier
-npm test          # vitest
-```
+Python tests: `tests/tui_gateway/` via `scripts/run_tests.sh`.
 
-Python tests: `tests/tui_gateway/` via `scripts/run_tests.sh`. TS tests: vitest in `ui-tui`. A
-Python test that asserts about `package.json` / `.ts` sources will not run on a JS-only PR — keep
-JS-side assertions in vitest (root testing rules). Root TypeScript style rules apply.
-
-Related: `web/AGENTS.md` (dashboard embeds this TUI over a PTY), `apps/desktop/AGENTS.md` (own
-renderer on the same backend).
+Related: `apps/desktop/AGENTS.md` (Desktop renderer on this backend).

@@ -118,13 +118,13 @@ def test_provider_auth_state_falls_back_to_global_when_profile_has_none(profile_
     from beam_cli.auth import get_provider_auth_state
 
     _write(profile_env["global"] / "auth.json", _make_auth_store(providers={
-        "beam": {"access_token": "beam-global", "refresh_token": "rt-global"},
+        "openrouter": {"access_token": "or-global", "refresh_token": "rt-global"},
     }))
     _write(profile_env["profile"] / "auth.json", _make_auth_store(providers={}))
 
-    state = get_provider_auth_state("beam")
+    state = get_provider_auth_state("openrouter")
     assert state is not None
-    assert state["access_token"] == "beam-global"
+    assert state["access_token"] == "or-global"
 
 
 def test_provider_auth_state_returns_none_when_neither_has_it(profile_env):
@@ -133,7 +133,7 @@ def test_provider_auth_state_returns_none_when_neither_has_it(profile_env):
     _write(profile_env["global"] / "auth.json", _make_auth_store(providers={}))
     _write(profile_env["profile"] / "auth.json", _make_auth_store(providers={}))
 
-    assert get_provider_auth_state("beam") is None
+    assert get_provider_auth_state("openrouter") is None
 
 
 # ---------------------------------------------------------------------------

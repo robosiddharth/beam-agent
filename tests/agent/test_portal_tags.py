@@ -1,42 +1,12 @@
-"""Tests for agent.portal_tags — Beam Portal request tag contract."""
+"""Tests for agent.portal_tags — ambient conversation context & affinity scope."""
 
 from __future__ import annotations
 
 
-
-
-
-
-def test_beam_portal_tags_contains_product_and_client():
-    """Every Beam Portal request gets BOTH the product tag and the base-version tag."""
-    from agent.portal_tags import beam_portal_tags
-    from beam_cli.version_info import get_version_info
-
-    tags = beam_portal_tags()
-    assert "product=beam-agent" in tags
-    assert f"client=beam-client-v{get_version_info().base_version}" in tags
-
-
-
-
-
-
-
-
-
-
-# ── Ambient conversation context (ContextVar) ────────────────────────────────
-
-
-
-
-
-
 def test_ambient_context_set_none_clears():
-    """set_conversation_context(None) publishes no tag (and coerces '')."""
+    """set_conversation_context(None) clears the ContextVar (and coerces '')."""
     from agent.portal_tags import (
         get_conversation_context,
-        beam_portal_tags,
         reset_conversation_context,
         set_conversation_context,
     )
@@ -45,7 +15,6 @@ def test_ambient_context_set_none_clears():
         token = set_conversation_context(empty)
         try:
             assert get_conversation_context() is None
-            assert not any(t.startswith("conversation=") for t in beam_portal_tags())
         finally:
             reset_conversation_context(token)
 
@@ -55,31 +24,28 @@ def test_ambient_context_isolated_between_contexts():
     import contextvars
 
     from agent.portal_tags import (
-        conversation_tag,
-        beam_portal_tags,
+        get_conversation_context,
         set_conversation_context,
     )
 
     def _in_conversation(cid):
         set_conversation_context(cid)
-        return beam_portal_tags()
+        return get_conversation_context()
 
-    tags_a = contextvars.copy_context().run(_in_conversation, "agent-a")
-    tags_b = contextvars.copy_context().run(_in_conversation, "agent-b")
-    assert conversation_tag("agent-a") in tags_a
-    assert conversation_tag("agent-b") in tags_b
-    assert conversation_tag("agent-b") not in tags_a
+    ctx_a = contextvars.copy_context().run(_in_conversation, "agent-a")
+    ctx_b = contextvars.copy_context().run(_in_conversation, "agent-b")
+    assert ctx_a == "agent-a"
+    assert ctx_b == "agent-b"
     # The outer (test) context stays clean.
-    assert not any(t.startswith("conversation=") for t in beam_portal_tags())
+    assert get_conversation_context() is None
 
 
 def test_ambient_context_propagates_via_thread_context_helper():
-    """propagate_context_to_thread carries the tag onto executor workers (MoA path)."""
+    """propagate_context_to_thread carries the id onto executor workers (MoA path)."""
     from concurrent.futures import ThreadPoolExecutor
 
     from agent.portal_tags import (
-        conversation_tag,
-        beam_portal_tags,
+        get_conversation_context,
         reset_conversation_context,
         set_conversation_context,
     )
@@ -88,57 +54,16 @@ def test_ambient_context_propagates_via_thread_context_helper():
     token = set_conversation_context("moa-root")
     try:
         with ThreadPoolExecutor(max_workers=1) as ex:
-            plain = ex.submit(beam_portal_tags).result()
+            plain = ex.submit(get_conversation_context).result()
             propagated = ex.submit(
-                propagate_context_to_thread(beam_portal_tags)
+                propagate_context_to_thread(get_conversation_context)
             ).result()
     finally:
         reset_conversation_context(token)
 
     # Bare submit loses the ContextVar; the propagation wrapper keeps it.
-    assert not any(t.startswith("conversation=") for t in plain)
-    assert conversation_tag("moa-root") in propagated
-
-
-
-
-
-
-
-
-def test_beam_sticky_key_matches_conversation_tag():
-    """Sticky routing key must resolve like the ``conversation=`` tag does.
-
-    The load-bearing case is the auxiliary call sites (compression, titles,
-    vision, MoA slots): they pass no ``session_id`` at all, so before this
-    resolution they carried the conversation tag but NO Portal sticky key and
-    routed independently of their conversation.
-
-    The explicit-argument case matters for installs that opt out of the
-    default ``compression.in_place: true`` (#38763) and therefore still rotate
-    ``agent.session_id`` at compaction, and for delegate-subagent trees that
-    should tag as the parent conversation.
-    """
-    from agent.portal_tags import (
-        conversation_tag,
-        reset_conversation_context,
-        set_conversation_context,
-    )
-    from providers import get_provider_profile
-
-    profile = get_provider_profile("beam")
-    token = set_conversation_context("root-conversation")
-    try:
-        # Rotated segment id passed explicitly — root still wins, both places.
-        body = profile.build_extra_body(session_id="segment-after-compaction")
-        assert body["session_id"] == "root-conversation"
-        assert conversation_tag("root-conversation") in body["tags"]
-
-        # Auxiliary call sites pass no session_id but inherit the context.
-        aux = profile.build_extra_body()
-        assert aux["session_id"] == "root-conversation"
-    finally:
-        reset_conversation_context(token)
+    assert plain is None
+    assert propagated == "moa-root"
 
 
 

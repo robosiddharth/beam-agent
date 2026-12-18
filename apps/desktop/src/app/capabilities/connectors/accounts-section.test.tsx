@@ -1,4 +1,3 @@
-import type { ConnectorAccountRow, ConnectorAccountsRenameParams, ConnectorAccountsResult } from '@beam/shared'
 import { JsonRpcGatewayError } from '@beam/shared'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -8,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { I18nProvider } from '@/i18n'
 import { queryClient } from '@/lib/query-client'
 import { setPrimaryGateway } from '@/store/gateway'
+import type { ConnectorAccountRow, ConnectorAccountsRenameParams, ConnectorAccountsResult } from '@/types/connectors-compat'
 
 import { type AccountEdit, AccountsSection } from './accounts-section'
 import { connectorsAccountsQueryKey } from './data/keys'

@@ -7,14 +7,12 @@ import {
   getActionStatus,
   getToolsetConfig,
   getToolsetModels,
-  pollOAuthSession,
   type ProfileScope,
   revealEnvVar,
   runToolsetPostSetup,
   selectToolsetModel,
   selectToolsetProvider,
-  setEnvVar,
-  startOAuthLogin
+  setEnvVar
 } from '@/beam'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -103,18 +101,12 @@ function providerStatus(provider: ToolProvider, envState: Record<string, boolean
 }
 
 /**
- * Whether a web provider row serves a capability right now. The managed
- * "Beam Subscription" row and the BYOK Firecrawl rows resolve to the same
- * backend name, so the server's `*_via_beam` flag decides which one is lit.
+ * Whether a web provider row serves a capability right now.
  */
-function capabilityServedBy(provider: ToolProvider, backend: null | string | undefined, viaBeam?: boolean): boolean {
-  if (provider.managed_beam_feature) {
-    return Boolean(viaBeam)
-  }
-
+function capabilityServedBy(provider: ToolProvider, backend: null | string | undefined): boolean {
   // Rows sharing a backend name (cloud vs self-hosted Firecrawl) are told apart by the server's
   // is_active, which knows which one's credential is set.
-  return Boolean(provider.web_backend && backend === provider.web_backend && !viaBeam && provider.is_active)
+  return Boolean(provider.web_backend && backend === provider.web_backend && provider.is_active)
 }
 
 interface EnvVarFieldProps {
@@ -629,7 +621,7 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
     setSelecting(provider.name)
 
     try {
-      const result = await selectToolsetProvider(toolset, provider.name, undefined, profile)
+      await selectToolsetProvider(toolset, provider.name, undefined, profile)
       // Mirror the backend write locally so dependent UI (model catalog
       // enablement) tracks the new active backend without a refetch.
       setCfg(current =>
@@ -642,21 +634,6 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
           : current
       )
 
-      if (result.needs_beam_auth) {
-        // Managed Beam row selected without Portal entitlement: the config
-        // keys are written but the backend won't activate until the user
-        // signs in (the CLI runs this gate inline; the GUI surfaces it as a
-        // sign-in action). Reuses the existing Beam device-code flow.
-        notify({
-          kind: 'warning',
-          title: copy.beamAuthNeededTitle,
-          message: copy.beamAuthNeededMessage(provider.name),
-          action: { label: copy.beamAuthSignIn, onClick: () => void signInToBeamPortal() }
-        })
-
-        return
-      }
-
       notify({ kind: 'success', title: copy.selectedTitle, message: copy.selectedMessage(provider.name) })
       onConfiguredChange?.()
     } catch (err) {
@@ -664,74 +641,6 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
     } finally {
       setSelecting(null)
     }
-  }
-
-  // Drive the existing Beam OAuth device-code flow (the same session
-  // machinery onboarding uses: start → open verification URL → poll), then
-  // refetch the toolset config so is_active / status flip once entitled.
-  async function signInToBeamPortal() {
-    try {
-      const start = await startOAuthLogin('beam', profile)
-
-      if (start.flow !== 'device_code') {
-        notifyBeamAuthFailed(`unexpected flow: ${start.flow}`)
-
-        return
-      }
-
-      const url = start.verification_url
-
-      if (window.beamDesktop?.openExternal) {
-        try {
-          await window.beamDesktop.openExternal(url)
-        } catch {
-          window.open(url, '_blank', 'noopener,noreferrer')
-        }
-      } else {
-        window.open(url, '_blank', 'noopener,noreferrer')
-      }
-
-      // Poll until the device-code session resolves (~5s cadence, bounded).
-      for (let attempt = 0; attempt < 120 && mountedRef.current; attempt += 1) {
-        await new Promise(resolve => window.setTimeout(resolve, 5000))
-
-        if (!mountedRef.current) {
-          return
-        }
-
-        const polled = await pollOAuthSession('beam', start.session_id, profile)
-
-        if (polled.status === 'approved') {
-          notify({ kind: 'success', title: copy.beamAuthDoneTitle, message: copy.beamAuthDoneMessage })
-          await refresh()
-          onConfiguredChange?.()
-
-          return
-        }
-
-        if (polled.status !== 'pending') {
-          notifyBeamAuthFailed(polled.error_message || `Sign-in ${polled.status}`)
-
-          return
-        }
-      }
-    } catch (err) {
-      if (mountedRef.current) {
-        notifyBeamAuthFailed(err instanceof Error ? err.message : String(err))
-      }
-    }
-  }
-
-  // Plain failure copy with the raw poll status under Details and a one-click
-  // retry of the same sign-in flow (desktop-26).
-  function notifyBeamAuthFailed(detail: string) {
-    notify({
-      kind: 'error',
-      title: copy.beamAuthFailed,
-      message: copy.beamAuthFailedMessage,
-      detail,
-      action: { label: copy.beamAuthTryAgain, onClick: () => void signInToBeamPortal() }
-    })
   }
 
   function patchEnv(key: string, isSet: boolean) {
@@ -743,23 +652,8 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
     setSelecting(provider.name)
 
     try {
-      const result = await selectToolsetProvider(toolset, provider.name, capability, profile)
+      await selectToolsetProvider(toolset, provider.name, capability, profile)
 
-      if (result.needs_beam_auth) {
-        notify({
-          kind: 'warning',
-          title: copy.beamAuthNeededTitle,
-          message: copy.beamAuthNeededMessage(provider.name),
-          action: { label: copy.beamAuthSignIn, onClick: () => void signInToBeamPortal() }
-        })
-        await refresh()
-
-        return
-      }
-
-      // Refetch rather than mirror: whether the capability now rides the Beam
-      // Tool Gateway or the user's own key is resolved server-side (the
-      // managed and BYOK Firecrawl rows share one web_backend).
       await refresh()
       notify({
         kind: 'success',
@@ -805,9 +699,6 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
     return <p className="px-1 py-3 text-xs text-muted-foreground">{copy.noProviders}</p>
   }
 
-  // The gateway route is labelled with the managed row's own (server-provided) name.
-  const managedRowName = providers.find(p => p.managed_beam_feature)?.name
-
   return (
     <div className="grid gap-2">
       {toolset === 'computer_use' && (
@@ -824,16 +715,8 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
         // (web.search_backend / web.extract_backend) — show which backend
         // each capability resolves to right now.
         <div className="flex flex-wrap items-center gap-2 px-1">
-          <Pill>
-            {copy.webSearchActive(
-              (cfg.search_via_beam && managedRowName) || cfg.active_search_backend || copy.webCapabilityUnset
-            )}
-          </Pill>
-          <Pill>
-            {copy.webExtractActive(
-              (cfg.extract_via_beam && managedRowName) || cfg.active_extract_backend || copy.webCapabilityUnset
-            )}
-          </Pill>
+          <Pill>{copy.webSearchActive(cfg.active_search_backend || copy.webCapabilityUnset)}</Pill>
+          <Pill>{copy.webExtractActive(cfg.active_extract_backend || copy.webCapabilityUnset)}</Pill>
         </div>
       )}
       {providers.map(provider => {
@@ -841,8 +724,8 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
         const isBackendActive = provider.is_active || cfg?.active_provider === provider.name
         const status = providerStatus(provider, envState)
         const webCaps = toolset === 'web' ? (provider.capabilities ?? []) : []
-        const isSearchBackend = capabilityServedBy(provider, cfg.active_search_backend, cfg.search_via_beam)
-        const isExtractBackend = capabilityServedBy(provider, cfg.active_extract_backend, cfg.extract_via_beam)
+        const isSearchBackend = capabilityServedBy(provider, cfg.active_search_backend)
+        const isExtractBackend = capabilityServedBy(provider, cfg.active_extract_backend)
 
         return (
           <div className="overflow-hidden rounded-xl bg-background/60" key={provider.name}>
@@ -932,9 +815,6 @@ export function ToolsetConfigPanel({ toolset, onConfiguredChange, profile }: Too
                       </Button>
                     )}
                   </div>
-                )}
-                {provider.requires_beam_auth && status === 'needs_auth' && (
-                  <p className="text-[0.72rem] text-muted-foreground">{copy.beamIncluded}</p>
                 )}
                 {provider.env_vars.length === 0 ? (
                   <p className="text-[0.72rem] text-muted-foreground">{copy.noApiKeyRequired}</p>

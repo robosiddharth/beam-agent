@@ -6,12 +6,25 @@ Extracted from ``run_agent.py``; every method resolves through ``AIAgent``'s MRO
 """
 import logging
 import sys
+from dataclasses import dataclass
+from typing import Optional
 
 from agent.i18n import t
 from agent.session_activity import ActivityProvenance
 
 # Same logger name as the origin module so log records / caplog filters are unchanged.
 logger = logging.getLogger("run_agent")
+
+
+@dataclass
+class AgentNotice:
+    """A notice emitted to user interfaces / logging."""
+    text: str = ""
+    level: str = "info"  # "info", "warning", "error", "success"
+    kind: str = "sticky"  # "sticky", "ttl"
+    ttl_ms: Optional[int] = None
+    key: str = ""
+    id: Optional[str] = None
 
 
 class StatusOutputMixin:
@@ -116,8 +129,6 @@ class StatusOutputMixin:
             self._emit_warning(message)
             return
         import zlib
-
-        from agent.credits_tracker import AgentNotice
 
         key = f"startup-warning.{zlib.crc32(message.encode()):08x}"
         level = "success" if message.startswith("✓") else "warn"  # a recovered provider is good news

@@ -54,7 +54,7 @@ class DeliveryTransport:
 
     @property
     def is_relay(self) -> bool:
-        return self.transport_platform == Platform.RELAY
+        return False
 
     async def send(self, logical_platform: Platform, chat_id: str, content: str,
                    metadata: Optional[dict[str, Any]]) -> Any:
@@ -75,11 +75,6 @@ def resolve_delivery_transport(platform: Platform, config: GatewayConfig,
     # explicitly disabled native adapter never shadows an enabled Relay transport.
     if native is not None and (native_config is None or native_config.enabled):
         return DeliveryTransport(native, native_config, platform)
-    relay, relay_config = live_adapters.get(Platform.RELAY), config.platforms.get(Platform.RELAY)
-    fronts_platform = getattr(relay, "fronts_platform", None)
-    if (relay is not None and (relay_config is None or relay_config.enabled)
-            and callable(fronts_platform) and fronts_platform(platform)):
-        return DeliveryTransport(relay, relay_config, Platform.RELAY)
     return None
 
 

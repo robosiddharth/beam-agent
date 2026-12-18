@@ -100,13 +100,7 @@ let
     inherit npm-lockfile-fix;
   };
 
-  beamTui = callPackage ./tui.nix {
-    inherit beamNpmLib;
-  };
-
-  beamWeb = callPackage ./web.nix {
-    inherit beamNpmLib generatedIcons;
-  };
+  # Removed surfaces (ui-tui, web) are excluded from the two-surface Nix build.
 
   bundledSkills = lib.cleanSourceWith {
     src = ../skills;
@@ -189,10 +183,7 @@ let
       locales = toString bundledLocales;
       optional-mcps = toString bundledOptionalMcps;
     };
-    frontends = {
-      tui = "${beamTui}/lib/beam-tui";
-      web = toString beamWeb;
-    };
+    frontends = { };
     ref = if dirty then null else rev;
     stamp = toString installStampFile;
     env = {
@@ -304,8 +295,6 @@ stdenv.mkDerivation (finalAttrs: {
     in
     {
       inherit
-        beamTui
-        beamWeb
         beamNpmLib
         beamVenv
         agentBuilderSrc

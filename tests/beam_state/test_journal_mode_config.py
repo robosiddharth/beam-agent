@@ -281,7 +281,6 @@ def test_real_db_openers_honor_configured_delete(monkeypatch, tmp_path):
     from agent import verification_evidence
     from cron import executions
     from gateway import delivery_ledger
-    from gateway.platforms.api_server import ResponseStore
     from beam_cli import projects_db
     from beam_cli import kanban_db_connect as kbc
     from beam_state import SessionDB
@@ -341,14 +340,6 @@ def test_real_db_openers_honor_configured_delete(monkeypatch, tmp_path):
     finally:
         projects_conn.close()
 
-    response_store = ResponseStore(db_path=str(tmp_path / "response_store.db"))
-    try:
-        observed["response_store"] = response_store._conn.execute(
-            "PRAGMA journal_mode"
-        ).fetchone()[0].lower()
-    finally:
-        response_store.close()
-
     assert observed == {
         "async_delegation": "delete",
         "delivery_ledger": "delete",
@@ -358,5 +349,4 @@ def test_real_db_openers_honor_configured_delete(monkeypatch, tmp_path):
         "session_db": "delete",
         "kanban": "delete",
         "projects": "delete",
-        "response_store": "delete",
     }

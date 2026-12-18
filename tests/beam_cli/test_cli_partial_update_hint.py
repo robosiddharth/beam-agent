@@ -89,39 +89,3 @@ def test_emit_hint_stays_silent_for_third_party_import_error():
     buf = io.StringIO()
     assert emit_partial_update_hint(exc, file=buf) is False
     assert buf.getvalue() == ""
-
-
-@pytest.mark.parametrize(
-    "name",
-    ["resolve_turn_limit", "split_model_config_default"],
-)
-def test_cmd_chat_prints_update_hint_when_config_helper_is_missing(
-    main_mod, monkeypatch, capsys, name
-):
-    def boom(**_kwargs):
-        raise _missing_config_name_error(name)
-
-    monkeypatch.setitem(sys.modules, "cli", types.SimpleNamespace(main=boom))
-
-    with pytest.raises(SystemExit) as excinfo:
-        main_mod.cmd_chat(_chat_args())
-
-    assert excinfo.value.code == 1
-    err = capsys.readouterr().err
-    assert name in err
-    assert "beam update" in err
-
-
-def test_cmd_chat_still_reraises_unrelated_import_errors(main_mod, monkeypatch):
-    exc = ImportError("cannot import name 'dumps' from 'requests'")
-    exc.name = "requests"
-
-    def boom(**_kwargs):
-        raise exc
-
-    monkeypatch.setitem(sys.modules, "cli", types.SimpleNamespace(main=boom))
-
-    with pytest.raises(ImportError) as excinfo:
-        main_mod.cmd_chat(_chat_args())
-
-    assert excinfo.value is exc

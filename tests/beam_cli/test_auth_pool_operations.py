@@ -85,22 +85,6 @@ def test_refresh_uses_target_grant_and_preserves_sibling(monkeypatch, status):
         server.server_close()
 
 
-def test_add_priority_places_reauthenticated_row_in_multi_entry_pool(monkeypatch):
-    rows = _rows()
-    rows[1]["source"] = "device_code"
-    write_credential_pool("beam", rows)
-    monkeypatch.setattr(auth_commands.auth_mod, "_read_shared_beam_state", lambda: None)
-    monkeypatch.setattr(auth_commands.auth_mod, "_beam_device_code_login", lambda **_kwargs: {
-        "access_token": "fixture-renewed", "refresh_token": "fixture-renewed-refresh",
-        "agent_key": "fixture-agent-key", "expires_at": time.time() + 3600,
-    })
-    auth_commands.auth_add_command(SimpleNamespace(
-        provider="beam", auth_type="oauth", priority=0, label="reauthenticated"))
-    entries = read_credential_pool("beam")
-    assert [e["id"] for e in entries] == ["row1", "row0"]
-    assert entries[0]["priority"] == 0
-
-
 def test_refresh_rejects_ambiguous_and_non_oauth_targets():
     rows = _rows()
     write_credential_pool("openai-codex", rows)
@@ -112,9 +96,3 @@ def test_refresh_rejects_ambiguous_and_non_oauth_targets():
     write_credential_pool("openrouter", rows[:1])
     with pytest.raises(SystemExit, match="not a refreshable"):
         auth_commands.auth_refresh_command(SimpleNamespace(provider="openrouter", target=None))
-    # Beam's resolver refreshes only its singleton, never an independent pool grant.
-    write_credential_pool("beam", _rows())
-    before = read_credential_pool("beam")
-    with pytest.raises(SystemExit, match="not a refreshable"):
-        auth_commands.auth_refresh_command(SimpleNamespace(provider="beam", target="row0"))
-    assert read_credential_pool("beam") == before

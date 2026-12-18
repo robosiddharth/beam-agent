@@ -53,7 +53,6 @@ contextBridge.exposeInMainWorld('beamDesktop', {
   // Union agent roster across every registered connection.
   getAgentRoster: () => ipcRenderer.invoke('beam:agents:roster'),
   openSessionWindow: (sessionId, opts) => ipcRenderer.invoke('beam:window:openSession', sessionId, opts),
-  openSessionInTerminal: (sessionId, opts) => ipcRenderer.invoke('beam:window:openInTerminal', sessionId, opts),
   openWindow: (options?: DesktopProfileRoute) => ipcRenderer.invoke('beam:window:openInstance', options),
   openWorkspaceWindow: (subroute?: string) => ipcRenderer.invoke('beam:window:openWorkspace', subroute),
   openBrowserWindow: tabId => ipcRenderer.invoke('beam:window:openBrowser', tabId),
@@ -322,7 +321,17 @@ contextBridge.exposeInMainWorld('beamDesktop', {
   },
   sshConfigHosts: () => ipcRenderer.invoke('beam:ssh-config:hosts'),
   sshResolveHost: host => ipcRenderer.invoke('beam:ssh-config:resolve', host),
-  probeConnectionConfig: remoteUrl => ipcRenderer.invoke('beam:connection-config:probe', remoteUrl),
+  remoteInstall: {
+    manualCommands: commit => ipcRenderer.invoke('beam:connection-config:remote-install-manual', commit),
+    install: payload => ipcRenderer.invoke('beam:connection-config:install-remote', payload),
+    repair: payload => ipcRenderer.invoke('beam:connection-config:repair-remote', payload),
+    onProgress: callback => {
+      const listener = (_event, payload) => callback(payload)
+      ipcRenderer.on('beam:remote-install:progress', listener)
+
+      return () => ipcRenderer.removeListener('beam:remote-install:progress', listener)
+    }
+  },
   // `options` lets a registry-editor draft sign in BEFORE it is saved: the
   // main process settles the draft's connection id up front so the login
   // window writes into the per-connection cookie jar the saved entry will
@@ -330,15 +339,6 @@ contextBridge.exposeInMainWorld('beamDesktop', {
   oauthLoginConnectionConfig: (remoteUrl, options) =>
     ipcRenderer.invoke('beam:connection-config:oauth-login', remoteUrl, options),
   oauthLogoutConnectionConfig: remoteUrl => ipcRenderer.invoke('beam:connection-config:oauth-logout', remoteUrl),
-  // Beam Cloud: one portal login powers discovery + silent per-agent sign-in
-  // (cloud-auto-discovery Phase 3).
-  cloud: {
-    status: () => ipcRenderer.invoke('beam:cloud:status'),
-    login: () => ipcRenderer.invoke('beam:cloud:login'),
-    logout: () => ipcRenderer.invoke('beam:cloud:logout'),
-    discover: org => ipcRenderer.invoke('beam:cloud:discover', org),
-    agentSignIn: dashboardUrl => ipcRenderer.invoke('beam:cloud:agent-sign-in', dashboardUrl)
-  },
   profile: {
     getDefault: () => ipcRenderer.invoke('beam:profile:default:get'),
     setDefault: (route: DesktopProfileRoute) => ipcRenderer.invoke('beam:profile:default:set', route),
@@ -426,11 +426,6 @@ contextBridge.exposeInMainWorld('beamDesktop', {
   setPreviewGuestHidden: (webContentsId, hidden) =>
     ipcRenderer.send('beam:preview-guest-hidden', { webContentsId, hidden: Boolean(hidden) }),
   openExternal: url => ipcRenderer.invoke('beam:openExternal', url),
-  freeTierChallenge: {
-    // Load the account service's challenge page in a hidden window (revealed
-    // only if the page asks for the human). Resolves with how it ended.
-    run: request => ipcRenderer.invoke('beam:freeTierChallenge:run', request)
-  },
   mcpOauth: {
     // One-shot loopback listener for MCP OAuth against remote backends: bind
     // on this machine, hand redirectUri to mcp.servers.oauth.start, then wait
@@ -720,20 +715,7 @@ contextBridge.exposeInMainWorld('beamDesktop', {
       ipcRenderer.on('beam:updates:progress', listener)
 
       return () => ipcRenderer.removeListener('beam:updates:progress', listener)
-    },
-    takePendingRun: () => ipcRenderer.invoke('beam:updates:metric:take'),
-    ackPendingRun: sent => ipcRenderer.invoke('beam:updates:metric:ack', sent),
-    onPendingRun: callback => {
-      const listener = () => callback()
-      ipcRenderer.on('beam:updates:metric:pending', listener)
-
-      return () => ipcRenderer.removeListener('beam:updates:metric:pending', listener)
     }
-  },
-  desktopMetrics: {
-    setEnabled: (on, profile) => ipcRenderer.invoke('beam:desktop-metrics:set-enabled', on, profile),
-    takeRendererCrashes: () => ipcRenderer.invoke('beam:desktop-metrics:crash:take'),
-    ackRendererCrashes: sent => ipcRenderer.invoke('beam:desktop-metrics:crash:ack', sent)
   },
   themes: {
     fetchMarketplace: id => ipcRenderer.invoke('beam:vscode-theme:fetch', id),

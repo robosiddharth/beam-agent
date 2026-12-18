@@ -78,8 +78,8 @@ export async function refreshProfileRemoteOverrides(names: string[]): Promise<vo
       try {
         const config = await getConnectionConfig(key)
 
-        if ((config.mode === 'remote' || config.mode === 'cloud') && config.remoteUrl) {
-          next[key] = { host: remoteHostLabel(config.remoteUrl) || config.remoteUrl, url: config.remoteUrl }
+        if (config.mode === 'ssh' && config.sshHost) {
+          next[key] = { host: config.sshHost, url: '' }
         }
       } catch {
         // Backend bridge hiccup — leave this profile unbadged until the next refresh.

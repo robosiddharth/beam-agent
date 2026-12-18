@@ -127,32 +127,6 @@ class TestConfigWriting:
         assert config["image_gen"]["model"] == "noenv-model-v1"
 
 
-    def test_plugin_provider_active_overrides_managed_beam_active_label(self, monkeypatch):
-        from beam_cli import tools_config
-
-        monkeypatch.setattr(
-            tools_config,
-            "get_beam_subscription_features",
-            lambda config, **kwargs: SimpleNamespace(
-                features={"image_gen": SimpleNamespace(managed_by_beam=True)}
-            ),
-        )
-
-        config = {"image_gen": {"provider": "openai", "use_gateway": False}}
-        beam_row = {
-            "name": "Beam Subscription",
-            "managed_beam_feature": "image_gen",
-        }
-        openai_row = {
-            "name": "OpenAI",
-            "image_gen_plugin_name": "openai",
-        }
-
-        assert tools_config._is_provider_active(openai_row, config) is True
-        assert tools_config._is_provider_active(beam_row, config) is False
-
-
-
 class TestCodexOAuthBootstrapHook:
     """#102144: the Image Generation 'OpenAI (Codex auth)' row is keyless, so its ``post_setup``
     hook is the only thing that can sign the user in. Selecting it with no Codex credentials must

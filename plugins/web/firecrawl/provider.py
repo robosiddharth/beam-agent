@@ -1,7 +1,7 @@
-"""Firecrawl web search + extract provider (direct SDK, keyless cloud, or Beam tool-gateway).
+"""Firecrawl web search + extract provider (direct SDK or keyless cloud).
 
 Config: ``web.backend`` / ``web.search_backend`` / ``web.extract_backend: firecrawl``.
-Env: FIRECRAWL_API_KEY, FIRECRAWL_API_URL (self-hosted), FIRECRAWL_GATEWAY_URL / TOOL_GATEWAY_*.
+Env: FIRECRAWL_API_KEY, FIRECRAWL_API_URL (self-hosted).
 """
 
 from __future__ import annotations
@@ -13,8 +13,6 @@ from typing import Any, Dict, List, Optional
 import httpx
 
 from plugins.web._common import BaseWebSearchProvider, keyless_extract, keyless_search, search_fail, search_ok, setup_schema
-from tools import managed_tool_gateway as _gateway
-from tools import tool_backend_helpers as _backend_helpers
 from tools.url_safety import is_safe_url
 # Module-level (cheap import) so tests can monkeypatch the policy gate on this module.
 from tools.website_policy import check_website_access
@@ -96,16 +94,7 @@ def _use_keyless_ring(capability: Optional[str] = None) -> bool:
     gateway isn't the selected path for *capability*, and the keyless tier isn't disabled or pinned paid."""
     if _env("FIRECRAWL_API_KEY") or _env("FIRECRAWL_API_URL"):
         return False
-    from tools.tool_backend_helpers import BEAM_MANAGED_PROVIDER, read_web_capability_selection
     from plugins.web.keyless_mcp import use_keyless
-    # Both probes are optional layers: a failing probe never blocks the ring.
-    for probe in (lambda: read_web_capability_selection(capability) == BEAM_MANAGED_PROVIDER,
-                  lambda: _is_tool_gateway_ready() and not _is_explicit_firecrawl_selection()):
-        try:
-            if probe():
-                return False
-        except Exception:
-            pass
     return use_keyless("firecrawl", "")
 
 
@@ -134,71 +123,26 @@ class _KeylessFirecrawlClient:
         return self._post("/v2/scrape", payload)
 
 
-def _get_firecrawl_gateway_url() -> str:
-    return _gateway.build_vendor_gateway_url("firecrawl")
-
-
-def _is_tool_gateway_ready() -> bool:
-    """True when gateway URL + Beam Subscriber token are available."""
-    return _gateway.resolve_managed_tool_gateway("firecrawl", token_reader=_gateway.peek_beam_access_token) is not None
-
-
 def check_firecrawl_api_key() -> bool:
-    """True when the route selected via ``beam tools`` (or, on a never-configured
-    install, either route) is usable."""
-    from tools.tool_backend_helpers import BEAM_MANAGED_PROVIDER, read_web_capability_selection
-
-    def _usable(selected) -> bool:
-        if selected == BEAM_MANAGED_PROVIDER:
-            return _is_tool_gateway_ready()
-        return _get_direct_firecrawl_config() is not None or (selected is None and _is_tool_gateway_ready())
-
-    # Search and extract can each pick their route (own key vs gateway); usable if either one is.
-    return any(_usable(read_web_capability_selection(cap)) for cap in ("search", "extract"))
-
-
-def is_managed_route(capability: Optional[str] = None) -> bool:
-    """True when Firecrawl calls for *capability* go through the Beam Tool Gateway rather than the user's
-    own key / instance — the same decision :func:`_get_firecrawl_client` makes, without building a client."""
-    from tools.tool_backend_helpers import BEAM_MANAGED_PROVIDER, read_web_capability_selection
-    selected = read_web_capability_selection(capability)
-    if selected is not None or _is_explicit_firecrawl_selection():
-        return selected == BEAM_MANAGED_PROVIDER
-    return _get_direct_firecrawl_config() is None and _is_tool_gateway_ready()
+    """True when direct Firecrawl credentials are configured."""
+    return _get_direct_firecrawl_config() is not None
 
 
 def _firecrawl_backend_help_suffix() -> str:
-    return ", or use the Beam Tool Gateway via your subscription (FIRECRAWL_GATEWAY_URL or TOOL_GATEWAY_DOMAIN)" if _backend_helpers.managed_beam_tools_enabled() else ""
+    return ""
 
 
 def _get_firecrawl_client(capability: Optional[str] = None) -> Any:
-    """Get or create the cached Firecrawl client. Strict selection semantics on the stored selection for
-    *capability* (``web.<capability>_backend``, else the shared ``web`` selection): ``"beam"`` → managed Tool
-    Gateway ONLY; any other stored backend → direct Firecrawl ONLY (never a silent managed fallback billed to
-    Beam); never-configured → direct when present, else managed. Raises ValueError when the resolved path is
-    unusable."""
+    """Get or create the cached direct Firecrawl client."""
     wt = _wt()
-    from tools.tool_backend_helpers import BEAM_MANAGED_PROVIDER, read_web_capability_selection, selection_error
+    from tools.tool_backend_helpers import read_web_capability_selection, selection_error
     selected = read_web_capability_selection(capability)
     direct_config = _get_direct_firecrawl_config()
 
-    def _managed():
-        gw = _gateway.resolve_managed_tool_gateway("firecrawl", token_reader=_gateway.read_beam_access_token)
-        if gw is None:
-            return None
-        return "sdk", {"api_key": gw.beam_user_token, "api_url": gw.gateway_origin}, ("tool-gateway", gw.gateway_origin, gw.beam_user_token)
-
     def _unconfigured_message() -> str:
-        message = "Web tools are not configured. Set FIRECRAWL_API_KEY for cloud Firecrawl or set FIRECRAWL_API_URL for a self-hosted Firecrawl instance."
-        if _backend_helpers.managed_beam_tools_enabled():
-            return message + " With your Beam subscription you can also use the Tool Gateway. run `beam tools` and select Beam Subscription as the web provider."
-        return message + " " + _backend_helpers.beam_tool_gateway_unavailable_message("managed Firecrawl web tools")
+        return "Web tools are not configured. Set FIRECRAWL_API_KEY for cloud Firecrawl or set FIRECRAWL_API_URL for a self-hosted Firecrawl instance."
 
-    # (resolved config, log detail, error message) per selection state; the message is built lazily.
-    if selected == BEAM_MANAGED_PROVIDER:
-        resolved, log, message = _managed(), "the Beam Subscription web selection is stored but the tool gateway is unavailable.", lambda: selection_error(
-            "web", BEAM_MANAGED_PROVIDER, "the Beam Tool Gateway is not available (not entitled or unreachable)")
-    elif selected is not None or _is_explicit_firecrawl_selection():
+    if selected is not None or _is_explicit_firecrawl_selection():
         # Stored vendor selection (shared name, or a per-capability key naming firecrawl): direct only (no
         # credentials → explicit selection unlocks keyless cloud mode). A per-capability key naming ANOTHER
         # vendor is not a firecrawl selection: the other capability's ladder reached firecrawl on its own,
@@ -207,8 +151,8 @@ def _get_firecrawl_client(capability: Optional[str] = None) -> Any:
             "web", selected or "firecrawl", "neither FIRECRAWL_API_KEY nor FIRECRAWL_API_URL is set")
     elif direct_config is not None:
         resolved = direct_config
-    else:  # never-configured web section: legacy managed fallback
-        resolved, log, message = _managed(), "missing direct config and tool-gateway auth.", _unconfigured_message
+    else:
+        resolved, log, message = None, "missing direct Firecrawl config.", _unconfigured_message
     if resolved is None:
         logger.error("Firecrawl client initialization failed: %s", log)
         raise ValueError(message())

@@ -139,7 +139,7 @@ def test_current_installer_publishes_real_dependencies_and_warm_path(tmp_path, s
     assert json.loads((install / ".beam-bootstrap-complete").read_text())["pinnedCommit"] == commit
     facts = next((home / ".beam/installs").glob("*/facts.json"))
     selection = json.loads(facts.read_text())["packages"]["venv"]
-    launcher = home / ".local/bin/beam"
+    launcher = install / ".beam/bin/beam"
     child = json.loads(run([str(launcher), "from elsewhere"]).stdout)
     assert child["argv"] == ["from elsewhere"]
     assert Path(child["module"]).is_relative_to(Path(selection["environment"]))
