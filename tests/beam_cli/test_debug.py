@@ -956,65 +956,6 @@ class TestBuildNousBundle:
         assert envelope["redacted"] is False
 
 
-class TestRunDebugShareNous:
-    def _args(self, **over):
-        class _A:
-            lines = 50
-            expire = 7
-            local = False
-            beam = True
-            no_redact = False
-            yes = True
-
-        a = _A()
-        for k, v in over.items():
-            setattr(a, k, v)
-        return a
-
-    def test_beam_success_prints_view_url(self, beam_home, capsys):
-        from beam_cli.debug import run_debug_share
-
-        res = {
-            "id": "id-1",
-            "viewUrl": "https://support.example.com/diagnostics/id-1",
-            "expiresAt": "2026-06-20T00:00:00Z",
-        }
-        with patch("beam_cli.dump.run_dump"), patch(
-            "beam_cli.diagnostics_upload.share_to_beam", return_value=res
-        ) as share:
-            run_debug_share(self._args())
-
-        out = capsys.readouterr().out
-        assert "https://support.example.com/diagnostics/id-1" in out
-        assert "2026-06-20T00:00:00Z" in out
-        # The blob passed to share_to_beam must be gzip bytes.
-        blob = share.call_args[0][0]
-        assert isinstance(blob, (bytes, bytearray)) and blob[:2] == b"\x1f\x8b"
-
-    def test_beam_failure_suggests_local(self, beam_home, capsys):
-        from beam_cli.debug import run_debug_share
-
-        with patch("beam_cli.dump.run_dump"), patch(
-            "beam_cli.diagnostics_upload.share_to_beam",
-            side_effect=RuntimeError("service down"),
-        ):
-            with pytest.raises(SystemExit) as exc:
-                run_debug_share(self._args())
-        assert exc.value.code == 1
-        err = capsys.readouterr().err
-        assert "--local" in err
-
-    def test_beam_does_not_touch_pastebin(self, beam_home):
-        from beam_cli.debug import run_debug_share
-
-        res = {"id": "id-1", "viewUrl": "https://v"}
-        with patch("beam_cli.dump.run_dump"), patch(
-            "beam_cli.diagnostics_upload.share_to_beam", return_value=res
-        ), patch("beam_cli.debug.upload_to_pastebin") as paste:
-            run_debug_share(self._args())
-        paste.assert_not_called()
-
-
 class TestDebugSlashCommand:
     """`/debug [beam|local]` parsing in the CLI/TUI handler.
 

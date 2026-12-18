@@ -1780,6 +1780,37 @@ _is_terminal_codex_oauth_refresh_error = partial(
     _is_terminal_refresh_error, provider="openai-codex")
 
 
+def _status_from_pool_list(
+    pool: list[Any],
+    *,
+    auth_mode: str,
+    is_expiring,
+) -> dict[str, Any] | None:
+    """Return an OAuth status dict from the first active entry in a pool list."""
+    for entry in pool:
+        if not isinstance(entry, dict):
+            continue
+        status_val = str(entry.get("last_status") or entry.get("status") or "").lower()
+        if status_val in ("dead", "disabled", "rate_limited", "exhausted"):
+            continue
+        token = entry.get("access_token") or entry.get("api_key")
+        if not token:
+            continue
+        lbl = entry.get("label") or entry.get("id") or "default"
+        out: dict[str, Any] = {
+            "logged_in": True,
+            "auth_store": str(_auth_file_path()),
+            "auth_mode": auth_mode,
+            "source": f"pool:{lbl}",
+            "expiring": bool(is_expiring(token, 0)) if callable(is_expiring) else False,
+        }
+        for key in ("base_url", "last_refresh", "account_id", "email", "expires_at"):
+            if key in entry:
+                out[key] = entry[key]
+        return out
+    return None
+
+
 def _pool_first_oauth_status(
     provider: str,
     *,
@@ -1791,26 +1822,9 @@ def _pool_first_oauth_status(
     """Read-only OAuth status snapshot: credential pool first, then legacy provider store."""
     pool = read_credential_pool(provider)
     if isinstance(pool, list) and pool:
-        for entry in pool:
-            if not isinstance(entry, dict):
-                continue
-            status_val = str(entry.get("last_status") or entry.get("status") or "").lower()
-            if status_val in ("dead", "disabled", "rate_limited", "exhausted"):
-                continue
-            token = entry.get("access_token") or entry.get("api_key")
-            if token:
-                lbl = entry.get("label") or entry.get("id") or "default"
-                out: dict[str, Any] = {
-                    "logged_in": True,
-                    "auth_store": str(_auth_file_path()),
-                    "auth_mode": auth_mode,
-                    "source": f"pool:{lbl}",
-                    "expiring": bool(is_expiring(token, 0)) if callable(is_expiring) else False,
-                }
-                for key in ("base_url", "last_refresh", "account_id", "email", "expires_at"):
-                    if key in entry:
-                        out[key] = entry[key]
-                return out
+        list_status = _status_from_pool_list(pool, auth_mode=auth_mode, is_expiring=is_expiring)
+        if list_status is not None:
+            return list_status
     creds_map = pool.get("credentials") if isinstance(pool, dict) else None
     if isinstance(creds_map, dict) and creds_map:
         active_label = pool.get("active")

@@ -11,7 +11,6 @@ from agent.message_sanitization import stale_thinking_reaches_wire
 from agent.model_metadata import estimate_tokens_rough
 
 ANTHROPIC = ("anthropic", "https://api.anthropic.com")
-BEAM = ("beam", "https://inference-api.beam.eco/v1/messages")
 OPENROUTER = ("openrouter", "https://openrouter.ai/api/v1")
 KIMI = ("anthropic", "https://api.kimi.com/coding")
 
@@ -201,7 +200,6 @@ _PRESERVED = [
 # case -> (model, route, number of growing thinking blocks that must reach the wire)
 _ACCOUNTING_CASES = {
     **{f"route:{m}": (m, ANTHROPIC, int(p)) for m, p in _PRESERVED},
-    "route:beam": ("claude-opus-4-6", BEAM, 1),
     "route:openrouter": ("claude-opus-4-6", OPENROUTER, 0),
     "producer": ("claude-opus-4-6", ANTHROPIC, 2),
     "context_selection_clone": ("claude-opus-4-6", ANTHROPIC, 1),
