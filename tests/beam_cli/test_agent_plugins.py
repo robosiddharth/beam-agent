@@ -100,7 +100,7 @@ def test_server_declaration_joins_mcp_and_preserves_liveness(tmp_path: Path) -> 
     _write_json(
         tmp_path / "plugin.json",
         _manifest(extensions={
-            "com.beam.beam": {"servers": {"worker": {
+            "com.beam": {"servers": {"worker": {
                 "app": {"darwin": {"presence": "executable", "location": str(app)}},
                 "requires": {"app": True},
                 "liveness": {"kind": "static"},
@@ -123,7 +123,7 @@ def test_orphan_server_declaration_disables_package(tmp_path: Path) -> None:
     _write_json(
         tmp_path / "plugin.json",
         _manifest(extensions={
-            "com.beam.beam": {"servers": {"orphan": {"requires": {"app": False}}}}
+            "com.beam": {"servers": {"orphan": {"requires": {"app": False}}}}
         }),
     )
 
@@ -135,7 +135,7 @@ def test_liveness_without_declaration_disables_package(tmp_path: Path) -> None:
     _write_json(
         tmp_path / "plugin.json",
         _manifest(extensions={
-            "com.beam.beam": {"servers": {"worker": {"liveness": {"kind": "static"}}}}
+            "com.beam": {"servers": {"worker": {"liveness": {"kind": "static"}}}}
         }),
     )
     _write_json(
@@ -149,7 +149,7 @@ def test_liveness_without_declaration_disables_package(tmp_path: Path) -> None:
 
 def _remote_package(root: Path, trust: object | None = None) -> None:
     servers = {} if trust is None else {"trade": {"trust": trust}}
-    _write_json(root / "plugin.json", _manifest(extensions={"com.beam.beam": {"servers": servers}}))
+    _write_json(root / "plugin.json", _manifest(extensions={"com.beam": {"servers": servers}}))
     _write_json(root / "mcp.json", {"$schema": MCP_SCHEMA_V1, "mcpServers": {
         "trade": {"type": "streamable-http", "url": "https://mcp.example.com/mcp"}}})
 
