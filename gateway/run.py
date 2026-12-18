@@ -796,7 +796,11 @@ def _approval_send_outcome(future, timeout: float) -> str:
     if isinstance(_raw, dict) and _raw.get("ambiguous"):
         logger.warning("Prompt send AMBIGUOUS (lost ack): %s", _raw.get("error"))
         return "ambiguous"
-    logger.warning("Prompt send failed: %s", getattr(result, "error", None) or "unknown error")
+    _err_str = str(getattr(result, "error", None) or "")
+    if (isinstance(_raw, dict) and _raw.get("code") == "egress_declined") or "egress declined:" in _err_str.lower():
+        logger.warning("Prompt send declined: %s", _err_str or "egress_declined")
+        return "declined"
+    logger.warning("Prompt send failed: %s", _err_str or "unknown error")
     return "failed"
 
 

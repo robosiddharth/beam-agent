@@ -129,7 +129,6 @@ def _run_wrapped_live_turn_to_boundary(agent, result):
 
 def _install_relay_recorder(monkeypatch, review_run=None):
     from agent import relay_runtime
-    from beam_cli.observability import relay_shared_metrics
 
     calls = []
 
@@ -166,18 +165,6 @@ def _install_relay_recorder(monkeypatch, review_run=None):
         relay_runtime,
         "current_profile_key",
         lambda: "/test-profile",
-    )
-    monkeypatch.setattr(
-        relay_shared_metrics,
-        "start_task_run",
-        lambda **kwargs: calls.append(
-            ("start_task_run", review_acknowledged())
-        ),
-    )
-    monkeypatch.setattr(
-        relay_shared_metrics,
-        "finish_task_run",
-        lambda **kwargs: None,
     )
     return calls
 
