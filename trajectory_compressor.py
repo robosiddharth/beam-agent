@@ -26,7 +26,6 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 
 from utils import base_url_host_matches, base_url_hostname
-import fire
 from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TaskProgressColumn, TimeElapsedColumn, TimeRemainingColumn
 from rich.console import Console
 from beam_constants import OPENROUTER_BASE_URL, get_beam_home
@@ -865,4 +864,6 @@ def main(input: str, output: str | None = None, config: str = "configs/trajector
 
 
 if __name__ == "__main__":
+    import fire
+
     fire.Fire(main)
