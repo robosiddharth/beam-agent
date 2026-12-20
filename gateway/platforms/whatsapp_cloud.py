@@ -211,12 +211,12 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
         # Latest inbound wamid per chat: Meta's typing/read-receipt API needs a
         # message_id to attach to, and the base send_typing contract has none.
         self._last_inbound_wamid_by_chat: OrderedDict[str, str] = OrderedDict()
-        # Interactive-button state: short id (in the button payload) → session_key for
-        # the gateway resolver. Popped on tap; FIFO-capped via bounded_put so ignored
-        # prompts don't accumulate (an evicted tap degrades to text fallback).
-        self._clarify_state: OrderedDict[str, str] = OrderedDict()
-        self._exec_approval_state: OrderedDict[str, str] = OrderedDict()
-        self._slash_confirm_state: OrderedDict[str, str] = OrderedDict()
+        # Interactive-button state: short id (in the button payload) → bound owner record
+        # (session_key, sender_id, chat_id, optional request_id) for the gateway resolver.
+        # Popped on tap; FIFO-capped via bounded_put so ignored prompts don't accumulate.
+        self._clarify_state: OrderedDict[str, Any] = OrderedDict()
+        self._exec_approval_state: OrderedDict[str, Any] = OrderedDict()
+        self._slash_confirm_state: OrderedDict[str, Any] = OrderedDict()
         self._runner = self._http_client = None
 
     # ------------------------------------------------------------------ helpers
@@ -417,18 +417,29 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
     # ------------------------------------------------------------------ interactive messages
     async def _send_interactive(
         self, chat_id: str, interactive: dict[str, Any], metadata: Optional[dict[str, Any]],
-        state: OrderedDict[str, str], state_id: str, session_key: str,
+        state: OrderedDict[str, Any], state_id: str, session_key: str,
+        request_id: Optional[str] = None,
     ) -> SendResult:
         """POST an ``interactive`` message (caller supplies ``type``/``body``/``action``) and, on
-        success, remember ``state_id → session_key`` for the tap. Free-form interactives need no
-        Meta approval but are only valid inside the 24h window — fine, all senders here reply to a user."""
+        success, remember ``state_id`` bound to ``session_key``, ``sender_id``, ``chat_id``, and
+        optional ``request_id`` for the tap. Free-form interactives need no Meta approval but are
+        only valid inside the 24h window — fine, all senders here reply to a user."""
         result = await self._post_message_result(
             self._outbound_payload(chat_id, "interactive", interactive, _reply_to_from(metadata)),
             fail_log="[whatsapp_cloud] interactive send failed",
             reject_log="[whatsapp_cloud] interactive rejected (status=%d): %s",
         )
         if result.success:
-            bounded_put(state, state_id, session_key, INTERACTIVE_STATE_CACHE_SIZE)
+            meta = metadata or {}
+            sender_id = str(meta.get("sender_id") or meta.get("user_id") or chat_id or "").strip()
+            entry: dict[str, Any] = {
+                "session_key": session_key,
+                "sender_id": sender_id,
+                "chat_id": str(chat_id or "").strip(),
+            }
+            if request_id:
+                entry["request_id"] = request_id
+            bounded_put(state, state_id, entry, INTERACTIVE_STATE_CACHE_SIZE)
         return result
 
     @staticmethod
@@ -504,8 +515,10 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
             self._truncate_body(prompt.text),
             (f"appr:{approval_id}:approve", self._truncate_button_label(t("platform.whatsapp.approve_button"))),
             (f"appr:{approval_id}:deny", self._truncate_button_label(t("platform.whatsapp.deny_button"))))
+        request_id = str((prompt.metadata or {}).get("request_id") or "").strip() or None
         return await self._send_interactive(
-            prompt.chat_id, interactive, prompt.metadata, self._exec_approval_state, approval_id, prompt.session_key)
+            prompt.chat_id, interactive, prompt.metadata, self._exec_approval_state, approval_id,
+            prompt.session_key, request_id=request_id)
 
     async def send_slash_confirm(
         self, chat_id: str, title: str, message: str, session_key: str, confirm_id: str, metadata: Optional[dict[str, Any]] = None,
@@ -845,7 +858,22 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
         # Unknown prefix (maybe a plugin-defined adapter's) — text dispatch is the safe default.
         if handler is None or len(parts) != 3:
             return False
-        return await handler(self, str(raw_message.get("from") or ""), inner, parts)
+        state_map = {
+            "cl:": (self._clarify_state, parts[1]),
+            "appr:": (self._exec_approval_state, parts[1]),
+            "sc:": (self._slash_confirm_state, parts[2]),
+        }
+        state_dict, state_key = state_map[f"{parts[0]}:"]
+        entry = state_dict.get(state_key)
+        if isinstance(entry, dict):
+            bound_sender = str(entry.get("sender_id") or "").strip()
+            if bound_sender and sender_id != bound_sender:
+                logger.warning(
+                    "[whatsapp_cloud] Rejected interactive tap from %s for %s owned by %s (button_id=%r)",
+                    sender_id, state_key, bound_sender, button_id,
+                )
+                return True  # claim without popping so the owner can still respond
+        return await handler(self, sender_id, inner, parts)
 
     async def _reply_best_effort(self, to: str, text: str, fail_log: str) -> None:
         try:
@@ -855,25 +883,28 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
 
     @staticmethod
     def _pop_tap_state(
-        state: OrderedDict[str, str], key: str, stale_log: str, choice: str = "", valid: tuple = (),
-    ) -> Optional[str]:
-        """Pop the session_key for a tapped prompt. None (info-logged) when nothing is live — likely
+        state: OrderedDict[str, Any], key: str, stale_log: str, choice: str = "", valid: tuple = (),
+    ) -> Optional[dict[str, Any]]:
+        """Pop the bound entry for a tapped prompt. None (info-logged) when nothing is live — likely
         a stale tap; an unrecognised ``choice`` keeps the prompt live and also yields None."""
-        session_key = state.pop(key, None)
-        if not session_key:
+        raw = state.pop(key, None)
+        if not raw:
             logger.info(stale_log, key)
-        elif valid and choice not in valid:
-            state[key] = session_key
             return None
-        return session_key
+        if valid and choice not in valid:
+            state[key] = raw
+            return None
+        if isinstance(raw, dict):
+            return raw
+        return {"session_key": raw}
 
     async def _handle_clarify_tap(self, to: str, inner: dict[str, Any], parts: list) -> bool:
         _, clarify_id, choice = parts
-        session_key = self._pop_tap_state(
+        entry = self._pop_tap_state(
             self._clarify_state, clarify_id,
             "[whatsapp_cloud] clarify tap with no matching state (clarify_id=%s) — likely stale; falling back to text",
         )
-        if not session_key:
+        if not entry or not entry.get("session_key"):
             return False
         clarify_gateway = _optional_module(
             "tools.clarify_gateway", "[whatsapp_cloud] clarify resolver unavailable; falling back to text dispatch"
@@ -894,14 +925,14 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
                 logger.info("[whatsapp_cloud] clarify 'Other' tap but entry missing (clarify_id=%s); falling back to text", clarify_id)
                 return False
             # Keep the mapping live for further taps on the same prompt.
-            self._clarify_state[clarify_id] = session_key
+            self._clarify_state[clarify_id] = entry if len(entry) > 1 else entry["session_key"]
             await self._reply_best_effort(to, t("platform.whatsapp.clarify_type_answer"), "[whatsapp_cloud] clarify other-prompt failed")
             return True
         try:
             idx = int(choice)
         except ValueError:
             logger.warning("[whatsapp_cloud] clarify tap had non-int choice: %r", choice)
-            self._clarify_state[clarify_id] = session_key  # a follow-up text can still resolve
+            self._clarify_state[clarify_id] = entry if len(entry) > 1 else entry["session_key"]  # a follow-up text can still resolve
             return False
         # Title is the numeric label; the agent has the prompt in context to interpret it.
         if not clarify_gateway.resolve_gateway_clarify(clarify_id, str(inner.get("title") or str(idx + 1))):
@@ -911,17 +942,22 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
 
     async def _handle_approval_tap(self, to: str, inner: dict[str, Any], parts: list) -> bool:
         _, approval_id, choice = parts
-        session_key = self._pop_tap_state(
+        entry = self._pop_tap_state(
             self._exec_approval_state, approval_id,
             "[whatsapp_cloud] approval tap with no matching state (approval_id=%s) — likely stale; falling back to text",
             choice, ("approve", "deny"),
         )
-        if not session_key:
+        if not entry or not entry.get("session_key"):
             return False
+        session_key = entry["session_key"]
+        request_id = entry.get("request_id")
         approval = _optional_module("tools.approval", "[whatsapp_cloud] approval resolver unavailable")
         if approval is None:
             return False
-        count = approval.resolve_gateway_approval(session_key, choice)
+        if request_id:
+            count = approval.resolve_gateway_approval(session_key, choice, request_id=request_id)
+        else:
+            count = approval.resolve_gateway_approval(session_key, choice)
         # A tap after the wait timed out (count == 0) must not claim approval:
         # the command was already denied fail-closed.
         if count:
@@ -934,13 +970,14 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
 
     async def _handle_slash_confirm_tap(self, to: str, inner: dict[str, Any], parts: list) -> bool:
         _, choice, confirm_id = parts
-        session_key = self._pop_tap_state(
+        entry = self._pop_tap_state(
             self._slash_confirm_state, confirm_id,
             "[whatsapp_cloud] slash_confirm tap with no matching state (confirm_id=%s) — likely stale",
             choice, ("once", "always", "cancel"),
         )
-        if not session_key:
+        if not entry or not entry.get("session_key"):
             return False
+        session_key = entry["session_key"]
         slash_confirm = _optional_module("tools.slash_confirm", "[whatsapp_cloud] slash_confirm resolver unavailable")
         if slash_confirm is None:
             return False

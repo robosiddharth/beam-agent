@@ -97,6 +97,45 @@ def test_turn_end_unregister_reports_withdrawn_prompt(gateway_session):
     assert "denied by user" in denied["message"]
 
 
+def test_unregister_sets_entry_cancelled_before_wake(gateway_session):
+    """``unregister_gateway_notify`` stamps ``entry.cancelled`` truthy before waking the event."""
+    thread, holder = _run_gate_until_pending()
+    entry = mod._gateway_queues[SESSION_KEY][0]
+    mod.unregister_gateway_notify(SESSION_KEY)
+    thread.join(timeout=10)
+    assert not thread.is_alive()
+    assert entry.cancelled
+    _assert_withdrawn(holder["result"], "the turn ended before the prompt was answered")
+
+
+@pytest.mark.parametrize("bad_choice", ["", "maybe", "yes", "allow", "permanent", None, "deny"])
+def test_unrecognized_gateway_choice_fails_closed(gateway_session, bad_choice):
+    """Non-allowlisted choice strings in ``resolve_gateway_approval`` and ``_human_decision``
+    must fail closed as denied rather than granting execution."""
+    thread, holder = _run_gate_until_pending()
+    assert mod.resolve_gateway_approval(SESSION_KEY, bad_choice) == 1
+    thread.join(timeout=10)
+    assert not thread.is_alive()
+    result = holder["result"]
+    assert result["approved"] is False
+    assert result["outcome"] == "denied"
+    assert "denied by user" in result["message"]
+
+
+def test_human_decision_rejects_unrecognized_choice_directly(gateway_session, monkeypatch):
+    """Even if an unrecognized choice bypasses ``resolve_gateway_approval``, ``_human_decision``
+    itself fails closed."""
+    monkeypatch.setattr(
+        mod,
+        "_await_gateway_decision",
+        lambda *_a, **_kw: {"resolved": True, "choice": "totally_invalid", "reason": None},
+    )
+    mod.register_gateway_notify(SESSION_KEY, lambda _data: None)
+    result = mod.check_all_command_guards("rm -rf .git", "local")
+    assert result["approved"] is False
+    assert result["outcome"] == "denied"
+
+
 def test_session_boundary_teardown_reports_withdrawn_prompt(gateway_session):
     """``clear_session`` (/new, /reset, auto-reset) wakes the wait with no decision: the result
     is a withdrawn prompt, not a user deny."""

@@ -1060,7 +1060,11 @@ class TestSendClarifyButtons:
         assert buttons[2]["reply"]["id"] == "cl:abc123:2"
         body_text = payload["interactive"]["body"]["text"]
         assert "Alpha" in body_text and "Bravo" in body_text and "Charlie" in body_text
-        assert adapter._clarify_state["abc123"] == "sess-1"
+        assert adapter._clarify_state["abc123"] == {
+            "session_key": "sess-1",
+            "sender_id": "15551234567",
+            "chat_id": "15551234567",
+        }
 
 
 class TestSendExecApprovalButtons:
@@ -1097,7 +1101,11 @@ class TestSendExecApprovalButtons:
         body = payload["interactive"]["body"]["text"]
         assert "rm -rf /tmp/foo" in body
         assert "cleanup script" in body
-        assert adapter._exec_approval_state[approval_id] == "sess-app-1"
+        assert adapter._exec_approval_state[approval_id] == {
+            "session_key": "sess-app-1",
+            "sender_id": "15551234567",
+            "chat_id": "15551234567",
+        }
 
 
 class TestSendSlashConfirmButtons:
@@ -1125,7 +1133,11 @@ class TestSendSlashConfirmButtons:
         buttons = payload["interactive"]["action"]["buttons"]
         ids = [b["reply"]["id"] for b in buttons]
         assert ids == ["sc:once:cf-9", "sc:always:cf-9", "sc:cancel:cf-9"]
-        assert adapter._slash_confirm_state["cf-9"] == "sess-sc-1"
+        assert adapter._slash_confirm_state["cf-9"] == {
+            "session_key": "sess-sc-1",
+            "sender_id": "15551234567",
+            "chat_id": "15551234567",
+        }
 
 
 @pytest.mark.usefixtures("authorized_interactive_env")
@@ -1305,6 +1317,82 @@ class TestDispatchInteractiveReplyAuthorization:
 
         assert handled is True
         assert calls == [("sess-app-1", "approve")]
+
+
+class TestInteractiveOwnerBindingAndRequestId:
+    """BUG-117 + BUG-72 regression tests (sync wrappers via asyncio.run)."""
+
+    def test_wrong_sender_rejected_and_state_preserved(self, monkeypatch, authorized_interactive_env):
+        adapter = _make_adapter()
+        adapter._http_client = MagicMock()
+        adapter._http_client.post = AsyncMock(
+            return_value=_mock_httpx_response(200, {"messages": [{"id": "wamid.a1"}]})
+        )
+        send_result = asyncio.run(adapter.send_exec_approval(
+            chat_id="15551111111",
+            command="rm -rf /tmp/foo",
+            session_key="sess-owner",
+            description="cleanup",
+            metadata={"sender_id": "15551111111", "request_id": "req-1"},
+        ))
+        assert send_result.success
+        approval_id = next(iter(adapter._exec_approval_state))
+        calls = []
+        monkeypatch.setattr(
+            "tools.approval.resolve_gateway_approval",
+            lambda *a, **kw: calls.append((a, kw)) or 1,
+        )
+        raw = {
+            "from": "15559999999",
+            "type": "interactive",
+            "interactive": {
+                "type": "button_reply",
+                "button_reply": {"id": f"appr:{approval_id}:approve", "title": "Approve"},
+            },
+        }
+        handled = asyncio.run(adapter._dispatch_interactive_reply(raw, {}))
+        assert handled is True
+        assert calls == []
+        assert approval_id in adapter._exec_approval_state
+
+    def test_out_of_order_tap_resolves_exact_request_id(self, monkeypatch, authorized_interactive_env):
+        adapter = _make_adapter()
+        adapter._http_client = MagicMock()
+        adapter._http_client.post = AsyncMock(
+            return_value=_mock_httpx_response(200, {"messages": [{"id": "wamid.a1"}]})
+        )
+        asyncio.run(adapter.send_exec_approval(
+            chat_id="15551234567",
+            command="echo first",
+            session_key="sess-ooo",
+            description="first",
+            metadata={"request_id": "req-first"},
+        ))
+        asyncio.run(adapter.send_exec_approval(
+            chat_id="15551234567",
+            command="echo second",
+            session_key="sess-ooo",
+            description="second",
+            metadata={"request_id": "req-second"},
+        ))
+        first_id, second_id = list(adapter._exec_approval_state.keys())
+        calls = []
+        monkeypatch.setattr(
+            "tools.approval.resolve_gateway_approval",
+            lambda session_key, choice, **kw: calls.append((session_key, choice, kw.get("request_id"))) or 1,
+        )
+        raw_second = {
+            "from": "15551234567",
+            "type": "interactive",
+            "interactive": {
+                "type": "button_reply",
+                "button_reply": {"id": f"appr:{second_id}:approve", "title": "Approve"},
+            },
+        }
+        assert asyncio.run(adapter._dispatch_interactive_reply(raw_second, {})) is True
+        assert calls == [("sess-ooo", "approve", "req-second")]
+        assert first_id in adapter._exec_approval_state
+        assert second_id not in adapter._exec_approval_state
 
 
 @pytest.mark.usefixtures("authorized_interactive_env")
