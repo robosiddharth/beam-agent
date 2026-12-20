@@ -22,8 +22,7 @@ class TestFetchOpenRouterModels:
         monkeypatch.setattr(_models_mod, "_openrouter_catalog_cache", None)
         # Pin the remote manifest out too — otherwise the fallback silently
         # depends on whatever the deployed catalog currently contains.
-        with patch("beam_cli.model_catalog.get_curated_openrouter_models", return_value=None), \
-             patch("beam_cli.models._urlopen_model_catalog_request", side_effect=OSError("boom")):
+        with patch("beam_cli.models._urlopen_model_catalog_request", side_effect=OSError("boom")):
             models = fetch_openrouter_models(force_refresh=True)
 
         assert models == OPENROUTER_MODELS
@@ -68,10 +67,7 @@ class TestFetchOpenRouterModels:
             ],
         )
         monkeypatch.setattr(_models_mod, "_openrouter_catalog_cache", None)
-        with (
-            patch("beam_cli.model_catalog.get_curated_openrouter_models", return_value=[]),
-            patch("beam_cli.models._urlopen_model_catalog_request", return_value=_Resp()),
-        ):
+        with patch("beam_cli.models._urlopen_model_catalog_request", return_value=_Resp()):
             models = fetch_openrouter_models(force_refresh=True)
 
         ids = [mid for mid, _ in models]

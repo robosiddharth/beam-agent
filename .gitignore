@@ -73,6 +73,7 @@ privvy*
 images/
 __pycache__/
 hermes_agent.egg-info/
+beam_agent.egg-info/
 wandb/
 testlogs
 playwright-report/

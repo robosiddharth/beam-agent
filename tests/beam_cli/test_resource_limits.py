@@ -205,7 +205,6 @@ async def test_gateway_startup_applies_limit_before_gateway_initialization(monke
 
 def test_serve_startup_applies_limit_before_web_server(monkeypatch):
     from beam_cli import main as cli_main
-    from beam_cli import main_web_build
     import beam_cli.plugins
     import beam_cli.web_server
 
@@ -223,7 +222,6 @@ def test_serve_startup_applies_limit_before_web_server(monkeypatch):
         lambda: calls.append("limit"),
     )
     monkeypatch.setattr(cli_main, "_sync_bundled_skills_quietly", lambda: None)
-    monkeypatch.setattr(main_web_build, "_build_web_ui", lambda *args, **kwargs: True)
     monkeypatch.setattr(cli_main, "_maybe_setup_dashboard_auth_interactively", lambda args: None)
     monkeypatch.setattr(beam_cli.plugins, "discover_plugins", lambda: None)
     served: dict = {}
