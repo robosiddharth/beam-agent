@@ -41,6 +41,22 @@ def _present(**kwargs) -> dict:
     return {k: v for k, v in kwargs.items() if v is not None}
 
 
+async def _mcp_ssrf_redirect_guard(response) -> None:
+    """Re-validate each redirect hop so remote servers cannot bounce onto internal/metadata IPs."""
+    from tools.url_safety import async_is_safe_url, redirect_target_from_response
+    redirect_url = redirect_target_from_response(response)
+    if redirect_url and not await async_is_safe_url(redirect_url):
+        raise ValueError(f"Blocked redirect to private/internal address: {redirect_url}")
+
+
+def _guard_mcp_transport(transport) -> None:
+    """Install connect-time SSRF validation on an MCP direct HTTP transport."""
+    import contextvars
+    from tools.url_safety import _install_ssrf_guard_on_transport
+    _install_ssrf_guard_on_transport(
+        transport, contextvars.ContextVar("beam_mcp_ssrf_origin_schemes"), is_async=True)
+
+
 def _mcp_proxy_mounts(httpx_mod, url: str, ssl_verify, client_cert, server_name: str = "") -> Optional[dict]:
     """Proxy transports for the caller-owned MCP HTTP client, or ``None`` for a direct connect.
 
@@ -450,12 +466,15 @@ class MCPServerTransportMixin:
         # cross-origin hop natively, but forwards every other configured header verbatim — under
         # strict_redirect_headers those must not leave the configured origin on the probe either.
         probe_transport = _httpx.AsyncHTTPTransport(verify=ssl_verify, **_present(cert=client_cert))
+        _guard_mcp_transport(probe_transport)
         _build_client = _make_redirect_header_stripper(
             _httpx, _httpx.URL(url), strict=strict_redirect_headers,
             configured_header_names={key.lower() for key in probe_headers})
         try:
             async with _build_client(
-                    follow_redirects=True, timeout=_httpx.Timeout(timeout), transport=probe_transport,
+                    follow_redirects=True, timeout=_httpx.Timeout(timeout),
+                    event_hooks={"response": [_mcp_ssrf_redirect_guard]},
+                    transport=probe_transport,
                     **_present(mounts=_mcp_proxy_mounts(_httpx, url, ssl_verify, client_cert, self.name))) as client:
                 resp = await client.head(url, headers=probe_headers)  # cheapest; GET on 405/501
                 if resp.status_code in (405, 501):
@@ -537,11 +556,16 @@ class MCPServerTransportMixin:
         # inert once a custom transport= is passed) and re-adds the proxy mounts that custom transport
         # would otherwise suppress. Client MUST come from the SDK's httpx (httpx2 on mcp >= 2.0).
         _httpx_mod = _core.sdk_httpx()
+        _build_client = _make_redirect_header_stripper(
+            _httpx_mod, _httpx_mod.URL(url), strict=strict_cfg_headers,
+            configured_header_names={key.lower() for key in (headers or {})})
         def _sse_client_factory(headers=None, timeout=None, auth=None):
             inner_transport = _httpx_mod.AsyncHTTPTransport(verify=ssl_verify, **_present(cert=client_cert))
-            return _httpx_mod.AsyncClient(
+            _guard_mcp_transport(inner_transport)
+            return _build_client(
                 follow_redirects=True,
                 timeout=timeout if timeout is not None else _httpx_mod.Timeout(30.0, read=300.0),
+                event_hooks={"response": [_mcp_ssrf_redirect_guard]},
                 transport=_make_mcp_body_cap_transport(_httpx_mod, inner_transport),
                 **_present(mounts=_mcp_proxy_mounts(_httpx_mod, url, ssl_verify, client_cert, self.name),
                            headers=headers, auth=auth))
@@ -568,9 +592,11 @@ class MCPServerTransportMixin:
         # verify/cert live on the inner transport: a custom transport= makes client-level TLS kwargs
         # inert — and suppresses httpx's own proxy auto-detection, hence the explicit mounts=.
         inner_transport = httpx.AsyncHTTPTransport(verify=ssl_verify, **_present(cert=client_cert))
+        _guard_mcp_transport(inner_transport)
         client_kwargs: dict = {"follow_redirects": True, "timeout": httpx.Timeout(float(connect_timeout), read=300.0),
                                **({"headers": headers} if headers else {}),
-                               "event_hooks": {"response": [_make_http_rejection_recorder(self._http_rejection)]},
+                               "event_hooks": {"response": [_make_http_rejection_recorder(self._http_rejection),
+                                                            _mcp_ssrf_redirect_guard]},
                                "transport": _make_mcp_body_cap_transport(httpx, inner_transport),
                                **_present(mounts=_mcp_proxy_mounts(httpx, url, ssl_verify, client_cert, self.name),
                                           auth=oauth_auth)}

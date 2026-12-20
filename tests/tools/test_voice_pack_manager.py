@@ -277,3 +277,28 @@ class TestSelection:
     def test_unknown_pack_raises(self):
         with pytest.raises(ValueError, match="unknown voice pack"):
             apply_pack_selection("bogus")
+
+
+class TestVoicePackSSRF:
+
+    def test_open_http_client_installs_connect_and_redirect_guards(self):
+        import tools.voice_pack_manager as vpm
+
+        client = vpm._open_http_client()
+        try:
+            assert client._transport._beam_ssrf_guarded is True
+            assert vpm._ssrf_redirect_guard in client.event_hooks["response"]
+        finally:
+            asyncio.run(client.aclose())
+
+    @pytest.mark.parametrize("location", [
+        "http://169.254.169.254/latest/meta-data/",
+        "http://127.0.0.1:8080/voice.bin",
+    ])
+    def test_redirect_guard_blocks_internal_targets(self, location):
+        import tools.voice_pack_manager as vpm
+
+        req = httpx.Request("GET", "https://huggingface.co/model/file.bin")
+        resp = httpx.Response(302, headers={"location": location}, request=req)
+        with pytest.raises(ValueError, match="Blocked redirect to private/internal address"):
+            asyncio.run(vpm._ssrf_redirect_guard(resp))

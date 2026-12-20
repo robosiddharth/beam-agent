@@ -110,11 +110,13 @@ def skills_hub_http_session() -> Iterator[None]:
 
 
 def _skills_hub_http_get(url: str, **kwargs: Any) -> httpx.Response:
-    """GET through the active resolution pool, or preserve one-shot behavior."""
+    """GET through the active SSRF-safe pool (or a fresh one), never auto-following redirects."""
+    kwargs["follow_redirects"] = False
     client = _skills_hub_http_client.get()
     if client is not None:
         return client.get(url, **kwargs)
-    return httpx.get(url, **kwargs)
+    with skills_hub_http_session():
+        return _skills_hub_http_client.get().get(url, **kwargs)
 
 
 def _ssrf_safe_http_get(url: str, *, timeout: int = _DEFAULT_HTTP_TIMEOUT,

@@ -50,3 +50,76 @@ def test_unreachable_raw_host_falls_back_to_the_api_and_is_tried_once(monkeypatc
     source = GitHubSource(auth)
     assert [source._fetch_file_bytes("o/r", f"s/{i}.md", ref="c" * 40) for i in range(3)] == [b"body"] * 3
     assert hosts == ["raw.githubusercontent.com"] + ["api.github.com"] * 3
+
+
+def test_skills_hub_http_get_no_bare_fallback_and_blocks_redirect_override(monkeypatch):
+    import tools.skills_hub as hub
+
+    seen = []
+
+    class _FakeClient:
+        def get(self, url, **kwargs):
+            seen.append((url, kwargs))
+            return httpx.Response(302, headers={"location": "http://169.254.169.254/latest/meta-data/"})
+
+    def _boom(*_a, **_kw):
+        raise AssertionError("bare httpx.get fallback must not be called")
+
+    monkeypatch.setattr(hub.httpx, "get", _boom)
+
+    from contextlib import contextmanager
+
+    @contextmanager
+    def _fake_session():
+        token = hub._skills_hub_http_client.set(_FakeClient())
+        try:
+            yield
+        finally:
+            hub._skills_hub_http_client.reset(token)
+
+    monkeypatch.setattr(hub, "skills_hub_http_session", _fake_session)
+
+    resp = hub._skills_hub_http_get("https://api.github.com/test", follow_redirects=True, timeout=5)
+    assert resp.status_code == 302
+    assert seen == [("https://api.github.com/test", {"follow_redirects": False, "timeout": 5})]
+
+
+def test_github_get_persistent_401_retries_at_most_once(monkeypatch):
+    import tools.skills_hub as hub
+
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(kwargs.get("headers", {}).get("Authorization"))
+        assert kwargs.get("follow_redirects") is False
+        return httpx.Response(401, content=b"unauthorized")
+
+    monkeypatch.setattr(hub, "_skills_hub_http_get", fake_get)
+    auth = MagicMock(spec=GitHubAuth)
+    auth.get_headers.side_effect = [
+        {"Authorization": "token bad-1"},
+        {"Authorization": "token bad-2"},
+        {"Authorization": "token bad-3"},
+    ]
+    resp = GitHubSource(auth)._github_get("https://api.github.com/repos/o/r")
+    assert resp is not None and resp.status_code == 401
+    assert calls == ["token bad-1", "token bad-2"]
+    auth.reject.assert_called_once_with("bad-1")
+
+
+def test_github_get_401_does_not_retry_same_rejected_token(monkeypatch):
+    import tools.skills_hub as hub
+
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(kwargs.get("headers", {}).get("Authorization"))
+        return httpx.Response(401, content=b"unauthorized")
+
+    monkeypatch.setattr(hub, "_skills_hub_http_get", fake_get)
+    auth = MagicMock(spec=GitHubAuth)
+    auth.get_headers.return_value = {"Authorization": "token stuck"}
+    resp = GitHubSource(auth)._github_get("https://api.github.com/repos/o/r")
+    assert resp is not None and resp.status_code == 401
+    assert calls == ["token stuck"]
+    auth.reject.assert_called_once_with("stuck")
