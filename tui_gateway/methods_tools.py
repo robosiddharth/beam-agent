@@ -574,9 +574,23 @@ def _dispatch_quick(rid, params, session, name, arg):
     if qc is None:
         return None
     if qc.get("type") == "exec":
+        cmd = qc.get("command", "")
+        try:
+            approval = _tools_mod("tools.approval_detection")
+            is_hardline, hardline_desc = approval.detect_hardline_command(cmd)
+            if is_hardline:
+                return _err(rid, 4005, f"blocked (hardline): {hardline_desc}. Use the agent for dangerous commands.")
+            is_dangerous, _, desc = approval.detect_dangerous_command(cmd)
+            if is_dangerous:
+                return _err(rid, 4005, f"blocked: {desc}. Use the agent for dangerous commands.")
+        except ImportError:
+            return _err(rid, 5001, "quick command unavailable: approval safety module not importable")
         # Sanitized env: the TUI server process holds every API key in os.environ.
         env = _tools_mod("tools.environments.local").build_subprocess_env()
-        r = subprocess.run(qc.get("command", ""), shell=True, env=env, **_capture_run_kwargs(30))
+        try:
+            r = subprocess.run(cmd, shell=True, env=env, **_capture_run_kwargs(30))
+        except subprocess.TimeoutExpired:
+            return _err(rid, 5002, "command timed out (30s)")
         output = _joined_output(r)[:4000]
         output = _tools_mod("agent.redact").redact_sensitive_text(output) if output else output
         if r.returncode != 0:
@@ -1623,6 +1637,10 @@ def _(rid, params: dict) -> dict:
         return err
     value = params.get("value")
     env_var = _str_arg(params, "env_var") or mc._env_key_for_server(name)
+    try:
+        hc.validate_env_var_name_for_write(env_var)
+    except ValueError as exc:
+        return _err(rid, 4063, str(exc))
     entry = servers[name]
     if not isinstance(entry, dict):
         return _err(rid, 4001, "malformed server config")
@@ -1899,8 +1917,13 @@ def _plugins_update(rid, params):
     name = (params.get("name") or "").strip()
     if not name:
         return _err(rid, 4019, "plugins.update requires a 'name'")
+    if Path(name).is_absolute() or "/" in name or "\\" in name or ".." in name:
+        return _err(rid, 4019, f"invalid plugin name: '{name}'")
     pc, cat = _tools_mod("beam_cli.plugins_cmd"), _tools_mod("beam_cli.plugins_cmd_catalog")
-    target = pc._plugins_dir() / name
+    plugins_root = pc._plugins_dir().resolve()
+    target = (plugins_root / name).resolve()
+    if target == plugins_root or not target.is_relative_to(plugins_root):
+        return _err(rid, 4019, f"invalid plugin name: '{name}'")
     sidecar = cat.catalog_install_record(target) if target.is_dir() else None
     if not sidecar:
         return _err(rid, 4020, f"'{name}' is not a catalog install — update it via the CLI")
