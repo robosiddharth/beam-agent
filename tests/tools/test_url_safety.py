@@ -602,3 +602,49 @@ class TestDeclaredFakeIpSentinelRanges:
                 assert is_safe_url("https://example.com/") is True
         finally:
             _reset_allow_private_cache()
+
+
+class TestInstallSSRFGuardHttpcoreCompat:
+    """_install_ssrf_guard_on_transport must match httpcore vs httpcore2 so connect errors are
+    caught and mapped by httpx/httpx2 instead of escaping as raw foreign httpcore exceptions."""
+
+    @pytest.mark.parametrize(("httpx_name", "core_name"), [
+        ("httpx", "httpcore"),
+        ("httpx2", "httpcore2"),
+    ])
+    def test_async_transport_uses_matching_core_backend_and_maps_errors(self, httpx_name, core_name):
+        import asyncio
+        import contextvars
+        import importlib
+        from tools.url_safety import SSRFConnectionBlocked, _install_ssrf_guard_on_transport
+
+        httpx_mod = importlib.import_module(httpx_name)
+        core_mod = importlib.import_module(core_name)
+
+        async def _run():
+            transport = httpx_mod.AsyncHTTPTransport()
+            _install_ssrf_guard_on_transport(
+                transport, contextvars.ContextVar(f"test_ssrf_{httpx_name}"), is_async=True
+            )
+            guarded = transport._pool._network_backend
+            assert type(guarded._backend).__module__.split(".", 1)[0] == core_name
+            assert guarded._connect_errors() == (core_mod.ConnectError, core_mod.ConnectTimeout)
+
+            with _resolves_to("169.254.169.254"):
+                with pytest.raises(SSRFConnectionBlocked):
+                    await transport.handle_async_request(
+                        httpx_mod.Request("GET", "http://evil.example/")
+                    )
+
+            async def _fail_connect(*_args, **_kwargs):
+                raise core_mod.ConnectError("boom")
+
+            guarded._backend.connect_tcp = _fail_connect
+            with _resolves_to("93.184.216.34"):
+                with pytest.raises(httpx_mod.ConnectError):
+                    await transport.handle_async_request(
+                        httpx_mod.Request("GET", "http://example.com/")
+                    )
+            await transport.aclose()
+
+        asyncio.run(_run())
