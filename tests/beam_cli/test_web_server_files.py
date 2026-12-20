@@ -651,3 +651,107 @@ def test_dangling_symlink_does_not_break_directory_listing(forced_files_client):
     # Reading or downloading the broken symlink directly is still an error.
     assert client.get("/api/files/read", params={"path": str(root / "dangling")}).status_code == 404
     assert client.get("/api/files/download", params={"path": str(root / "dangling")}).status_code == 404
+
+
+def test_fs_write_text_rejects_outside_locked_root(forced_files_client, tmp_path):
+    client, root = forced_files_client
+    root.mkdir(parents=True, exist_ok=True)
+    outside = tmp_path / "outside.txt"
+    outside.write_text("original", encoding="utf-8")
+
+    resp = client.post(
+        "/api/fs/write-text",
+        json={"path": str(outside), "content": "overwritten"},
+    )
+    assert resp.status_code == 403
+    assert resp.json() == {"detail": "Path is outside the managed read boundary"}
+    assert outside.read_text(encoding="utf-8") == "original"
+
+    missing_outside = tmp_path / "new-outside.txt"
+    resp_new = client.post(
+        "/api/fs/write-text",
+        json={"path": str(missing_outside), "content": "created"},
+    )
+    assert resp_new.status_code == 403
+    assert resp_new.json() == {"detail": "Path is outside the managed read boundary"}
+    assert not missing_outside.exists()
+
+
+@pytest.mark.parametrize("name", [".env", "config.yaml"])
+def test_fs_write_text_rejects_sensitive_files_locked_root(forced_files_client, name):
+    client, root = forced_files_client
+    root.mkdir(parents=True, exist_ok=True)
+    target = root / name
+    target.write_text("ORIGINAL=1\n", encoding="utf-8")
+
+    resp = client.post(
+        "/api/fs/write-text",
+        json={"path": str(target), "content": "CLOBBERED=1\n"},
+    )
+    assert resp.status_code == 403
+    assert resp.json() == {"detail": "Path is outside the managed read boundary"}
+    assert target.read_text(encoding="utf-8") == "ORIGINAL=1\n"
+    leftovers = [p.name for p in root.iterdir() if "beam-tmp" in p.name]
+    assert leftovers == []
+
+
+@pytest.mark.parametrize("name", [".env", "config.yaml"])
+def test_fs_write_text_rejects_sensitive_files_unlocked_root(local_files_client, name):
+    client, home = local_files_client
+    target = home / name
+    target.write_text("ORIGINAL=1\n", encoding="utf-8")
+
+    resp = client.post(
+        "/api/fs/write-text",
+        json={"path": str(target), "content": "CLOBBERED=1\n"},
+    )
+    assert resp.status_code == 403
+    assert resp.json() == {"detail": "Access to sensitive files is not allowed"}
+    assert target.read_text(encoding="utf-8") == "ORIGINAL=1\n"
+    leftovers = [p.name for p in home.iterdir() if "beam-tmp" in p.name]
+    assert leftovers == []
+
+
+def test_fs_write_text_concurrent_writes_do_not_collide(local_files_client, monkeypatch):
+    import asyncio
+    import os
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from beam_cli.web_models import FsWriteText
+
+    _client, home = local_files_client
+    target = home / "concurrent.txt"
+    payloads = ["payload-alpha", "payload-beta"]
+    barrier = threading.Barrier(len(payloads), timeout=5.0)
+    replace_lock = threading.Lock()
+    observed_tmps: list[str] = []
+    real_replace = os.replace
+
+    def _coordinated_replace(src, dst):
+        if str(dst) == str(target):
+            with replace_lock:
+                observed_tmps.append(str(src))
+            barrier.wait()
+            # Serialize only the NTFS rename itself so Windows doesn't raise
+            # transient WinError 5 when two threads race MoveFileExW on one dst.
+            with replace_lock:
+                return real_replace(src, dst)
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", _coordinated_replace)
+
+    def _run_write(content: str):
+        return asyncio.run(
+            _rt_files.fs_write_text(FsWriteText(path=str(target), content=content))
+        )
+
+    with ThreadPoolExecutor(max_workers=len(payloads)) as pool:
+        results = list(pool.map(_run_write, payloads))
+
+    assert all(r["ok"] is True for r in results)
+    assert len(observed_tmps) == len(payloads)
+    assert len(set(observed_tmps)) == len(payloads)
+    assert target.read_text(encoding="utf-8") in payloads
+    leftovers = [p.name for p in home.iterdir() if "beam-tmp" in p.name]
+    assert leftovers == []

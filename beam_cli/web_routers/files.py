@@ -836,7 +836,9 @@ async def fs_read_text(path: str, request: Request = None, profile: Optional[str
 
 
 @router.post("/api/fs/write-text")
-async def fs_write_text(payload: FsWriteText, profile: Optional[str] = None):
+async def fs_write_text(
+    payload: FsWriteText, request: Request = None, profile: Optional[str] = None,
+):
     """Overwrite (or create) a UTF-8 text file for the in-app spot editor.
 
     Mirrors the Electron ``beam:fs:writeText`` hardening: path validated by
@@ -860,7 +862,11 @@ async def fs_write_text(payload: FsWriteText, profile: Optional[str] = None):
         return {"ok": True, "path": target, "byteSize": byte_size}
 
     target = _fs_path(payload.path, decode_fallback=False)
-    if len(text.encode("utf-8")) > _FS_TEXT_WRITE_MAX_BYTES:
+    _hosted_fs_read_guard(target, request)
+    if _is_sensitive_path(target):
+        raise HTTPException(status_code=403, detail="Access to sensitive files is not allowed")
+    encoded = text.encode("utf-8")
+    if len(encoded) > _FS_TEXT_WRITE_MAX_BYTES:
         raise HTTPException(status_code=413, detail="Content too large")
 
     try:
@@ -879,17 +885,25 @@ async def fs_write_text(payload: FsWriteText, profile: Optional[str] = None):
     if not target.parent.is_dir():
         raise HTTPException(status_code=400, detail="Parent directory does not exist")
 
-    tmp = target.with_name(f".{target.name}.beam-tmp-{os.getpid()}")
+    tmp_path: Optional[Path] = None
+    renamed = False
     try:
-        tmp.write_text(text, encoding="utf-8")
-        os.replace(tmp, target)
+        tmp_fd, tmp_name = tempfile.mkstemp(
+            prefix=f".{target.name}.", suffix=".beam-tmp", dir=str(target.parent),
+        )
+        tmp_path = Path(tmp_name)
+        with os.fdopen(tmp_fd, "wb") as out:
+            out.write(encoded)
+        os.replace(tmp_path, target)
+        renamed = True
     except PermissionError:
-        tmp.unlink(missing_ok=True)
         raise HTTPException(status_code=403, detail="File is not writable")
     except OSError as exc:
-        tmp.unlink(missing_ok=True)
         raise HTTPException(status_code=500, detail=f"Could not write file: {exc}")
-    return {"ok": True, "path": str(target), "byteSize": len(text.encode("utf-8"))}
+    finally:
+        if not renamed and tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
+    return {"ok": True, "path": str(target), "byteSize": len(encoded)}
 
 
 async def _fs_download_path(path: str, profile: Optional[str], session_id: Optional[str]) -> Path:
