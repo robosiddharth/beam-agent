@@ -14,9 +14,11 @@ from tui_gateway import server
 
 @pytest.fixture
 def _multiplex(monkeypatch):
+    from tools import browser_tool_cdp
+
     prev = ss.is_multiplex_active()
     ss.set_multiplex_active(True)
-    monkeypatch.setattr(server, "_browser_cdp_by_profile", {})
+    monkeypatch.setattr(browser_tool_cdp, "_browser_cdp_by_profile", {})
     monkeypatch.setattr(server, "_yolo_by_profile", {})
     monkeypatch.setattr(server, "_voice_mode_by_profile", {})
     monkeypatch.setattr(server, "_voice_tts_by_profile", {})
@@ -35,10 +37,15 @@ def _with_profile(home: Path, fn):
 
 
 def test_browser_connect_disconnect_isolated_under_multiplex(tmp_path, monkeypatch, _multiplex):
+    from tools import browser_camofox, browser_tool_cdp, tool_backend_helpers
+
     monkeypatch.delenv("BROWSER_CDP_URL", raising=False)
     monkeypatch.setattr(server, "_cdp_http_reachable", lambda parsed, timeout=2.0: True)
     import tools.browser_tool_lifecycle as btl
     monkeypatch.setattr(btl, "cleanup_all_browsers", lambda: None)
+    monkeypatch.setattr(browser_tool_cdp, "_resolve_cdp_override", lambda url: url)
+    monkeypatch.setattr(browser_camofox, "_config_cdp_url", lambda: "")
+    monkeypatch.setattr(tool_backend_helpers, "read_selection", lambda _kind: "camofox")
 
     home_a = tmp_path / "a"
     home_b = tmp_path / "b"
@@ -50,10 +57,16 @@ def test_browser_connect_disconnect_isolated_under_multiplex(tmp_path, monkeypat
     assert "BROWSER_CDP_URL" not in os.environ
     assert _with_profile(home_a, server._resolve_browser_cdp_url) == "http://127.0.0.1:9333"
     assert _with_profile(home_b, server._resolve_browser_cdp_url) == ""
+    assert _with_profile(home_a, browser_tool_cdp._get_cdp_override) == "http://127.0.0.1:9333"
+    assert _with_profile(home_b, browser_tool_cdp._get_cdp_override) == ""
+    assert _with_profile(home_a, browser_camofox.is_camofox_mode) is False
+    assert _with_profile(home_b, browser_camofox.is_camofox_mode) is True
 
     _with_profile(home_a, lambda: server._browser_disconnect("2"))
     assert "BROWSER_CDP_URL" not in os.environ
     assert _with_profile(home_a, server._resolve_browser_cdp_url) == ""
+    assert _with_profile(home_a, browser_tool_cdp._get_cdp_override) == ""
+    assert _with_profile(home_a, browser_camofox.is_camofox_mode) is True
 
 
 def test_yolo_no_session_isolated_under_multiplex(tmp_path, monkeypatch, _multiplex):

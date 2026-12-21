@@ -42,6 +42,16 @@ def test_set_current_session_id_does_not_mutate_environ_under_multiplex(_isolate
     assert "BEAM_SESSION_ID" not in os.environ
 
 
+def test_set_current_session_id_fails_closed_when_multiplex_probe_raises(monkeypatch, _isolate_session_env):
+    def _boom():
+        raise RuntimeError("multiplex probe failed")
+
+    monkeypatch.setattr(ss, "is_multiplex_active", _boom)
+    set_current_session_id("sess-fail-closed")
+    assert get_session_env("BEAM_SESSION_ID") == "sess-fail-closed"
+    assert "BEAM_SESSION_ID" not in os.environ
+
+
 def test_publish_session_id_fallback_skips_environ_under_multiplex(monkeypatch, _isolate_session_env):
     import gateway.session_context as sc
 

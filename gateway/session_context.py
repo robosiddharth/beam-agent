@@ -91,10 +91,11 @@ def set_current_session_id(session_id: str) -> None:
         pass
     try:
         from agent.secret_scope import is_multiplex_active
-        if is_multiplex_active():
-            return
+        multiplexed = is_multiplex_active()
     except Exception:
-        pass
+        multiplexed = True
+    if multiplexed:
+        return
     os.environ["BEAM_SESSION_ID"] = session_id
 
 

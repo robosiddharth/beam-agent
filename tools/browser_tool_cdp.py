@@ -4,6 +4,7 @@ Split out of ``tools/browser_tool.py``. Facade-owned state is read through ``_bt
 
 import contextlib
 import os
+from pathlib import Path
 from typing import Tuple
 
 from agent.proxy_bypass import loopback_request_kwargs
@@ -48,15 +49,43 @@ def _resolve_cdp_override(cdp_url: str) -> str:
     return raw
 
 
+_browser_cdp_by_profile: dict[str, str] = {}
+
+
+def _browser_profile_key() -> str:
+    from beam_constants import get_beam_home
+    return str(Path(get_beam_home()).resolve())
+
+
+def get_profile_cdp_url() -> str:
+    """Return the active profile's live CDP override URL (empty if unset)."""
+    return _browser_cdp_by_profile.get(_browser_profile_key(), "").strip()
+
+
+def set_profile_cdp_url(url: str) -> None:
+    """Store the active profile's live CDP override URL."""
+    _browser_cdp_by_profile[_browser_profile_key()] = (url or "").strip()
+
+
+def clear_profile_cdp_url() -> None:
+    """Remove the active profile's live CDP override URL, if present."""
+    _browser_cdp_by_profile.pop(_browser_profile_key(), None)
+
+
 def _get_cdp_override_raw() -> str:
     """Return the *configured* CDP override without any network I/O.
 
-    Precedence: ``BROWSER_CDP_URL`` env (live ``/browser connect``), then ``browser.cdp_url``. Is-it-configured
-    gates (check_fns, ``_is_local_mode`` / ``_is_local_backend``, ``beam doctor``) MUST use this, not
-    :func:`_get_cdp_override`: its 10s HTTP discovery against a stale ``cdp_url`` would stall every startup's
-    schema build with no error.
+    Precedence: per-profile override (when multiplexed) or ``BROWSER_CDP_URL`` env (single-profile
+    live ``/browser connect``), then ``browser.cdp_url``. Is-it-configured gates (check_fns,
+    ``_is_local_mode`` / ``_is_local_backend``, ``beam doctor``) MUST use this, not
+    :func:`_get_cdp_override`: its 10s HTTP discovery against a stale ``cdp_url`` would stall every
+    startup's schema build with no error.
     """
-    env_override = os.environ.get("BROWSER_CDP_URL", "").strip()
+    from agent.secret_scope import is_multiplex_active
+    if is_multiplex_active():
+        env_override = get_profile_cdp_url()
+    else:
+        env_override = os.environ.get("BROWSER_CDP_URL", "").strip()
     return env_override or _origin()._browser_cfg("cdp_url", "", lambda v: str(v or "").strip(), "browser.cdp_url from config")
 
 
