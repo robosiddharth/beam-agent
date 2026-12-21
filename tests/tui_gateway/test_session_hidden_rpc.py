@@ -92,3 +92,22 @@ def test_session_list_hides_internal_sources(db, source):
 
     rows = _call("session.list", {})["result"]["sessions"]
     assert {s["id"] for s in rows} == {"plain-chat"}
+
+
+def test_set_hidden_rejects_cross_profile_live_session(db, tmp_path, monkeypatch):
+    profile_a = tmp_path / "profile-a"
+    profile_a.mkdir()
+    monkeypatch.setattr(srv, "_profile_home", lambda p: profile_a if p == "a" else None)
+    sid = "cross-profile-hidden"
+    srv._sessions[sid] = {
+        "session_key": "20260927_000000_hidden_other",
+        "history": [],
+        "running": False,
+        "profile_home": str(profile_a),
+    }
+    try:
+        envelope = _call("session.set_hidden", {"session_id": sid, "hidden": True})
+        assert envelope.get("error", {}).get("code") == 4001
+        assert "pending_hidden" not in srv._sessions[sid]
+    finally:
+        srv._sessions.pop(sid, None)

@@ -6,6 +6,7 @@ Extracted from ``beam_cli.web_server``; helpers/state that tests monkeypatch on
 
 import asyncio
 import contextlib
+import json
 import logging
 import os
 import secrets
@@ -29,6 +30,7 @@ _log = logging.getLogger("beam_cli.web_server")
 router = APIRouter()
 
 # Late-bound so a test's monkeypatch on the owning module wins at call time.
+_config_profile_scope = late("_config_profile_scope", "beam_cli.web_server_profiles")
 _profile_scope = late("_profile_scope", "beam_cli.web_server_profiles")
 _require_token = late("_require_token")
 _resolve_profile_dir = late("_resolve_profile_dir", "beam_cli.web_server_profiles")
@@ -407,12 +409,17 @@ async def _start_codex_device_code(profile: Optional[str]) -> dict[str, Any]:
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
         with _oauth_sessions_lock:
-            s = _oauth_sessions.get(sid)
-        if s and (s.get("user_code") or s["status"] != "pending"):
+            s = dict(_oauth_sessions.get(sid) or {})
+        if s and (s.get("user_code") or s.get("status") != "pending"):
             break
         await asyncio.sleep(0.1)
     with _oauth_sessions_lock:
-        s = _oauth_sessions.get(sid, {})
+        raw = _oauth_sessions.get(sid)
+        s = dict(raw) if raw is not None else {}
+        if s.get("status") != "error" and not s.get("user_code"):
+            if raw is not None:
+                raw["cancelled"] = True
+            _oauth_sessions.pop(sid, None)
     if s.get("status") == "error":
         err = HTTPException(status_code=500, detail=s.get("error_message") or "device-auth failed")
         err.setup_failure_class = s.get("setup_failure_class") or "other"
@@ -432,18 +439,31 @@ async def _start_minimax_device_code(profile: Optional[str]) -> dict[str, Any]:
         MINIMAX_OAUTH_CLIENT_ID, MINIMAX_OAUTH_GLOBAL_BASE, _minimax_pkce_pair, _minimax_request_user_code,
     )
     verifier, challenge, state = _minimax_pkce_pair()
-    portal_base_url = (os.getenv("MINIMAX_PORTAL_BASE_URL") or MINIMAX_OAUTH_GLOBAL_BASE).rstrip("/")
-    device_data = await _httpx_call(lambda client: _minimax_request_user_code(
-        client=client, portal_base_url=portal_base_url, client_id=MINIMAX_OAUTH_CLIENT_ID,
-        code_challenge=challenge, state=state,
-    ), follow_redirects=True)
-    # MiniMax's `interval` is in milliseconds (defensive default 2000ms in _minimax_poll_token).
-    interval_raw = device_data.get("interval")
-    interval_ms = int(interval_raw) if interval_raw is not None else None
-    # `expired_in` is overloaded — a unix-ms timestamp OR seconds-from-now.
-    # Mirror the heuristic in _minimax_poll_token; keep the raw value for the
-    # poller and derive expires_at + UI-friendly expires_in seconds.
-    expired_in_raw = int(device_data["expired_in"])
+    with _config_profile_scope(profile):
+        portal_base_url = (os.getenv("MINIMAX_PORTAL_BASE_URL") or MINIMAX_OAUTH_GLOBAL_BASE).rstrip("/")
+    try:
+        device_data = await _httpx_call(lambda client: _minimax_request_user_code(
+            client=client, portal_base_url=portal_base_url, client_id=MINIMAX_OAUTH_CLIENT_ID,
+            code_challenge=challenge, state=state,
+        ), follow_redirects=False)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=502, detail="MiniMax OAuth returned a non-JSON response") from exc
+    if not isinstance(device_data, dict):
+        raise HTTPException(status_code=502, detail="MiniMax OAuth returned an invalid response")
+    try:
+        # MiniMax's `interval` is in milliseconds (defensive default 2000ms in _minimax_poll_token).
+        interval_raw = device_data.get("interval")
+        interval_ms = int(interval_raw) if interval_raw is not None else None
+        # `expired_in` is overloaded — a unix-ms timestamp OR seconds-from-now.
+        # Mirror the heuristic in _minimax_poll_token; keep the raw value for the
+        # poller and derive expires_at + UI-friendly expires_in seconds.
+        expired_in_raw = int(device_data["expired_in"])
+        user_code = str(device_data["user_code"])
+        verification_uri = str(device_data["verification_uri"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="MiniMax OAuth returned an incomplete response") from exc
+    if not user_code or not verification_uri:
+        raise HTTPException(status_code=502, detail="MiniMax OAuth returned an incomplete response")
     if expired_in_raw > 1_000_000_000_000:  # likely unix-ms
         expires_at_ts = expired_in_raw / 1000.0
         expires_in_seconds = max(0, int(expires_at_ts - time.time()))
@@ -453,27 +473,42 @@ async def _start_minimax_device_code(profile: Optional[str]) -> dict[str, Any]:
     return _device_session_started(
         "minimax-oauth", profile, _minimax_poller,
         dict(
-            interval_ms=interval_ms, user_code=str(device_data["user_code"]), code_verifier=verifier, state=state,
+            interval_ms=interval_ms, user_code=user_code, code_verifier=verifier, state=state,
             portal_base_url=portal_base_url, client_id=MINIMAX_OAUTH_CLIENT_ID, region="global",
             expired_in_raw=expired_in_raw, expires_at=expires_at_ts,
         ),
-        str(device_data["user_code"]), str(device_data["verification_uri"]), expires_in_seconds,
+        user_code, verification_uri, expires_in_seconds,
         max(2, (interval_ms or 2000) // 1000),
     )
 
 
 async def _start_xai_device_code(profile: Optional[str]) -> dict[str, Any]:
     from beam_cli.auth import _xai_oauth_request_device_code
-    device_data = await _httpx_call(_xai_oauth_request_device_code, timeout=20.0)
+    try:
+        device_data = await _httpx_call(_xai_oauth_request_device_code, timeout=20.0)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=502, detail="xAI OAuth returned a non-JSON response") from exc
+    if not isinstance(device_data, dict):
+        raise HTTPException(status_code=502, detail="xAI OAuth returned an invalid response")
+    try:
+        device_code = str(device_data["device_code"])
+        interval = int(device_data["interval"])
+        expires_in = int(device_data["expires_in"])
+        user_code = str(device_data["user_code"])
+        verification_url = str(device_data.get("verification_uri_complete") or device_data["verification_uri"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="xAI OAuth returned an incomplete response") from exc
+    if not device_code or not user_code or not verification_url:
+        raise HTTPException(status_code=502, detail="xAI OAuth returned an incomplete response")
     return _device_session_started(
         "xai-oauth", profile, _xai_device_poller,
         dict(
-            device_code=str(device_data["device_code"]), interval=int(device_data["interval"]),
-            expires_at=time.time() + int(device_data["expires_in"]),
+            device_code=device_code, interval=interval,
+            expires_at=time.time() + expires_in,
         ),
-        str(device_data["user_code"]),
-        str(device_data.get("verification_uri_complete") or device_data["verification_uri"]),
-        int(device_data["expires_in"]), int(device_data["interval"]),
+        user_code,
+        verification_url,
+        expires_in, interval,
     )
 
 

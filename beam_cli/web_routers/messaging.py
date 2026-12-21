@@ -33,7 +33,7 @@ from beam_cli.web_server_messaging import (
     _TelegramOnboardingPairing, _WhatsAppOnboardingSession, _messaging_platform_catalog, _telegram_onboarding_error_message, _telegram_onboarding_lock, _telegram_onboarding_pairings, _whatsapp_onboarding_payload, _whatsapp_onboarding_sessions,
 )
 from beam_cli.web_routers._common import (
-    REDACTED_CREDENTIAL_WRITE_DETAIL, http_failure, is_redacted_credential_preview,
+    REDACTED_CREDENTIAL_WRITE_DETAIL, config_write_scope, http_failure, is_redacted_credential_preview,
     redacted_credential_preview,
 )
 from beam_cli.web_models import (
@@ -622,6 +622,25 @@ async def get_whatsapp_onboarding_status(pairing_id: str):
         return _whatsapp_onboarding_payload(pairing_id, record)
 
 
+def _whatsapp_profile_matches(requested: Optional[str], record_profile: Optional[str]) -> bool:
+    """True when ``requested`` and ``record_profile`` refer to the same profile."""
+    from beam_cli.profiles import profile_matches_home
+    from beam_cli.web_server_profiles import _is_current_profile
+
+    req_cur = _is_current_profile(requested)
+    rec_cur = _is_current_profile(record_profile)
+    if req_cur and rec_cur:
+        return True
+    req = (requested or "").strip()
+    rec = (record_profile or "").strip()
+    if req == rec:
+        return True
+    process_home = get_process_beam_home()
+    return (req_cur or profile_matches_home(req, process_home)) and (
+        rec_cur or profile_matches_home(rec, process_home)
+    )
+
+
 @router.post("/api/messaging/whatsapp/onboarding/{pairing_id}/apply")
 async def apply_whatsapp_onboarding(pairing_id: str, body: WhatsAppOnboardingApply, profile: Optional[str] = None):
     with _whatsapp_onboarding_lock:
@@ -634,9 +653,14 @@ async def apply_whatsapp_onboarding(pairing_id: str, body: WhatsAppOnboardingApp
             allowed_users = record.account_phone or record.account_id or ""
         record_profile = record.profile
 
-    effective_profile = body.profile or profile or record_profile
-    with _onboarding_save_errors("WhatsApp onboarding apply failed", "Failed to save WhatsApp setup."):
-        with _config_profile_scope(effective_profile):
+    if body.profile and not _whatsapp_profile_matches(body.profile, record_profile):
+        raise HTTPException(status_code=403, detail="WhatsApp setup session belongs to a different profile.")
+    if profile and not _whatsapp_profile_matches(profile, record_profile):
+        raise HTTPException(status_code=403, detail="WhatsApp setup session belongs to a different profile.")
+    effective_profile = record_profile
+
+    def _save() -> None:
+        with config_write_scope(effective_profile):
             save_env_value("WHATSAPP_MODE", mode)
             save_env_value("WHATSAPP_DM_POLICY", "pairing")
             # Blank means "keep the existing allowlist"; explicit clearing
@@ -646,10 +670,13 @@ async def apply_whatsapp_onboarding(pairing_id: str, body: WhatsAppOnboardingApp
             save_env_value("WHATSAPP_ENABLED", "true")
             _write_platform_enabled("whatsapp", True)
 
+    with _onboarding_save_errors("WhatsApp onboarding apply failed", "Failed to save WhatsApp setup."):
+        await asyncio.to_thread(_save)
+
     with _whatsapp_onboarding_lock:
         _whatsapp_onboarding_sessions.pop(pairing_id, None)
 
-    restart_result = _restart_gateway_after_whatsapp_onboarding(effective_profile)
+    restart_result = await asyncio.to_thread(_restart_gateway_after_whatsapp_onboarding, effective_profile)
     return {"ok": True, "platform": "whatsapp", "needs_restart": not restart_result["restart_started"], **restart_result}
 
 
@@ -657,9 +684,10 @@ async def apply_whatsapp_onboarding(pairing_id: str, body: WhatsAppOnboardingApp
 async def cancel_whatsapp_onboarding(pairing_id: str):
     with _whatsapp_onboarding_lock:
         record = _whatsapp_onboarding_sessions.pop(pairing_id, None)
+        if record:
+            record.status = "cancelled"
     if record:
-        record.status = "cancelled"
-        _terminate_whatsapp_pairing(record.proc)
+        await asyncio.to_thread(_terminate_whatsapp_pairing, record.proc)
     return {"ok": True}
 
 

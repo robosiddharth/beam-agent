@@ -1107,12 +1107,14 @@ def _(rid, params: dict) -> dict:
     if not (raw := _str_param(params, "cwd")):
         return _err(rid, 4016, "cwd required")
     from beam_constants import translate_cwd_for_wsl_backend
+    req_home = _profile_home(params.get("profile"))
     # Snapshot under the lock — concurrent RPCs mutate _sessions.
     with _sessions_lock:
         live_sid, live = next(
-            ((sid, sess) for sid, sess in list(_sessions.items()) if sess.get("session_key") == target), ("", None))
+            ((sid, sess) for sid, sess in list(_sessions.items())
+             if sess.get("session_key") == target and _live_profile_matches(sess, req_home)), ("", None))
     # The live session's profile decides (as _set_session_cwd below does); an ssh workspace is never host-validated.
-    home = live.get("profile_home") if live is not None else _profile_home(params.get("profile"))
+    home = live.get("profile_home") if live is not None else req_home
     try:
         target_cwd = _workspace_cwd(home, translate_cwd_for_wsl_backend(raw))
     except ValueError:
@@ -1256,7 +1258,11 @@ def _(rid, params: dict) -> dict:
         return _err(rid, 4006, "session_id required")
     # Quiet live lookup, the set_hidden reasoning: a stored id that is not in memory is this method's
     # expected second tier, not a rejection (session.list rows archive without a live runtime here).
-    session = _sessions.get(target)
+    req_home = _profile_home(params.get("profile"))
+    with _sessions_lock:
+        session = _sessions.get(target)
+        if session is not None and not _live_profile_matches(session, req_home):
+            return _err(rid, 4001, "session not found")
     with (_profile_db(params, writer=True) if session is None else _session_db(session)) as db:
         if db is None:
             return _db_unavailable_error(rid, code=5007)
@@ -1286,7 +1292,12 @@ def _(rid, params: dict) -> dict:
     # Quiet live lookup: a stored id that is not in memory is this method's expected second tier, not a
     # rejection — _sess_nowait would log "session-scoped RPC rejected … not in memory" for a request that is
     # then fulfilled from the profile db, burying the real stale-runtime-id signal under sweep noise.
-    session = _sessions.get(str(params.get("session_id") or ""))
+    target = _str_param(params, "session_id")
+    req_home = _profile_home(params.get("profile"))
+    with _sessions_lock:
+        session = _sessions.get(target)
+        if session is not None and not _live_profile_matches(session, req_home):
+            return _err(rid, 4001, "session not found")
     with (_profile_db(params, writer=True) if session is None else _session_db(session)) as db:
         if db is None:
             return _db_unavailable_error(rid, code=5007)
