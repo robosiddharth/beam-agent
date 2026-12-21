@@ -612,7 +612,15 @@ class SessionSearchMixin:
         for its temp copy; a later VACUUM reclaims)."""
         try:
             with self._lock:
-                self._conn.execute("VACUUM")
+                if self._conn.in_transaction:
+                    self._conn.rollback()
+                try:
+                    self._conn.execute("VACUUM")
+                except BaseException:
+                    if self._conn.in_transaction:
+                        with contextlib.suppress(sqlite3.Error):
+                            self._conn.rollback()
+                    raise
             vacuum_ok = True
         except sqlite3.OperationalError as exc:
             logger.warning("VACUUM after FTS optimize failed: %s", exc)
@@ -1289,6 +1297,9 @@ class SessionSearchMixin:
                     self._conn.execute(f"INSERT INTO {tbl}({tbl}) VALUES('optimize')")
                     optimized += 1
                 except sqlite3.DatabaseError as exc:  # SQLITE_CORRUPT is not an OperationalError
+                    if self._conn.in_transaction:
+                        with contextlib.suppress(sqlite3.Error):
+                            self._conn.rollback()
                     logger.warning("FTS optimize failed for %s: %s", tbl, exc)
         return optimized
 
