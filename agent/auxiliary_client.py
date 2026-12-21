@@ -1059,12 +1059,9 @@ def _scoped_key_env(name: str) -> str:
     """
     if not name:
         return ""
-    from agent.secret_scope import UnscopedSecretError, get_secret
+    from agent.secret_scope import get_secret
 
-    try:
-        return (get_secret(name) or "").strip()
-    except UnscopedSecretError:
-        return (os.getenv(name) or "").strip()
+    return (get_secret(name) or "").strip()
 
 
 def _attempt_stream_socket(stream: Any) -> Any:

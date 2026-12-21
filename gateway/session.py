@@ -219,15 +219,11 @@ def _slack_tools_loaded() -> bool:
         pass
 
     # Profile secret scope, not bare env: under multiplex the env may hold another
-    # profile's token. Only the unscoped default-profile path (UnscopedSecretError)
-    # reads the env; any other scoped-read failure fails closed rather than borrowing.
+    # profile's token, so unscoped or failing scoped reads fail closed.
     try:
-        from agent.secret_scope import UnscopedSecretError, get_secret
+        from agent.secret_scope import get_secret
 
-        try:
-            token = get_secret("SLACK_BOT_TOKEN") or ""
-        except UnscopedSecretError:
-            token = os.environ.get("SLACK_BOT_TOKEN") or ""
+        token = get_secret("SLACK_BOT_TOKEN") or ""
     except Exception:
         return False
     if not token.strip():

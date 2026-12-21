@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import tempfile
 import time
 import uuid
 from pathlib import Path
@@ -237,7 +238,19 @@ class ComposioService:
         return cls._instance
 
     def __init__(self) -> None:
-        self._api_key: Optional[str] = None
+        self._api_keys: dict[str, Optional[str]] = {}
+
+    @property
+    def _api_key(self) -> Optional[str]:
+        return self._api_keys.get(self._profile_key())
+
+    @_api_key.setter
+    def _api_key(self, value: Optional[str]) -> None:
+        self._api_keys[self._profile_key()] = value
+
+    @staticmethod
+    def _profile_key() -> str:
+        return str(get_beam_home().resolve())
 
     @staticmethod
     def _config_path() -> Path:
@@ -256,11 +269,32 @@ class ComposioService:
 
     def _write_config_data(self, data: dict[str, Any]) -> None:
         path = self._config_path()
+        tmp_path: Optional[str] = None
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        except (OSError, TypeError, ValueError) as exc:
-            logger.warning(f"Could not write {path}: {exc}")
+            fd, tmp_path = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+            try:
+                if os.name != "nt":
+                    os.chmod(tmp_path, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    fd = -1
+                    json.dump(data, handle, indent=2)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+            finally:
+                if fd >= 0:
+                    os.close(fd)
+            os.replace(tmp_path, path)
+            tmp_path = None
+        except (OSError, TypeError, ValueError):
+            logger.warning(f"Could not write {path}", exc_info=True)
+            raise
+        finally:
+            if tmp_path is not None:
+                try:
+                    os.unlink(tmp_path)
+                except OSError:
+                    pass
 
     def get_user_id(self) -> str:
         """Returns the persisted Composio user_id for the active Beam profile."""
@@ -280,21 +314,19 @@ class ComposioService:
 
     def _load_stored_key(self) -> Optional[str]:
         """Loads API key from secret scope / env or profile composio.json."""
-        try:
-            from agent.secret_scope import get_secret
-            if scoped_key := get_secret("COMPOSIO_API_KEY"):
-                self._api_key = scoped_key.strip()
-                return self._api_key
-        except (ImportError, RuntimeError):
-            if env_key := os.environ.get("COMPOSIO_API_KEY"):
-                self._api_key = env_key.strip()
-                return self._api_key
+        from agent.secret_scope import get_secret
+
+        if scoped_key := get_secret("COMPOSIO_API_KEY"):
+            key = scoped_key.strip()
+            self._api_key = key
+            return key
 
         data = self._read_config_data()
         if key := data.get("api_key"):
             if isinstance(key, str) and key.strip():
-                self._api_key = key.strip()
-                return self._api_key
+                stripped = key.strip()
+                self._api_key = stripped
+                return stripped
 
         self._api_key = None
         return None
@@ -304,13 +336,14 @@ class ComposioService:
 
     def set_api_key(self, api_key: str, org_id: Optional[str] = None) -> None:
         """Saves and activates a Composio API key for the active profile."""
-        self._api_key = api_key.strip()
+        stripped = api_key.strip()
         data = self._read_config_data()
-        data["api_key"] = self._api_key
+        data["api_key"] = stripped
         data["updated_at"] = time.time()
         if org_id:
             data["org_id"] = org_id
         self._write_config_data(data)
+        self._api_key = stripped
 
     def is_authenticated(self) -> bool:
         return bool(self.get_api_key())

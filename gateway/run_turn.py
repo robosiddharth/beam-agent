@@ -2658,11 +2658,8 @@ class GatewayTurnMixin:
         turns (authenticated with ITS scoped key) to the default profile's proxy. Same fallback shape as
         the key — only ``UnscopedSecretError`` (the unscoped default-profile path) reads the env."""
         from gateway.run import _load_gateway_config
-        from agent.secret_scope import UnscopedSecretError, get_secret
-        try:
-            url = (get_secret("GATEWAY_PROXY_URL") or "").strip()
-        except UnscopedSecretError:
-            url = os.getenv("GATEWAY_PROXY_URL", "").strip()
+        from agent.secret_scope import get_secret
+        url = (get_secret("GATEWAY_PROXY_URL") or "").strip()
         if not url:
             url = ((_load_gateway_config().get("gateway") or {}).get("proxy_url") or "").strip()
         return url.rstrip("/") if url else None
@@ -2771,15 +2768,10 @@ class GatewayTurnMixin:
             return self._proxy_error_result(t("gateway.proxy.url_missing"))
 
         # The proxy key is a per-profile credential: honor the installed secret scope under multiplex.
-        # Only UnscopedSecretError (the unscoped default-profile path) falls back to the env; any
-        # other get_secret() error propagates (same as BASE) rather than silently degrading to the
-        # ambient key, which may hold another profile's credential.
-        from agent.secret_scope import UnscopedSecretError, get_secret
+        # Unscoped calls under multiplex fail closed (UnscopedSecretError propagates).
+        from agent.secret_scope import get_secret
 
-        try:
-            proxy_key = (get_secret("GATEWAY_PROXY_KEY") or "").strip()
-        except UnscopedSecretError:
-            proxy_key = os.getenv("GATEWAY_PROXY_KEY", "").strip()
+        proxy_key = (get_secret("GATEWAY_PROXY_KEY") or "").strip()
 
         _run_still_current = self._run_still_current_fn(session_key, run_generation)
 
