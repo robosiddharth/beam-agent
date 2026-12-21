@@ -262,11 +262,8 @@ class _KanbanDispatcher:
             for slug in self._board_slugs():
                 if attempted >= auto_decompose_per_tick:
                     break
-                # Pin the board via env for the call: the decomposer connects
-                # with no board kwarg (same pattern as the dashboard specify endpoint).
-                prev_env = os.environ.get("BEAM_KANBAN_BOARD")
-                try:
-                    os.environ["BEAM_KANBAN_BOARD"] = slug
+                # Pin the board context-locally (never mutate process-global BEAM_KANBAN_BOARD).
+                with _kb.scoped_current_board(slug):
                     try:
                         triage_ids = _decomp.list_triage_ids()
                     except Exception as exc:
@@ -277,11 +274,6 @@ class _KanbanDispatcher:
                             break
                         attempted += 1
                         successes += self._decompose_one(_decomp, slug, tid)
-                finally:
-                    if prev_env is None:
-                        os.environ.pop("BEAM_KANBAN_BOARD", None)
-                    else:
-                        os.environ["BEAM_KANBAN_BOARD"] = prev_env
         return successes
 
     @staticmethod

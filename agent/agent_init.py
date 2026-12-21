@@ -1159,7 +1159,12 @@ def _publish_session_id(session_id: str) -> None:
             delegated_child = is_delegated_child_context()
         except Exception:
             delegated_child = False
-        if not delegated_child:
+        try:
+            from agent.secret_scope import is_multiplex_active
+            multiplexed = is_multiplex_active()
+        except Exception:
+            multiplexed = True
+        if not delegated_child and not multiplexed:
             os.environ["BEAM_SESSION_ID"] = session_id
 
 

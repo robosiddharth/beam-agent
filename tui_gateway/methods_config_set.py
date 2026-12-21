@@ -13,6 +13,7 @@ from .method_ctx import HandlerRegistry, bind_module
 _registry = HandlerRegistry()
 method = _registry.method
 _profile_scoped = _registry.profile_scoped
+_yolo_by_profile: dict[str, bool] = {}
 
 
 # ── shared helpers
@@ -302,11 +303,21 @@ def _set_yolo(rid, params, key, value, session):
         enable = toggle_session_yolo(session["session_key"], _BOOL_WORDS.get(raw), persist=persist)
         _emit_session_info(params.get("session_id", ""), session)
     else:
-        enable = _BOOL_WORDS.get(raw, not is_truthy_value(os.environ.get("BEAM_YOLO_MODE")))
-        if enable:
-            os.environ["BEAM_YOLO_MODE"] = "1"
+        from agent.secret_scope import is_multiplex_active
+        if is_multiplex_active():
+            profile_key = str(Path(get_beam_home()).resolve())
+            current = _yolo_by_profile.get(profile_key, False)
+            enable = _BOOL_WORDS.get(raw, not current)
+            if enable:
+                _yolo_by_profile[profile_key] = True
+            else:
+                _yolo_by_profile.pop(profile_key, None)
         else:
-            os.environ.pop("BEAM_YOLO_MODE", None)
+            enable = _BOOL_WORDS.get(raw, not is_truthy_value(os.environ.get("BEAM_YOLO_MODE")))
+            if enable:
+                os.environ["BEAM_YOLO_MODE"] = "1"
+            else:
+                os.environ.pop("BEAM_YOLO_MODE", None)
     return _kv(rid, key, "1" if enable else "0", scope=scope if scope == "global" else "session")
 
 
@@ -437,9 +448,11 @@ def _set_cwd(rid, params, key, value, session):
     if not os.path.isdir(cwd):
         return _err(rid, 4002, f"working directory does not exist: {raw}")
     _write_config_key("terminal.cwd", cwd)
-    # ``TERMINAL_CWD`` belongs to the launch process. Keep launch-profile updates live, but never
-    # publish an explicit or session-bound secondary profile's cwd into that process-wide carrier.
-    if Path(get_beam_home()).resolve() == Path(_beam_home).resolve():
+    # ``TERMINAL_CWD`` belongs to the launch process. Keep launch-profile updates live on
+    # single-profile hosts, but never publish into that process-wide carrier under multiplexing
+    # or from a secondary profile.
+    from agent.secret_scope import is_multiplex_active
+    if not is_multiplex_active() and Path(get_beam_home()).resolve() == Path(_beam_home).resolve():
         os.environ["TERMINAL_CWD"] = cwd
     return _kv(rid, "terminal.cwd", cwd, cwd=cwd, branch=git_probe.branch(cwd))
 

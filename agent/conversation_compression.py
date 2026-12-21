@@ -1617,7 +1617,18 @@ def _rebind_session_context(session_id: str) -> None:
         from gateway.session_context import set_current_session_id
         set_current_session_id(session_id)
     except Exception:
-        os.environ["BEAM_SESSION_ID"] = session_id
+        try:
+            from agent.delegation_context import is_delegated_child_context
+            delegated_child = is_delegated_child_context()
+        except Exception:
+            delegated_child = False
+        try:
+            from agent.secret_scope import is_multiplex_active
+            multiplexed = is_multiplex_active()
+        except Exception:
+            multiplexed = True
+        if not delegated_child and not multiplexed:
+            os.environ["BEAM_SESSION_ID"] = session_id
     with contextlib.suppress(Exception):
         from beam_logging import set_session_context
         set_session_context(session_id)
