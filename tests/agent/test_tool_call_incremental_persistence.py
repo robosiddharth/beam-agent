@@ -1025,3 +1025,102 @@ def test_flush_concurrent_nonblank_winner_adopts_canonical_content(tmp_path):
     assert messages[-1]["_db_persisted"] is True
     assert messages[-1]["_row_id"] == row_id
 
+
+def test_sequential_mid_batch_persist_failure_rolls_back_unpersisted_suffix():
+    """Mid-batch sequential flush failure drops only the unpersisted tool result (and
+    unpersisted injected warnings), preserving already-flushed tool results."""
+    agent = _make_agent()
+    tool_calls = [
+        _mock_tool_call(name="web_search", call_id="c1"),
+        _mock_tool_call(name="web_search", call_id="c2"),
+        _mock_tool_call(name="web_search", call_id="c3"),
+    ]
+    messages: list = [{"role": "assistant", "content": "", "tool_calls": [], "_db_persisted": True}]
+    assistant_message = SimpleNamespace(content="", tool_calls=tool_calls)
+    flush_calls = 0
+
+    def _fail_on_second_flush(flush_messages, conversation_history=None):
+        nonlocal flush_calls
+        flush_calls += 1
+        if flush_calls == 1:
+            flush_messages[-1]["_db_persisted"] = True
+            return True
+        return False
+
+    def _inject_warning(_agent, msgs):
+        if flush_calls == 1:
+            msgs.append({"role": "system", "content": "budget warning"})
+
+    agent._flush_messages_to_session_db = MagicMock(side_effect=_fail_on_second_flush)
+    agent.tool_complete_callback = MagicMock()
+
+    with (
+        patch("model_tools.handle_function_call", return_value="ok") as dispatch,
+        patch("agent.conversation_loop._maybe_inject_run_budget_wrapup", side_effect=_inject_warning),
+        patch("agent.turn_iteration_prep._maybe_inject_iteration_budget_warning"),
+        patch(
+            "agent.tool_executor.maybe_persist_tool_result",
+            side_effect=lambda **kwargs: kwargs["content"],
+        ),
+    ):
+        agent._execute_tool_calls_sequential(assistant_message, messages, "task-1")
+
+    assert dispatch.call_count == 2
+    assert getattr(agent, "_incremental_persistence_failed", False) is True
+    assert [m.get("tool_call_id") for m in messages if m.get("role") == "tool"] == ["c1"]
+    assert all(m.get("_db_persisted") is True for m in messages)
+    assert agent.tool_complete_callback.call_count == 1
+
+
+def test_concurrent_mid_batch_persist_failure_rolls_back_unpersisted_suffix():
+    """Mid-batch concurrent flush failure keeps already-flushed c1 and rolls back c2."""
+    agent = _make_agent()
+    tool_calls = [
+        _mock_tool_call(name="web_search", call_id="c1"),
+        _mock_tool_call(name="web_search", call_id="c2"),
+    ]
+    messages: list = [{"role": "assistant", "content": "", "tool_calls": [], "_db_persisted": True}]
+    assistant_message = SimpleNamespace(content="", tool_calls=tool_calls)
+    flush_calls = 0
+
+    def _fail_on_second_flush(flush_messages, conversation_history=None):
+        nonlocal flush_calls
+        flush_calls += 1
+        if flush_calls == 1:
+            flush_messages[-1]["_db_persisted"] = True
+            return True
+        return False
+
+    agent._flush_messages_to_session_db = MagicMock(side_effect=_fail_on_second_flush)
+    agent.tool_complete_callback = MagicMock()
+
+    with (
+        patch.object(agent, "_invoke_tool", return_value="ok"),
+        patch(
+            "agent.tool_executor.maybe_persist_tool_result",
+            side_effect=lambda **kwargs: kwargs["content"],
+        ),
+    ):
+        agent._execute_tool_calls_concurrent(assistant_message, messages, "task-1")
+
+    assert getattr(agent, "_incremental_persistence_failed", False) is True
+    assert [m.get("tool_call_id") for m in messages if m.get("role") == "tool"] == ["c1"]
+    assert all(m.get("_db_persisted") is True for m in messages)
+    assert agent.tool_complete_callback.call_count == 1
+
+
+def test_invalid_arguments_persist_failure_rolls_back_tool_message():
+    """A failed flush on invalid tool arguments rolls back the unpersisted tool error message."""
+    agent = _make_agent()
+    tool_call = _mock_tool_call(name="web_search", arguments="not-json", call_id="bad-1")
+    messages: list = [{"role": "assistant", "content": "", "tool_calls": [], "_db_persisted": True}]
+    assistant_message = SimpleNamespace(content="", tool_calls=[tool_call])
+    agent._flush_messages_to_session_db = MagicMock(return_value=False)
+
+    agent._execute_tool_calls_sequential(assistant_message, messages, "task-1")
+
+    assert getattr(agent, "_incremental_persistence_failed", False) is True
+    assert [m for m in messages if m.get("role") == "tool"] == []
+    assert len(messages) == 1
+
+

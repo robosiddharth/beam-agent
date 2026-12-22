@@ -441,3 +441,75 @@ def test_event_callback_sync_closes_coroutine_when_loop_closed():
 
     assert emitted == []
     assert not any("never awaited" in str(w.message) for w in caught)
+
+
+@pytest.mark.asyncio
+async def test_first_contact_notes_fail_closed_under_multiplex_on_missing_home_env(monkeypatch):
+    """Under multiplexing, missing home env in scope (or unscoped) must NOT leak os.environ."""
+    from agent import secret_scope
+
+    runner = _make_runner()
+    runner.config.get_home_channel = MagicMock(return_value=None)
+    runner._deliver_platform_notice = AsyncMock()
+    source = _make_event(profile="secondary").source
+    fake_async_store = SimpleNamespace(has_any_sessions=AsyncMock(return_value=True))
+
+    monkeypatch.setenv("TELEGRAM_HOME_CHANNEL", "999999")
+    mux_token = set_multiplex_context(True)
+    scope_token = secret_scope.set_secret_scope({"OTHER_KEY": "1"})
+    try:
+        with (
+            patch.object(GatewayRunner, "async_session_store", property(lambda _self: fake_async_store)),
+            patch("gateway.run._home_target_env_var", return_value="TELEGRAM_HOME_CHANNEL"),
+        ):
+            await runner._hmwa_first_contact_notes(source, [], [], "hello")
+    finally:
+        secret_scope.reset_secret_scope(scope_token)
+        reset_multiplex_context(mux_token)
+
+    runner._deliver_platform_notice.assert_awaited_once()
+
+    # Also fail closed when no scope is installed (UnscopedSecretError suppressed for home_env).
+    runner._deliver_platform_notice.reset_mock()
+    mux_token = set_multiplex_context(True)
+    scope_token = secret_scope.set_secret_scope(None)
+    try:
+        with (
+            patch.object(GatewayRunner, "async_session_store", property(lambda _self: fake_async_store)),
+            patch("gateway.run._home_target_env_var", return_value="TELEGRAM_HOME_CHANNEL"),
+            patch("gateway.run_turn.t", return_value="no home channel"),
+        ):
+            await runner._hmwa_first_contact_notes(source, [], [], "hello")
+    finally:
+        secret_scope.reset_secret_scope(scope_token)
+        reset_multiplex_context(mux_token)
+
+    runner._deliver_platform_notice.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_first_contact_notes_reads_env_in_single_profile_mode(monkeypatch):
+    """Single-profile mode keeps reading TELEGRAM_HOME_CHANNEL from os.environ."""
+    from agent import secret_scope
+
+    runner = _make_runner()
+    runner.config.get_home_channel = MagicMock(return_value=None)
+    runner._deliver_platform_notice = AsyncMock()
+    source = _make_event().source
+    fake_async_store = SimpleNamespace(has_any_sessions=AsyncMock(return_value=True))
+
+    monkeypatch.setenv("TELEGRAM_HOME_CHANNEL", "999999")
+    scope_token = secret_scope.set_secret_scope(None)
+    try:
+        with (
+            patch.object(GatewayRunner, "async_session_store", property(lambda _self: fake_async_store)),
+            patch("agent.secret_scope.is_multiplex_active", return_value=False),
+            patch("agent.secret_scope.serves_routed_profile", return_value=False),
+            patch("gateway.run._home_target_env_var", return_value="TELEGRAM_HOME_CHANNEL"),
+        ):
+            await runner._hmwa_first_contact_notes(source, [], [], "hello")
+    finally:
+        secret_scope.reset_secret_scope(scope_token)
+
+    runner._deliver_platform_notice.assert_not_awaited()
+

@@ -1440,13 +1440,16 @@ class GatewayTurnMixin:
             return
         platform_name = source.platform.value
         env_key = _home_target_env_var(platform_name)
-        # Multiplex: the home channel may live only in the profile secret scope, not os.environ.
+        # Multiplex / routed profile: fail closed rather than borrowing launch-profile os.environ.
         home_env = ""
         if env_key:
+            from agent.secret_scope import get_secret, serves_routed_profile
+            routed = True
             with suppress(Exception):
-                from agent.secret_scope import get_secret
+                routed = serves_routed_profile()
                 home_env = (get_secret(env_key) or "").strip()
-            home_env = home_env or (os.getenv(env_key) or "").strip()
+            if not home_env and not routed:
+                home_env = (os.getenv(env_key) or "").strip()
         # Also honor in-memory / yaml home_channel on this platform.
         with suppress(Exception):
             if not home_env and self.config.get_home_channel(source.platform):

@@ -192,12 +192,25 @@ def _resolve_concurrent_tool_timeout() -> float | None:
     )
 
 
+def _rollback_unpersisted_suffix(messages: list, start_idx: int) -> None:
+    """Drop unpersisted entries appended from ``start_idx`` onward while preserving
+    any dict already stamped with ``_DB_PERSISTED_MARKER`` (durable in SQLite)."""
+    from agent.context_compressor import _DB_PERSISTED_MARKER
+
+    if start_idx < len(messages):
+        messages[start_idx:] = [
+            m for m in messages[start_idx:]
+            if isinstance(m, dict) and m.get(_DB_PERSISTED_MARKER)
+        ]
+
+
 def _flush_session_db_after_tool_progress(agent, messages: list, *, stage: str) -> bool:
     """Flush tool-call progress to the session DB before projecting it to any UI: tool side
     effects can kill/restart the process before turn-end persistence runs."""
     from agent.conversation_loop import _maybe_inject_run_budget_wrapup
     from agent.turn_iteration_prep import _maybe_inject_iteration_budget_warning
 
+    pre_len = len(messages)
     # Persist exactly the checkpoint text the next model call will see, before stamping
     # this tool result as durable. Already-written rows must never be rewritten later.
     _maybe_inject_run_budget_wrapup(agent, messages)
@@ -205,12 +218,14 @@ def _flush_session_db_after_tool_progress(agent, messages: list, *, stage: str) 
     try:
         persisted = agent._flush_messages_to_session_db(messages) is not False
         if not persisted:
+            _rollback_unpersisted_suffix(messages, pre_len)
             agent._incremental_persistence_failed = True
             # The flush recorded any classified cause; default to 'unknown' only if nothing more specific exists.
             if getattr(agent, "_last_persistence_error_cause", None) is None:
                 agent._last_persistence_error_cause = "unknown"
         return persisted
     except Exception as exc:
+        _rollback_unpersisted_suffix(messages, pre_len)
         agent._incremental_persistence_failed = True
         from beam_state import classify_persistence_error
         agent._last_persistence_error_cause = classify_persistence_error(exc)
@@ -338,6 +353,7 @@ def _append_skipped_tool_results(
     for tc in tool_calls:
         name = _tc_name(tc)
         result = content.replace("{name}", name)
+        rollback_len = len(messages)
         messages.append(make_tool_result_message(name, result, _pairing_tool_call_id(tc), effect_disposition="none"))
         if hook_error_type is not None:
             _ToolCallRef(name, {}, effective_task_id, (hook_id or _pairing_tool_call_id)(tc), []).emit_post(
@@ -347,6 +363,7 @@ def _append_skipped_tool_results(
         if flush_stage is not None:
             flushed = _flush_session_db_after_tool_progress(agent, messages, stage=f"{flush_stage} {name}")
             if not flushed and stop_on_flush_failure:
+                _rollback_unpersisted_suffix(messages, rollback_len)
                 return False
     return True
 
@@ -1141,8 +1158,10 @@ def _commit_tool_result(
                 tool_message["display_metadata"] = metadata
         except Exception as callback_error:
             logging.debug("Tool result metadata callback error: %s", callback_error)
+    rollback_len = len(messages)
     messages.append(tool_message)
     if not _flush_session_db_after_tool_progress(agent, messages, stage=f"tool result {function_name}"):
+        _rollback_unpersisted_suffix(messages, rollback_len)
         return None
 
     if not blocked:
@@ -1732,8 +1751,12 @@ def _skip_remaining_sequential(agent, messages: list, remaining, effective_task_
 def _append_invalid_arguments_result(agent, messages: list, ref: _ToolCallRef, parse_error: str) -> bool:
     """Emit + append the parse-error result for a call whose arguments were not a JSON object."""
     ref.emit_invalid_arguments(agent, parse_error)
+    rollback_len = len(messages)
     messages.append(make_tool_result_message(ref.name, parse_error, ref.call_id))
-    return _flush_session_db_after_tool_progress(agent, messages, stage=f"invalid tool arguments {ref.name}")
+    flushed = _flush_session_db_after_tool_progress(agent, messages, stage=f"invalid tool arguments {ref.name}")
+    if not flushed:
+        _rollback_unpersisted_suffix(messages, rollback_len)
+    return flushed
 
 
 def _run_sequential_call(
