@@ -545,7 +545,7 @@ async def save_toolset_env(name: str, body: ToolsetEnvUpdate, profile: Optional[
     _require_known_toolset(name)
 
     def _run():
-        with _profile_scope(body.profile or profile):
+        with config_write_scope(body.profile or profile):
             config = load_config()
             allowed: set[str] = {
                 e["key"]

@@ -819,7 +819,7 @@ async def apply_telegram_onboarding(pairing_id: str, body: TelegramOnboardingApp
     effective_profile = body.profile or profile
 
     def _apply():
-        with _profile_scope(effective_profile):
+        with config_write_scope(effective_profile):
             save_env_value("TELEGRAM_BOT_TOKEN", bot_token)
             save_env_value("TELEGRAM_ALLOWED_USERS", ",".join(allowed_user_ids))
             _write_platform_enabled("telegram", True)
@@ -897,7 +897,7 @@ async def update_messaging_platform(platform_id: str, body: MessagingPlatformUpd
             raise HTTPException(status_code=400, detail=f"{key} is not configurable for {entry['name']}")
 
     def _apply():
-        with _profile_scope(target_profile):
+        with config_write_scope(target_profile):
             updates: dict[str, str] = {}
 
             # Validate the whole request before clearing or replacing anything.

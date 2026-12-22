@@ -12,7 +12,7 @@ import time
 import urllib.parse
 from fastapi import APIRouter
 from beam_cli.web_routers._common import (
-    REDACTED_CREDENTIAL_WRITE_DETAIL, http_failure, is_redacted_credential_preview,
+    REDACTED_CREDENTIAL_WRITE_DETAIL, config_write_scope, http_failure, is_redacted_credential_preview,
     redacted_credential_preview, scoped_to_thread,
 )
 from beam_cli.web_deps import LateState, late
@@ -339,7 +339,11 @@ async def set_env_var(body: EnvVarUpdate, profile: Optional[str] = None):
     if is_redacted_credential_preview(body.value):
         raise HTTPException(status_code=400, detail=REDACTED_CREDENTIAL_WRITE_DETAIL)
     with _env_write_errors("PUT /api/env failed"):
-        return await scoped_to_thread(body.profile or profile, lambda: _save_env_credential(body.key, body.value, body.provider_setup))
+        def _save():
+            with config_write_scope(body.profile or profile):
+                return _save_env_credential(body.key, body.value, body.provider_setup)
+
+        return await asyncio.to_thread(_save)
 
 
 def _save_env_credential(key: str, value: str, provider_setup: bool = False) -> Any:
@@ -1071,9 +1075,11 @@ async def remove_env_var(body: EnvVarDelete, profile: Optional[str] = None):
     with _env_write_errors("DELETE /api/env failed"):
         from beam_cli.credential_lifecycle import remove_provider_env_credential
 
-        result = await scoped_to_thread(
-            body.profile or profile, lambda: remove_provider_env_credential(body.key)
-        )
+        def _remove():
+            with config_write_scope(body.profile or profile):
+                return remove_provider_env_credential(body.key)
+
+        result = await asyncio.to_thread(_remove)
         if not result.get("found"):
             raise HTTPException(status_code=404, detail=f"{body.key} not found in .env")
         return result

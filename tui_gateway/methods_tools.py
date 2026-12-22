@@ -1372,20 +1372,21 @@ def _configure_session_tools(rid, params: dict, sid: str, session) -> dict:
     if not targets:
         return _err(rid, 4018, "names required")
     hc, tc = _tools_mod("beam_cli.config"), _tools_mod("beam_cli.tools_config")
-    cfg = hc.load_config()
-    valid_toolsets = {ts_key for ts_key, _, _ in tc.CONFIGURABLE_TOOLSETS} | tc._get_plugin_toolset_keys()
-    mcp_targets = [name for name in targets if ":" in name]
-    unknown = [name for name in targets if ":" not in name and name not in valid_toolsets]
-    toolset_targets = [name for name in targets if ":" not in name and name in valid_toolsets]
-    if toolset_targets:
-        tc._apply_toolset_change(cfg, "cli", toolset_targets, action)
-    plugins = _mcp_server_rows()[1]
-    for target in mcp_targets:
-        server_name = target.split(":", 1)[0]
-        if err := _mcp_plugin_write_error(rid, server_name, plugins):
-            return err
-    missing_servers = tc._apply_mcp_change(cfg, mcp_targets, action) if mcp_targets else set()
-    hc.save_config(cfg)
+    with hc._CONFIG_LOCK:
+        cfg = hc.load_config()
+        valid_toolsets = {ts_key for ts_key, _, _ in tc.CONFIGURABLE_TOOLSETS} | tc._get_plugin_toolset_keys()
+        mcp_targets = [name for name in targets if ":" in name]
+        unknown = [name for name in targets if ":" not in name and name not in valid_toolsets]
+        toolset_targets = [name for name in targets if ":" not in name and name in valid_toolsets]
+        if toolset_targets:
+            tc._apply_toolset_change(cfg, "cli", toolset_targets, action)
+        plugins = _mcp_server_rows()[1]
+        for target in mcp_targets:
+            server_name = target.split(":", 1)[0]
+            if err := _mcp_plugin_write_error(rid, server_name, plugins):
+                return err
+        missing_servers = tc._apply_mcp_change(cfg, mcp_targets, action) if mcp_targets else set()
+        hc.save_config(cfg)
     info = _reset_session_agent(sid, session) if session else None
     enabled = sorted(tc._get_platform_tools(hc.load_config(), "cli", include_default_mcp_servers=False))
     changed = [
@@ -1644,22 +1645,23 @@ def _(rid, params: dict) -> dict:
     entry = servers[name]
     if not isinstance(entry, dict):
         return _err(rid, 4001, "malformed server config")
-    if entry.get("url"):
-        normalized = mc._strip_bearer_prefix(str(value))
-        if not normalized or normalized.lower() == "bearer":
-            return _err(rid, 4063, "value is not a valid credential")
-        hc.save_env_value(env_var, normalized)
-        is_default = env_var == mc._env_key_for_server(name)
-        entry["headers"] = (
-            mc._bearer_auth_headers(name) if is_default else {"Authorization": f"Bearer ${{{env_var}}}"})
-    else:
-        hc.save_env_value(env_var, str(value))
-        env_block = entry.get("env")
-        entry["env"] = env_block if isinstance(env_block, dict) else {}
-        entry["env"][env_var] = f"${{{env_var}}}"
-    cfg = hc.load_config()
-    cfg.setdefault("mcp_servers", {})[name] = entry
-    hc.save_config(cfg)
+    with hc._CONFIG_LOCK:
+        if entry.get("url"):
+            normalized = mc._strip_bearer_prefix(str(value))
+            if not normalized or normalized.lower() == "bearer":
+                return _err(rid, 4063, "value is not a valid credential")
+            hc.save_env_value(env_var, normalized)
+            is_default = env_var == mc._env_key_for_server(name)
+            entry["headers"] = (
+                mc._bearer_auth_headers(name) if is_default else {"Authorization": f"Bearer ${{{env_var}}}"})
+        else:
+            hc.save_env_value(env_var, str(value))
+            env_block = entry.get("env")
+            entry["env"] = env_block if isinstance(env_block, dict) else {}
+            entry["env"][env_var] = f"${{{env_var}}}"
+        cfg = hc.load_config()
+        cfg.setdefault("mcp_servers", {})[name] = entry
+        hc.save_config(cfg)
     return _ok(rid, {"ok": True, "name": name, "env_var": env_var, "server": _mcp_summarize_server(name, entry)})
 
 
