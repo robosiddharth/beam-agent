@@ -213,9 +213,11 @@ class HostedRoomService:
         """Revoke and forget every scoped peer route for one room; an unreachable target
         leaves the room intact for retry rather than a false disband with a live grant."""
         with self._policy_lock:
-            routes = [(key, route) for key, route in self.peer_routes.items() if key[0] == room_id]
-        for key, route in routes:
-            revoke = _hook(self.peer_clients.get(key), "revoke_grant")
+            routes = [
+                (key, route, self.peer_clients.get(key))
+                for key, route in self.peer_routes.items() if key[0] == room_id]
+        for key, route, client in routes:
+            revoke = _hook(client, "revoke_grant")
             if revoke is None:
                 raise RuntimeError("peer room grant cannot be revoked safely")
             try:
@@ -225,7 +227,7 @@ class HostedRoomService:
                     raise
         hosted_rooms.delete_room_link_records(self.db_path, room_id=room_id)
         with self._policy_lock:
-            for key, _route in routes:
+            for key, _route, _client in routes:
                 for table in (self.peer_routes, self._peer_route_status, self.peer_clients):
                     table.pop(key, None)
         return len(routes)
@@ -234,12 +236,13 @@ class HostedRoomService:
         payload = task.get("payload", {})
         member_id = str(payload.get("target_member_id") or payload.get("target_profile") or "")
         key = (binding.room_id, member_id)
-        route = self.peer_routes.get(key)
+        with self._policy_lock:
+            route = self.peer_routes.get(key)
+            client = self.peer_clients.get(key)
         if route is None:
             if self._member_is_peer(binding.room_id, member_id):
                 raise RuntimeError("peer room route is unavailable")
             return self.rpc
-        client = self.peer_clients.get(key)
         if client is None:
             raise RuntimeError("peer room client is unavailable")
         identity = task.get("identity")
@@ -315,7 +318,8 @@ class HostedRoomService:
     ) -> None:
         """Persist a target-refreshed scoped grant before publishing it live."""
         key = (room_id, member_id)
-        route = self.peer_routes.get(key)
+        with self._policy_lock:
+            route = self.peer_routes.get(key)
         if route is None:
             raise RuntimeError("peer room route is unavailable")
         stored = next((
@@ -500,8 +504,9 @@ class HostedRoomService:
         choice: str, request_id: str | None = None) -> Mapping[str, Any]:
         """Resolve one exact local or peer approval and wake room observation."""
         key = (room_id, member_id)
-        route, client = self.peer_routes.get(key), self.peer_clients.get(key)
         with self._policy_lock:
+            route = self.peer_routes.get(key)
+            client = self.peer_clients.get(key)
             action = self._pending_actions.get(key)
         requested_approval_id = str(request_id or "")
 

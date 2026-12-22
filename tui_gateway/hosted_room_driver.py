@@ -499,23 +499,30 @@ class HostedRoomRuntime:
         if self.prepare_room is not None:
             self.prepare_room(binding)
         self._inspect_abandoned_attempts(binding)
-        deferred_until = self._ambiguous_rooms.get(binding.room_id)
+        with self._status_lock:
+            deferred_until = self._ambiguous_rooms.get(binding.room_id)
         if deferred_until is not None:
             if self._tasks(binding, "running") and self.clock() < deferred_until:
                 return
-            self._ambiguous_rooms.pop(binding.room_id, None)
+            with self._status_lock:
+                self._ambiguous_rooms.pop(binding.room_id, None)
         lease = self._ensure_lease(binding)
-        if (lease.room_id, lease.lease_generation) not in self._recovered_leases:
+        lease_key = (lease.room_id, lease.lease_generation)
+        with self._status_lock:
+            recovered = lease_key in self._recovered_leases
+        if not recovered:
             state.recover_room(self.db_path, lease, clock=self.clock)
-            self._recovered_leases.add((lease.room_id, lease.lease_generation))
+            with self._status_lock:
+                self._recovered_leases.add(lease_key)
         if self._retry_stopping_tasks(binding, lease):
             self._set_blocked(binding.room_id, True)
             return
         if self._reconcile_indeterminate(binding, lease):
             return
         for task in self._tasks(binding, "queued"):
-            retry = self._unavailable_route_retries.get(
-                (task["identity"].room_id, _member_id(task)))
+            with self._status_lock:
+                retry = self._unavailable_route_retries.get(
+                    (task["identity"].room_id, _member_id(task)))
             if self._stop.is_set() or (
                     retry is not None and self.clock() < retry["next_attempt_at"]):
                 return
@@ -530,11 +537,13 @@ class HostedRoomRuntime:
 
     def _defer_unavailable_route(self, task: Mapping[str, Any]) -> float:
         key = (task["identity"].room_id, _member_id(task))
-        previous = self._unavailable_route_retries.get(key)
         lo, hi = self.unavailable_retry_min_seconds, self.unavailable_retry_max_seconds
-        delay = lo if previous is None else min(hi, max(lo, previous["delay"] * 2))
-        self._unavailable_route_retries[key] = {
-            "delay": delay, "next_attempt_at": self.clock() + delay}
+        now = self.clock()
+        with self._status_lock:
+            previous = self._unavailable_route_retries.get(key)
+            delay = lo if previous is None else min(hi, max(lo, previous["delay"] * 2))
+            self._unavailable_route_retries[key] = {
+                "delay": delay, "next_attempt_at": now + delay}
         return delay
 
     # ------------------------------------------------------------------ leases
@@ -570,7 +579,9 @@ class HostedRoomRuntime:
             self._leases.pop(room_id, None)
 
     def _release_idle_leases(self) -> None:
-        for room_id, lease in tuple(self._leases.items()):
+        with self._status_lock:
+            leases = tuple(self._leases.items())
+        for room_id, lease in leases:
             with suppress(state.DriverStateError):
                 state.release_lease(self.db_path, lease, clock=self.clock)
                 self._drop_lease(room_id)
@@ -595,8 +606,9 @@ class HostedRoomRuntime:
                     task=attempt.identity, execution_generation=attempt.execution_generation,
                     on_terminal=lambda receipt: self._on_terminal(binding, attempt, receipt),
                     member_id=_member_id(task))
-                self._unavailable_route_retries.pop(
-                    (task["identity"].room_id, _member_id(task)), None)
+                with self._status_lock:
+                    self._unavailable_route_retries.pop(
+                        (task["identity"].room_id, _member_id(task)), None)
                 receipt = self._wait_for_terminal(
                     binding, profile=profile, session_id=session_id, attempt=attempt,
                     transport=transport, deadline_monotonic=deadline_monotonic)
@@ -632,8 +644,9 @@ class HostedRoomRuntime:
                 self._rooms_needing_reschedule.add(binding.room_id)
 
     def _mark_ambiguous(self, binding: HostedRoomBinding, attempt: state.TaskAttempt) -> None:
-        self._drop_lease(binding.room_id)
-        self._ambiguous_rooms[binding.room_id] = attempt.lease.expires_at
+        with self._status_lock:
+            self._leases.pop(binding.room_id, None)
+            self._ambiguous_rooms[binding.room_id] = attempt.lease.expires_at
 
     def _on_terminal(
         self, binding: HostedRoomBinding, attempt: state.TaskAttempt, receipt: Mapping[str, Any]
@@ -796,17 +809,21 @@ class HostedRoomRuntime:
         if not unresolved:
             self._set_blocked(binding.room_id, False)
             return False
-        inspected = self._inspected_indeterminate_attempts
         for task in unresolved:
             attempt_key = (
                 binding.room_id, task["identity"].task_id, int(task["execution_generation"]))
             is_local = self._transport_for(binding, task) is self.rpc
-            if is_local and attempt_key not in inspected:
+            with self._status_lock:
+                already_inspected = attempt_key in self._inspected_indeterminate_attempts
+            if is_local and not already_inspected:
                 inspection = self._inspect_local_recovery_session(task)
-                inspected.add(attempt_key)
+                with self._status_lock:
+                    self._inspected_indeterminate_attempts.add(attempt_key)
+                    already_inspected = True
                 if inspection.terminal is not None:
                     self._resolve_indeterminate(binding, task, lease, inspection.terminal)
-                    inspected.discard(attempt_key)
+                    with self._status_lock:
+                        self._inspected_indeterminate_attempts.discard(attempt_key)
                     continue
                 if inspection.active:
                     self._set_blocked(binding.room_id, True)
@@ -815,32 +832,36 @@ class HostedRoomRuntime:
                 task.get("indeterminate_at") or task.get("updated_at") or task.get("created_at")
                 or self.clock())
             inspection = _NO_INSPECTION
-            if attempt_key not in inspected or self.clock() >= deadline:
+            if not already_inspected or self.clock() >= deadline:
                 try:
                     if self._transport_for(binding, task) is not self.rpc:
                         inspection = self._inspect_recovery_session(binding, task)
                 except Exception as exc:
                     self._record_error(
                         f"task {task['identity'].task_id} recovery probe failed: {exc}")
-                inspected.add(attempt_key)
+                with self._status_lock:
+                    self._inspected_indeterminate_attempts.add(attempt_key)
             if inspection.status == "cancelled":
                 # Remote-probe resolutions are not republished here.
                 self._fenced(
                     state.resolve_indeterminate_cancellation, binding, task, lease, publish=False,
                     cancel_id=f"remote-cancel:{task['execution_generation']}")
-                inspected.discard(attempt_key)
+                with self._status_lock:
+                    self._inspected_indeterminate_attempts.discard(attempt_key)
                 continue
             if inspection.terminal is not None:
                 self._resolve_indeterminate(
                     binding, task, lease, inspection.terminal, publish=False)
-                inspected.discard(attempt_key)
+                with self._status_lock:
+                    self._inspected_indeterminate_attempts.discard(attempt_key)
                 continue
             if self.clock() < deadline:
                 self._set_blocked(binding.room_id, True)
                 return True
             deferred = self._fenced(
                 state.defer_indeterminate_task, None, task, lease, reason="member_unavailable")
-            inspected.discard(attempt_key)
+            with self._status_lock:
+                self._inspected_indeterminate_attempts.discard(attempt_key)
             self._publish(binding, deferred)
         self._set_blocked(binding.room_id, False)
         return False
