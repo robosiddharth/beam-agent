@@ -8,6 +8,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 import json
 import logging
+import math
 import shutil
 import sys
 import threading
@@ -266,8 +267,19 @@ def _acquire_flock(lock_fd, timeout: float) -> Optional[bool]:
                     return False
                 time.sleep(0.1)
     if msvcrt is not None:
-        msvcrt.locking(lock_fd.fileno(), msvcrt.LK_LOCK, 1)
-        return True
+        import errno
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                lock_fd.seek(0)
+                msvcrt.locking(lock_fd.fileno(), msvcrt.LK_NBLCK, 1)
+                return True
+            except OSError as exc:
+                if exc.errno not in (errno.EACCES, errno.EDEADLK):
+                    raise
+                if time.monotonic() >= deadline:
+                    return False
+                time.sleep(0.05)
     return None
 
 
@@ -277,6 +289,7 @@ def _release_flock(lock_fd) -> None:
         if fcntl is not None:
             fcntl.flock(lock_fd, fcntl.LOCK_UN)
         elif msvcrt is not None:
+            lock_fd.seek(0)
             msvcrt.locking(lock_fd.fileno(), msvcrt.LK_UNLCK, 1)
     except OSError:
         pass
@@ -682,6 +695,8 @@ def parse_duration(s: str) -> int:
             f"Invalid duration: '{s}'. Use format like '30m', '2h', '1d', "
             "or a bare unit like 'hour' (defaults to 1).")
     value = int(match.group(1)) if match.group(1) else 1
+    if value <= 0:
+        raise ValueError(f"Duration must be positive: '{s}'.")
     return value * _DURATION_MULTIPLIERS[match.group(2)[0]]
 
 
@@ -773,7 +788,9 @@ def _cron_schedule(
     if not _ensure_croniter():
         raise ValueError(f"{missing_croniter} Install with: pip install croniter")
     try:
-        croniter(expr)
+        # Validate both syntax and satisfiability (e.g. reject "0 0 31 2 *") now that
+        # compute_next_run degrades corrupted on-disk cron expressions to None.
+        croniter(expr).get_next(datetime)
     except Exception as e:
         raise ValueError(f"Invalid {invalid_label} '{display}': {e}")
     return {"kind": "cron", "expr": expr, "display": display}
@@ -1186,11 +1203,18 @@ def compute_next_run(schedule: dict[str, Any], last_run_at: Optional[str] = None
     base_time = (_parse_aware(last_run_at) if last_run_at else None) or now
     if kind == "interval":
         minutes = schedule.get("minutes")
-        if minutes is None:
+        if minutes is None or isinstance(minutes, bool):
             return None
-        # Add in UTC so an interval keeps its duration when the profile's UTC offset changes.
-        next_run = base_time.astimezone(UTC) + timedelta(minutes=minutes)
-        return next_run.astimezone(base_time.tzinfo).isoformat()
+        try:
+            minutes_val = float(minutes)
+            if not math.isfinite(minutes_val) or minutes_val <= 0:
+                return None
+            # Add in UTC so an interval keeps its duration when the profile's UTC offset changes.
+            next_run = base_time.astimezone(UTC) + timedelta(minutes=minutes_val)
+            return next_run.astimezone(base_time.tzinfo).isoformat()
+        except (TypeError, ValueError, OverflowError):
+            logger.warning("Invalid interval schedule minutes %r; returning None", minutes)
+            return None
     if kind == "cron":
         expr = schedule.get("expr")
         if not expr:
@@ -1216,23 +1240,27 @@ def compute_next_run(schedule: dict[str, Any], last_run_at: Optional[str] = None
         # Fall back to the base's own zone only when nothing is configured.
         zone = get_timezone() or base_time.tzinfo
         base_wall = base_time.astimezone(zone).replace(tzinfo=None)
-        it = croniter(expr, base_wall)
-        # Strictly-after guard for the DST fall-back hour (qwen-code#11723 class):
-        # attaching the zone to a naive wall clock resolves the repeated autumn hour
-        # to its EARLIER occurrence (fold=0), so a base inside the second occurrence
-        # got a "next run" up to an hour in the PAST — the fire path would re-fire
-        # immediately and re-anchor, looping. Try both folds of each candidate wall
-        # clock and return the earliest instant strictly after the base; a repeated
-        # hour has two instants, so two candidates always suffice.
-        base_ts = base_time.timestamp()
-        next_wall = it.get_next(datetime)
-        for _ in range(2):
-            for fold in (0, 1):
-                candidate = next_wall.replace(tzinfo=zone, fold=fold)
-                if candidate.timestamp() > base_ts:
-                    return candidate.isoformat()
+        try:
+            it = croniter(expr, base_wall)
+            # Strictly-after guard for the DST fall-back hour (qwen-code#11723 class):
+            # attaching the zone to a naive wall clock resolves the repeated autumn hour
+            # to its EARLIER occurrence (fold=0), so a base inside the second occurrence
+            # got a "next run" up to an hour in the PAST — the fire path would re-fire
+            # immediately and re-anchor, looping. Try both folds of each candidate wall
+            # clock and return the earliest instant strictly after the base; a repeated
+            # hour has two instants, so two candidates always suffice.
+            base_ts = base_time.timestamp()
             next_wall = it.get_next(datetime)
-        return next_wall.replace(tzinfo=zone).isoformat()
+            for _ in range(2):
+                for fold in (0, 1):
+                    candidate = next_wall.replace(tzinfo=zone, fold=fold)
+                    if candidate.timestamp() > base_ts:
+                        return candidate.isoformat()
+                next_wall = it.get_next(datetime)
+            return next_wall.replace(tzinfo=zone).isoformat()
+        except Exception:
+            logger.warning("Invalid cron schedule expression %r; returning None", expr)
+            return None
     return None
 
 

@@ -237,7 +237,11 @@ def _run_heartbeat(job_name: str):
                 continue  # one transient callback error must not drop protection
 
     if activity_cb is not None:
-        thread = threading.Thread(target=_heartbeat_loop, daemon=True, name="cronjob-run-heartbeat")
+        from tools.thread_context import propagate_context_to_thread
+        thread = threading.Thread(
+            target=propagate_context_to_thread(_heartbeat_loop),
+            daemon=True, name="cronjob-run-heartbeat",
+        )
         thread.start()
     try:
         yield

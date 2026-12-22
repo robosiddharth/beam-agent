@@ -4107,7 +4107,9 @@ def _maybe_run_worktree_maintenance() -> None:
         except Exception:
             logger.debug("Cron worktree maintenance skipped", exc_info=True)
 
-    threading.Thread(target=_run, name="cron-worktree-prune", daemon=True).start()
+    from tools.thread_context import propagate_context_to_thread
+    threading.Thread(
+        target=propagate_context_to_thread(_run), name="cron-worktree-prune", daemon=True).start()
 
 
 def _acquire_tick_lock(lock_file):
