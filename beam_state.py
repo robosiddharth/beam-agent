@@ -821,9 +821,10 @@ class SessionDB(
         self._conn = self._open_writer_conn()
         try:
             self._init_schema()
-        except Exception:
+        except BaseException:
             with suppress(Exception):
-                self._conn.execute("ROLLBACK TO beam_migration_sp")
+                if self._conn.in_transaction:
+                    self._conn.rollback()
             raise
 
     def _connect_and_init_with_lock_patience(self) -> None:
