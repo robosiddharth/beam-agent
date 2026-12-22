@@ -26,8 +26,9 @@ def _stream_socket(stream: Any) -> Any:
 
 def _close_chunk_stream(chunks: Any, *, allow_aclose: bool = False) -> Any:
     """Best-effort ``close()`` (or ``aclose()``); returns a pending awaitable or None."""
-    close_fn = getattr(chunks, "close", None) or (
-        getattr(chunks, "aclose", None) if allow_aclose else None)
+    close_fn = getattr(chunks, "close", None)
+    if not callable(close_fn) and allow_aclose:
+        close_fn = getattr(chunks, "aclose", None)
     if not callable(close_fn):
         return None
     try:

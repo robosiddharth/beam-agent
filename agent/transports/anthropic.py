@@ -86,6 +86,11 @@ class AnthropicTransport(ProviderTransport):
                 if isinstance(detail, dict):
                     reasoning_details.append(detail)
             elif block.type == "tool_use":
+                if getattr(block, "_invalid_input_json", False):
+                    from agent.errors import EmptyStreamError
+                    raise EmptyStreamError(
+                        f"Anthropic stream produced invalid JSON arguments for tool {getattr(block, 'name', '')!r}."
+                    )
                 name = block.name
                 if strip_tool_prefix and name.startswith(_MCP_PREFIX):
                     name = _unprefix_oauth_tool_name(name)

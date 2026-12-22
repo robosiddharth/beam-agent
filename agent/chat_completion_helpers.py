@@ -3354,6 +3354,9 @@ class _StreamingCall(StreamingWaitMonitor):
             raise EmptyStreamError(
                 "Stream ended with no stop_reason while a tool_use block was still incomplete; "
                 "treating as a mid-tool-call stream drop (#80498).")
+        if any(getattr(block, "_invalid_input_json", False) for block in content or []):
+            raise EmptyStreamError(
+                "Anthropic Messages stream produced invalid JSON arguments for a tool_use block.")
         return message
 
     def _call_anthropic(self, request_client):

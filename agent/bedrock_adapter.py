@@ -1080,6 +1080,12 @@ def normalize_converse_stream_events(event_stream) -> SimpleNamespace:
     return stream_converse_with_callbacks(event_stream)
 
 
+_CONVERSE_STREAM_ERROR_KEYS = (
+    "internalServerException", "modelStreamErrorException", "validationException",
+    "throttlingException", "serviceUnavailableException",
+)
+
+
 def stream_converse_with_callbacks(
     event_stream, on_text_delta=None, on_tool_start=None, on_reasoning_delta=None,
     on_interrupt_check=None, on_event=None,
@@ -1093,9 +1099,11 @@ def stream_converse_with_callbacks(
     text blocks get NO contentBlockStart, so a counter keyed on starts shredded them (#108200)."""
     parts = _ResponseParts()
     stream_blocks: dict[int, dict[str, Any]] = {}
+    active_tools: dict[int, dict[str, Any]] = {}
+    completed_tools: dict[int, tuple[str, str, Any]] = {}
+    seen_tool_ids: set[str] = set()
+    text_buffers: dict[int, list[str]] = {}
     current_block_index: Optional[int] = None
-    current_tool: Optional[dict] = None
-    current_text_buffer: list[str] = []
     has_tool_use = False
     stop_reason = None
     interrupted = False
@@ -1105,70 +1113,128 @@ def stream_converse_with_callbacks(
         """Index of the block a contentBlock* event addresses. Without ``contentBlockIndex`` (test doubles,
         proxies) a start opens a fresh slot and a delta/stop continues the current one."""
         idx = payload.get("contentBlockIndex")
-        if isinstance(idx, int):
+        if isinstance(idx, int) and not isinstance(idx, bool):
             return idx
         return len(stream_blocks) if new_block or current_block_index is None else current_block_index
 
-    def flush_text() -> None:
-        if current_text_buffer:
-            parts.text_parts.append("".join(current_text_buffer))
-            current_text_buffer.clear()
+    def unique_tool_id(raw_id: Any, idx: int) -> str:
+        candidate = raw_id if isinstance(raw_id, str) and raw_id else f"call_{idx}"
+        if candidate in seen_tool_ids:
+            suffix = 1
+            while f"{candidate}_{suffix}" in seen_tool_ids:
+                suffix += 1
+            candidate = f"{candidate}_{suffix}"
+        seen_tool_ids.add(candidate)
+        return candidate
 
-    for event in event_stream.get("stream", []):
-        if on_event is not None:
+    def flush_text(idx: Optional[int] = None) -> None:
+        keys = [idx] if idx is not None else sorted(text_buffers)
+        for key in keys:
+            buf = text_buffers.pop(key, None)
+            if buf:
+                parts.text_parts.append("".join(buf))
+
+    raw_stream = event_stream.get("stream") if isinstance(event_stream, dict) else None
+    try:
+        for event in raw_stream or ():
+            if on_event is not None:
+                with suppress(Exception):
+                    on_event()
+            if on_interrupt_check and on_interrupt_check():
+                interrupted = True
+                break
+            if not isinstance(event, dict):
+                continue
+            error_key = next((k for k in _CONVERSE_STREAM_ERROR_KEYS if k in event), None)
+            if error_key is not None:
+                err_payload = event.get(error_key)
+                err_msg = err_payload.get("message") if isinstance(err_payload, dict) else str(err_payload or "")
+                raise RuntimeError(f"Bedrock Converse stream error ({error_key}): {err_msg}")
+            if "contentBlockStart" in event:
+                start_event = event["contentBlockStart"]
+                if not isinstance(start_event, dict):
+                    continue
+                idx = current_block_index = block_index(start_event, new_block=True)
+                start = start_event.get("start")
+                tool_use = start.get("toolUse") if isinstance(start, dict) else None
+                if isinstance(tool_use, dict):
+                    has_tool_use = True
+                    flush_text()
+                    tool_id = unique_tool_id(tool_use.get("toolUseId"), idx)
+                    tool_name = str(tool_use.get("name") or "")
+                    active_tools[idx] = {"toolUseId": tool_id, "name": tool_name, "input_json": ""}
+                    stream_blocks[idx] = _tool_use_block(tool_id, tool_name, {})
+                    if on_tool_start:
+                        on_tool_start(tool_name)
+            elif "contentBlockDelta" in event:
+                delta_event = event["contentBlockDelta"]
+                if not isinstance(delta_event, dict):
+                    continue
+                idx = current_block_index = block_index(delta_event)
+                delta = delta_event.get("delta")
+                if not isinstance(delta, dict):
+                    continue
+                if "text" in delta:
+                    text = delta["text"]
+                    if isinstance(text, str):
+                        block = stream_blocks.setdefault(idx, {"text": ""})
+                        block["text"] = block.get("text", "") + text
+                        text_buffers.setdefault(idx, []).append(text)
+                        if on_text_delta and not has_tool_use:
+                            on_text_delta(text)
+                elif "toolUse" in delta and idx in active_tools:
+                    tool_delta = delta["toolUse"]
+                    chunk_input = tool_delta.get("input") if isinstance(tool_delta, dict) else None
+                    if isinstance(chunk_input, str):
+                        active_tools[idx]["input_json"] += chunk_input
+                elif "reasoningContent" in delta:
+                    reasoning = delta["reasoningContent"]
+                    if isinstance(reasoning, dict) and (reasoning.get("text", "") or reasoning.get("signature") or _encode_redacted(reasoning.get("redactedContent"))):
+                        block = stream_blocks.setdefault(idx, {"reasoningContent": {}}).setdefault("reasoningContent", {})
+                        parts.absorb_reasoning(reasoning, block, on_reasoning_delta)
+            elif "contentBlockStop" in event:
+                stop_event = event["contentBlockStop"]
+                if not isinstance(stop_event, dict):
+                    continue
+                idx = block_index(stop_event)
+                current_block_index = None  # a following index-less delta opens a fresh slot, not this one
+                tool = active_tools.pop(idx, None)
+                if tool is not None:
+                    raw_json = tool["input_json"]
+                    if not raw_json.strip():
+                        input_dict = {}
+                    else:
+                        try:
+                            input_dict = json.loads(raw_json)
+                        except (json.JSONDecodeError, TypeError) as exc:
+                            raise EmptyStreamError(
+                                f"Bedrock Converse stream produced invalid JSON arguments for tool {tool['name']!r}: {exc}"
+                            ) from exc
+                    completed_tools[idx] = (tool["toolUseId"], tool["name"], input_dict)
+                    if "toolUse" in stream_blocks.get(idx, {}):
+                        stream_blocks[idx]["toolUse"]["input"] = input_dict
+                else:
+                    flush_text(idx)
+            elif "messageStop" in event:
+                stop_event = event["messageStop"]
+                if isinstance(stop_event, dict):
+                    stop_reason = stop_event.get("stopReason", "end_turn")
+            elif "metadata" in event:
+                meta_event = event["metadata"]
+                meta_usage = meta_event.get("usage") if isinstance(meta_event, dict) else None
+                if isinstance(meta_usage, dict):
+                    usage_data = {key: meta_usage.get(key, 0) for key in ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheWriteInputTokens")}
+    finally:
+        close_fn = getattr(raw_stream, "close", None)
+        if callable(close_fn):
             with suppress(Exception):
-                on_event()
-        if on_interrupt_check and on_interrupt_check():
-            interrupted = True
-            break
-        if "contentBlockStart" in event:
-            start_event = event["contentBlockStart"]
-            idx = current_block_index = block_index(start_event, new_block=True)
-            start = start_event.get("start", {})
-            if "toolUse" in start:
-                has_tool_use = True
-                flush_text()
-                current_tool = {"toolUseId": start["toolUse"].get("toolUseId", ""), "name": start["toolUse"].get("name", ""), "input_json": ""}
-                stream_blocks[idx] = _tool_use_block(current_tool["toolUseId"], current_tool["name"], {})
-                if on_tool_start:
-                    on_tool_start(current_tool["name"])
-        elif "contentBlockDelta" in event:
-            delta_event = event["contentBlockDelta"]
-            idx = current_block_index = block_index(delta_event)
-            delta = delta_event.get("delta", {})
-            if "text" in delta:
-                text = delta["text"]
-                block = stream_blocks.setdefault(idx, {"text": ""})
-                block["text"] = block.get("text", "") + text
-                current_text_buffer.append(text)
-                if on_text_delta and not has_tool_use:
-                    on_text_delta(text)
-            elif "toolUse" in delta and current_tool is not None:
-                current_tool["input_json"] += delta["toolUse"].get("input", "")
-            elif "reasoningContent" in delta:
-                reasoning = delta["reasoningContent"]
-                if isinstance(reasoning, dict) and (reasoning.get("text", "") or reasoning.get("signature") or _encode_redacted(reasoning.get("redactedContent"))):
-                    block = stream_blocks.setdefault(idx, {"reasoningContent": {}}).setdefault("reasoningContent", {})
-                    parts.absorb_reasoning(reasoning, block, on_reasoning_delta)
-        elif "contentBlockStop" in event:
-            idx = block_index(event["contentBlockStop"])
-            current_block_index = None  # a following index-less delta opens a fresh slot, not this one
-            if current_tool is not None:
-                input_dict = _parse_tool_args(current_tool["input_json"])  # "" → {} via the JSON-error path
-                parts.tool_calls.append(_tool_call_ns(current_tool["toolUseId"], current_tool["name"], input_dict))
-                if "toolUse" in stream_blocks.get(idx, {}):
-                    stream_blocks[idx]["toolUse"]["input"] = input_dict
-                current_tool = None
-            else:
-                flush_text()
-        elif "messageStop" in event:
-            stop_reason = event["messageStop"].get("stopReason", "end_turn")
-        elif "metadata" in event:
-            meta_usage = event["metadata"].get("usage", {})
-            usage_data = {key: meta_usage.get(key, 0) for key in ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheWriteInputTokens")}
+                close_fn()
     if stop_reason is None and not interrupted:
         raise EmptyStreamError("Bedrock Converse stream ended before messageStop; response is incomplete")
+    if active_tools and not interrupted:
+        raise EmptyStreamError("Bedrock Converse stream ended with an incomplete toolUse block")
     flush_text()
+    parts.tool_calls = [_tool_call_ns(*completed_tools[i]) for i in sorted(completed_tools)]
     return parts.build([stream_blocks[i] for i in sorted(stream_blocks)], usage_data, stop_reason or "end_turn", "")
 
 

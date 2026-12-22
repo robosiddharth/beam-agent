@@ -827,9 +827,14 @@ def _stream_final_message(stream_fn, api_kwargs, log_prefix, on_stream_event, on
         stop_details = None
         saw_message_stop = False
         for event in stream:
-            if getattr(event, "type", None) == "message_stop":
+            event_type = getattr(event, "type", None)
+            if event_type == "error":
+                err = getattr(event, "error", None)
+                err_msg = getattr(err, "message", None) or (err.get("message") if isinstance(err, dict) else None) or str(err or "unknown error")
+                raise RuntimeError(f"Anthropic Messages stream error: {err_msg}")
+            if event_type == "message_stop":
                 saw_message_stop = True
-            if getattr(event, "type", None) == "message_delta":
+            if event_type == "message_delta":
                 details = getattr(getattr(event, "delta", None), "stop_details", None)
                 if details is not None:
                     stop_details = details
@@ -849,6 +854,12 @@ def _stream_final_message(stream_fn, api_kwargs, log_prefix, on_stream_event, on
                 "Anthropic Messages stream ended before message_stop (possible upstream stream drop)."
             )
         message = stream.get_final_message()
+        if getattr(message, "stop_reason", None) is None and any(
+            getattr(block, "type", None) == "tool_use" for block in (getattr(message, "content", None) or [])
+        ):
+            raise EmptyStreamError(
+                "Anthropic Messages stream ended with no stop_reason while a tool_use block was incomplete."
+            )
         if stop_details is not None:
             message.stop_details = stop_details
         return message

@@ -6826,6 +6826,9 @@ class _ChatStreamAccumulator:
         self.reasoning_parts: list[str] = []
         self.reasoning_details: list[Any] = []
         self.tool_calls_acc: dict[int, dict[str, Any]] = {}
+        self._last_id_at_idx: dict[int, str] = {}
+        self._active_slot_by_idx: dict[int, int] = {}
+        self._slot_by_id: dict[str, int] = {}
         self.finish_reason = self.usage = None
         self.resp_id = ""
         self.resp_model = model or ""
@@ -6861,21 +6864,43 @@ class _ChatStreamAccumulator:
         return made_progress
 
     def _feed_tool_calls(self, delta: Any) -> bool:
-        """Merge tool-call fragments by index; True when any fragment carried data."""
+        """Merge tool-call fragments by index (and id when reused/interleaved); True when any fragment carried data."""
+        raw_tool_calls = getattr(delta, "tool_calls", None)
+        if not isinstance(raw_tool_calls, (list, tuple)):
+            return False
         made_progress = False
-        for tc in (getattr(delta, "tool_calls", None) or []):
-            idx = getattr(tc, "index", 0) or 0
+        for tc in raw_tool_calls:
+            raw_idx = getattr(tc, "index", None)
+            if not isinstance(raw_idx, int) or isinstance(raw_idx, bool):
+                raw_idx = 0
+            raw_id = getattr(tc, "id", None)
+            tc_id = str(raw_id) if isinstance(raw_id, int) and not isinstance(raw_id, bool) else (
+                raw_id if isinstance(raw_id, str) else ""
+            )
+            if tc_id and tc_id in self._slot_by_id:
+                idx = self._slot_by_id[tc_id]
+                self._active_slot_by_idx[raw_idx] = idx
+            else:
+                self._active_slot_by_idx.setdefault(raw_idx, raw_idx)
+                if tc_id and raw_idx in self._last_id_at_idx and tc_id != self._last_id_at_idx[raw_idx]:
+                    self._active_slot_by_idx[raw_idx] = max(self.tool_calls_acc, default=-1) + 1
+                idx = self._active_slot_by_idx[raw_idx]
+            if tc_id:
+                self._last_id_at_idx[raw_idx] = tc_id
+                self._slot_by_id[tc_id] = idx
             acc = self.tool_calls_acc.setdefault(idx, {"id": "", "name": "", "arguments": []})
-            if getattr(tc, "id", None):
-                acc["id"] = tc.id
+            if tc_id:
+                acc["id"] = tc_id
                 made_progress = True
             fn = getattr(tc, "function", None)
             if fn is not None:
-                if getattr(fn, "name", None):
-                    acc["name"] = fn.name
+                fn_name = getattr(fn, "name", None)
+                if isinstance(fn_name, str) and fn_name:
+                    acc["name"] = fn_name
                     made_progress = True
-                if getattr(fn, "arguments", None):
-                    acc["arguments"].append(fn.arguments)
+                fn_args = getattr(fn, "arguments", None)
+                if isinstance(fn_args, str) and fn_args:
+                    acc["arguments"].append(fn_args)
                     made_progress = True
         return made_progress
 
@@ -6884,13 +6909,15 @@ class _ChatStreamAccumulator:
         # forward-progress hook that keeps compression alive (and is reported as True).
         _notify_aux_timing_response()
         self._check_deadlines()
+        if chunk is None:
+            return False
         self.resp_id = getattr(chunk, "id", None) or self.resp_id
         self.resp_model = getattr(chunk, "model", None) or self.resp_model
         chunk_usage = getattr(chunk, "usage", None)
         if chunk_usage:
             self.usage = chunk_usage
-        choices = getattr(chunk, "choices", None) or []
-        if not choices:
+        choices = getattr(chunk, "choices", None)
+        if not isinstance(choices, (list, tuple)) or not choices:
             return False
         choice = choices[0]
         self.finish_reason = getattr(choice, "finish_reason", None) or self.finish_reason
@@ -6921,10 +6948,21 @@ class _ChatStreamAccumulator:
     def finish(self) -> Any:
         tool_calls = None
         if self.tool_calls_acc:
-            tool_calls = [
-                SimpleNamespace(id=acc["id"], type="function", function=SimpleNamespace(
-                    name=acc["name"], arguments="".join(acc["arguments"])))
-                for _idx, acc in sorted(self.tool_calls_acc.items())]
+            tool_calls = []
+            for _idx, acc in sorted(self.tool_calls_acc.items()):
+                args = "".join(acc["arguments"])
+                if self.finish_reason is None and args.strip():
+                    try:
+                        json.loads(args)
+                    except (json.JSONDecodeError, TypeError) as exc:
+                        from agent.errors import EmptyStreamError
+                        raise EmptyStreamError(
+                            f"Auxiliary chat stream ended before finish_reason with truncated tool-call arguments for {acc['name']!r}: {exc}"
+                        ) from exc
+                tool_calls.append(
+                    SimpleNamespace(id=acc["id"], type="function", function=SimpleNamespace(
+                        name=acc["name"], arguments=args))
+                )
         message = SimpleNamespace(
             role="assistant", content="".join(self.content_parts), tool_calls=tool_calls,
             reasoning="".join(self.reasoning_parts) or None,

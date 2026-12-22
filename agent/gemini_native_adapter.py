@@ -579,7 +579,7 @@ def _dump_call_args(fc: dict[str, Any], **kwargs: Any) -> str:
         return "{}"
 
 
-def _usage_from_metadata(usage_meta: dict[str, Any]) -> SimpleNamespace:
+def _usage_from_metadata(usage_meta: Any) -> SimpleNamespace:
     """Gemini ``usageMetadata`` → OpenAI-shaped usage.
 
     Hidden thinking is reported separately in ``thoughtsTokenCount``:
@@ -589,7 +589,14 @@ def _usage_from_metadata(usage_meta: dict[str, Any]) -> SimpleNamespace:
     real output and ``prompt + completion != total``) and also surfaced under
     ``completion_tokens_details.reasoning_tokens``, where ``normalize_usage`` reads
     them. Absent on non-thinking/older responses, which keeps their numbers as-is."""
-    count = lambda key: int(usage_meta.get(key) or 0)
+    meta = usage_meta if isinstance(usage_meta, dict) else {}
+
+    def count(key: str) -> int:
+        try:
+            return int(meta.get(key) or 0)
+        except (TypeError, ValueError):
+            return 0
+
     reasoning_tokens = count("thoughtsTokenCount")
     return SimpleNamespace(
         prompt_tokens=count("promptTokenCount"), completion_tokens=count("candidatesTokenCount") + reasoning_tokens,
@@ -737,12 +744,23 @@ def _tool_call_slot(fc: dict[str, Any], part: dict[str, Any], part_index: int, a
     return f"{key}#{len(tool_call_indices)}", None
 
 
-def translate_stream_event(event: dict[str, Any], model: str, tool_call_indices: dict[str, dict[str, Any]]) -> list[_GeminiStreamChunk]:
-    candidates = event.get("candidates") or []
-    if not candidates:
+def translate_stream_event(event: Any, model: str, tool_call_indices: dict[str, dict[str, Any]]) -> list[_GeminiStreamChunk]:
+    if not isinstance(event, dict):
+        return []
+    if isinstance(err := event.get("error"), dict):
+        raise GeminiAPIError(
+            str(err.get("message") or err.get("status") or "Gemini streaming error"),
+            code=str(err.get("status") or "gemini_stream_error"),
+            status_code=err.get("code") if isinstance(err.get("code"), int) and not isinstance(err.get("code"), bool) else None,
+            details=err,
+        )
+    candidates = event.get("candidates")
+    if not isinstance(candidates, list) or not candidates:
         return []
     cand = candidates[0] if isinstance(candidates[0], dict) else {}
-    parts = (cand.get("content") or {}).get("parts") or []
+    content = cand.get("content")
+    raw_parts = content.get("parts") if isinstance(content, dict) else []
+    parts = raw_parts if isinstance(raw_parts, list) else []
     chunks: list[_GeminiStreamChunk] = []
     for part_index, part in enumerate(parts):
         if not isinstance(part, dict):
@@ -761,16 +779,22 @@ def translate_stream_event(event: dict[str, Any], model: str, tool_call_indices:
             call_key, slot = _tool_call_slot(fc, part, part_index, args_str, tool_call_indices)
             if slot is None:
                 slot = tool_call_indices[call_key] = {"index": len(tool_call_indices), "id": _new_call_id(fc), "last_arguments": ""}
-            # Gemini re-sends the full args each event; emit only the new suffix.
+            # Gemini re-sends the full args each event; emit only a prefix extension and never
+            # append a non-prefix replacement onto an already-emitted JSON object.
             last_arguments = slot["last_arguments"]
-            slot["last_arguments"] = args_str
+            if not last_arguments or args_str.startswith(last_arguments):
+                arg_delta = args_str.removeprefix(last_arguments)
+                slot["last_arguments"] = args_str
+            else:
+                logger.debug("Gemini stream emitted non-prefix args update for tool call %s; ignoring duplicate payload", slot["id"])
+                arg_delta = ""
             delta = {"index": slot["index"], "id": slot["id"], "name": name, "extra_content": _tool_call_extra_from_part(part),
-                     "arguments": args_str.removeprefix(last_arguments)}
+                     "arguments": arg_delta}
             chunks.append(_make_stream_chunk(model=model, tool_call_delta=delta))
     if finish_reason_raw := str(cand.get("finishReason") or ""):
         finish_reason = "tool_calls" if tool_call_indices else _FINISH_REASON_MAP.get(finish_reason_raw.upper(), "stop")
         finish_chunk = _make_stream_chunk(model=model, finish_reason=finish_reason)
-        if usage_meta := event.get("usageMetadata") or {}:  # rides on the finish chunk so the stream loop records tokens
+        if isinstance(usage_meta := event.get("usageMetadata"), dict) and usage_meta:  # rides on the finish chunk so the stream loop records tokens
             finish_chunk.usage = _usage_from_metadata(usage_meta)
         chunks.append(finish_chunk)
     return chunks
@@ -937,8 +961,14 @@ class AsyncGeminiNativeClient:
         return self._async_stream(result) if kwargs.get("stream") else result
 
     async def _async_stream(self, iterator: Iterator[_GeminiStreamChunk]) -> Any:
-        while not (step := await asyncio.to_thread(self._sync._advance_stream_iterator, iterator))[0]:
-            yield step[1]
+        try:
+            while not (step := await asyncio.to_thread(self._sync._advance_stream_iterator, iterator))[0]:
+                yield step[1]
+        finally:
+            close_fn = getattr(iterator, "close", None)
+            if callable(close_fn):
+                with contextlib.suppress(Exception):
+                    await asyncio.to_thread(close_fn)
 
     async def close(self) -> None:
         await asyncio.to_thread(self._sync.close)
