@@ -484,14 +484,14 @@ def _mirror_voice_sections(path) -> bool:
     """Copy stt/tts/voice sections from the launch profile (a fresh profile has only ``model``,
     so voice fell back to defaults); True if written."""
     try:
-        from beam_cli.config import read_user_config_raw, save_config
+        from beam_cli.config import _CONFIG_LOCK, read_user_config_raw, save_config
         # Launch file RAW too: the loaded config has ${VAR} refs expanded, and the new profile
         # must get the ref (resolved against its own .env), never the launch profile's secret.
         src_cfg = read_user_config_raw()
         sections = {k: src_cfg[k] for k in ("stt", "tts", "voice") if src_cfg.get(k)}
         if not sections:
             return False
-        with _beam_home_scope(path):
+        with _beam_home_scope(path), _CONFIG_LOCK:
             # RAW file: load_config() merges DEFAULT_CONFIG (every section would look present).
             dst_cfg = read_user_config_raw() or {}
             missing = {k: v for k, v in sections.items() if k not in dst_cfg}
@@ -524,8 +524,8 @@ def _inherit_launch_model(path) -> bool:
     # Seeded from the RAW launch file so a ${VAR} api_key travels as the ref, not its value.
     custom = _lazy("beam_cli.profiles", "launch_model_seed")(read_user_config_raw()).get("providers")
     if custom:
-        from beam_cli.config import load_config, save_config
-        with _beam_home_scope(path):
+        from beam_cli.config import _CONFIG_LOCK, load_config, save_config
+        with _beam_home_scope(path), _CONFIG_LOCK:
             cfg = load_config()
             cfg["providers"] = {**(cfg.get("providers") if isinstance(cfg.get("providers"), dict) else {}), **custom}
             save_config(cfg)
@@ -720,21 +720,22 @@ def _configure_cfg_sections(profile_dir, params, applied) -> None:
         launch_mcp = _try(lambda: (load_launch() or {}).get("mcp_servers"), {})
         launch_mcp = launch_mcp if isinstance(launch_mcp, dict) else {}
     with _beam_home_scope(profile_dir):
-        from beam_cli.config import load_config, save_config
-        cfg = load_config() or {}
-        if isinstance(params.get("disabled_skills"), list):
-            try:
-                from beam_cli.skills_config import save_disabled_skills
-                save_disabled_skills(cfg, _clean_names(params["disabled_skills"]))
-                applied["skills"] = True
-                cfg = load_config() or {}
-            except Exception:
-                applied["skills"] = False
-        if isinstance(params.get("enabled_toolsets"), list):
-            applied["toolsets"] = _best_effort(lambda: _save_toolset_pin(cfg, params["enabled_toolsets"], save_config))
-        if want_mcp:
-            applied["mcp_servers"] = _best_effort(lambda: _save_mcp_toggles(
-                load_config() or {}, params["enabled_mcp_servers"], launch_mcp, save_config))
+        from beam_cli.config import _CONFIG_LOCK, load_config, save_config
+        with _CONFIG_LOCK:
+            cfg = load_config() or {}
+            if isinstance(params.get("disabled_skills"), list):
+                try:
+                    from beam_cli.skills_config import save_disabled_skills
+                    save_disabled_skills(cfg, _clean_names(params["disabled_skills"]))
+                    applied["skills"] = True
+                    cfg = load_config() or {}
+                except Exception:
+                    applied["skills"] = False
+            if isinstance(params.get("enabled_toolsets"), list):
+                applied["toolsets"] = _best_effort(lambda: _save_toolset_pin(cfg, params["enabled_toolsets"], save_config))
+            if want_mcp:
+                applied["mcp_servers"] = _best_effort(lambda: _save_mcp_toggles(
+                    load_config() or {}, params["enabled_mcp_servers"], launch_mcp, save_config))
 
 
 def _unlink_asset_files(assets_dir, asset) -> int:

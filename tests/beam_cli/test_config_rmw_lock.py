@@ -239,3 +239,56 @@ def test_persist_wake_enabled_holds_config_lock(monkeypatch, _isolate_beam_home)
     assert methods_voice._persist_wake_enabled(True) is True
     assert observed.get("config_lock_held") is True
     assert _on_disk()["wake_word"]["enabled"] is True
+
+
+def test_write_config_key_serializes_with_config_write_scope(monkeypatch, _isolate_beam_home):
+    """tui_gateway.server._write_config_key must hold beam_cli.config._CONFIG_LOCK so it
+    serializes against config_write_scope with zero lost keys."""
+    import beam_cli.config as cfg_mod
+    from beam_cli.web_routers._common import config_write_scope
+    from tui_gateway import server as tui_server
+
+    cfg_mod.save_config({"model": {"provider": "openrouter", "default": "openai/gpt-5.5"}})
+
+    real_save = cfg_mod.save_config
+    real_load_raw = tui_server._load_cfg_raw
+    first_at_save, second_loaded = threading.Event(), threading.Event()
+    gate = threading.Lock()
+
+    def gated_save(config, *args, **kwargs):
+        if not first_at_save.is_set():
+            first_at_save.set()
+            second_loaded.wait(1.5)
+            with gate:
+                return real_save(config, *args, **kwargs)
+        return real_save(config, *args, **kwargs)
+
+    def spied_load_raw():
+        data = real_load_raw()
+        if first_at_save.is_set() and not gate.locked():
+            second_loaded.set()
+        return data
+
+    monkeypatch.setattr(cfg_mod, "save_config", gated_save)
+    monkeypatch.setattr(tui_server, "_load_cfg_raw", spied_load_raw)
+
+    def _web_writer():
+        with config_write_scope(None):
+            cfg = cfg_mod.load_config()
+            cfg.setdefault("display", {})["personality"] = "from-web"
+            cfg_mod.save_config(cfg)
+
+    def _tui_writer():
+        tui_server._write_config_key("approvals.mode", "smart")
+
+    t1 = threading.Thread(target=_web_writer)
+    t2 = threading.Thread(target=_tui_writer)
+    t1.start()
+    assert first_at_save.wait(30), "web writer never reached save_config"
+    t2.start()
+    t1.join(timeout=60)
+    t2.join(timeout=60)
+
+    on_disk = _on_disk()
+    assert on_disk["display"]["personality"] == "from-web"
+    assert on_disk["approvals"]["mode"] == "smart"
