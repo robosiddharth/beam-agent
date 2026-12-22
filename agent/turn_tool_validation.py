@@ -22,6 +22,10 @@ from beam_constants import FINISH_REASON_LENGTH
 
 logger = logging.getLogger("agent.conversation_loop")
 
+# Cap recovery-result injections after repeated malformed-JSON tool arguments so a
+# degenerate model stops cleanly instead of spinning until max_iterations.
+_MAX_INVALID_JSON_RECOVERY_ROUNDS = 2
+
 
 @dataclass
 class ToolValidationVerdict:
@@ -190,6 +194,7 @@ def validate_tool_calls(
                 force=True, diagnostic=True,
             )
             agent._invalid_json_retries = 0
+            agent._invalid_json_recovery_rounds = 0
             agent._cleanup_task_resources(effective_task_id)
             # Blame the output cap only when the model reported one; otherwise the args
             # were cut by a stream break or a router rewriting finish_reason (#91717).
@@ -209,6 +214,21 @@ def validate_tool_calls(
             agent._buffer_vprint(f"🔄 Retrying API call ({agent._invalid_json_retries}/3)...")
             # Don't add anything to messages, just retry the API call
             return _verdict("continue")
+        recovery_rounds = getattr(agent, "_invalid_json_recovery_rounds", 0) + 1
+        agent._invalid_json_recovery_rounds = recovery_rounds
+        if recovery_rounds > _MAX_INVALID_JSON_RECOVERY_ROUNDS:
+            agent._flush_status_buffer()
+            agent._vprint(
+                f"{agent.log_prefix}❌ Max recovery rounds ({_MAX_INVALID_JSON_RECOVERY_ROUNDS}) "
+                "for invalid JSON tool arguments exceeded. Stopping as partial.",
+                force=True, diagnostic=True,
+            )
+            agent._invalid_json_retries = 0
+            agent._invalid_json_recovery_rounds = 0
+            return _verdict("return", _partial_exit(
+                agent, messages, conversation_history, api_call_count,
+                f"Model repeatedly generated invalid JSON arguments for '{tool_name}': {error_msg}",
+            ))
         # Instead of returning partial, inject tool error results so the model can recover.
         # Using tool results (not user messages) preserves role alternation.
         agent._buffer_vprint("⚠️  Injecting recovery tool results for invalid JSON...")
@@ -230,6 +250,7 @@ def validate_tool_calls(
         _append_tool_error_results(messages, tool_calls, _json_error_result)
         return _verdict("continue")
 
-    # Reset retry counter on successful JSON validation
+    # Reset retry counters on successful JSON validation
     agent._invalid_json_retries = 0
+    agent._invalid_json_recovery_rounds = 0
     return _verdict("ok")

@@ -1801,7 +1801,10 @@ class _CompressionActivityHeartbeat:
         # quiet context engines emit neither (#98371 follow-up).
         self._emit_client_status = emit_client_status
         self._stop = threading.Event()
-        self._thread = threading.Thread(target=self._run, name="compression-activity-heartbeat", daemon=True)
+        from tools.thread_context import propagate_context_to_thread
+        self._thread = threading.Thread(
+            target=propagate_context_to_thread(self._run), name="compression-activity-heartbeat", daemon=True
+        )
 
     def start(self) -> _CompressionActivityHeartbeat:
         # A new compression episode always republishes agent.compression even
@@ -1919,7 +1922,10 @@ class _CompressionLockLeaseRefresher:
         # outlive its TTL; floor 1 so interval >= ttl still tolerates one blip.
         self._max_consecutive_failures = max(1, int(self._ttl_seconds / self._refresh_interval_seconds))
         self._stop = threading.Event()
-        self._thread = threading.Thread(target=self._run, name="compression-lock-refresh", daemon=True)
+        from tools.thread_context import propagate_context_to_thread
+        self._thread = threading.Thread(
+            target=propagate_context_to_thread(self._run), name="compression-lock-refresh", daemon=True
+        )
 
     def start(self) -> _CompressionLockLeaseRefresher:
         self._thread.start()

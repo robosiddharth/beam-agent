@@ -319,7 +319,15 @@ class SubagentLifecycleService:
             _REGISTRY.records[subagent_id] = record
             if request.correlation_id:
                 _REGISTRY.correlations[correlation_key] = subagent_id
-        record.future = _EXECUTOR.submit(self._run, record, request.goal, parent)
+        try:
+            record.future = _EXECUTOR.submit(self._run, record, request.goal, parent)
+        except BaseException:
+            with _REGISTRY.lock:
+                _REGISTRY.records.pop(subagent_id, None)
+                if request.correlation_id and _REGISTRY.correlations.get(correlation_key) == subagent_id:
+                    _REGISTRY.correlations.pop(correlation_key, None)
+                record.agent = None
+            raise
         return handle
 
     def status(self, handle: SubagentHandle | Mapping[str, Any]) -> SubagentStatus:
@@ -417,6 +425,7 @@ class SubagentLifecycleService:
             if record.state is not SubagentState.CANCEL_REQUESTED:
                 record.state = SubagentState.RUNNING
             record.started_at = record.updated_at = time.time()
+        result: Optional[SubagentResult] = None
         try:
             from tools.delegate_tool import _run_child_lifecycle
             raw = _run_child_lifecycle(0, goal, record.agent, parent)
@@ -433,16 +442,24 @@ class SubagentLifecycleService:
                 usage_metadata={"api_calls": raw.get("api_calls", 0)} if is_dict else {},
                 tool_execution_summary={"duration_seconds": raw.get("duration_seconds", 0)} if is_dict else {},
             )
-        except Exception as exc:
+            result = SubagentResult(record.handle, state, True, started_at=record.started_at, completed_at=time.time(), **fields)
+        except BaseException as exc:
             state = SubagentState.FAILED
             fields = dict(error_classification=type(exc).__name__, error_message=_clip(exc))
-        result = SubagentResult(record.handle, state, True, started_at=record.started_at, completed_at=time.time(), **fields)
-        payload = dataclasses.asdict(result)
-        payload.pop("result_hash", None)
-        result = dataclasses.replace(result, result_hash=hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest())
-        with _REGISTRY.lock:
-            record.agent, record.result, record.state = None, result, result.terminal_state
-            record.completed_at = record.updated_at = result.completed_at
+            result = SubagentResult(record.handle, state, True, started_at=record.started_at, completed_at=time.time(), **fields)
+            if not isinstance(exc, Exception):
+                raise
+        finally:
+            if result is not None:
+                payload = dataclasses.asdict(result)
+                payload.pop("result_hash", None)
+                result = dataclasses.replace(result, result_hash=hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest())
+                with _REGISTRY.lock:
+                    record.agent, record.result, record.state = None, result, result.terminal_state
+                    record.completed_at = record.updated_at = result.completed_at
+            else:
+                with _REGISTRY.lock:
+                    record.agent = None
 
     @staticmethod
     def _capability(subagent_id: str, parent_session_id: Optional[str], created_at: float) -> str:

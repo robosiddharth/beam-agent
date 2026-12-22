@@ -16,6 +16,7 @@ from agent.provider_projection import splice_provider_projection
 from agent.trajectory import has_incomplete_scratchpad
 from agent.turn_truncation import (
     CODEX_FALLBACK_ACTIVATED, continue_codex_incomplete, normalize_response_for_agent, partial_result,
+    rollback_unpersisted_to_last_assistant,
 )
 
 logger = logging.getLogger("agent.conversation_loop")
@@ -167,9 +168,9 @@ def normalize_model_response(
         agent._flush_status_buffer()
         agent._vprint(f"{agent.log_prefix}❌ Max retries (2) for incomplete scratchpad. Saving as partial.", force=True, diagnostic=True)
         agent._incomplete_scratchpad_retries = 0
-        rolled_back_messages = agent._get_messages_up_to_last_assistant(messages)
+        rolled_back_messages = rollback_unpersisted_to_last_assistant(agent, messages)
         agent._cleanup_task_resources(effective_task_id)
-        agent._persist_session(messages, conversation_history)
+        agent._persist_session(rolled_back_messages, conversation_history)
         return _verdict("return", partial_result(
             rolled_back_messages, api_call_count, "Incomplete REASONING_SCRATCHPAD after 2 retries"
         ))

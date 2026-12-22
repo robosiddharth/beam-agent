@@ -18,6 +18,7 @@ from typing import Any, Dict, Optional
 from agent.api_error_summary import is_provider_stream_parse_error
 from agent.error_classifier import RETRYABLE_CLIENT_REASONS, FailoverReason, classify_api_error
 from agent.turn_overflow import recover_from_overflow
+from agent.turn_retry_state import MAX_RECOVERY_CONTINUES
 from agent.turn_recovery import (
     _NONRETRYABLE_LABELS, abort_turn_on_interrupt, compute_error_backoff,
     interruptible_backoff_sleep, log_api_error_attempt,
@@ -83,7 +84,9 @@ def handle_api_error(
         agent, api_error, messages=messages, api_messages=api_messages, api_kwargs=api_kwargs,
         active_system_prompt=active_system_prompt,
     )
-    if _recovered:
+    if _recovered and getattr(_retry, "recovery_continues", 0) < MAX_RECOVERY_CONTINUES:
+        if hasattr(_retry, "recovery_continues"):
+            _retry.recovery_continues += 1
         return _verdict("continue")
 
     status_code = getattr(api_error, "status_code", None)
@@ -133,7 +136,9 @@ def handle_api_error(
         agent, api_error, classified, _retry, status_code=status_code, error_context=error_context,
         messages=messages, api_messages=api_messages,
     )
-    if _recovered:
+    if _recovered and getattr(_retry, "recovery_continues", 0) < MAX_RECOVERY_CONTINUES:
+        if hasattr(_retry, "recovery_continues"):
+            _retry.recovery_continues += 1
         return _verdict("continue")
 
     retry_count += 1

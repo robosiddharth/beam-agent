@@ -6,6 +6,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 
+# Hard monotonic cap on non-retry_count-incrementing recovery continues per API call.
+MAX_RECOVERY_CONTINUES = 32
+
+
 @dataclass
 class TurnRetryState:
     """One-shot recovery guards + restart signals for a single API-call attempt.
@@ -42,6 +46,8 @@ class TurnRetryState:
     auth_failover_attempted: bool = False
     # Post-exhaustion auto-recovery cycles spent on this API call (agent.auto_recovery_cycles caps it).
     auto_recovery_cycles_used: int = 0
+    # Monotonic count of recovery-handler continues that bypass retry_count (bounded by MAX_RECOVERY_CONTINUES).
+    recovery_continues: int = 0
 
     # Restart signals (read by the outer loop after the attempt)
     restart_with_compressed_messages: bool = False

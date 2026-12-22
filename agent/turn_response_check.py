@@ -16,6 +16,7 @@ from typing import Any, Dict, Optional
 from agent.error_classifier import FailoverReason
 from agent.turn_api_call import stop_thinking_spinner
 from agent.turn_failure_copy import invalid_response_failure_reason, provider_label_for, site_copy, stamp_failure
+from agent.turn_retry_state import MAX_RECOVERY_CONTINUES
 from agent.turn_truncation import handle_content_policy_refusal, recover_from_truncation
 from agent.turn_usage import record_response_usage
 
@@ -268,7 +269,9 @@ def retry_invalid_response(
             status_code=None, has_retried_429=_retry.has_retried_429, classified_reason=_soft.reason,
             error_context=_soft_ctx, billing_unverified=_soft.billing_unverified,
         )
-        if _recovered:
+        if _recovered and getattr(_retry, "recovery_continues", 0) < MAX_RECOVERY_CONTINUES:
+            if hasattr(_retry, "recovery_continues"):
+                _retry.recovery_continues += 1
             agent._buffer_diagnostic_status(f"🔄 Codex soft failure ({_soft.reason.value}) — switched to the next pool credential, retrying...")
             return _verdict("continue")
     retry_count += 1
