@@ -16,6 +16,7 @@ import os
 import queue
 import threading
 import time
+from agent.async_utils import consume_detached_task_result
 from agent.i18n import t
 from agent.session_activity import format_iteration_progress
 from agent.turn_failure_copy import FAILED_TURN_DISPLAY_KIND, FAILED_TURN_NOTICE, PARTIAL_FAILED_TURN_NOTICE
@@ -49,6 +50,18 @@ if TYPE_CHECKING:  # string annotations only; never imported at runtime (cycle)
 logger = logging.getLogger("gateway.run")
 
 _tool_call_logger_lock = threading.Lock()
+
+
+def _log_detached_task_exception(task: asyncio.Task, label: str) -> None:
+    """Done-callback exception logger for fire-and-forget gateway turn tasks."""
+    if task.cancelled():
+        return
+    try:
+        exc = task.exception()
+    except (asyncio.CancelledError, Exception):
+        return
+    if exc is not None:
+        logger.error("%s failed: %r", label, exc, exc_info=exc)
 
 
 def _tool_call_logger() -> logging.Logger:
@@ -610,15 +623,10 @@ class GatewayTurnMixin:
         _lease_registry = getattr(self, "_turn_leases", None)
         if _lease_registry is None:
             return
-        try:
-            _lease_token = await _lease_registry.acquire(
-                session_entry.session_id, owner_key=_quick_key, generation=run_generation,
-                timeout=_float_env("BEAM_TURN_LEASE_TIMEOUT", DEFAULT_LEASE_WAIT),
-            )
-        except TurnLeaseTimeoutError:
-            # The cleanup finally starts later; restore the tokens here or this exit leaks identity.
-            self._clear_session_env(_session_env_tokens)
-            raise
+        _lease_token = await _lease_registry.acquire(
+            session_entry.session_id, owner_key=_quick_key, generation=run_generation,
+            timeout=_float_env("BEAM_TURN_LEASE_TIMEOUT", DEFAULT_LEASE_WAIT),
+        )
         if _lease_token is not None:
             self._session_state(_quick_key).turn.lease_tokens[run_generation] = _lease_token
 
@@ -1669,7 +1677,11 @@ class GatewayTurnMixin:
             watchers = process_registry.pending_watchers
             process_registry.pending_watchers = []
             for i, watcher in enumerate(watchers):
-                asyncio.create_task(self._run_process_watcher(watcher))
+                watcher_task = asyncio.create_task(self._run_process_watcher(watcher))
+                self._retain_background_task(watcher_task)
+                watcher_task.add_done_callback(
+                    lambda t: _log_detached_task_exception(t, "Process watcher task"),
+                )
                 if i % 100 == 99:
                     await asyncio.sleep(0)
         except Exception as e:
@@ -2055,91 +2067,97 @@ class GatewayTurnMixin:
         context = build_session_context(source, self.config, session_entry)
         # Session context variables for tools (task-local, concurrency-safe)
         _session_env_tokens = self._set_session_env(context)
-        # Self-injected turns (internal=True) persist with a DB-only display_kind: timeline notices, not user bubbles.
-        persist_user_display_kind = display_kind_for_event(event)
-        _redact_pii = False  # privacy.redact_pii, re-read per message
-        with suppress(Exception):
-            _redact_pii = bool((_load_gateway_config().get("privacy") or {}).get("redact_pii", False))
-
-        # The context prompt render is pinned per session, keyed by a hash of the renderer inputs, so
-        # the system prompt cannot drift turn-over-turn; a miss (thread rename, /sethome) re-renders.
-        if event.internal and session_key:
-            await self._rehydrate_prompt_pins(session_key, session_entry.session_id)
-        context_prompt = self._pinned_session_context_prompt(
-            context, _redact_pii, session_key, internal=event.internal,
-        )
-
-        # Per-turn notes ride the user message via the api_content sidecar, NOT context_prompt
-        # (appending to the ephemeral system prompt forced a full agent rebuild).
-        turn_sidecar_notes: list[str] = []
-        if _was_auto_reset:
-            await self._hmwa_deliver_auto_reset_notice(session_entry, source, turn_sidecar_notes)
-
-        # Keep human text separate from skills, sender metadata, and other model context.
-        # With no text (e.g. voice-only), retain the existing enriched-message title fallback.
-        title_user_message = event.text or None
-
-        # Auto-load bound skill(s) only on NEW sessions; ongoing ones carry the content in history.
-        _auto = getattr(event, "auto_skill", None)
-        if _is_new_session and _auto:
-            self._hmwa_auto_load_skills(event, _auto, _quick_key, session_key)
-
-        await self._hmwa_acquire_turn_lease(_quick_key, run_generation, session_entry, _session_env_tokens)
-
-        # A turn becomes durable recovery work only after it owns the per-session lease; marking
-        # earlier would falsely recover a message that never began processing.
-        await self._mark_durable_active_turn(event, session_entry.session_key)
-
-        # An unreadable store is not an empty conversation: stop before the agent invents continuity
-        # from []. Restore task-local context here (before the broad cleanup finally).
         try:
-            history = await self.async_session_store.load_transcript(session_entry.session_id)
-            history = await self._hmwa_run_session_hygiene(
-                event, source, session_entry, session_key, history, _quick_key, run_generation,
+            # Self-injected turns (internal=True) persist with a DB-only display_kind: timeline notices, not user bubbles.
+            persist_user_display_kind = display_kind_for_event(event)
+            _redact_pii = False  # privacy.redact_pii, re-read per message
+            with suppress(Exception):
+                _redact_pii = bool((_load_gateway_config().get("privacy") or {}).get("redact_pii", False))
+
+            # The context prompt render is pinned per session, keyed by a hash of the renderer inputs, so
+            # the system prompt cannot drift turn-over-turn; a miss (thread rename, /sethome) re-renders.
+            if event.internal and session_key:
+                await self._rehydrate_prompt_pins(session_key, session_entry.session_id)
+            context_prompt = self._pinned_session_context_prompt(
+                context, _redact_pii, session_key, internal=event.internal,
             )
-        except TranscriptReadError:
+
+            # Per-turn notes ride the user message via the api_content sidecar, NOT context_prompt
+            # (appending to the ephemeral system prompt forced a full agent rebuild).
+            turn_sidecar_notes: list[str] = []
+            if _was_auto_reset:
+                await self._hmwa_deliver_auto_reset_notice(session_entry, source, turn_sidecar_notes)
+
+            # Keep human text separate from skills, sender metadata, and other model context.
+            # With no text (e.g. voice-only), retain the existing enriched-message title fallback.
+            title_user_message = event.text or None
+
+            # Auto-load bound skill(s) only on NEW sessions; ongoing ones carry the content in history.
+            _auto = getattr(event, "auto_skill", None)
+            if _is_new_session and _auto:
+                self._hmwa_auto_load_skills(event, _auto, _quick_key, session_key)
+
+            await self._hmwa_acquire_turn_lease(_quick_key, run_generation, session_entry, _session_env_tokens)
+
+            # A turn becomes durable recovery work only after it owns the per-session lease; marking
+            # earlier would falsely recover a message that never began processing.
+            await self._mark_durable_active_turn(event, session_entry.session_key)
+
+            # An unreadable store is not an empty conversation: stop before the agent invents continuity
+            # from []. Restore task-local context here (before the broad cleanup finally).
+            try:
+                history = await self.async_session_store.load_transcript(session_entry.session_id)
+                history = await self._hmwa_run_session_hygiene(
+                    event, source, session_entry, session_key, history, _quick_key, run_generation,
+                )
+            except TranscriptReadError:
+                self._clear_session_env(_session_env_tokens)
+                return t("gateway.errors.history_unavailable"), _session_env_tokens
+
+            await self._hmwa_first_contact_notes(source, history, turn_sidecar_notes, event.text, internal=event.internal)
+
+            # Voice channel state rides the user message ONLY when changed (in the system prompt it
+            # forced a rebuild + prompt-cache re-key per message).
+            _vc_note = self._voice_channel_sidecar_note(event, source, session_key)
+            if _vc_note:
+                turn_sidecar_notes.append(_vc_note)
+
+            # Auto-analyze user images so the model gets a description plus the local path.
+            message_text = await self._prepare_profile_scoped_inbound_message_text(
+                event=event, source=source, history=history, session_key=session_key,
+            )
+            if message_text is None:
+                self._clear_session_env(_session_env_tokens)
+                return None, _session_env_tokens
+
+            message_text, persist_user_message, persist_user_timestamp = (
+                self._hmwa_apply_message_timestamp(event, message_text)
+            )
+
+            # Stage the notes (one-shot; consumed in run_sync) AFTER the early-out so an aborted turn
+            # cannot leak them into the next turn.
+            if turn_sidecar_notes and session_key:
+                self._set_pending_turn_sidecar_notes(session_key, turn_sidecar_notes)
+
+            # Bind this run generation to the adapter so deferred post-delivery callbacks are released
+            # by the run that registered them.
+            self._bind_adapter_run_generation(self._delivery_adapter_for(source), session_key, run_generation)
+            # Delivery IDs are only unique in their transport namespace. Keyless turns
+            # need their own identity, even when another process writes to this session.
+            import uuid
+            namespace = [source.platform.value, source.profile, source.scope_id,
+                         source.chat_id, source.thread_id, str(event.message_id)]
+            owner = (str(uuid.uuid5(uuid.NAMESPACE_URL, json.dumps(namespace)))
+                     if event.message_id else str(uuid.uuid4()))
+            return self._PreparedTurn(
+                history, context_prompt, message_text, persist_user_message, persist_user_timestamp,
+                persist_user_display_kind, session_entry.session_id, owner,
+                title_user_message=title_user_message,
+            ), _session_env_tokens
+        except BaseException:
+            # Clear session ContextVars on any abort (incl. CancelledError) before caller's finally starts.
             self._clear_session_env(_session_env_tokens)
-            return t("gateway.errors.history_unavailable"), _session_env_tokens
-
-        await self._hmwa_first_contact_notes(source, history, turn_sidecar_notes, event.text, internal=event.internal)
-
-        # Voice channel state rides the user message ONLY when changed (in the system prompt it
-        # forced a rebuild + prompt-cache re-key per message).
-        _vc_note = self._voice_channel_sidecar_note(event, source, session_key)
-        if _vc_note:
-            turn_sidecar_notes.append(_vc_note)
-
-        # Auto-analyze user images so the model gets a description plus the local path.
-        message_text = await self._prepare_profile_scoped_inbound_message_text(
-            event=event, source=source, history=history, session_key=session_key,
-        )
-        if message_text is None:
-            return None, _session_env_tokens
-
-        message_text, persist_user_message, persist_user_timestamp = (
-            self._hmwa_apply_message_timestamp(event, message_text)
-        )
-
-        # Stage the notes (one-shot; consumed in run_sync) AFTER the early-out so an aborted turn
-        # cannot leak them into the next turn.
-        if turn_sidecar_notes and session_key:
-            self._set_pending_turn_sidecar_notes(session_key, turn_sidecar_notes)
-
-        # Bind this run generation to the adapter so deferred post-delivery callbacks are released
-        # by the run that registered them.
-        self._bind_adapter_run_generation(self._delivery_adapter_for(source), session_key, run_generation)
-        # Delivery IDs are only unique in their transport namespace. Keyless turns
-        # need their own identity, even when another process writes to this session.
-        import uuid
-        namespace = [source.platform.value, source.profile, source.scope_id,
-                     source.chat_id, source.thread_id, str(event.message_id)]
-        owner = (str(uuid.uuid5(uuid.NAMESPACE_URL, json.dumps(namespace)))
-                 if event.message_id else str(uuid.uuid4()))
-        return self._PreparedTurn(
-            history, context_prompt, message_text, persist_user_message, persist_user_timestamp,
-            persist_user_display_kind, session_entry.session_id, owner,
-            title_user_message=title_user_message,
-        ), _session_env_tokens
+            raise
 
     async def _handle_message_with_agent(self, event, source, _quick_key: str, run_generation: int):
         """Inner handler that runs under the _running_agents sentinel guard."""
@@ -2807,12 +2825,6 @@ class GatewayTurnMixin:
             else self._proxy_stream_consumer(source, event_message_id, _thread_metadata, _run_still_current)
         )
         stream_task = asyncio.create_task(_stream_consumer.run()) if _stream_consumer else None
-
-        _adapter = self._delivery_adapter_for(source)
-        if _adapter and not scheduled_heartbeat:
-            with suppress(Exception):
-                await _adapter.send_typing(source.chat_id, metadata=_thread_metadata)
-
         full_response = ""
         _start = time.time()
         saw_done = False
@@ -2841,6 +2853,10 @@ class GatewayTurnMixin:
             return False
 
         try:
+            _adapter = self._delivery_adapter_for(source)
+            if _adapter and not scheduled_heartbeat:
+                with suppress(Exception):
+                    await _adapter.send_typing(source.chat_id, metadata=_thread_metadata)
             # sock_connect bounds the TCP connect phase so an unreachable proxy host
             # (DNS fail, firewall, remote down) fails fast instead of hanging on the OS default.
             _timeout = ClientTimeout(total=0, sock_read=1800, sock_connect=30)
@@ -2896,6 +2912,14 @@ class GatewayTurnMixin:
                     await asyncio.wait_for(stream_task, timeout=5.0)
                 except (TimeoutError, asyncio.CancelledError):
                     stream_task.cancel()
+                    try:
+                        done, _ = await asyncio.wait({stream_task}, timeout=1.0)
+                    except asyncio.CancelledError:
+                        done = set()
+                    if stream_task in done:
+                        consume_detached_task_result(stream_task)
+                    else:
+                        stream_task.add_done_callback(consume_detached_task_result)
 
         _elapsed = time.time() - _start
         if not _run_still_current():

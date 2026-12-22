@@ -811,10 +811,7 @@ class TurnRunner:
 
     def _event_callback_sync(self, event_type: str, context: dict) -> None:
         ctx = self._ctx
-        try:
-            asyncio.run_coroutine_threadsafe(ctx._hooks_ref.emit(event_type, context), ctx._loop_for_step)
-        except Exception as e:
-            logger.debug("event_callback hook error: %s", e)
+        self._schedule(ctx._hooks_ref.emit(event_type, context), "event_callback hook error")
 
     def _status_live(self) -> bool:
         """Status adapter present and this run is still the current generation."""

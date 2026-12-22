@@ -4519,6 +4519,8 @@ def _run_planned_stop_watcher(
                     stop_event.wait(poll_interval)
                     continue
                 # Same path as a real signal; the handler consumes the marker (validates pid + start_time).
+                if loop.is_closed():
+                    break
                 loop.call_soon_threadsafe(shutdown_handler, None)
                 break
         except Exception as _e:
@@ -5257,7 +5259,18 @@ def _start_gateway_make_shutdown_signal_handler(runner, _signal_initiated_shutdo
             # here, and a sibling-driven --replace takeover is not launchd-timed either, so both
             # keep the configured drain. _stop_impl uses this to cap the drain to the live budget.
             runner._stop_requested_by_signal = True
-        asyncio.create_task(runner.stop())
+        def _on_signal_stop_done(task: asyncio.Task) -> None:
+            if getattr(runner, "_signal_stop_task", None) is task:
+                runner._signal_stop_task = None
+            if task.cancelled():
+                return
+            exc = task.exception()
+            if exc is not None:
+                logger.error("Signal-initiated gateway stop failed: %r", exc, exc_info=exc)
+
+        stop_task = asyncio.create_task(runner.stop())
+        runner._signal_stop_task = stop_task
+        stop_task.add_done_callback(_on_signal_stop_done)
     return shutdown_signal_handler
 
 
@@ -5555,7 +5568,16 @@ async def _start_gateway_start_control_socket(runner):
                 finally:
                     _done.set()
 
-            _main_loop.call_soon_threadsafe(_request)
+            if _main_loop.is_closed():
+                return {
+                    "pausing": False, "already_stopping": True,
+                    "pid": os.getpid(), "drain_timeout": _drain}
+            try:
+                _main_loop.call_soon_threadsafe(_request)
+            except RuntimeError:
+                return {
+                    "pausing": False, "already_stopping": True,
+                    "pid": os.getpid(), "drain_timeout": _drain}
             _done.wait(timeout=5.0)
             accepted = bool(accepted_box and accepted_box[0])
             return {
@@ -5568,8 +5590,12 @@ async def _start_gateway_start_control_socket(runner):
             and wait briefly so the caller learns whether the profile is served."""
             if not getattr(runner.config, "multiplex_profiles", False):
                 return {"multiplex": False, "served_profiles": runner.served_profile_names()}
-            future = asyncio.run_coroutine_threadsafe(
-                runner.reconcile_served_profiles(reason="control-socket"), _main_loop)
+            future = safe_schedule_threadsafe(
+                runner.reconcile_served_profiles(reason="control-socket"),
+                _main_loop, logger=logger, log_message="Profile rescan scheduling failed")
+            if future is None:
+                return {"multiplex": True, "pending": False, "error": "event loop unavailable",
+                        "served_profiles": runner.served_profile_names()}
             try:
                 # Bounded: a token-less create reconciles in milliseconds; a credential-add whose adapter
                 # connect outlasts this keeps running and the caller sees ``pending`` (not an error).
