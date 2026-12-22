@@ -2,6 +2,7 @@
 inbound webhooks (text, media attachments, typing indicators, read receipts)."""
 
 import asyncio
+import hmac
 import json
 import logging
 import os
@@ -19,7 +20,7 @@ import httpx
 from gateway.config import Platform, PlatformConfig
 from gateway.platforms._shared import extra_or_secret as _extra_or_secret, get_scoped_secret as _get_scoped_secret
 from gateway.platforms.base import (
-    BasePlatformAdapter, SendResult,
+    BasePlatformAdapter, SendResult, _read_httpx_body_with_limit,
     cache_image_from_bytes_async, cache_audio_from_bytes_async, cache_document_from_bytes_async,
 )
 from gateway.platforms.event import MessageEvent, MessageType
@@ -241,7 +242,22 @@ class BlueBubblesAdapter(BasePlatformAdapter):
             await self.client.aclose()
             self.client = None
 
+    def _track_bg_task(self, coro, label: str) -> asyncio.Task:
+        task = asyncio.create_task(coro)
+        self._background_tasks.add(task)
+
+        def _done(t: asyncio.Task) -> None:
+            self._background_tasks.discard(t)
+            if not t.cancelled():
+                exc = t.exception()
+                if exc is not None:
+                    logger.warning("[bluebubbles] %s failed: %s", label, exc, exc_info=exc)
+
+        task.add_done_callback(_done)
+        return task
+
     async def disconnect(self) -> None:
+        await self.cancel_background_tasks()
         await self._unregister_webhook()
         await self._close_client()
         if self._runner:
@@ -476,10 +492,10 @@ class BlueBubblesAdapter(BasePlatformAdapter):
         if not self.client:
             return None
         try:
-            resp = await self.client.get(self._api_url(f"/api/v1/attachment/{quote(att_guid, safe='')}/download"),
-                                         timeout=60, follow_redirects=True)
-            resp.raise_for_status()
-            data = resp.content
+            url = self._api_url(f"/api/v1/attachment/{quote(att_guid, safe='')}/download")
+            async with self.client.stream("GET", url, timeout=60, follow_redirects=True) as resp:
+                resp.raise_for_status()
+                data = await _read_httpx_body_with_limit(resp, media_type="media")
             mime = (att_meta.get("mimeType") or "").lower()
             if mime.startswith("image/"):
                 return await cache_image_from_bytes_async(data, _closed_ext(mime, _BLUEBUBBLES_IMAGE_EXT_OVERRIDES, ".jpg"))
@@ -562,7 +578,11 @@ class BlueBubblesAdapter(BasePlatformAdapter):
     async def _handle_webhook(self, request):
         from aiohttp import web
 
-        if self._webhook_token(request) != self.password:
+        secret = self.password.strip() if isinstance(self.password, str) else ""
+        token = self._webhook_token(request)
+        if not secret or not isinstance(token, str) or not token.strip() or not hmac.compare_digest(
+            token.encode("utf-8"), self.password.encode("utf-8"),
+        ):
             return web.json_response({"error": "unauthorized"}, status=401)
         try:
             payload = self._parse_webhook_body(await request.read())
@@ -602,9 +622,7 @@ class BlueBubblesAdapter(BasePlatformAdapter):
             message_id=self._value(record.get("guid"), record.get("messageGuid"), record.get("id")),
             reply_to_message_id=self._value(record.get("threadOriginatorGuid"), record.get("associatedMessageGuid")),
             media_urls=media_urls, media_types=media_types)
-        task = asyncio.create_task(self.handle_message(event))
-        self._background_tasks.add(task)
-        task.add_done_callback(self._background_tasks.discard)
+        self._track_bg_task(self.handle_message(event), "handle_message")
         if self.send_read_receipts and session_chat_id:  # fire-and-forget read receipt
-            asyncio.create_task(self.mark_read(session_chat_id))
+            self._track_bg_task(self.mark_read(session_chat_id), "mark_read")
         return _ok()

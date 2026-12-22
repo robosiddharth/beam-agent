@@ -41,7 +41,10 @@ except ImportError:
 
 from gateway.config import Platform, PlatformConfig
 from agent.i18n import t
-from gateway.platforms.base import BasePlatformAdapter, ExecApprovalPrompt, SendResult, transcode_to_ogg_opus
+from gateway.platforms.base import (
+    BasePlatformAdapter, ExecApprovalPrompt, SendResult,
+    _read_httpx_body_with_limit, transcode_to_ogg_opus,
+)
 from gateway.platforms.base_exec_approval import ea_header_text
 from gateway.platforms.helpers import bounded_put
 from gateway.platforms.event import MessageEvent, MessageType
@@ -541,9 +544,9 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
         """Upload a local file to Graph /media. Returns ``(media_id, None)`` or ``(None, error)``."""
         if self._http_client is None:
             return None, "Not connected"
-        if not os.path.exists(file_path):
+        if not await asyncio.to_thread(os.path.exists, file_path):
             return None, f"File not found: {file_path}"
-        size, cap = os.path.getsize(file_path), _MEDIA_SIZE_LIMITS.get(media_kind, _MEDIA_SIZE_LIMITS["document"])
+        size, cap = await asyncio.to_thread(os.path.getsize, file_path), _MEDIA_SIZE_LIMITS.get(media_kind, _MEDIA_SIZE_LIMITS["document"])
         if size > cap:
             return None, f"File {os.path.basename(file_path)} is {size} bytes; Cloud API {media_kind} cap is {cap} bytes"
         mime_type = mime_type or mimetypes.guess_type(file_path)[0] or _DEFAULT_MIME.get(media_kind, "application/octet-stream")
@@ -628,7 +631,7 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
         """Voice message: ``audio/ogg; codecs=opus`` renders as a voice bubble, so a
         local MP3 (Beam TTS output) is converted via ffmpeg first; other audio is sent as-is."""
         mime_type: Optional[str] = None
-        if not audio_path.startswith(_HTTP_PREFIXES) and audio_path.lower().endswith(".mp3") and os.path.exists(audio_path):
+        if not audio_path.startswith(_HTTP_PREFIXES) and audio_path.lower().endswith(".mp3") and await asyncio.to_thread(os.path.exists, audio_path):
             opus_path = await self._convert_to_opus(audio_path)
             if opus_path:
                 try:
@@ -637,7 +640,7 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
                     )
                 finally:
                     with contextlib.suppress(OSError):  # the .ogg is a transient artifact next to the source MP3
-                        os.unlink(opus_path)
+                        await asyncio.to_thread(os.unlink, opus_path)
             # No ffmpeg (warn-once logged in _convert_to_opus) → MP3 attachment.
             mime_type = "audio/mpeg"
         return await self._send_media_from_path_or_link(chat_id, audio_path, "audio", caption=caption, reply_to=reply_to, mime_type=mime_type)
@@ -692,13 +695,27 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
         if not temp_url:
             return None, None
         # Auth is required even though the URL is signed (Meta documents this).
-        blob_resp = await self._graph_get(temp_url, headers, "bytes", media_id)
-        if blob_resp is None:
-            return None, None
-        _INBOUND_MEDIA_CACHE.mkdir(parents=True, exist_ok=True)
-        out_path = _INBOUND_MEDIA_CACHE / f"{media_id}{ext_hint or _ext_for_mime(mime) or '.bin'}"
+        # Stream with the shared inbound media cap so an oversized/chunked response aborts early.
         try:
-            out_path.write_bytes(blob_resp.content)
+            async with self._http_client.stream("GET", temp_url, headers=headers) as blob_resp:
+                if blob_resp.status_code != 200:
+                    logger.warning("[whatsapp_cloud] media bytes fetch failed (id=%s, status=%d)", media_id, blob_resp.status_code)
+                    return None, None
+                data = await _read_httpx_body_with_limit(blob_resp, media_type="media")
+        except ValueError as exc:
+            logger.warning("[whatsapp_cloud] media bytes rejected (id=%s): %s", media_id, exc)
+            return None, None
+        except Exception:
+            logger.exception("[whatsapp_cloud] media bytes fetch raised (id=%s)", media_id)
+            return None, None
+        out_path = _INBOUND_MEDIA_CACHE / f"{media_id}{ext_hint or _ext_for_mime(mime) or '.bin'}"
+
+        def _write_cached() -> None:
+            _INBOUND_MEDIA_CACHE.mkdir(parents=True, exist_ok=True)
+            out_path.write_bytes(data)
+
+        try:
+            await asyncio.to_thread(_write_cached)
         except OSError:
             logger.exception("[whatsapp_cloud] failed to write cached media (id=%s)", media_id)
             return None, None
@@ -1065,7 +1082,7 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
         if msg_type_str in _INBOUND_MEDIA_KINDS:
             media_urls, media_types, body = await self._collect_inbound_media(msg_type_str, raw_message, body)
             if msg_type_str == "document" and media_urls:
-                body, media_text_inlined = self._inject_document_text(media_urls, body)
+                body, media_text_inlined = await asyncio.to_thread(self._inject_document_text, media_urls, body)
         # Meta's ``context`` gives only the quoted message's id (+ author), never its text or
         # bytes; resolve both from rich_sent_store so run.py can build "[Replying to: ...]" and
         # the quoted attachment reaches the vision/audio pipeline like a direct one.

@@ -100,3 +100,130 @@ async def test_cleanup_ws_swallows_close_errors():
     await cm._cleanup_ws()
 
     assert cm._ws is None
+
+
+@pytest.mark.asyncio
+async def test_concurrent_connect_is_serialized_and_idempotent(monkeypatch):
+    """Concurrent open() calls must serialize so only one WS dial runs and no tasks orphan."""
+    from unittest.mock import AsyncMock, patch
+
+    adapter = YuanbaoAdapter(make_config())
+    cm = adapter._connection
+    dial_count = 0
+    started_dial = asyncio.Event()
+    release_dial = asyncio.Event()
+
+    class _OpenWS:
+        open = True
+
+        async def close(self):
+            self.open = False
+
+    async def fake_get_token():
+        return {"bot_id": "bot-1", "token": "tok-1"}
+
+    async def fake_dial(token_data):
+        nonlocal dial_count
+        dial_count += 1
+        started_dial.set()
+        await release_dial.wait()
+        cm._ws = _OpenWS()
+        cm._connect_id = "cid-1"
+        return True
+
+    monkeypatch.setattr(adapter, "_get_cached_token", fake_get_token)
+    monkeypatch.setattr(adapter, "_acquire_platform_lock", lambda *a, **kw: True)
+    monkeypatch.setattr(adapter, "_release_platform_lock", lambda: None)
+    monkeypatch.setattr(cm, "_dial", fake_dial)
+
+    with (
+        patch.object(cm, "_heartbeat_loop", new_callable=AsyncMock),
+        patch.object(cm, "_receive_loop", new_callable=AsyncMock),
+    ):
+        t1 = asyncio.create_task(adapter.connect())
+        await started_dial.wait()
+        t2 = asyncio.create_task(adapter.connect())
+        await asyncio.sleep(0)
+        release_dial.set()
+        results = await asyncio.gather(t1, t2)
+
+        assert results == [True, True]
+        assert dial_count == 1
+        await adapter.disconnect()
+        await adapter.disconnect()  # repeated disconnect is idempotent
+        assert cm._reconnect_task is None
+        assert cm._heartbeat_task is None
+        assert cm._recv_task is None
+        assert not adapter._background_tasks
+        assert not adapter._inbound_tasks
+
+
+@pytest.mark.asyncio
+async def test_disconnect_cancels_reconnect_and_tracked_background_tasks():
+    """disconnect() must cancel and await reconnect, inbound, and background tasks."""
+    adapter = YuanbaoAdapter(make_config())
+    cm = adapter._connection
+    adapter._running = True
+
+    cancelled = []
+
+    async def _hang(label):
+        try:
+            await asyncio.sleep(60)
+        except asyncio.CancelledError:
+            cancelled.append(label)
+            raise
+
+    # Schedule a reconnect task and track both background and inbound tasks.
+    async def _reconnect_hang():
+        await _hang("reconnect")
+
+    cm._reconnect_task = asyncio.create_task(_reconnect_hang())
+    adapter._track_task(asyncio.create_task(_hang("bg")))
+    from gateway.platforms.yuanbao import DispatchMiddleware
+    DispatchMiddleware._track_inbound(adapter, _hang("inbound"), "test-inbound")
+    await asyncio.sleep(0)
+
+    await adapter.disconnect()
+
+    assert set(cancelled) == {"reconnect", "bg", "inbound"}
+    assert cm._reconnect_task is None
+    assert not adapter._background_tasks
+    assert not adapter._inbound_tasks
+
+
+@pytest.mark.asyncio
+async def test_open_releases_platform_lock_when_dial_fails(monkeypatch):
+    """If _dial() returns False, open() must clean up and release the platform lock."""
+    adapter = YuanbaoAdapter(make_config())
+    cm = adapter._connection
+    released = []
+
+    async def fake_get_token():
+        return {"bot_id": "bot-1", "token": "tok-1"}
+
+    async def fake_dial(_token_data):
+        return False
+
+    monkeypatch.setattr(adapter, "_get_cached_token", fake_get_token)
+    monkeypatch.setattr(adapter, "_acquire_platform_lock", lambda *a, **kw: True)
+    monkeypatch.setattr(adapter, "_release_platform_lock", lambda: released.append(True))
+    monkeypatch.setattr(cm, "_dial", fake_dial)
+
+    assert await adapter.connect() is False
+    assert released == [True]
+
+
+def test_lifecycle_lock_rebinds_across_event_loops():
+    """_get_lifecycle_lock() must return a new lock when called on a different event loop."""
+    adapter = YuanbaoAdapter(make_config())
+    cm = adapter._connection
+
+    async def _acquire():
+        lock = cm._get_lifecycle_lock()
+        async with lock:
+            return lock
+
+    lock1 = asyncio.run(_acquire())
+    lock2 = asyncio.run(_acquire())
+    assert lock1 is not lock2

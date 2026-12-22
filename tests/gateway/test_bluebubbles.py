@@ -239,18 +239,25 @@ class TestBlueBubblesAttachmentDownload:
         adapter = _make_adapter(monkeypatch)
         import asyncio
 
-        # Mock the HTTP client response
+        # Mock the HTTP client streaming response
         class MockResponse:
             status_code = 200
-            content = b"\x89PNG\r\n\x1a\n"
+            headers = {}
 
             def raise_for_status(self):
                 pass
 
-        async def mock_get(*args, **kwargs):
-            return MockResponse()
+            async def aiter_bytes(self):
+                yield b"\x89PNG\r\n\x1a\n"
 
-        adapter.client = type("MockClient", (), {"get": mock_get})()
+        class MockStreamCtx:
+            async def __aenter__(self):
+                return MockResponse()
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+        adapter.client = type("MockClient", (), {"stream": lambda self, *a, **kw: MockStreamCtx()})()
 
         cached_path = None
 
@@ -583,3 +590,107 @@ class TestBlueBubblesGateBeforeDownload:
         assert response.status == 200
         assert download.await_count == downloads
         assert len(handled) == handled_count
+
+
+class TestBlueBubblesWebhookAuthAndTasks:
+    """Webhook auth uses hmac.compare_digest and background tasks are tracked/cancelled."""
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("configured, supplied", [
+        ("secret", "wrong"),
+        ("secret", ""),
+        ("secret", None),
+        ("secret", "   "),
+        ("", ""),
+        ("", "anything"),
+        ("   ", "   "),
+        ("   ", "anything"),
+        (None, "anything"),
+        ("secret", "sécret"),
+    ])
+    async def test_webhook_rejects_invalid_or_empty_secret(self, monkeypatch, configured, supplied):
+        import hmac
+        import gateway.platforms.bluebubbles as bb_mod
+
+        adapter = _make_adapter(monkeypatch, password=configured)
+        adapter.password = configured
+        req = _FakeBlueBubblesRequest({"type": "new-message", "data": {"text": "hi"}})
+        req.query = {} if supplied is None else {"password": supplied}
+
+        calls = []
+        real_cmp = hmac.compare_digest
+
+        def _spy(a, b):
+            calls.append((a, b))
+            return real_cmp(a, b)
+
+        monkeypatch.setattr(bb_mod.hmac, "compare_digest", _spy)
+        resp = await adapter._handle_webhook(req)
+        assert resp.status == 401
+        if isinstance(configured, str) and configured.strip() and isinstance(supplied, str) and supplied.strip():
+            assert len(calls) == 1
+
+    @pytest.mark.asyncio
+    async def test_read_receipt_and_message_tasks_cancelled_on_disconnect(self, monkeypatch):
+        adapter = _make_adapter(monkeypatch, send_read_receipts=True)
+        cancelled = []
+
+        async def _hang(label):
+            try:
+                await asyncio.sleep(60)
+            except asyncio.CancelledError:
+                cancelled.append(label)
+                raise
+
+        monkeypatch.setattr(adapter, "handle_message", lambda _ev: _hang("handle_message"))
+        monkeypatch.setattr(adapter, "mark_read", lambda _cid: _hang("mark_read"))
+
+        resp = await adapter._handle_webhook(_FakeBlueBubblesRequest({
+            "type": "new-message",
+            "data": {
+                "guid": "msg-bg-1",
+                "text": "hi",
+                "handle": {"address": "+15555550100"},
+                "isFromMe": False,
+                "chatGuid": "iMessage;-;+15555550100",
+            },
+        }))
+        assert resp.status == 200
+        await asyncio.sleep(0)
+        assert len(adapter._background_tasks) == 2
+
+        await adapter.disconnect()
+        assert set(cancelled) == {"handle_message", "mark_read"}
+        assert not adapter._background_tasks
+
+    @pytest.mark.asyncio
+    async def test_download_attachment_aborts_when_stream_exceeds_cap(self, monkeypatch):
+        from gateway.platforms import base as base_mod
+
+        monkeypatch.setattr(base_mod, "get_inbound_media_max_bytes", lambda: 8)
+        adapter = _make_adapter(monkeypatch)
+        yielded = 0
+
+        class MockResp:
+            status_code = 200
+            headers = {}
+
+            def raise_for_status(self):
+                pass
+
+            async def aiter_bytes(self):
+                nonlocal yielded
+                for chunk in (b"12345", b"67890", b"NEVER"):
+                    yielded += 1
+                    yield chunk
+
+        class MockCtx:
+            async def __aenter__(self):
+                return MockResp()
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+        adapter.client = type("MockClient", (), {"stream": lambda self, *a, **kw: MockCtx()})()
+        assert await adapter._download_attachment("att-1", {"mimeType": "image/png"}) is None
+        assert yielded == 2
