@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 import traceback
 from contextlib import suppress
@@ -30,6 +31,8 @@ _bedrock_control_client_cache: dict[str, Any] = {}
 # Routed multiplex profiles: one client per (profile home, region). boto3 freezes the credential
 # chain into the client at construction, so a region-only slot would sign profile B's calls with A's keys.
 _bedrock_clients_by_home: dict[tuple[str, str, str], Any] = {}
+# Leaf lock guarding all Bedrock client/profile/warning caches below (never held across _CONFIG_LOCK or boto3 import).
+_bedrock_cache_lock = threading.RLock()
 
 # botocore session kwarg <- profile .env variable (the explicit sources of the default chain).
 _AWS_SCOPED_CREDENTIAL_VARS: tuple[tuple[str, str], ...] = (
@@ -129,17 +132,28 @@ def _cached_client(cache: dict[str, Any], service: str, region: str):
     ``AWS_*`` (falling back to the default chain only for what the profile does not set)."""
     from beam_constants import get_beam_home_override, beam_home_key
     if get_beam_home_override() is None:
-        if region not in cache:
-            cache[region] = _require_boto3().client(service, region_name=region)
-        return cache[region]
+        with _bedrock_cache_lock:
+            cached = cache.get(region)
+        if cached is not None:
+            return cached
+        boto3 = _require_boto3()
+        with _bedrock_cache_lock:
+            cached = cache.get(region)
+            if cached is None:
+                cached = cache[region] = boto3.client(service, region_name=region)
+            return cached
     key = (beam_home_key(), service, region)
-    client = _bedrock_clients_by_home.get(key)
+    with _bedrock_cache_lock:
+        client = _bedrock_clients_by_home.get(key)
     if client is None:
         # Scope check first: a cred-less multiplex profile must hit the ambient-chain
         # refusal, not a boto3 ImportError on hosts that lack the package.
         kwargs = scoped_aws_session_kwargs()
-        client = _require_boto3().Session(**kwargs).client(service, region_name=region)
-        _bedrock_clients_by_home[key] = client
+        boto3 = _require_boto3()
+        with _bedrock_cache_lock:
+            client = _bedrock_clients_by_home.get(key)
+            if client is None:
+                client = _bedrock_clients_by_home[key] = boto3.Session(**kwargs).client(service, region_name=region)
     return client
 
 
@@ -153,19 +167,21 @@ def _get_bedrock_control_client(region: str):
 
 def reset_client_cache():
     """Clear cached boto3 clients. Used in tests and profile switches."""
-    _bedrock_runtime_client_cache.clear()
-    _bedrock_control_client_cache.clear()
-    _bedrock_clients_by_home.clear()
-    _inference_profile_model_cache.clear()
-    _DEFAULT_WINDOW_WARNED.clear()
+    with _bedrock_cache_lock:
+        _bedrock_runtime_client_cache.clear()
+        _bedrock_control_client_cache.clear()
+        _bedrock_clients_by_home.clear()
+        _inference_profile_model_cache.clear()
+        _DEFAULT_WINDOW_WARNED.clear()
 
 
 def invalidate_runtime_client(region: str) -> bool:
     """Evict one region's cached ``bedrock-runtime`` client (stale HTTP pool); True if evicted."""
     from beam_constants import get_beam_home_override, beam_home_key
-    if get_beam_home_override() is not None:
-        return _bedrock_clients_by_home.pop((beam_home_key(), "bedrock-runtime", region), None) is not None
-    return _bedrock_runtime_client_cache.pop(region, None) is not None
+    with _bedrock_cache_lock:
+        if get_beam_home_override() is not None:
+            return _bedrock_clients_by_home.pop((beam_home_key(), "bedrock-runtime", region), None) is not None
+        return _bedrock_runtime_client_cache.pop(region, None) is not None
 
 
 
@@ -1553,12 +1569,16 @@ def get_bedrock_context_length(model_id: str, region: str = "", probe: bool = Tr
             f"{BEDROCK_DEFAULT_CONTEXT_LENGTH:,}",
         )
     elif model_id not in _DEFAULT_WINDOW_WARNED:
-        _DEFAULT_WINDOW_WARNED.add(model_id)
-        logger.warning(
-            "Bedrock model %s has no known context window; using the static %s-token fallback "
-            "(not a detected limit). Set model.context_length in config.yaml if the model's window is larger.",
-            model_id, f"{BEDROCK_DEFAULT_CONTEXT_LENGTH:,}",
-        )
+        with _bedrock_cache_lock:
+            should_warn = model_id not in _DEFAULT_WINDOW_WARNED
+            if should_warn:
+                _DEFAULT_WINDOW_WARNED.add(model_id)
+        if should_warn:
+            logger.warning(
+                "Bedrock model %s has no known context window; using the static %s-token fallback "
+                "(not a detected limit). Set model.context_length in config.yaml if the model's window is larger.",
+                model_id, f"{BEDROCK_DEFAULT_CONTEXT_LENGTH:,}",
+            )
     return BEDROCK_DEFAULT_CONTEXT_LENGTH
 
 
@@ -1570,16 +1590,19 @@ def get_bedrock_context_length(model_id: str, region: str = "", probe: bool = Tr
 # production caller (agent/model_metadata.py::_resolve_bedrock_context_length) passes none.
 _APPLICATION_PROFILE_ARN_RE = re.compile(r":application-inference-profile/")
 _ARN_REGION_RE = re.compile(r"^arn:[^:]+:bedrock:([a-z0-9-]+):", re.IGNORECASE)
-_inference_profile_model_cache: dict[str, str] = {}
+_inference_profile_model_cache: dict[Any, str] = {}
 
 
 def _resolve_inference_profile_model_id(profile_arn: str, region: str = "") -> str:
     """Application-profile ARN → the wrapped model's ARN (its ``foundation-model/<id>`` tail satisfies the
     static-table substring match); the profile ARN itself when ``bedrock:GetInferenceProfile`` is not
     granted or unavailable, so callers keep the default-window behaviour. Both outcomes are cached per
-    process: this runs on every context-length resolution, not once per model."""
-    if profile_arn in _inference_profile_model_cache:
-        return _inference_profile_model_cache[profile_arn]
+    profile/process: this runs on every context-length resolution, not once per model."""
+    from beam_constants import get_beam_home_override, beam_home_key
+    cache_key: Any = (beam_home_key(), profile_arn) if get_beam_home_override() is not None else profile_arn
+    with _bedrock_cache_lock:
+        if cache_key in _inference_profile_model_cache:
+            return _inference_profile_model_cache[cache_key]
     arn_region = _ARN_REGION_RE.match(profile_arn)
     region = (arn_region.group(1) if arn_region else "") or region or resolve_bedrock_region()
     resolved = profile_arn
@@ -1589,5 +1612,6 @@ def _resolve_inference_profile_model_id(profile_arn: str, region: str = "") -> s
         resolved = next((m["modelArn"] for m in models if m.get("modelArn")), profile_arn)
     except Exception as exc:  # no boto3 / credentials / GetInferenceProfile not granted
         logger.debug("Inference profile resolution skipped for %s: %s", profile_arn, exc)
-    _inference_profile_model_cache[profile_arn] = resolved
+    with _bedrock_cache_lock:
+        _inference_profile_model_cache[cache_key] = resolved
     return resolved

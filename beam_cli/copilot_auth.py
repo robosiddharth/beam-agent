@@ -105,23 +105,28 @@ def _gh_cli_candidates() -> list[str]:
 # fresh ``gh auth login`` discoverable.
 _GH_CLI_TOKEN_CACHE_TTL_SECONDS = 300.0
 _gh_cli_token_cache: tuple[float, Optional[str]] | None = None
+# Leaf lock guarding _gh_cli_token_cache, _jwt_cache, and _exchange_failure_cache (never held across I/O or _exchange_locks).
+_cache_lock = threading.RLock()
 
 
 def _invalidate_gh_cli_token_cache() -> None:
     """Reset the ``gh auth token`` probe cache (used by tests and re-auth flows)."""
     global _gh_cli_token_cache
-    _gh_cli_token_cache = None
+    with _cache_lock:
+        _gh_cli_token_cache = None
 
 
 def _try_gh_cli_token() -> Optional[str]:
     """Token from ``gh auth token`` when available; the result (incl. a miss) is cached per TTL."""
     global _gh_cli_token_cache
     now = time.monotonic()
-    cache = _gh_cli_token_cache
-    if cache is not None and now - cache[0] < _GH_CLI_TOKEN_CACHE_TTL_SECONDS:
-        return cache[1]
+    with _cache_lock:
+        cache = _gh_cli_token_cache
+        if cache is not None and now - cache[0] < _GH_CLI_TOKEN_CACHE_TTL_SECONDS:
+            return cache[1]
     token = _probe_gh_cli_token()
-    _gh_cli_token_cache = (now, token)
+    with _cache_lock:
+        _gh_cli_token_cache = (now, token)
     return token
 
 
@@ -302,9 +307,10 @@ def evict_cached_exchanged_token(raw_token: str) -> None:
     if not raw_token:
         return
     fp = _token_fingerprint(raw_token)
-    _jwt_cache.pop(fp, None)
-    # Eviction = "force a fresh exchange": the negative-cache entry must go too.
-    _exchange_failure_cache.pop(fp, None)
+    with _cache_lock:
+        _jwt_cache.pop(fp, None)
+        # Eviction = "force a fresh exchange": the negative-cache entry must go too.
+        _exchange_failure_cache.pop(fp, None)
 
     def _evict(path, store):
         if store is not None and fp in store:
@@ -389,7 +395,8 @@ def _fetch_exchange_with_retry(req, timeout: float, fp: str) -> dict:
         try:
             with _urlopen_bounded(req, timeout) as resp:
                 data = json.loads(resp.read().decode())
-            _exchange_failure_cache.pop(fp, None)
+            with _cache_lock:
+                _exchange_failure_cache.pop(fp, None)
             return data
         except Exception as exc:
             last_exc = exc
@@ -403,9 +410,10 @@ def _fetch_exchange_with_retry(req, timeout: float, fp: str) -> dict:
                 logger.debug("Copilot token exchange attempt %d/%d failed (%s); retrying in %.1fs",
                              attempt, _EXCHANGE_MAX_ATTEMPTS, exc, sleep_s)
                 time.sleep(sleep_s)
-    _exchange_failure_cache[fp] = time.time() + (
-        _EXCHANGE_FAILURE_TTL_PERMANENT_SECONDS if permanent_failure
-        else _EXCHANGE_FAILURE_TTL_TRANSIENT_SECONDS)
+    with _cache_lock:
+        _exchange_failure_cache[fp] = time.time() + (
+            _EXCHANGE_FAILURE_TTL_PERMANENT_SECONDS if permanent_failure
+            else _EXCHANGE_FAILURE_TTL_TRANSIENT_SECONDS)
     raise ValueError(f"Copilot token exchange failed after {_EXCHANGE_MAX_ATTEMPTS} attempts: "
                      f"{last_exc}") from last_exc
 
@@ -427,10 +435,11 @@ def exchange_copilot_token(
     # Fast paths outside the lock: a valid in-process JWT needs no exchange, and a recent failure
     # means queueing behind the in-flight holder (up to ~50 s) would only park an executor thread
     # to learn the same answer.
-    cached = _jwt_cache.get(fp)
+    with _cache_lock:
+        cached = _jwt_cache.get(fp)
+        _fail_until = _exchange_failure_cache.get(fp, 0.0)
     if _cache_entry_fresh(cached):
         return cached
-    _fail_until = _exchange_failure_cache.get(fp, 0.0)
     if time.time() < _fail_until:
         raise ValueError("Copilot token exchange recently failed; skipping re-attempt "
                          f"for another {int(_fail_until - time.time())}s")
@@ -445,13 +454,19 @@ def _exchange_copilot_token_locked(
     # Re-check in-process under the lock (a queued-behind caller may have just exchanged), then
     # on-disk: a fresh process may hold a still-valid persisted JWT, avoiding a network
     # round-trip precisely when the network is most likely flaky.
-    for lookup in (_jwt_cache.get, _load_jwt_from_disk):
+    def _get_mem(key: str):
+        with _cache_lock:
+            return _jwt_cache.get(key)
+
+    for lookup in (_get_mem, _load_jwt_from_disk):
         cached = lookup(fp)
         if _cache_entry_fresh(cached):
-            _jwt_cache[fp] = cached
+            with _cache_lock:
+                _jwt_cache[fp] = cached
             return cached
     # Negative cache: fail fast so provider discovery / picker opens don't block.
-    _fail_until = _exchange_failure_cache.get(fp, 0.0)
+    with _cache_lock:
+        _fail_until = _exchange_failure_cache.get(fp, 0.0)
     if time.time() < _fail_until:
         raise ValueError("Copilot token exchange recently failed; skipping re-attempt "
                          f"for another {int(_fail_until - time.time())}s")
@@ -470,7 +485,8 @@ def _exchange_copilot_token_locked(
     base_url: Optional[str] = (
         str(endpoints.get("api") or "").strip().rstrip("/") if isinstance(endpoints, dict) else ""
     ) or _derive_base_url_from_proxy_ep(api_token)
-    _jwt_cache[fp] = (api_token, expires_at, base_url)
+    with _cache_lock:
+        _jwt_cache[fp] = (api_token, expires_at, base_url)
     _save_jwt_to_disk(fp, api_token, expires_at, base_url)
     logger.debug("Copilot token exchanged, expires_at=%s, base_url=%s", expires_at, base_url)
     return api_token, expires_at, base_url

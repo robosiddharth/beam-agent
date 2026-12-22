@@ -70,7 +70,8 @@ def reset_credential_cache() -> None:
     cache_clear = getattr(_default_chain_credential, "cache_clear", None)
     if callable(cache_clear):
         cache_clear()
-    _credentials_by_home.clear()
+    with _credentials_lock:
+        _credentials_by_home.clear()
 
 
 @dataclass(frozen=True)
@@ -115,6 +116,7 @@ def _default_chain_credential(config: EntraIdentityConfig) -> Any:
 # could mint from (env SP, CLI/azd/PowerShell caches, host managed identity) is the launch context's identity,
 # and _inject_auth would ship it to whatever base_url the served profile configured.
 _credentials_by_home: dict[tuple, Any] = {}
+_credentials_lock = threading.RLock()
 
 _AMBIENT_CHAIN_REFUSAL = (
     "Entra ID auth is refused for this profile: it sets no AZURE_* credential of its own, and under "
@@ -152,9 +154,14 @@ def build_credential(config: EntraIdentityConfig) -> Any:
     if get_beam_home_override() is None:
         return _default_chain_credential(config)
     key = (beam_home_key(), config)
-    credential = _credentials_by_home.get(key)
+    with _credentials_lock:
+        credential = _credentials_by_home.get(key)
     if credential is None:
-        credential = _credentials_by_home[key] = _scoped_credential(_require_azure_identity(), config)
+        ai = _require_azure_identity()
+        with _credentials_lock:
+            credential = _credentials_by_home.get(key)
+            if credential is None:
+                credential = _credentials_by_home[key] = _scoped_credential(ai, config)
     return credential
 
 

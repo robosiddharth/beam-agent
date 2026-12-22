@@ -10,6 +10,7 @@ import copy
 import json
 import logging
 import os
+import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from beam_cli.auth_constants import _decode_jwt_claims
@@ -291,10 +292,12 @@ _OAUTH_TOKEN_FIELDS = (
     "access_token", "refresh_token", "expires_at", "expires_at_ms", "last_refresh")
 
 _oauth_heal_notices: list[str] = []
+_oauth_heal_lock = threading.RLock()
 
-# provider -> fingerprint (see ``_heal_forked_single_use_oauth_grants``) of the last store
-# verified fork-free; lets load_pool() skip the locked scan.
-_oauth_heal_clean_marks: dict[str, tuple[Any, ...]] = {}
+# (resolved_profile_path, provider) -> fingerprint (see ``_heal_forked_single_use_oauth_grants``)
+# of the last store verified fork-free; lets load_pool() skip the locked scan without profiles
+# thrashing each other's slot under multiplexing.
+_oauth_heal_clean_marks: dict[tuple[str, str], tuple[Any, ...]] = {}
 
 # Filename for the ON-DISK twin of ``_oauth_heal_clean_marks``. The in-memory mark only silences
 # the heal for the life of ONE process, so every fresh `beam` invocation and every new worker
@@ -376,9 +379,11 @@ def _persist_oauth_heal_clean_mark(provider_id: str, fingerprint: tuple) -> None
             "%s: could not persist the forked-OAuth clean mark", provider_id, exc_info=True)
 
 
-def _mark_oauth_heal_clean(provider_id: str, fingerprint: tuple) -> None:
+def _mark_oauth_heal_clean(provider_id: str, fingerprint: tuple, *, cache_key: Optional[tuple[str, str]] = None) -> None:
     """Stamp the clean mark both in memory and on disk."""
-    _oauth_heal_clean_marks[provider_id] = fingerprint
+    key = cache_key if cache_key is not None else (str(fingerprint[0]), provider_id)
+    with _oauth_heal_lock:
+        _oauth_heal_clean_marks[key] = fingerprint
     _persist_oauth_heal_clean_mark(provider_id, fingerprint)
 
 
@@ -388,8 +393,9 @@ def consume_oauth_heal_notices() -> list[str]:
     ``beam auth list`` / ``beam auth status`` print them so the user sees the consolidation.
     """
     from beam_cli.auth import _oauth_heal_notices
-    notes = list(_oauth_heal_notices)
-    _oauth_heal_notices.clear()
+    with _oauth_heal_lock:
+        notes = list(_oauth_heal_notices)
+        _oauth_heal_notices.clear()
     return notes
 
 
@@ -753,27 +759,31 @@ def _heal_forked_single_use_oauth_grants(provider_id: str) -> Optional[dict[str,
     # necessary. Sizes, inodes and ctimes ride along with the mtimes for the same reason:
     # a metadata-preserving rewrite (``rsync -t``, ``tar -p``, a restore) would otherwise leave
     # a stale mark looking current indefinitely rather than for one process.
+    profile_key = str(profile_path.resolve(strict=False))
+    cache_key = (profile_key, provider_id)
     fingerprint = (
         str(profile_path), _stat_sig(profile_path), _stat_sig(profile_singleton),
         str(root_path), _stat_sig(root_path), _stat_sig(root_singleton),
     )
-    if _oauth_heal_clean_marks.get(provider_id) == fingerprint:
-        return None
+    with _oauth_heal_lock:
+        if _oauth_heal_clean_marks.get(cache_key) == fingerprint:
+            return None
     # Same check against the on-disk mark, BEFORE taking any lock: a fresh process would
     # otherwise pay two nested exclusive auth-store locks — a full AUTH_LOCK_TIMEOUT_SECONDS
     # each behind a sibling holding them — only to find nothing to consolidate.
     if _persisted_oauth_heal_fingerprint(provider_id) == _json_shape(fingerprint):
-        _oauth_heal_clean_marks[provider_id] = fingerprint
+        with _oauth_heal_lock:
+            _oauth_heal_clean_marks[cache_key] = fingerprint
         return None
     if fingerprint[1] is None and fingerprint[2] is None:
-        _mark_oauth_heal_clean(provider_id, fingerprint)
+        _mark_oauth_heal_clean(provider_id, fingerprint, cache_key=cache_key)
         return None
     if _is_same_auth_store(profile_path, root_path):
         # The profile's auth.json IS the root store (symlink/hardlink alias — a deliberate way to
         # share one grant). Both "sides" would read the same file, every OAuth row would match
         # itself, and the strip would write through the alias and delete the shared credential.
         # Nothing to consolidate; the mtime mark keeps this off the per-call hot path.
-        _mark_oauth_heal_clean(provider_id, fingerprint)
+        _mark_oauth_heal_clean(provider_id, fingerprint, cache_key=cache_key)
         # See #101356.
         logger.debug("%s: forked-OAuth heal skipped, %s is the root store", provider_id, profile_path)
         return None
@@ -790,7 +800,7 @@ def _heal_forked_single_use_oauth_grants(provider_id: str) -> Optional[dict[str,
             run.heal_provider_block()
             run.heal_profile_singleton(profile_singleton)
             if not run.dirty:
-                _mark_oauth_heal_clean(provider_id, fingerprint)
+                _mark_oauth_heal_clean(provider_id, fingerprint, cache_key=cache_key)
                 return None
             run.sync_root_singleton_with_pkce_row()
             summary = run.summary
@@ -810,5 +820,6 @@ def _heal_forked_single_use_oauth_grants(provider_id: str) -> Optional[dict[str,
                 _save_auth_store(profile_store, target_path=profile_path)
     message = run.notice(profile_home.name)
     logger.info(message)
-    _oauth_heal_notices.append(message)
+    with _oauth_heal_lock:
+        _oauth_heal_notices.append(message)
     return summary

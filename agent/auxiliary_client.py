@@ -3549,11 +3549,12 @@ def _creds_have_api_key(creds: dict[str, Any]) -> bool:
 
 
 def _refresh_copilot_credentials() -> bool:
-    from beam_cli.copilot_auth import _jwt_cache, _token_fingerprint, exchange_copilot_token, resolve_copilot_token
+    from beam_cli.copilot_auth import _cache_lock, _jwt_cache, _token_fingerprint, exchange_copilot_token, resolve_copilot_token
     raw_token, _source = resolve_copilot_token()
     if not str(raw_token or "").strip():
         return False
-    _jwt_cache.pop(_token_fingerprint(raw_token), None)
+    with _cache_lock:
+        _jwt_cache.pop(_token_fingerprint(raw_token), None)
     exchange_copilot_token(raw_token)
     return True
 

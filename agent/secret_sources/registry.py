@@ -13,6 +13,7 @@ cross-source conflict warnings, and provenance. Startup entry point:
 from __future__ import annotations
 
 import concurrent.futures
+import contextvars
 import logging
 import os
 import threading
@@ -239,7 +240,7 @@ def _fetch_with_timeout(source: SecretSource, cfg: dict, home_path: Path,
             finally:
                 reset_source_environment(token)
 
-        future = executor.submit(_fetch)
+        future = executor.submit(contextvars.copy_context().run, _fetch)
         try:
             result = future.result(timeout=timeout)
         except concurrent.futures.TimeoutError:

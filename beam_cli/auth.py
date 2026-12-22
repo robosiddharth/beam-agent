@@ -493,39 +493,52 @@ def _global_auth_file_path() -> Optional[Path]:
 
 
 _global_auth_store_cache: Optional[tuple[str, tuple[int, int, int, int], dict[str, Any]]] = None
+_global_auth_store_cache_gen = 0
+_global_auth_store_cache_lock = threading.RLock()
 
 
 def _load_global_auth_store() -> dict[str, Any]:
     """Load the global-root auth store (read-only fallback, mtime-memoised); ``{}`` when absent or
     unreadable — a malformed global store must never break profile reads."""
-    global _global_auth_store_cache
+    global _global_auth_store_cache, _global_auth_store_cache_gen
     global_path = _global_auth_file_path()
     if global_path is None or not global_path.exists():
-        _global_auth_store_cache = None
+        with _global_auth_store_cache_lock:
+            _global_auth_store_cache_gen += 1
+            _global_auth_store_cache = None
         return {}
     try:
         cache_key: Optional[tuple[str, tuple[int, int, int, int]]] = (
             str(global_path.resolve(strict=False)), file_signature(global_path.stat()))
     except Exception:
         cache_key = None
-    cached = _global_auth_store_cache
-    if cache_key is not None and cached is not None and cached[:2] == cache_key:
-        return cached[2]
+    with _global_auth_store_cache_lock:
+        cached = _global_auth_store_cache
+        if cache_key is not None and cached is not None and cached[:2] == cache_key:
+            return cached[2]
+        gen = _global_auth_store_cache_gen
     if os.environ.get("PYTEST_CURRENT_TEST") and os.environ.get("HOME"):
         real_root = Path(os.environ["HOME"]) / ".beam" / "auth.json"
         try:
             if os.path.normcase(os.path.abspath(global_path)) == os.path.normcase(os.path.abspath(real_root)):
-                _global_auth_store_cache = None
+                with _global_auth_store_cache_lock:
+                    _global_auth_store_cache_gen += 1
+                    _global_auth_store_cache = None
                 return {}
         except Exception:
             pass
     try:
         store = _load_auth_store(global_path)
     except Exception:
-        _global_auth_store_cache = None
+        with _global_auth_store_cache_lock:
+            _global_auth_store_cache_gen += 1
+            _global_auth_store_cache = None
         return {}
     if cache_key is not None:
-        _global_auth_store_cache = (*cache_key, store)
+        with _global_auth_store_cache_lock:
+            # Skip storing if a concurrent _save_auth_store invalidated the cache while we loaded.
+            if gen == _global_auth_store_cache_gen:
+                _global_auth_store_cache = (*cache_key, store)
     return store
 
 
@@ -790,8 +803,10 @@ def _save_auth_store(auth_store: dict[str, Any], target_path: Optional[Path] = N
     if target_path is not None:
         # A write-through to the global root must not be masked by the mtime memo: on coarse-mtime
         # filesystems a read-after-write in the same tick would keep serving the pre-write store.
-        global _global_auth_store_cache
-        _global_auth_store_cache = None
+        global _global_auth_store_cache, _global_auth_store_cache_gen
+        with _global_auth_store_cache_lock:
+            _global_auth_store_cache_gen += 1
+            _global_auth_store_cache = None
     return auth_file
 
 
