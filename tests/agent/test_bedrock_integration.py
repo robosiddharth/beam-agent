@@ -94,7 +94,6 @@ class TestResolveProvider:
 
         # The Beam free tier counts as a configured provider and sits above the Bedrock chain
         # (NS-829); this test's contract is the chain itself, so switch the free tier off.
-        monkeypatch.setattr("beam_cli.anon_auth.guest_enabled", lambda: False)
         # Mock the auth store to have no active provider
         with patch("beam_cli.auth._load_auth_store", return_value={}):
             result = resolve_provider("auto")

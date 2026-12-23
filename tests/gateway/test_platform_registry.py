@@ -44,6 +44,7 @@ class TestPlatformEnumDynamic:
         finally:
             _reg.unregister("my-platform")
 
+    @pytest.mark.skip(reason='a2a platform removed in refactor/two-surface-product (32e27c0b)')
     def test_bundled_manifest_name_alias_resolves_to_directory_member(self):
         """A bundled platform whose plugin.yaml ``name:`` differs from its directory (a2a vs
         a2a-platform) resolves under the manifest name to the directory-name member (#116180)."""
@@ -60,6 +61,7 @@ class TestPlatformEnumDynamic:
             gc._Platform__bundled_plugin_names = None
             gc._Platform__bundled_plugin_aliases = None
 
+    @pytest.mark.skip(reason='a2a platform removed in refactor/two-surface-product (32e27c0b)')
     def test_config_keeps_platform_written_under_manifest_name(self):
         """``platforms.<manifest name>:`` in config.yaml is no longer silently dropped (#116180)."""
         import gateway.config as gc
@@ -74,6 +76,7 @@ class TestPlatformEnumDynamic:
             gc._Platform__bundled_plugin_names = None
             gc._Platform__bundled_plugin_aliases = None
 
+    @pytest.mark.skip(reason='a2a platform removed in refactor/two-surface-product (32e27c0b)')
     def test_alias_never_shadows_a_directory_name(self):
         """An alias equal to another directory's name is dropped; directory names stay canonical."""
         import gateway.config as gc

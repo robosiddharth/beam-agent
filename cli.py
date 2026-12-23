@@ -685,6 +685,9 @@ class BeamCLI(
             msg = str(refusal)
             if stderr:
                 print(msg, file=sys.stderr)
+                reason = getattr(refusal, "reason", None)
+                if reason:
+                    print(f"beam-refusal-reason: {reason}", file=sys.stderr)
             else:
                 self._console_print(f"[red]{msg}[/]")
             return False

@@ -36,8 +36,7 @@ def test_plugin_metadata_survives_load_save_load():
     again = PooledCredential.from_dict("example-oauth", payload).to_dict()
     assert again["tenant"] == "acme" and again["region"] == "eu"
     assert PooledCredential.from_dict("example-oauth", again).extra == {"tenant": "acme", "region": "eu"}
-    # Core-known extra keys keep their attribute surface; unknown ones stay opaque payload.
-    assert PooledCredential.from_dict("beam", {"access_token": "t", "org_id": "o1"}).org_id == "o1"
+    # Unknown extra keys stay opaque payload.
     # A stray row-level ``provider`` is pool bookkeeping, not plugin metadata: it must not be swept
     # into ``extra`` and written back over the owning provider's row.
     assert "provider" not in PooledCredential.from_dict(

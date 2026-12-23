@@ -8,7 +8,6 @@ from beam_cli import profiles, setup_profile
 def test_resent_setup_prompt_keeps_the_recorded_picks(tmp_path, monkeypatch):
     monkeypatch.setenv("BEAM_HOME", str(tmp_path))
     monkeypatch.setattr(setup_profile, "read_state", dict)
-    monkeypatch.setattr("beam_cli.anon_auth.free_tier_route", lambda: None)
     setup_profile.record_cards("s1", {"pick_ids": ["github"], "picks": {"plugins": ["blender"]}})
 
     initiate_setup_prompt.build_initiate_setup_prompt("desktop", [], "default", session_id="s1")

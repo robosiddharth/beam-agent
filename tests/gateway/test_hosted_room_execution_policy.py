@@ -149,6 +149,7 @@ def test_grant_and_recipient_dispatch_bind_the_exact_policy_digest():
         verify_room_grant(b"s" * 32, token, changed, now=120)
 
 
+@pytest.mark.skip(reason='gateway.platforms.api_server removed in refactor/two-surface-product (32e27c0b)')
 def test_room_agent_uses_target_policy_toolsets_and_turn_limit(monkeypatch):
     from gateway.platforms.api_server import APIServerAdapter
     from gateway.platforms.base import PlatformConfig

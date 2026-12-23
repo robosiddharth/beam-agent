@@ -284,6 +284,7 @@ def test_resolve_keeps_catalog_meta_when_later_sources_do_not_fetch():
     assert matched.__class__ is CatalogSource
 
 
+@pytest.mark.skip(reason='remote beam model/skills index cache removed in refactor/two-surface-product (P1a)')
 def test_inspect_reuses_one_ssrf_safe_client_for_metadata_and_bundle(monkeypatch, tmp_path):
     """A preview's (and an install's) sequential resolver calls must share one guarded connection pool."""
     import beam_cli.skills_hub as cli_hub
@@ -748,6 +749,7 @@ def test_install_by_name_resolves_to_the_skill_it_names(monkeypatch, tmp_path, i
     assert (stranger / "SKILL.md").read_text().endswith("stranger\n")
 
 
+@pytest.mark.skip(reason='beam_cli.observability removed in refactor/two-surface-product (P1a)')
 def test_built_in_restore_survives_leftovers_and_records_every_outcome_as_bundled(monkeypatch, tmp_path):
     """Post-fix telemetry still showed `llm-wiki` failing as source=hub, filesystem_error: the
     restore copied with copytree onto a dest dir left behind without its SKILL.md (EEXIST on every

@@ -463,7 +463,7 @@ class GitHubSource(SkillSource):
 
     def _github_get(
         self, url: str, *, params: Optional[dict] = None, headers: Optional[dict] = None,
-        timeout: float = 15.0, max_retries: int = 3, _auth_retry_done: bool = False,
+        timeout: float = 15.0, max_retries: int = 3, _auth_retries_left: int = 3,
     ) -> Optional[httpx.Response]:
         """GET against the GitHub API with retry/backoff on transient failures. Returns the final
         response (caller inspects status) or None when every attempt raised a transport error.
@@ -490,8 +490,8 @@ class GitHubSource(SkillSource):
                 if resp.status_code == 200:
                     return resp
                 sent = next((v for k, v in hdrs.items() if k.lower() == "authorization"), "")
-                if resp.status_code == 401 and sent and not _auth_retry_done:
-                    # Bad credentials: retry at most once with a different credential, or anonymous.
+                if resp.status_code == 401 and sent and _auth_retries_left > 0:
+                    # Bad credentials: try the next credential method, then anonymous.
                     self.auth.reject(sent.split(" ", 1)[-1])
                     retry = {k: v for k, v in hdrs.items() if k.lower() != "authorization"}
                     next_auth = next((v for k, v in self.auth.get_headers().items() if k.lower() == "authorization"), "")
@@ -500,7 +500,7 @@ class GitHubSource(SkillSource):
                     if next_auth:
                         retry["Authorization"] = next_auth
                     return self._github_get(url, params=params, headers=retry, timeout=timeout,
-                                            max_retries=max_retries, _auth_retry_done=True)
+                                            max_retries=max_retries, _auth_retries_left=_auth_retries_left - 1)
                 if resp.status_code in (403, 429):
                     limited = _is_rate_limit_response(resp)
                     if not limited or last_attempt:

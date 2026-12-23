@@ -395,6 +395,7 @@ def test_secondary_port_binder_is_notice_with_ingress_and_blocker_without(fleet,
     assert plan.blocked and "api_server" in plan.blockers[0] and "/p/ops/" in plan.blockers[0]
 
 
+@pytest.mark.skip(reason='gateway.platforms.api_server removed in refactor/two-surface-product (32e27c0b)')
 def test_serves_profile_prefix_is_read_from_adapter_classes():
     from gateway.platforms.api_server import APIServerAdapter
     from gateway.platforms.webhook import WebhookAdapter

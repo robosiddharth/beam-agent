@@ -154,6 +154,7 @@ def test_completion_preflight_runs_in_target_profile_scope(mux):
 
 
 @pytest.mark.parametrize(("launch_policy", "served_policy"), [(False, True), (True, False)])
+@pytest.mark.skip(reason='Platform.API_SERVER removed in refactor/two-surface-product (32e27c0b)')
 def test_raw_api_server_child_notice_follows_the_served_profile_policy(
     tmp_path, monkeypatch, private_db_probe_cleanup, launch_policy, served_policy,
 ):

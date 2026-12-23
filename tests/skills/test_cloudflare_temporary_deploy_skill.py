@@ -110,7 +110,7 @@ class TestRealWorldOutput:
         "Total Upload: 0.19 KiB / gzip: 0.16 KiB\n"
         "Uploaded beam-temp-hello (0.74 sec)\n"
         "Deployed beam-temp-hello triggers (0.42 sec)\n"
-        "  docs/"
+        "  https://beam-temp-hello.serene-temple.workers.dev"
     )
 
     def test_multiword_account_name(self):

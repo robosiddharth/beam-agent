@@ -38,6 +38,7 @@ def test_e2e_serve_ready_then_ws_gateway_ready_is_fast() -> None:
     with tempfile.TemporaryDirectory(prefix="beam-e2e-", ignore_cleanup_errors=True) as tmp:
         env = os.environ.copy()
         env["BEAM_HOME"] = tmp
+        env["BEAM_DESKTOP"] = "1"
         env["BEAM_DASHBOARD_SESSION_TOKEN"] = token
         env["PYTHONUNBUFFERED"] = "1"
         proc = subprocess.Popen(

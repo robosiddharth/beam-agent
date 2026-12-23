@@ -74,6 +74,7 @@ def test_active_profile_stamp_resolves_primary_adapter(monkeypatch):
     assert runner._authorization_adapter(Platform.WECOM, profile="dev") is default_adapter
 
 
+@pytest.mark.skip(reason='a2a platform removed in refactor/two-surface-product (32e27c0b)')
 def test_scoped_secondary_profile_still_uses_profile_adapters(monkeypatch):
     """Runtime scope must not redirect secondary authz to primary adapters.
 

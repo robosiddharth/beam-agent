@@ -218,6 +218,7 @@ def _enable_multiplex(default_home):
     )
 
 
+@pytest.mark.skip(reason='SHARED_LISTENER_MIRROR_PLATFORMS removed in refactor/two-surface-product')
 class TestMultiplexPortBindingGuard:
     """Enabling api_server/webhook on a secondary multiplexed profile is rejected BEFORE anything
     is persisted: the default profile's listener already mirrors them at ``/p/<profile>/`` (#62791).

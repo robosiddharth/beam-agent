@@ -16,7 +16,7 @@ def _generic_bundle(*_):
                        source="github", identifier="tencent/wechatreading/skills", trust_level="community")
 
 
-@patch("tools.skills_hub.httpx.get")
+@patch("tools.skills_hub._skills_hub_http_get")
 def test_finds_single_generic_skills_directory_when_slug_is_stale(mock_get):
     """A lone ``skills/SKILL.md`` answers for a stale slug; a lone NAMED skill (``skills/bar``) never does."""
     auth = MagicMock(spec=GitHubAuth)

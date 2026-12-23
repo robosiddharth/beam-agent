@@ -41,7 +41,7 @@ def _entry(provider: str, source: str = "device_code") -> PooledCredential:
     ("provider", "terminal_predicate", "sync_name", "clear_name", "expected_hint"),
     [
         ("openai-codex", "_is_terminal_codex_oauth_refresh_error", "_sync_entry_from_auth_store",
-         "_clear_terminal_tokens_state", "beam auth add openai-codex"),
+         "_clear_terminal_tokens_state", "Settings → Providers"),
     ],
 )
 def test_terminal_refresh_quarantine_warns_with_reauth_hint(
@@ -82,7 +82,7 @@ def test_anthropic_dead_grant_warns_and_marks_dead(monkeypatch, caplog):
     row = pool._entries[0]
     assert row.last_status == STATUS_DEAD and row.last_error_reason == "invalid_grant"
     warnings = [r for r in caplog.records if r.levelno == logging.WARNING and "terminally invalid" in r.getMessage()]
-    assert len(warnings) == 1 and "beam auth add anthropic" in warnings[0].getMessage()
+    assert len(warnings) == 1 and "Settings → Providers" in warnings[0].getMessage()
 
 
 def test_anthropic_transient_refresh_failure_stays_exhausted(monkeypatch, caplog):

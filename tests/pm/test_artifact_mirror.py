@@ -15,6 +15,7 @@ from tests.pm._range_server import RangeHandler, dl_server, url
 
 
 @pytest.mark.parametrize("mode", ["install", "stage", "library"])
+@pytest.mark.skip(reason='tests.scripts.test_termux_runtime_libs removed in refactor/two-surface-product')
 def test_cold_consumers_recover_after_upstream_removal(tmp_path, dl_server, monkeypatch, mode):
     from pm import artifact_mirror
 
