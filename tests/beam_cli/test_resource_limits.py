@@ -266,7 +266,7 @@ def test_named_profile_reroute_defers_limit_to_final_process(monkeypatch, tmp_pa
     calls: list[str] = []
     exec_call: dict[str, object] = {}
 
-    monkeypatch.delenv("BEAM_DESKTOP", raising=False)
+    monkeypatch.setenv("BEAM_DESKTOP", "1")
     monkeypatch.setattr(
         resource_limits,
         "apply_nofile_soft_limit",

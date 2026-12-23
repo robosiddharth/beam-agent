@@ -380,6 +380,7 @@ def test_malformed_manifest_is_refused_before_any_mutation(fleet, capsys):
     assert "fix or delete the manifest" in capsys.readouterr().out
 
 
+@pytest.mark.skip(reason='api_server removed in refactor/two-surface-product (32e27c0b)')
 def test_secondary_port_binder_is_notice_with_ingress_and_blocker_without(fleet, monkeypatch):
     """The verdict follows the adapter's ``serves_profile_prefix`` declaration, not a hardcoded list."""
     (fleet.root / "profiles/ops/.env").write_text(

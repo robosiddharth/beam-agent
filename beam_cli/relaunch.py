@@ -139,4 +139,4 @@ def relaunch(
             )
             sys.exit(1)
     # In-place relaunch metric removed.
-        os.execvp(new_argv[0], new_argv)
+    os.execvp(new_argv[0], new_argv)
