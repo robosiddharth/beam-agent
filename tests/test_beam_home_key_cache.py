@@ -71,7 +71,7 @@ class TestWhatGetsRemembered:
         later.mkdir()
         after = hc.beam_home_key(str(later))
         assert after == _uncached(str(later))
-        assert hc._HOME_KEY_CACHE == {str(later): after}
+        assert {k: v[0] for k, v in hc._HOME_KEY_CACHE.items()} == {str(later): after}
         # On a plain directory both answers agree anyway. The point is that
         # the first one was never stored.
         assert before == after

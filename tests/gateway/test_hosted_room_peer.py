@@ -92,7 +92,7 @@ def test_room_link_endpoint_reads_supported_config_with_env_override(
     home = tmp_path / ".beam"
     home.mkdir()
     (home / "config.yaml").write_text(
-        "gateway:\n  room_link_url: docs/",
+        "gateway:\n  room_link_url: https://configured.example.test/beam\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("BEAM_HOME", str(home))
@@ -116,7 +116,7 @@ def test_named_profile_inherits_gateway_room_link_endpoint(tmp_path, monkeypatch
     profile = root / "profiles" / "reviewer"
     profile.mkdir(parents=True)
     (root / "config.yaml").write_text(
-        "gateway:\n  room_link_url: docs/",
+        "gateway:\n  room_link_url: https://gateway.example.test/beam\n",
         encoding="utf-8",
     )
     (profile / "config.yaml").write_text("gateway: {}\n", encoding="utf-8")
@@ -141,11 +141,11 @@ def test_named_profile_room_link_override_wins_over_gateway_root(
     profile = root / "profiles" / "reviewer"
     profile.mkdir(parents=True)
     (root / "config.yaml").write_text(
-        "gateway:\n  room_link_url: docs/",
+        "gateway:\n  room_link_url: https://gateway.example.test/beam\n",
         encoding="utf-8",
     )
     (profile / "config.yaml").write_text(
-        "gateway:\n  room_link_url: docs/",
+        "gateway:\n  room_link_url: https://profile.example.test/beam\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("BEAM_HOME", str(root))

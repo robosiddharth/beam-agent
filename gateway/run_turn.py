@@ -239,10 +239,12 @@ class GatewayTurnMixin:
             )
 
         runtime_kwargs, unavailable_override = None, None
+        override_provider_resolved = False
         if override and override.get("provider"):
             try:
                 runtime_kwargs = _resolve_runtime_agent_kwargs_for_provider(
                     override["provider"], target_model=override.get("model") or None)
+                override_provider_resolved = True
             except Exception as exc:
                 # Layering the override on the default runtime sent its model to the default provider's
                 # endpoint (openai-codex on the Beam URL). Run this turn on the whole default route and say
@@ -281,7 +283,16 @@ class GatewayTurnMixin:
                         model = ch_runtime_model
 
         if override and skey:
+            _fresh_endpoint = (
+                {k: runtime_kwargs[k] for k in ("provider", "api_key", "base_url", "api_mode", "credential_pool")
+                 if k in runtime_kwargs}
+                if override_provider_resolved else None
+            )
             model, runtime_kwargs = self._apply_session_model_override(skey, model, runtime_kwargs)
+            if _fresh_endpoint:
+                # Re-resolved credentials own their endpoint; never let a stale persisted
+                # override base_url/api_mode send the provider's token to another endpoint.
+                runtime_kwargs.update(_fresh_endpoint)
 
         # Provider resolved but no model.default (`beam auth add` without `beam model`): use the
         # provider's first catalog model.

@@ -28,7 +28,8 @@ registry.register(
 
 
 @pytest.fixture(autouse=True)
-def _clear_tool_hooks():
+def _clear_tool_hooks(monkeypatch):
+    monkeypatch.setattr("tools.tool_disclosure.needs_tool_disclosure", lambda *_a, **_kw: False)
     _DURING_TOOL.clear()
     yield
     _DURING_TOOL.clear()

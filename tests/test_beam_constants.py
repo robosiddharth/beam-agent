@@ -530,7 +530,6 @@ class TestGetBeamDir:
 
     def _set_home(self, tmp_path, monkeypatch):
         monkeypatch.setenv("BEAM_HOME", str(tmp_path))
-        monkeypatch.delenv("BEAM_HOME", raising=False)
 
     def test_neither_exists_returns_new(self, tmp_path, monkeypatch):
         self._set_home(tmp_path, monkeypatch)

@@ -488,10 +488,11 @@ def test_stop_reaps_the_background_job_the_stopped_turn_started(_plain_spawn):
         _kill_own(spawned)
 
 
-def test_timed_out_turn_reaps_only_its_own_job_on_a_shared_container_key(_plain_spawn):
+def test_timed_out_turn_reaps_only_its_own_job_on_a_shared_container_key(_plain_spawn, monkeypatch):
     """Two sessions on ONE container key (``default``: keyless API sessions here, every
     default-profile session under persistent Docker). The timed-out turn lists and loses only
     the job it started; the sibling session's job, started after the baseline, survives."""
+    monkeypatch.setattr("tools.tool_disclosure.needs_tool_disclosure", lambda *_a, **_kw: False)
     turn_a, turn_b = "api-session-a-76115", "api-session-b-76115"
     spawned = []
 
