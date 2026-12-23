@@ -484,7 +484,7 @@ class TestMultiplexProfileScope:
         its env-provided auth tag still applies (legacy behavior kept)."""
         import asyncio as _asyncio
 
-        from agent.secret_scope import set_multiplex_active
+        from agent.secret_scope import UnscopedSecretError, set_multiplex_active
 
         set_multiplex_active(True)
         try:
@@ -505,11 +505,10 @@ class TestMultiplexProfileScope:
                     self.sent.append(json.loads(raw))
 
             ws = _FakeWS()
-            _asyncio.run(adapter._authenticate_websocket(ws))
+            with pytest.raises(UnscopedSecretError):
+                _asyncio.run(adapter._authenticate_websocket(ws))
         finally:
             set_multiplex_active(False)
-        tags = [t for t in ws.sent[0][1]["tags"] if t and t[0] == "auth"]
-        assert tags == [["auth", "default-profile-tag", "", "x"]]
 
     def test_validate_config_scoped_extra_is_authoritative(
         self, multiplex_scope, default_profile_env, tmp_path

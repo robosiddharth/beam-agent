@@ -478,14 +478,13 @@ class TestAppMentionHandler:
                 patch.dict(os.environ, {"SLACK_APP_TOKEN": "xapp-default"}),
                 patch("gateway.status.acquire_scoped_lock", return_value=(True, None)),
                 patch("asyncio.create_task", side_effect=_fake_create_task),
+                pytest.raises(secret_scope.UnscopedSecretError),
             ):
-                result = await adapter.connect()
+                await adapter.connect()
         finally:
             secret_scope.set_multiplex_active(False)
 
-        assert result is True
-        assert created_handlers
-        assert created_handlers[0].app_token == "xapp-default"
+        assert not created_handlers
 
 
 class TestSlackConnectCleanup:

@@ -42,7 +42,10 @@ def server():
     import beam_constants  # real get_process_beam_home: a mocked one put state.db under the cwd (repo)
     with patch.dict("sys.modules", {
         "beam_constants": MagicMock(get_beam_home=MagicMock(return_value="/tmp/beam_test"),
-                                      get_process_beam_home=beam_constants.get_process_beam_home),
+                                      get_process_beam_home=beam_constants.get_process_beam_home,
+                                      get_beam_home_override=beam_constants.get_beam_home_override,
+                                      set_beam_home_override=beam_constants.set_beam_home_override,
+                                      reset_beam_home_override=beam_constants.reset_beam_home_override),
         "beam_cli.env_loader": MagicMock(),
         "beam_cli.banner": MagicMock(),
         "beam_state": MagicMock(),

@@ -149,8 +149,9 @@ def test_allowlist_env_read_never_borrows_on_scope_failure(tmp_path, monkeypatch
     was_active = ss.is_multiplex_active()
     ss.set_multiplex_active(True)
     try:
-        # Deliberate: unscoped under multiplex is the launch profile's own env.
-        assert pairing._read_allowlist_env("DISCORD_ALLOWED_USERS") == "default-admin"
+        # Wave 2 fail-closed contract (d04fa58a): unscoped under multiplex raises.
+        with pytest.raises(ss.UnscopedSecretError):
+            pairing._read_allowlist_env("DISCORD_ALLOWED_USERS")
 
         # Defect arm: a bound scope that errors must propagate, not borrow.
         token = ss.set_secret_scope(_ExplodingScope())

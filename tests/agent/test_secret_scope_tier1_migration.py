@@ -63,12 +63,13 @@ class TestPairingAllowlistRead:
             assert _read_allowlist_env("TELEGRAM_ALLOWED_USERS") == ""
 
     def test_unscoped_multiplex_falls_back_to_env(self, monkeypatch):
-        # Slack pattern: unscoped read under multiplex uses the process env.
+        # Wave 2 fail-closed contract (d04fa58a): unscoped read under multiplex raises.
         from gateway.pairing import _read_allowlist_env
 
         monkeypatch.setenv("TELEGRAM_ALLOWED_USERS", "own-env")
         ss.set_multiplex_active(True)
-        assert _read_allowlist_env("TELEGRAM_ALLOWED_USERS") == "own-env"
+        with pytest.raises(ss.UnscopedSecretError):
+            _read_allowlist_env("TELEGRAM_ALLOWED_USERS")
 
     def test_scope_failure_never_borrows_env(self, monkeypatch):
         # A bound scope that errors must propagate -- a blanket suppress would
@@ -163,7 +164,8 @@ class TestMatrixStartupSecret:
         helper = self._helper()
         monkeypatch.setenv("MATRIX_PASSWORD", "own-env-pass")
         ss.set_multiplex_active(True)
-        assert helper("MATRIX_PASSWORD") == "own-env-pass"
+        with pytest.raises(ss.UnscopedSecretError):
+            helper("MATRIX_PASSWORD")
 
 class TestOpenRouterCheckApiKey:
     def test_scoped_value_wins(self, monkeypatch):
@@ -215,7 +217,8 @@ class TestAuxiliaryScopedKeyEnv:
 
         monkeypatch.setenv("OPENAI_API_KEY", "sk-own-env")
         ss.set_multiplex_active(True)
-        assert _scoped_key_env("OPENAI_API_KEY") == "sk-own-env"
+        with pytest.raises(ss.UnscopedSecretError):
+            _scoped_key_env("OPENAI_API_KEY")
 
     def test_empty_name_returns_empty(self):
         from agent.auxiliary_client import _scoped_key_env

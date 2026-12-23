@@ -1859,7 +1859,8 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
                 # wait/log (poll() is read-only and deliberately does NOT mark consumed).
                 if agent_notify and not process_registry.is_completion_consumed(session_id):
                     completion_evt = self._build_process_completion_event(watcher, session, session_id)
-                    synth_text = format_process_notification(completion_evt)
+                    async with self._completion_event_scope(watcher):
+                        synth_text = format_process_notification(completion_evt)
                     if not synth_text:
                         break
                     # Captured before injection: afterwards the key is busy either way (the injected
@@ -1877,8 +1878,9 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
                     if turn_busy and (notify_mode in {"concise", "all", "result"} or (
                         notify_mode == "error" and session.exit_code not in {0, None}
                     )):
-                        message_text = self._format_process_final_message(session_id, session, "concise")
-                        await self._send_watcher_message(platform_name, chat_id, thread_id, message_text, watcher)
+                        async with self._completion_event_scope(watcher):
+                            message_text = self._format_process_final_message(session_id, session, "concise")
+                            await self._send_watcher_message(platform_name, chat_id, thread_id, message_text, watcher)
                     break
                 # Text-only notification; skip when already consumed via wait/log (the agent_notify branch
                 # FALLS THROUGH here, hence the re-check).
@@ -1891,9 +1893,9 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
                 if notify_mode in {"concise", "all", "result"} or (
                     notify_mode == "error" and session.exit_code not in {0, None}
                 ):
-                    message_text = self._format_process_final_message(session_id, session, notify_mode)
                     from gateway.warning_notifications import present_notification
                     async with self._completion_event_scope(watcher):
+                        message_text = self._format_process_final_message(session_id, session, notify_mode)
                         # Non-zero exit is the automatic diagnostic; a clean completion is the requested result.
                         await present_notification(
                             lambda: self._send_watcher_message(platform_name, chat_id, thread_id, message_text, watcher),
@@ -1902,7 +1904,9 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
             elif has_new_output and notify_mode == "all" and not agent_notify:
                 # New output — deliver a status update (only in "all" mode; agent_notify watchers
                 # only care about completion).
-                await self._send_watcher_message(
-                    platform_name, chat_id, thread_id, self._format_process_running_message(session), watcher,
-                )
+                async with self._completion_event_scope(watcher):
+                    running_text = self._format_process_running_message(session)
+                    await self._send_watcher_message(
+                        platform_name, chat_id, thread_id, running_text, watcher,
+                    )
         logger.debug("Process watcher ended%s: %s", " (silent)" if silent else "", session_id)

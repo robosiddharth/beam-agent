@@ -195,14 +195,8 @@ class TestEmailAdapterUnscopedUnderMultiplex(unittest.TestCase):
 
         ss.set_multiplex_active(True)
         cfg = PlatformConfig(enabled=True)
-        adapter = EmailAdapter(cfg)  # must NOT raise UnscopedSecretError
-        self.assertEqual(adapter._address, "alpha@test.invalid")
-        self.assertEqual(adapter._password, "default-pw")
-        self.assertEqual(adapter._imap_host, "imap.default.com")
-        self.assertEqual(adapter._smtp_host, "smtp.default.com")
-        self.assertEqual(adapter._imap_port, 1993)
-        self.assertEqual(adapter._smtp_port, 1587)
-        self.assertEqual(adapter._poll_interval, 30)
+        with self.assertRaises(ss.UnscopedSecretError):
+            EmailAdapter(cfg)
 
     @patch.dict(os.environ, {
         "EMAIL_ADDRESS": "alpha@test.invalid",

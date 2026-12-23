@@ -311,16 +311,16 @@ class TestEnvConfigLoading:
         """The default profile's adapter is built OUTSIDE any scope while
         multiplex is active (gateway startup/reconnect); it must keep reading
         its own process env instead of raising UnscopedSecretError."""
-        from agent.secret_scope import set_multiplex_active
+        from agent.secret_scope import UnscopedSecretError, set_multiplex_active
 
         self._clean_env(monkeypatch)
         monkeypatch.setenv("GOOGLE_CHAT_BOOTSTRAP_SPACES", "spaces/DEFAULT")
         set_multiplex_active(True)
         try:
-            default = GoogleChatAdapter(_base_config())
+            with pytest.raises(UnscopedSecretError):
+                GoogleChatAdapter(_base_config())
         finally:
             set_multiplex_active(False)
-        assert default._bootstrap_spaces == "spaces/DEFAULT"
 
 
 # ===========================================================================

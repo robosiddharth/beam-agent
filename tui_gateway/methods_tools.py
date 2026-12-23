@@ -511,11 +511,11 @@ def _(rid, params: dict) -> dict:
     actually in (#114359); a session-less draft is bound to ``params['profile']`` (#124651), and an
     unknown profile is 4064 like ``complete.slash`` — never a launch-profile palette."""
     cat = _Catalog()
-    _catalog_registry(cat)
     warning = ""
     skills: dict[str, dict] = {}
     with _session_home_scope(_sessions.get(params.get("session_id", "")), cwd=_completion_cwd(params),
                              profile=params.get("profile")):
+        _catalog_registry(cat)
         try:
             _catalog_quick_commands(cat)
         except Exception as e:
@@ -635,15 +635,24 @@ def _session_home_scope(session, cwd: str | None = None, profile: str | None = N
     ``profile`` scopes a session-less call (a Desktop draft names its rail-selected profile) (#124651)."""
     hc = _tools_mod("beam_constants")
     rc = _tools_mod("agent.runtime_cwd")
+    ss = _tools_mod("agent.secret_scope")
     profile_home = session.get("profile_home") if session else None
     if not session and profile:
         profile_home = str(_profile_home(profile) or "") or None
     cwd = cwd or (str(session.get("cwd") or "") if session else "")
     token = hc.set_beam_home_override(profile_home) if profile_home else None
     cwd_token = rc.set_session_cwd(cwd) if cwd else None
+    secret_token = None
+    if profile_home and ss.current_secret_scope() is None:
+        from pathlib import Path
+        secret_token = ss.set_secret_scope(
+            ss.build_profile_secret_scope(Path(profile_home)), profile_home=profile_home,
+        )
     try:
         yield
     finally:
+        if secret_token is not None:
+            ss.reset_secret_scope(secret_token)
         if cwd_token is not None:
             rc.reset_session_cwd(cwd_token)
         if token is not None:
