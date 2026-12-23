@@ -1,0 +1,24 @@
+{
+  "description": "Search for content inside an app on the TV directly without on-screen keyboard typing.",
+  "name": "tv_search",
+  "parameters": {
+    "properties": {
+      "app": {
+        "description": "Optional target app (default: 'youtube')",
+        "type": "string"
+      },
+      "query": {
+        "description": "What to search for",
+        "type": "string"
+      },
+      "tv": {
+        "description": "Optional TV name or room",
+        "type": "string"
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "type": "object"
+  }
+}

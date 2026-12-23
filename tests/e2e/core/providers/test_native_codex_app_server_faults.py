@@ -13,6 +13,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
+pytest.skip('Terminal CLI mode (beam chat -q) removed in refactor/two-surface-product', allow_module_level=True)
+
 from tests.e2e.core._pending_fixes import known_gate
 from tests.e2e.core.providers._native_helpers import KnownSymptom, messages, wait_until
 from tests.fakes.providers.codex_app_server import CodexRun, pid_alive, run_codex_scenario

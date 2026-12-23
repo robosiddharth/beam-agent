@@ -34,7 +34,7 @@ pytestmark = [
     pytest.mark.skipif(I.real_uv() is None, reason="uv required"),
 ]
 
-GIT_PATH = "/Beam/beam-agent.git/"
+GIT_PATH = "/robosiddharth/beam-agent.git/"
 
 
 @pytest.fixture(scope="module")

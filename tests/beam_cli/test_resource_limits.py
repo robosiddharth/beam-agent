@@ -267,6 +267,7 @@ def test_named_profile_reroute_defers_limit_to_final_process(monkeypatch, tmp_pa
     exec_call: dict[str, object] = {}
 
     monkeypatch.setenv("BEAM_DESKTOP", "1")
+    monkeypatch.setenv("BEAM_DASHBOARD_SESSION_TOKEN", "test-reroute-token")
     monkeypatch.setattr(
         resource_limits,
         "apply_nofile_soft_limit",

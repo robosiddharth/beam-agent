@@ -75,7 +75,6 @@ def backend(tmp_path_factory):
                  env={
                      "BEAM_TUI_WS_ORPHAN_REAP_GRACE_S": str(GRACE_S),
                      "BEAM_DESKTOP": "1",
-                     "BEAM_DASHBOARD_SESSION_TOKEN": "e2e-multiclient-token",
                  })
     be.start()
     try:

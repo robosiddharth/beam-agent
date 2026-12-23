@@ -1,0 +1,14 @@
+{
+  "description": "Query current TV status including power state, active foreground app, and volume level.",
+  "name": "tv_status",
+  "parameters": {
+    "properties": {
+      "tv": {
+        "description": "Optional TV name or room",
+        "type": "string"
+      }
+    },
+    "required": [],
+    "type": "object"
+  }
+}

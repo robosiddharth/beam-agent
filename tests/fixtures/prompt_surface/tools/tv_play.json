@@ -1,0 +1,24 @@
+{
+  "description": "Open and play a show, movie, video, music, or app on the TV via direct deep link.",
+  "name": "tv_play",
+  "parameters": {
+    "properties": {
+      "app": {
+        "description": "Optional platform name ('netflix', 'youtube', 'spotify', 'prime', 'disney', 'max')",
+        "type": "string"
+      },
+      "title_or_link": {
+        "description": "What to watch/play (e.g. 'Stranger Things', 'Dune 2', 'lofi beats', or URL)",
+        "type": "string"
+      },
+      "tv": {
+        "description": "Optional TV name or room",
+        "type": "string"
+      }
+    },
+    "required": [
+      "title_or_link"
+    ],
+    "type": "object"
+  }
+}

@@ -554,7 +554,7 @@ def preflight_db_writability(db_path: Path, *, db_label: str = "state.db") -> No
     # SQLite needs a writable directory in every journal mode (WAL/SHM sidecars, or the DELETE-mode journal).
     sidecars = (db_path.with_name(db_path.name + "-wal"), db_path.with_name(db_path.name + "-shm"))
     for p, is_dir in [(db_path.parent, True), *((p, False) for p in (db_path, *sidecars) if p.is_file())]:
-        if (is_dir and not p.is_dir()) or os.access(p, os.R_OK | os.W_OK):
+        if (is_dir and not p.is_dir()) or (not is_dir and not p.is_file()) or os.access(p, os.R_OK | os.W_OK):
             continue
         x = "x" if is_dir else ""
         in_scope = False

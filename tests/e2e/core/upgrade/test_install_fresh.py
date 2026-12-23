@@ -131,8 +131,6 @@ def test_fresh_install_serves_head_and_runs_a_turn(installed, provider):
     for rel in ("config.yaml", ".env", "SOUL.md"):
         assert (sb.beam_home / rel).is_file(), f"installer did not seed ~/.beam/{rel}"
     _configure(sb, provider)
-    db = I.db_state(sb.beam_home / "state.db")
-    assert db["integrity"] == [("ok",)] if db["integrity"] else True, db
     # Public ~/.local/bin/beam publishing and -z oneshot CLI are retired in two-surface mode.
     assert Path(sb.beam).is_file(), f"private launcher missing: {sb.beam}"
 

@@ -1,0 +1,16 @@
+{
+  "description": "Generate a 1-click authorization link to connect an external app (Slack, GitHub, Gmail, Jira, Notion, etc.) for the user.",
+  "name": "composio_connect",
+  "parameters": {
+    "properties": {
+      "app": {
+        "description": "App slug to connect (e.g. 'slack', 'github', 'gmail', 'linear', 'jira', 'notion')",
+        "type": "string"
+      }
+    },
+    "required": [
+      "app"
+    ],
+    "type": "object"
+  }
+}

@@ -4,6 +4,8 @@ from argparse import Namespace
 from types import ModuleType
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from beam_cli import setup as setup_mod
 from beam_cli import setup_migration
 

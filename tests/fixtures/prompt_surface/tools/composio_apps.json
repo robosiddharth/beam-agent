@@ -1,0 +1,14 @@
+{
+  "description": "List external apps connected via Composio (Slack, GitHub, Gmail, Linear, Jira, Discord, Notion, etc.) and check available integrations.",
+  "name": "composio_apps",
+  "parameters": {
+    "properties": {
+      "category": {
+        "description": "Optional category filter (e.g. Communication, Productivity, Developer Tools, CRM & Sales)",
+        "type": "string"
+      }
+    },
+    "required": [],
+    "type": "object"
+  }
+}

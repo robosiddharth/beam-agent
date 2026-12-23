@@ -1,0 +1,32 @@
+{
+  "description": "Pair a smart TV with Beam so it can be controlled silently in the future.",
+  "name": "tv_pair",
+  "parameters": {
+    "properties": {
+      "brand": {
+        "description": "TV brand ('lg_webos', 'samsung_tizen', 'android_tv', 'roku', 'vizio')",
+        "type": "string"
+      },
+      "device": {
+        "description": "TV IP address or discovered device ID",
+        "type": "string"
+      },
+      "name": {
+        "description": "Friendly name (e.g. 'Living Room LG OLED')",
+        "type": "string"
+      },
+      "pin": {
+        "description": "Optional PIN displayed on TV (for Android TV or Vizio)",
+        "type": "string"
+      },
+      "room": {
+        "description": "Room name (default: 'living_room')",
+        "type": "string"
+      }
+    },
+    "required": [
+      "device"
+    ],
+    "type": "object"
+  }
+}
