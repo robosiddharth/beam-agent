@@ -61,8 +61,8 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 
-$OfficialHttps = 'https://github.com/BeamResearch/beam-agent.git'
-$OfficialSsh = 'git@github.com:BeamResearch/beam-agent.git'
+$OfficialHttps = 'https://github.com/robosiddharth/beam-agent.git'
+$OfficialSsh = 'git@github.com:robosiddharth/beam-agent.git'
 # Diff-area cap pre sets while the snapshot is alive (post restores the original).
 $ShadowStorageMax = [UInt64]128GB
 

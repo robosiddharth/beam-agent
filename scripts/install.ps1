@@ -1,4 +1,4 @@
-# Beam AI Agent bootstrap: git checkout + venv + private launcher (.beam\bin\beam).
+﻿# Beam AI Agent bootstrap: git checkout + venv + private launcher (.beam\bin\beam).
 # Heavy dependencies (tool binaries, browsers, node) are pm's job after
 # this: `beam pm install`. Stage protocol kept for Beam-Setup:
 #   -Manifest             print the stage list as JSON
@@ -1127,6 +1127,16 @@ function Invoke-SourceCompletion([bool]$Desktop) {
     }
     if ($code) { Fail "app products or command publication failed (exit $code)" products_build_failed }
     Write-Ok "app products and beam command ready"
+}
+
+function Test-DesktopProductPresent {
+    $releaseDir = Join-Path $InstallDir "apps\desktop\release"
+    foreach ($candidate in @("linux-unpacked", "linux-arm64-unpacked", "mac", "mac-arm64", "win-unpacked", "win-ia32-unpacked", "win-arm64-unpacked")) {
+        if (Test-Path -LiteralPath (Join-Path $releaseDir $candidate) -PathType Container) {
+            return $true
+        }
+    }
+    return $false
 }
 
 function Stage-Products {

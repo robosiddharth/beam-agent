@@ -174,7 +174,7 @@ const peerTest = test.extend<{ gateways: { app: ElectronApplication; source: Pag
       child = spawn(pythonBinary(), ['-m', 'beam_cli.main', 'serve', '--host', '127.0.0.1', '--port', String(port), '--skip-build'], {
         cwd: REPO_ROOT,
         detached: process.platform !== 'win32',
-        env: { ...isolatedEnv(remote), BEAM_DASHBOARD_SESSION_TOKEN: REMOTE_TOKEN },
+        env: { ...isolatedEnv(remote), BEAM_DESKTOP: '1', BEAM_DASHBOARD_SESSION_TOKEN: REMOTE_TOKEN },
         stdio: ['ignore', 'pipe', 'pipe'],
       })
       // Fixture setup shares the test budget; a timeout while still awaiting

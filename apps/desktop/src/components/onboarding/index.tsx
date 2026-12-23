@@ -765,7 +765,7 @@ export function ApiKeyForm({
       ) : null}
 
       <div className="grid max-h-[42dvh] gap-2 overflow-y-auto p-1 sm:grid-cols-2">
-        {options.map(o => (
+        {safeOptions.map(o => (
           <button
             className={cn(
               'rounded-2xl border bg-background/60 p-3 text-left transition hover:bg-accent/50',
@@ -845,5 +845,5 @@ export function ApiKeyForm({
     </div>
   )
 
-  return portalOverlay(overlay)
+  return overlay
 }

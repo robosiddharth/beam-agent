@@ -56,7 +56,10 @@ def reported_success(cp: subprocess.CompletedProcess) -> bool:
 
 def n1_tag() -> str:
     """N-1: the newest release tag strictly before HEAD."""
-    return I.git("describe", "--tags", "--abbrev=0", "--match", "v20[0-9][0-9].*", "HEAD~1", cwd=H.WORKTREE)
+    try:
+        return I.git("describe", "--tags", "--abbrev=0", "--match", "v20[0-9][0-9].*", "HEAD~1", cwd=H.WORKTREE)
+    except AssertionError:
+        pytest.skip("no v20[0-9][0-9].* release tag in this checkout")
 
 
 def n1_base() -> str:

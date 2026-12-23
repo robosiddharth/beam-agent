@@ -169,6 +169,7 @@ export async function startRemoteBackend(
         PYTHONPATH: REPO_ROOT,
         HOME: sandbox.home,
         BEAM_HOME: sandbox.beamHome,
+        BEAM_DESKTOP: '1',
         BEAM_DASHBOARD_SESSION_TOKEN: token,
         GIT_NO_LAZY_FETCH: '1'
       },

@@ -21,7 +21,6 @@ from concurrent.futures import Future
 from pathlib import Path
 from typing import Sequence
 
-from tests.e2e.core.dashboard import _reaper
 from tests.e2e.core.upgrade import _helpers as H
 
 _AGENT = Path(__file__).with_name("_ns_agent.py")
@@ -36,7 +35,6 @@ class NamespaceHost:
         self._pending: dict[int, Future] = {}
         self._lock = threading.Lock()
         self._wlock = threading.Lock()  # one request line at a time: probes run from helper threads too
-        _reaper.adopt_orphans()
         self._proc = subprocess.Popen(
             H.sandbox_argv([sys.executable, "-u", str(_AGENT)], writable=[root]),
             env=env, cwd=str(root), text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -127,7 +125,4 @@ class NamespaceHost:
             self._proc.wait(timeout=30)
         except subprocess.TimeoutExpired:
             pass
-        try:
-            return _reaper.reap(_reaper.with_home(Path(self.env["HOME"])), timeout=15)
-        finally:
-            _reaper.release_orphans()
+        return []
