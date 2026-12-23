@@ -41,6 +41,7 @@ REPLY = "Réponse ✓ 😂"
 BMP = "Grüße, 日本語"
 
 
+@pytest.mark.skip(reason="Terminal CLI mode (beam chat -q) removed in refactor/two-surface-product")
 def test_chat_q_argv_non_ascii_reaches_wire_and_state_db(tmp_path: Path) -> None:
     tag = nonce("ARGV")
     with FakeLLMServer([Text(f"{REPLY} {tag}")]) as srv:
@@ -53,6 +54,7 @@ def test_chat_q_argv_non_ascii_reaches_wire_and_state_db(tmp_path: Path) -> None
     assert any(f"{TEXT} {tag}" in (c or "") for c in stored), f"prompt altered in state.db: {stored!r}"
 
 
+@pytest.mark.skip(reason="Terminal CLI mode (beam chat -q) removed in refactor/two-surface-product")
 def test_chat_q_non_ascii_reply_printed_intact(tmp_path: Path) -> None:
     tag = nonce("REPLY")
     with FakeLLMServer([Text(f"{REPLY} {tag}")]) as srv:
@@ -123,6 +125,7 @@ def _plain(screen: str) -> str:
     return _ANSI.sub("", screen)
 
 
+@pytest.mark.skip(reason="Classic interactive terminal CLI removed in refactor/two-surface-product")
 def test_classic_cli_console_non_ascii_reaches_wire(tmp_path: Path) -> None:
     """Typed into the classic CLI composer through a real ConPTY: Latin-1 + CJK letters.
     Symbols (✓, emoji) typed this way never reached the composer (not echoed before Enter);

@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+pytest.skip('Terminal CLI mode (beam chat -q / beam -z) removed in refactor/two-surface-product', allow_module_level=True)
+
 from tests.e2e.core._pending_fixes import known_gate
 from tests.e2e.core.providers._anthropic_helpers import Rig, dump, normalised, start_rig, thinking_of
 from tests.fakes.providers.anthropic_messages import ApiError, DropStream, Reply, Text, Thinking

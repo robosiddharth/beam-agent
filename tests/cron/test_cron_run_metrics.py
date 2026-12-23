@@ -4,6 +4,11 @@ from datetime import timedelta
 
 import pytest
 
+pytest.skip(
+    "beam_cli.observability removed in refactor/two-surface-product",
+    allow_module_level=True,
+)
+
 from cron import executions, jobs
 from beam_cli.observability import relay_shared_metrics as rsm
 from beam_cli.observability import shared_metrics_contract as contract

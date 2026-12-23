@@ -210,8 +210,8 @@ def test_canary_publisher_consumes_staged_bytes_and_writes_pointer_last(tmp_path
     bundle = release / filename
     with zipfile.ZipFile(bundle, 'w') as archive:
         archive.writestr('AppxMetadata/AppxBundleManifest.xml',
-                         '<Bundle><Identity Name="Beam.BeamBundledCanary" '
-                         'Publisher="CN=Beam Inc., O=Beam Inc., L=Austin, S=Texas, C=US" '
+                         '<Bundle><Identity Name="BeamAI.BeamBundledCanary" '
+                         'Publisher="CN=Beam AI Inc., O=Beam AI Inc., L=Austin, S=Texas, C=US" '
                          f'Version="{version}"/></Bundle>')
     tested_bytes = bundle.read_bytes()
     jobs = _workflow()['jobs']

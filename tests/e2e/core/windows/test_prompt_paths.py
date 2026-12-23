@@ -52,6 +52,7 @@ HINT_COMMANDS: dict[str, str] = {
 
 
 @pytest.mark.parametrize("spelling", list(HINT_COMMANDS))
+@pytest.mark.skip(reason="Terminal CLI mode (beam chat -q) removed in refactor/two-surface-product")
 def test_subdirectory_hint_reaches_model(spelling: str, tmp_path: Path) -> None:
     canary = nonce("BACKEND-RULES")
     with FakeLLMServer([ToolCall("terminal", {"command": HINT_COMMANDS[spelling]}), Text("done")]) as srv:
@@ -69,6 +70,7 @@ def test_subdirectory_hint_reaches_model(spelling: str, tmp_path: Path) -> None:
                f"{results[0][-1500:]}")
 
 
+@pytest.mark.skip(reason="Terminal CLI mode (beam chat -q) removed in refactor/two-surface-product")
 def test_agents_chain_labels_are_os_independent(tmp_path: Path) -> None:
     canaries = {name: nonce(name.upper()) for name in ("root", "pkg", "inner")}
     with FakeLLMServer([Text("done")]) as srv:

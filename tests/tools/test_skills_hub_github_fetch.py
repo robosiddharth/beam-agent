@@ -100,11 +100,16 @@ def test_github_get_persistent_401_retries_at_most_once(monkeypatch):
         {"Authorization": "token bad-1"},
         {"Authorization": "token bad-2"},
         {"Authorization": "token bad-3"},
+        {"Authorization": "token bad-4"},
     ]
     resp = GitHubSource(auth)._github_get("https://api.github.com/repos/o/r")
     assert resp is not None and resp.status_code == 401
-    assert calls == ["token bad-1", "token bad-2"]
-    auth.reject.assert_called_once_with("bad-1")
+    # Bounded fallback chain (#98725): initial + 2 retries (e.g. pat -> gh -> next/anon).
+    assert calls == ["token bad-1", "token bad-2", "token bad-3"]
+    assert auth.reject.call_args_list == [
+        (("bad-1",),),
+        (("bad-2",),),
+    ]
 
 
 def test_github_get_401_does_not_retry_same_rejected_token(monkeypatch):

@@ -12,6 +12,8 @@ import threading
 
 import pytest
 
+pytest.skip("gateway.relay removed in refactor/two-surface-product (c2bb159b)", allow_module_level=True)
+
 _CHUNK_PREFIX = b'data: {"id":"chatcmpl-test","object":"chat.completion.chunk","created":1,"model":"test/model",'
 
 

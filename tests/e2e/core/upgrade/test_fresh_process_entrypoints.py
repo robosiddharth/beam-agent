@@ -759,7 +759,11 @@ def test_serve_announces_ready_and_stops_cleanly_on_sigterm(tmp_path):
     _sandbox_or_skip()
     psutil = pytest.importorskip("psutil")
     lock_dir = tmp_path / "host-locks"
-    env = isolated_env(tmp_path, pythonpath=WORKTREE, extra={"BEAM_GATEWAY_LOCK_DIR": str(lock_dir), "BEAM_DESKTOP": "1"})
+    env = isolated_env(tmp_path, pythonpath=WORKTREE, extra={
+        "BEAM_GATEWAY_LOCK_DIR": str(lock_dir),
+        "BEAM_DESKTOP": "1",
+        "BEAM_DASHBOARD_SESSION_TOKEN": "e2e-fresh-serve-token",
+    })
     reaper = _write_script(tmp_path / "runner", "subreaper.py", _SUBREAPER)
     report_path = tmp_path / "reaper.json"
     stdout_path, stderr_path = tmp_path / "serve.out", tmp_path / "serve.err"

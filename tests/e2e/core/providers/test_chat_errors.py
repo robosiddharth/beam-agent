@@ -22,6 +22,8 @@ import sys
 
 import pytest
 
+pytest.skip('Terminal CLI mode (beam chat -q / beam -z) removed in refactor/two-surface-product', allow_module_level=True)
+
 from tests.e2e.core.providers._openai_helpers import (
     Home,
     bug_assertions,

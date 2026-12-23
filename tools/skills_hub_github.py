@@ -463,7 +463,7 @@ class GitHubSource(SkillSource):
 
     def _github_get(
         self, url: str, *, params: Optional[dict] = None, headers: Optional[dict] = None,
-        timeout: float = 15.0, max_retries: int = 3, _auth_retries_left: int = 3,
+        timeout: float = 15.0, max_retries: int = 3, _auth_retries_left: int = 2,
     ) -> Optional[httpx.Response]:
         """GET against the GitHub API with retry/backoff on transient failures. Returns the final
         response (caller inspects status) or None when every attempt raised a transport error.

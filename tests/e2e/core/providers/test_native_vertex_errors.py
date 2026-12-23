@@ -12,6 +12,9 @@ envelope (``[{"error": {"code", "message", "status"}}]``); the fake uses exactly
 
 from __future__ import annotations
 
+import pytest
+pytest.skip('Terminal CLI mode (beam chat -q / beam -z) removed in refactor/two-surface-product', allow_module_level=True)
+
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path

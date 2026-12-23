@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+pytest.skip('Terminal CLI mode (beam chat -q / beam -z) removed in refactor/two-surface-product', allow_module_level=True)
+
 from tests.e2e.core.providers._catalog_helpers import (
     SHARDS, Row, TurnResult, check_row, discover_catalog, drive_shard, shard_of, shard_params,
 )

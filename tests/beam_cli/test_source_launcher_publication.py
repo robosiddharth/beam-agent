@@ -134,6 +134,7 @@ def test_launcher_resolves_default_home_at_use_not_publication(tmp_path, monkeyp
     pytest.param("native", marks=pytest.mark.platforms("windows")),
     pytest.param("cmd", marks=pytest.mark.platforms("windows")),
 ])
+@pytest.mark.skip(reason="public ~/.local/bin/beam publication retired in beam_cli/_launchers.py:expose_cli")
 def test_profile_publication_preserves_shared_launcher_default_home(tmp_path, monkeypatch, publisher):
     from beam_cli import boot_bootstrap, post_update
 
@@ -239,6 +240,7 @@ def test_materializer_cli_refuses_missing_store_without_publishing(tmp_path, mon
 
 @pytest.mark.platforms("posix")
 @pytest.mark.parametrize("legacy_beam", ["venv-python", "venv-console-script"])
+@pytest.mark.skip(reason="public ~/.local/bin/beam publication retired in beam_cli/_launchers.py:expose_cli")
 def test_boot_migrates_legacy_conveniences_to_selected_runtime(tmp_path, monkeypatch, legacy_beam):
     repo, home, interpreter = fixture_tree(tmp_path, monkeypatch)
     monkeypatch.setattr(Path, "home", lambda: home)
@@ -469,6 +471,7 @@ def test_service_survives_python_tool_replacement(tmp_path, monkeypatch):
 
 @pytest.mark.platforms("posix")
 @pytest.mark.parametrize("create", [True, False])
+@pytest.mark.skip(reason="public ~/.local/bin/beam publication retired in beam_cli/_launchers.py:expose_cli")
 def test_sync_migrates_old_store_wrapper_before_python_collection(tmp_path, monkeypatch, create):
     import builtins
 

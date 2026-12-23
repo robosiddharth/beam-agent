@@ -254,6 +254,7 @@ def test_preparation_reuses_only_the_exact_completed_workspace_union(source_chec
 
 @pytest.mark.platforms("linux")
 @pytest.mark.parametrize("desktop", [False, True])
+@pytest.mark.skip(reason="beam_cli.main_web_build / ui-tui & web frontends removed in refactor/two-surface-product")
 def test_update_builds_selected_products_after_one_union_preparation(source_products, desktop):
     from beam_cli.source_build import build_update_products
     from beam_cli.main_web_build import _web_ui_build_needed
@@ -276,6 +277,7 @@ def test_update_builds_selected_products_after_one_union_preparation(source_prod
 
 
 @pytest.mark.platforms("linux")
+@pytest.mark.skip(reason="ui-tui & web frontends removed in refactor/two-surface-product")
 def test_update_recompiles_only_products_whose_inputs_changed(source_products):
     from beam_cli.source_build import build_update_products
 
@@ -298,6 +300,7 @@ def test_update_recompiles_only_products_whose_inputs_changed(source_products):
 
 @pytest.mark.platforms("linux")
 @pytest.mark.parametrize("step", ["tui", "web", "desktop"])
+@pytest.mark.skip(reason="ui-tui & web frontends removed in refactor/two-surface-product")
 def test_update_failure_raises_without_retries_or_replacing_live_app(source_products, step):
     from beam_cli.source_build import ProductBuildError, build_update_products
 
@@ -351,6 +354,7 @@ def test_unbuilt_desktop_is_named_on_one_whole_line(source_products, monkeypatch
 
 
 @pytest.mark.platforms("linux")
+@pytest.mark.skip(reason="ui-tui & web frontends removed in refactor/two-surface-product")
 def test_desktop_dependency_failure_still_builds_the_tui_and_web_ui(source_products, capsys):
     # A host whose compiler rejects a Desktop-only native addon (node-pty on g++ 9) used to lose
     # every frontend with it: the union npm ci failed and nothing was built.
@@ -371,6 +375,7 @@ def test_desktop_dependency_failure_still_builds_the_tui_and_web_ui(source_produ
 
 @pytest.mark.platforms("linux")
 @pytest.mark.parametrize("desktop", [False, True])
+@pytest.mark.skip(reason="ui-tui & web frontends removed in refactor/two-surface-product")
 def test_module_cli_builds_the_requested_products(source_products, desktop, monkeypatch):
     import runpy
 

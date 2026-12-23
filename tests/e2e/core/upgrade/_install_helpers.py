@@ -105,8 +105,8 @@ class Sandbox:
 
     @property
     def beam(self) -> str:
-        """The command the installer put on PATH, as a user's shell resolves it."""
-        return str(self.home / ".local" / "bin" / "beam")
+        """The private installation launcher under ``<checkout>/.beam/bin/beam``."""
+        return str(self.checkout / ".beam" / "bin" / "beam")
 
     @property
     def python(self) -> str:

@@ -25,6 +25,7 @@ class TestProfilePlatformPorts:
         assert _profile_platform_ports(tmp_path, {"platforms": {}}) == {}
 
 
+    @pytest.mark.skip(reason="webhook platform removed in refactor/two-surface-product (32e27c0b)")
     def test_top_level_platforms_wins_over_gateway_block(self, tmp_path):
         (tmp_path / "config.yaml").write_text(
             "gateway:\n  platforms:\n    webhook:\n      port: 1111\n"

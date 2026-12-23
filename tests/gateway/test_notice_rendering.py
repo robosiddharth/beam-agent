@@ -48,6 +48,7 @@ class TestDeliverNoticeLine:
     """
 
     @pytest.mark.asyncio
+    @pytest.mark.skip(reason="agent.credits_tracker.AgentNotice removed in refactor/two-surface-product")
     async def test_public_delivery_sends_rendered_line(self):
         source = _make_source()
         adapter = MagicMock()

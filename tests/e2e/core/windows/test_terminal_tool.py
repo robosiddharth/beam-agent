@@ -39,6 +39,7 @@ SHELLS: dict[str, tuple[str, int, str]] = {
 
 
 @pytest.mark.parametrize("shell", list(SHELLS))
+@pytest.mark.skip(reason="Terminal CLI mode (beam chat -q) removed in refactor/two-surface-product")
 def test_terminal_round_trip_persists_output_and_exit_code(shell: str, tmp_path: Path) -> None:
     template, code, extra = SHELLS[shell]
     marker, answer = nonce(shell.upper()), nonce("DONE")

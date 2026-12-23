@@ -23,6 +23,9 @@ the entry's pattern counts as the bug, so a boot failure, a precondition, a time
 
 from __future__ import annotations
 
+import pytest
+pytest.skip('Terminal CLI mode (beam chat -q / beam -z) removed in refactor/two-surface-product', allow_module_level=True)
+
 import json
 import re
 import subprocess
