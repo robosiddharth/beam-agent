@@ -147,7 +147,7 @@ def test_cleanup_public_cli_launchers_keeps_private_launcher(tmp_path, monkeypat
     local_bin = fake_home / ".local" / "bin"
     local_bin.mkdir(parents=True)
     for name in ("beam", "beam-acp", "beam-agent"):
-        (local_bin / name).write_text("stale", encoding="utf-8")
+        (local_bin / name).write_text("#!/bin/sh\n# beam_bootstrap\n", encoding="utf-8")
 
     install_root = tmp_path / "install"
     private_bin = install_root / ".beam" / "bin"

@@ -741,7 +741,7 @@ def _is_beam_managed_launcher(target: Path, root: Path) -> bool:
             dest = target.resolve(strict=False)
             return dest == root or root in dest.parents or ".beam" in str(os.readlink(target))
         if target.is_file() and target.stat().st_size <= 64 * 1024:
-            text = target.read_text(encoding="utf-8", errors="ignore")
+            text = target.read_text(encoding="utf-8-sig", errors="ignore")
             return any(tok in text for tok in ("beam_bootstrap", "beam_cli", "beam-agent", str(root)))
     except OSError:
         return False

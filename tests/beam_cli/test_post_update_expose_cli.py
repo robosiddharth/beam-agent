@@ -68,7 +68,7 @@ def test_windows_removes_public_launchers_without_user_bin_helper(create, monkey
     beam_home = home / ".beam"
     (beam_home / "bin").mkdir(parents=True)
     stale = beam_home / "bin" / "beam.cmd"
-    stale.write_text("@echo off\n", encoding="utf-8")
+    stale.write_text("@echo off\nREM beam_bootstrap\n", encoding="utf-8")
     monkeypatch.setattr(Path, "home", staticmethod(lambda: home))
     monkeypatch.setenv("BEAM_HOME", str(beam_home))
     monkeypatch.setenv("BEAM_INSTALL_ROOT", str(tmp_path / "install"))
@@ -101,7 +101,7 @@ class TestExposeCli:
         local_bin = home / ".local" / "bin"
         local_bin.mkdir(parents=True)
         for name in ("beam", "beam-agent", "beam-acp"):
-            (local_bin / name).write_text("#!/bin/sh\n", encoding="utf-8")
+            (local_bin / name).write_text("#!/bin/sh\n# beam_bootstrap\n", encoding="utf-8")
 
         rc = home / ".bashrc"
         rc.write_text("export FOO=1\n# Beam AI Agent command\nexport PATH=\"$HOME/.local/bin:$PATH\"\n", encoding="utf-8")

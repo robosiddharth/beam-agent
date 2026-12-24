@@ -140,7 +140,7 @@ def test_sigkill_mid_dependency_update_recovers(home, provider, phase):
     # The launch after that owes nothing: no completion loop, no new generation per launch.
     gens = P.generations(sb)
     t0 = time.monotonic()
-    later = _turn(sb, provider, f"second turn after a kill at {phase}")
+    later = _retry(sb, "--version")
     noisy = [n for n in COMPLETION_NOTICES if n in later.stderr]
     assert not noisy, (
         f"a finished update still re-runs the source-update completion on every launch ({noisy}, "
