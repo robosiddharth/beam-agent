@@ -80,9 +80,8 @@ Respect the user's repo: don't commit, push, or rewrite history unless asked, an
 
 ===== context =====
 Workspace (snapshot at session start — re-check with `git` before acting on it):
-- Root: <HOME>
-- Status: clean
-- Project: package.json (npm)
+- Root: <HOME>/code
+- Project: pyproject.toml
 
 You are in a plain terminal (CLI). Markdown does NOT render — asterisks, headers, and fences appear as literal characters, so write plain text (indentation and blank lines are your only layout tools). Files: there is no attachment channel and MEDIA:/path tags are NOT intercepted here (they print as literal text) — deliver a file by stating its absolute path or URL in plain text; the user opens it themselves. Cron jobs scheduled from this session are LOCAL-ONLY: their output is saved (viewable via cronjob action='list') but is NOT delivered back into this session — there is no live-delivery channel here. If the user wants to be notified when a job runs, the job's `deliver` must target a gateway-connected messaging platform (e.g. deliver='telegram' or 'all'). Do not promise that a deliver='origin' or default-deliver cron job will message them in this session.
 

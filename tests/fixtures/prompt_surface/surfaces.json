@@ -1,7 +1,7 @@
 {
   "cli-code.claude": {
     "prompt_tokens": {
-      "context": 253,
+      "context": 249,
       "stable": 2510,
       "volatile": 1832
     },
@@ -56,8 +56,8 @@
   },
   "cli.beam": {
     "prompt_tokens": {
-      "context": 253,
-      "stable": 2510,
+      "context": 0,
+      "stable": 2728,
       "volatile": 1830
     },
     "tool_tokens": 13136,
@@ -111,8 +111,8 @@
   },
   "cli.claude": {
     "prompt_tokens": {
-      "context": 253,
-      "stable": 2510,
+      "context": 0,
+      "stable": 2728,
       "volatile": 1833
     },
     "tool_tokens": 13136,
@@ -166,8 +166,8 @@
   },
   "cli.gemini": {
     "prompt_tokens": {
-      "context": 253,
-      "stable": 2888,
+      "context": 0,
+      "stable": 3106,
       "volatile": 1831
     },
     "tool_tokens": 13136,
@@ -221,8 +221,8 @@
   },
   "cli.gpt": {
     "prompt_tokens": {
-      "context": 253,
-      "stable": 3651,
+      "context": 0,
+      "stable": 3869,
       "volatile": 1829
     },
     "tool_tokens": 13292,
@@ -331,8 +331,8 @@
   },
   "desktop.claude": {
     "prompt_tokens": {
-      "context": 385,
-      "stable": 2510,
+      "context": 0,
+      "stable": 2860,
       "volatile": 1834
     },
     "tool_tokens": 13771,

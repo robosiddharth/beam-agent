@@ -310,6 +310,14 @@ async def _lifespan(app: FastAPI):
             shutdown_local_runtime()
         except Exception:
             pass
+        # Tear down active terminal sandboxes and live foreground tool process groups
+        # so commands started in their own session never outlive the backend on SIGTERM.
+        try:
+            from tools.terminal_tool_lifecycle import cleanup_all_environments
+
+            cleanup_all_environments()
+        except Exception:
+            _log.debug("terminal environment cleanup during shutdown failed", exc_info=True)
         if desktop_owned:
             _terminate_desktop_managed_gateway()
         eager_reconcile_thread.join()

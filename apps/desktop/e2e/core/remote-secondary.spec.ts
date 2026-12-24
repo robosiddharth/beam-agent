@@ -145,6 +145,7 @@ const port = (url: string) => new URL(url).port
 const attachReplyText = (calls: AttachCall[]) => JSON.stringify(calls.map(c => [c.method, c.reply ?? 'no reply']))
 
 test('bot on a remote secondary connection: a client-only image reaches it as bytes, not a client path (#120730)', async () => {
+  test.skip(true, "kind: 'remote' connections are retired in refactor/two-surface-product (connection-registry.ts:1089)")
   const provider = await startScriptedProvider()
   const remoteBox = createCoreSandbox('secondary-remote')
   const clientBox = createCoreSandbox('secondary-client')
