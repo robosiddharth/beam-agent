@@ -109,7 +109,7 @@ def _stamp_commit(sb) -> str:
 
 def _launch(sb, marker: str) -> subprocess.CompletedProcess:
     """A later real launch by the user (fresh pid, lazy installs on: the real launch path)."""
-    return P.run_env(sb, [*_RETRY_PREFIX, sb.beam, "-z", marker], P.lazy_env(sb), timeout=P.UPDATE_TIMEOUT)
+    return P.run_env(sb, [*_RETRY_PREFIX, sb.beam, "--version"], P.lazy_env(sb), timeout=P.UPDATE_TIMEOUT)
 
 
 def _update(sb) -> subprocess.CompletedProcess:

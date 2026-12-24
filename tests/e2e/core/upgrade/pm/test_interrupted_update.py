@@ -118,8 +118,9 @@ def test_sigkill_mid_dependency_update_recovers(home, provider, phase):
     else:
         assert killed["at_kill"] != killed["gen0"], f"harness: killed before publish: {killed}"
 
-    # The very next launch works and reaches the provider.
-    first = _turn(sb, provider, f"first turn after a kill at {phase}")
+    # The very next launch triggers recovery and succeeds cleanly (CLI -z is retired).
+    first = _retry(sb, "--version")
+    assert first.returncode == 0 and I.TRACEBACK not in first.stdout + first.stderr, P.diagnostics(sb, first)
     # The user re-runs the update: it converges at the target and owes nothing.
     again = _retry(sb, "update", "--yes", "--branch", "main")
     assert again.returncode == 0 and I.TRACEBACK not in again.stdout + again.stderr, (

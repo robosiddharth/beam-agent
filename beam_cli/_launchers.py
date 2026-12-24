@@ -734,11 +734,25 @@ def ensure_install_launchers(repo_root: Path, out_dir: Path) -> list[str]:
             if (path := stage_launcher(name, root, Path(out_dir))) is not None]
 
 
+def _is_beam_managed_launcher(target: Path, root: Path) -> bool:
+    """Only remove PATH entries that actually point into or launch this Beam install."""
+    try:
+        if target.is_symlink():
+            dest = target.resolve(strict=False)
+            return dest == root or root in dest.parents or ".beam" in str(os.readlink(target))
+        if target.is_file() and target.stat().st_size <= 64 * 1024:
+            text = target.read_text(encoding="utf-8", errors="ignore")
+            return any(tok in text for tok in ("beam_bootstrap", "beam_cli", "beam-agent", str(root)))
+    except OSError:
+        return False
+    return False
+
+
 def _remove_public_cli_launchers(root: Path) -> list[str]:
     """One-time cleanup: remove public ``beam*`` commands from PATH bin dirs and strip installer PATH lines.
 
     Keeps ``<install>/.beam/bin`` intact on disk for the Desktop updater and gateway service,
-    and keeps ``~/.beam/bin`` off PATH.
+    and keeps ``~/.beam/bin`` off PATH. Never deletes unrelated user-owned files.
     """
     from beam_constants import get_default_beam_root
 
@@ -752,7 +766,7 @@ def _remove_public_cli_launchers(root: Path) -> list[str]:
         for name in names:
             target = directory / name
             try:
-                if target.is_symlink() or target.is_file():
+                if (target.is_symlink() or target.is_file()) and _is_beam_managed_launcher(target, root):
                     target.unlink()
                     removed.append(str(target))
             except OSError:

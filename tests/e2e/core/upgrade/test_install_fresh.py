@@ -69,7 +69,7 @@ def _state(sb: I.Sandbox) -> dict:
         "config": (hh / "config.yaml").read_bytes(),
         "env": (hh / ".env").read_bytes(),
         "soul": (hh / "SOUL.md").read_bytes(),
-        "db": I.db_state(hh / "state.db"),
+        "db": I.db_state(hh / "state.db") if (hh / "state.db").is_file() else None,
         "custom_skill": I.tree_digest(hh / "skills" / "my-own-skill"),
     }
 

@@ -30,6 +30,8 @@ from pathlib import Path
 
 import pytest
 
+pytest.skip("Terminal CLI mode (beam -z) removed in refactor/two-surface-product", allow_module_level=True)
+
 from tests.e2e.core.upgrade import _helpers as H
 from tests.e2e.core.upgrade import _install_helpers as I
 from tests.e2e.core.upgrade.pm import _pm as P

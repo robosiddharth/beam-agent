@@ -45,6 +45,7 @@ const U = (n: number) => `U${n}-${RUN}`
 const A = (n: number) => `A${n}-${RUN}`
 
 test('clicking Update now moves the backend to the new commit, relaunches the app, and chat works after', async () => {
+  test.skip(true, 'In-app remote auto-update disabled in refactor/two-surface-product (Sovereign Local Release)')
   test.setTimeout(20 * 60_000)
   const session = await startInstallSession()
   const { facts, provider, env } = session

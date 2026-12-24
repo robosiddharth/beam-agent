@@ -80,7 +80,7 @@ Respect the user's repo: don't commit, push, or rewrite history unless asked, an
 
 ===== context =====
 Workspace (snapshot at session start — re-check with `git` before acting on it):
-- Root: C:\Users\anushka
+- Root: <HOME>
 - Status: clean
 - Project: package.json (npm)
 
@@ -173,6 +173,6 @@ Platform: cli
 Host: <HOST_OS>
 User home directory: <HOME>
 Current working directory: <HOME>\plain
-Scratch directory: <BEAM_HOME>\cache\scratch (TMPDIR points here; write temporary files and probes there, never under the system temp dir; entries idle for 24h are pruned)
+Scratch directory: <BEAM_HOME>/cache/scratch (TMPDIR points here; write temporary files and probes there, never under the system temp dir; entries idle for 24h are pruned)
 
 <!-- End Beam runtime environment -->
