@@ -1692,6 +1692,24 @@ export function overlayConcurrentMessageChanges(
     )
   }
 
+  // A concurrent prompt sent while REST was in flight can exist both as the
+  // local optimistic `user-*` bubble and as its newly committed durable row
+  // on the hydrated page. Dedupe only against user rows that are NEW relative
+  // to the baseline (never an earlier turn's identical prompt) and identity-
+  // compatible so a genuinely repeated prompt with a distinct rowId stays.
+  const committedUserOnPage = (current: ChatMessage): boolean => {
+    const text = textWithoutReferenceLines(chatMessageText(current))
+
+    return overlaid.some(
+      message =>
+        message.role === 'user' &&
+        !message.id.startsWith('user-') &&
+        !baselineById.has(message.id) &&
+        !conflictingTranscriptIdentity(current, message) &&
+        (textWithoutReferenceLines(chatMessageText(message)) === text || sameAttachmentTurn(message, current))
+    )
+  }
+
   for (const current of currentMessages) {
     const baseline = baselineById.get(current.id)
     const changedSinceBaseline = !baseline || !chatMessagesEquivalent(baseline, current)
@@ -1701,6 +1719,14 @@ export function overlayConcurrentMessageChanges(
     }
 
     const nextIndex = nextIndexById.get(current.id)
+
+    if (current.role === 'user' && current.id.startsWith('user-') && !current.error && committedUserOnPage(current)) {
+      if (nextIndex !== undefined) {
+        dropped.add(current.id)
+      }
+
+      continue
+    }
 
     // The page can still carry the row's older streaming copy by id when it
     // was composed from the baseline; the committed row replaces both.
