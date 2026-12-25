@@ -798,10 +798,6 @@ def probe_failure_class(exc: BaseException) -> str:
     """Extension-install class for a failed MCP probe, from the exception TYPE (the same tests
     :func:`_probe_failure_next_step` uses), never its message. Never raises: an exception whose own
     attribute hooks raise reads ``connect_failed`` instead of replacing the user's error."""
-    from beam_cli.observability.shared_metrics_fields import tagged_failure_class
-
-    if tagged := tagged_failure_class(exc):
-        return tagged
     from tools.mcp_tool_errors import InvalidMcpUrlError, _is_auth_error, _iter_exception_nodes, _unwrap_exception_group
     from tools.mcp_tool_node_abi import NodeAbiMismatchError
     try:
@@ -1124,7 +1120,6 @@ _MCP_USAGE = (
     "beam mcp                                    Open the catalog picker (default)",
     "beam mcp catalog                            List Beam-approved MCPs",
     "beam mcp install <name>                     Install a catalog MCP",
-    "beam mcp serve                              Run as MCP server",
     "beam mcp add <name> --url <endpoint>        Add a custom MCP server",
     "beam mcp add <name> --command <cmd>         Add a stdio server",
     "beam mcp add <name> --preset <preset>       Add from a known preset",
@@ -1140,10 +1135,6 @@ _MCP_USAGE = (
 def mcp_command(args):
     """Main dispatcher for ``beam mcp`` subcommands."""
     action = getattr(args, "mcp_action", None)
-    if action == "serve":
-        from mcp_serve import run_mcp_server
-        run_mcp_server(verbose=getattr(args, "verbose", False))
-        return
     if action in ("picker", "catalog", "install"):
         # Catalog subcommands live in mcp_picker / mcp_catalog; import lazily to keep this module cheap.
         from beam_cli import mcp_picker

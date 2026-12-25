@@ -21,6 +21,9 @@ this file owns what crosses the wire.
 
 from __future__ import annotations
 
+import pytest
+pytest.skip('Terminal CLI mode (beam chat -q / beam -z) removed in refactor/two-surface-product', allow_module_level=True)
+
 import json
 import re
 import sys

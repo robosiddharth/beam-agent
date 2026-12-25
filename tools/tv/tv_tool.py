@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import concurrent.futures
+import contextvars
 from typing import Any, Coroutine, Dict, Optional
 
 from tools.tv.engine import TVAutomationEngine, get_tv_engine
@@ -18,7 +19,7 @@ def _run_sync(coro: Coroutine) -> Any:
 
     if loop and loop.is_running():
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
-            return pool.submit(lambda: asyncio.run(coro)).result()
+            return pool.submit(contextvars.copy_context().run, asyncio.run, coro).result()
     return asyncio.run(coro)
 
 

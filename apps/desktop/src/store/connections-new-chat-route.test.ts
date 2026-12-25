@@ -53,7 +53,7 @@ const registry: DesktopConnectionsRegistry = {
   primary: 'homelab',
   secureTokenStorage: true,
   connections: [
-    { id: 'homelab', kind: 'remote', label: 'Home', tokenSet: true, tokenPreview: null },
+    { id: 'homelab', kind: 'ssh', label: 'Home', tokenSet: true, tokenPreview: null },
     { id: 'local', kind: 'local', label: 'This device', tokenSet: false, tokenPreview: null }
   ]
 }
@@ -164,7 +164,7 @@ it('keeps a newer agent draft started while an ordinary switch is still bookkeep
     ...registry,
     connections: [
       ...registry.connections,
-      { id: 'other', kind: 'remote', label: 'Other', tokenSet: true, tokenPreview: null }
+      { id: 'other', kind: 'ssh', label: 'Other', tokenSet: true, tokenPreview: null }
     ]
   }
 

@@ -496,20 +496,24 @@ def _refresh_oauth_token(creds: dict[str, Any]) -> Optional[str]:
             # Another process may have spent this token and lost the commit; its sidecar verdict is authoritative.
             if is_rotation_consumed_uncommitted(refresh_token, source_path=cred_path):
                 logger.debug("Refresh token was already consumed by an uncommitted rotation "
-                             "- refusing to replay it; run 'beam auth add anthropic'")
+                             "- refusing to replay it; re-authenticate in Settings → Providers")
                 return None
             fingerprint = hashlib.sha256(refresh_token.encode("utf-8")).hexdigest()[:32]
-            if fingerprint in _DEAD_REFRESH_TOKEN_FINGERPRINTS:
-                logger.debug("Claude Code refresh token was already rejected as terminally invalid - not replaying it")
-                return None
+            with _SPENT_ROTATION_LOCK:
+                if fingerprint in _DEAD_REFRESH_TOKEN_FINGERPRINTS:
+                    logger.debug("Claude Code refresh token was already rejected as terminally invalid - not replaying it")
+                    return None
             try:
                 refreshed = refresh_anthropic_oauth_pure(refresh_token, use_json=False)
             except Exception as e:
                 if is_terminal_anthropic_refresh_error(e):
-                    _DEAD_REFRESH_TOKEN_FINGERPRINTS.add(fingerprint)
-                    logger.warning(
-                        "Claude Code OAuth refresh token is terminally invalid (%s); Beam cannot use this "
-                        "login. Run 'beam auth add anthropic' to give Beam its own login.", e)
+                    with _SPENT_ROTATION_LOCK:
+                        already_dead = fingerprint in _DEAD_REFRESH_TOKEN_FINGERPRINTS
+                        _DEAD_REFRESH_TOKEN_FINGERPRINTS.add(fingerprint)
+                    if not already_dead:
+                        logger.warning(
+                            "Claude Code OAuth refresh token is terminally invalid (%s); Beam cannot use this "
+                            "login. Re-authenticate Anthropic in Settings → Providers.", e)
                 else:
                     logger.debug("Failed to refresh Claude Code token: %s", e)
                 return None
@@ -524,7 +528,7 @@ def _refresh_oauth_token(creds: dict[str, Any]) -> Optional[str]:
                 logger.error(
                     "Anthropic OAuth refresh rotated the single-use token but could not "
                     "commit it to %s (%s) — treating the refresh as failed; "
-                    "run 'beam auth add anthropic' to give Beam its own login",
+                    "re-authenticate Anthropic in Settings → Providers",
                     cred_path, e,
                 )
                 mark_rotation_consumed_uncommitted(

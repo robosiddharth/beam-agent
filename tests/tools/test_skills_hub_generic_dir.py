@@ -4,7 +4,6 @@ from unittest.mock import MagicMock, patch
 
 from tools.skills_hub_github import GitHubAuth, GitHubSource
 from tools.skills_hub_models import SkillBundle
-from tools.skills_hub_official import BeamIndexSource
 from tools.skills_hub_skillssh import SkillsShSource
 
 ROW = {"name": "weread-skills", "description": "WeChat Reading skills", "source": "skills.sh",
@@ -17,14 +16,7 @@ def _generic_bundle(*_):
                        source="github", identifier="tencent/wechatreading/skills", trust_level="community")
 
 
-def _index_source(row, github, monkeypatch):
-    src = BeamIndexSource(auth=GitHubAuth())
-    src._index, src._loaded = {"skills": [row]}, True
-    monkeypatch.setattr(src, "_get_github", lambda: github)
-    return src
-
-
-@patch("tools.skills_hub.httpx.get")
+@patch("tools.skills_hub._skills_hub_http_get")
 def test_finds_single_generic_skills_directory_when_slug_is_stale(mock_get):
     """A lone ``skills/SKILL.md`` answers for a stale slug; a lone NAMED skill (``skills/bar``) never does."""
     auth = MagicMock(spec=GitHubAuth)
@@ -39,30 +31,11 @@ def test_finds_single_generic_skills_directory_when_slug_is_stale(mock_get):
         assert GitHubSource(auth=auth)._find_skill_in_repo_tree("tencent/wechatreading", "weread-skills") == expected
 
 
-def test_fetch_resolves_generic_skill_directory_from_index_slug(monkeypatch):
-    """A skills.sh skill under a generic ``skills/`` dir installs as its slug, whether the index fell
-    back to the tree, resolved it, or skills.sh fetched it directly; a gone GitHub path stays gone."""
-    github = MagicMock()
-    github._find_skill_in_repo_tree.return_value = "tencent/wechatreading/skills"
-    github._find_repo_root_skill.return_value = None
-    for extra, fetched in (({}, [None, _generic_bundle()]),
-                           ({"resolved_github_id": "tencent/wechatreading/skills"}, [_generic_bundle()])):
-        github.fetch.side_effect = fetched
-
-        bundle = _index_source({**ROW, **extra}, github, monkeypatch).fetch(ROW["identifier"])
-
-        assert (bundle.name, bundle.identifier) == ("weread-skills", ROW["identifier"])  # one lock name
-    github._find_skill_in_repo_tree.assert_called_once_with("tencent/wechatreading", "weread-skills")
-
+def test_fetch_resolves_generic_skill_directory_from_skillssh(monkeypatch):
+    """A skills.sh skill under a generic ``skills/`` dir installs as its slug."""
     skills_sh = SkillsShSource(auth=MagicMock(spec=GitHubAuth))
     monkeypatch.setattr(skills_sh, "_fetch_detail_page", lambda _id: None)
     monkeypatch.setattr(skills_sh, "_candidate_identifiers", lambda _id: [])
     monkeypatch.setattr(skills_sh, "_discover_identifier", lambda *_a, **_k: "tencent/wechatreading/skills")
     monkeypatch.setattr(skills_sh.github, "fetch", _generic_bundle)
     assert skills_sh.fetch(ROW["identifier"]).name == "weread-skills"
-
-    github.reset_mock()
-    github.fetch.side_effect = [None]
-    gone = {**ROW, "source": "github", "identifier": "tencent/wechatreading/gone", "path": "gone"}
-    assert _index_source(gone, github, monkeypatch).fetch(gone["identifier"]) is None  # no other skill relabeled
-    github._find_skill_in_repo_tree.assert_not_called()

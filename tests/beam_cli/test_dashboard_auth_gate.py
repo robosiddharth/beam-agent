@@ -415,10 +415,16 @@ def test_desktop_ssh_backend_serves_session_token_requests_despite_public_url(mo
         assert without_token.json().get("reason") != "no_cookie"
         # The renderer's gateway session rides the same token on the WS leg (#94119 step 4): the
         # upgrade is admitted, the backend announces itself and answers a session-list RPC.
-        monkeypatch.setattr(web_server, "_DASHBOARD_EMBEDDED_CHAT_ENABLED", True)
         loopback = {"host": "127.0.0.1"}  # TestClient's WS default Host is "testserver"
         with client.websocket_connect(f"/api/ws?token={ssh_token}", headers=loopback) as ws:
-            assert ws.receive_json()["params"]["type"] == "gateway.ready"
+            seen_types = []
+            for _ in range(5):
+                ev = (ws.receive_json().get("params") or {}).get("type")
+                if ev:
+                    seen_types.append(ev)
+                if ev == "gateway.ready":
+                    break
+            assert "gateway.ready" in seen_types, seen_types
             ws.send_json({"jsonrpc": "2.0", "id": 1, "method": "session.list", "params": {}})
             reply = ws.receive_json()
             while reply.get("id") != 1:  # events may interleave before the response

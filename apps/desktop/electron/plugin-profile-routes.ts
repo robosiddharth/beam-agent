@@ -1,9 +1,7 @@
 import crypto from 'node:crypto'
 
 export interface ProfileRouteConfig {
-  cloudOrg: string
-  mode: 'cloud' | 'local' | 'remote' | 'ssh'
-  remoteUrl: string
+  mode: 'local' | 'ssh'
   sshHost: string
   sshPort: null | number
   sshRemoteBeamPath: string
@@ -34,7 +32,7 @@ interface RegistryProfileRouteAgent {
 interface RegistryProfileRouteSource {
   [field: string]: unknown
   id: string
-  kind: 'cloud' | 'local' | 'remote' | 'ssh'
+  kind: 'local' | 'ssh'
   remoteProfile?: string
 }
 
@@ -116,23 +114,6 @@ function normalizeProfile(name: null | string | undefined): string {
   return String(name ?? '').trim() || 'default'
 }
 
-function normalizeRemoteUrl(raw: string): string {
-  const value = String(raw || '').trim()
-
-  try {
-    const url = new URL(value)
-    url.username = ''
-    url.password = ''
-    url.search = ''
-    url.hash = ''
-    url.pathname = url.pathname.replace(/\/+$/, '') || '/'
-
-    return url.toString().replace(/\/$/, '')
-  } catch {
-    return value.toLowerCase().replace(/\/+$/, '')
-  }
-}
-
 async function connectionScope(
   config: ProfileRouteConfig,
   resolveSsh: BuildOpaqueProfileRoutesOptions['resolveSsh']
@@ -168,17 +149,6 @@ async function connectionScope(
     }
   }
 
-  if (config.mode === 'cloud') {
-    return {
-      key: `cloud\0${normalizeRemoteUrl(config.remoteUrl)}\0${config.cloudOrg.trim()}`,
-      mode: 'remote'
-    }
-  }
-
-  if (config.mode === 'remote') {
-    return { key: `remote\0${normalizeRemoteUrl(config.remoteUrl)}`, mode: 'remote' }
-  }
-
   return { key: 'local', mode: 'local' }
 }
 
@@ -193,16 +163,9 @@ function backendTargetProfile(scoped: ProfileRouteConfig, globalConfig: ProfileR
     return normalizeProfile(scoped.sshRemoteProfile || profile)
   }
 
-  // A per-profile URL/cloud override selects a standalone remote backend. It
-  // does not forward the Desktop alias as a backend profile scope, so that
-  // backend answers as its own root profile.
-  if (scoped.mode === 'remote' || scoped.mode === 'cloud') {
-    return 'default'
-  }
-
   // An inherited global SSH route may explicitly pin the remote process to a
   // differently named profile. Without that pin, Desktop profile names remain
-  // the backend profile scope, like inherited URL/cloud connections.
+  // the backend profile scope.
   if (globalConfig.mode === 'ssh' && globalConfig.sshRemoteProfile) {
     return normalizeProfile(globalConfig.sshRemoteProfile)
   }

@@ -49,16 +49,11 @@ class TestScopedRecoveryKey:
             ss.reset_secret_scope(token)
 
     def test_multiplex_active_unscoped_falls_back_to_environ(self, monkeypatch):
-        """Default-profile startup loop under multiplex: unscoped read is fine.
-
-        An unscoped read raises ``UnscopedSecretError``; in that context
-        os.environ holds that profile's own value, so we fall back to it rather
-        than crashing startup. This matches the Slack adapter's behavior.
-        """
+        """Wave 2 fail-closed contract (d04fa58a): unscoped read under multiplex raises."""
         monkeypatch.setenv("MATRIX_RECOVERY_KEY", "default-profile-key")
         ss.set_multiplex_active(True)
-        # No secret scope installed -> get_secret raises UnscopedSecretError.
-        assert _scoped_recovery_key() == "default-profile-key"
+        with pytest.raises(ss.UnscopedSecretError):
+            _scoped_recovery_key()
 
     def test_multiplex_active_scoped_missing_key_is_empty(self, monkeypatch):
         """A scope without the key must NOT fall through to another profile's env.

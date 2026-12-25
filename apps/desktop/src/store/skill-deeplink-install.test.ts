@@ -51,7 +51,7 @@ describe('skill link installation', () => {
       version: 2,
       primary: 'server-a',
       secureTokenStorage: false,
-      connections: [{ id: 'server-a', kind: 'remote', label: 'Homelab', tokenSet: false, tokenPreview: null }]
+      connections: [{ id: 'server-a', kind: 'ssh', label: 'Homelab', tokenSet: false, tokenPreview: null }]
     })
     const pending = requestSkillInstallFromDeepLink('official/research/example')
     const request = $confirmRequest.get()!

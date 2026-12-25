@@ -38,6 +38,7 @@ import {
 } from './harness'
 
 test('a Desktop build failure during Update now tells the user the app was not rebuilt and how to fix it', async () => {
+  test.skip(true, 'In-app remote auto-update disabled in refactor/two-surface-product (Sovereign Local Release)')
   test.setTimeout(20 * 60_000)
   const session = await startInstallSession()
   const { facts, env } = session

@@ -22,6 +22,8 @@ import shutil
 
 import pytest
 
+pytest.skip('[project.scripts] venv/bin/beam removed in refactor/two-surface-product (44a4690f)', allow_module_level=True)
+
 from tests.e2e.core.upgrade import _helpers as H
 from tests.e2e.core.upgrade import _install_helpers as I
 from tests.e2e.core.upgrade.pm import _pm as P

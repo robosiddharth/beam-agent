@@ -54,7 +54,9 @@ class _DummyTransport:
     captured: dict = {}
 
     def __init__(self, **kwargs):
+        from types import SimpleNamespace
         type(self).captured = dict(kwargs)
+        self._pool = SimpleNamespace(_network_backend=None)
 
     async def handle_async_request(self, request):  # pragma: no cover
         raise AssertionError("not dispatched in these tests")

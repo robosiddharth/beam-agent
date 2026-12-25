@@ -48,8 +48,8 @@ def smoke_fetch_script():
 def transport_env(tmp_path, server, *, commit=False):
     return dict(BEAM_PAYLOAD_TAG='' if commit else TAG, BEAM_BUILD_COMMIT=SHA if commit else '',
                 RELEASE_TAG='' if commit else TAG, RELEASE_COMMIT=SHA, COMMIT_BUILD=str(commit).lower(),
-                PUBLIC_BASE='http://127.0.0.1:{server.server_port}/beam-releases',
-                CLOUDFLARE_R2_PUBLIC_URL='http://127.0.0.1:{server.server_port}/beam-releases',
+                PUBLIC_BASE=f'http://127.0.0.1:{server.server_port}/beam-releases',
+                CLOUDFLARE_R2_PUBLIC_URL=f'http://127.0.0.1:{server.server_port}/beam-releases',
                 CLOUDFLARE_R2_ACCOUNT_ID='loopback', CLOUDFLARE_R2_ACCESS_KEY_ID='test-inert',
                 CLOUDFLARE_R2_SECRET_ACCESS_KEY='test-inert', CLOUDFLARE_R2_BUCKET='beam-releases',
                 RELEASE_PHASE='', SMOKE_ROOT=str(tmp_path / 'smoke'), GITHUB_OUTPUT=str(tmp_path / 'output'))
@@ -210,8 +210,8 @@ def test_canary_publisher_consumes_staged_bytes_and_writes_pointer_last(tmp_path
     bundle = release / filename
     with zipfile.ZipFile(bundle, 'w') as archive:
         archive.writestr('AppxMetadata/AppxBundleManifest.xml',
-                         '<Bundle><Identity Name="Beam.BeamBundledCanary" '
-                         'Publisher="CN=Beam Inc., O=Beam Inc., L=Austin, S=Texas, C=US" '
+                         '<Bundle><Identity Name="BeamAI.BeamBundledCanary" '
+                         'Publisher="CN=Beam AI Inc., O=Beam AI Inc., L=Austin, S=Texas, C=US" '
                          f'Version="{version}"/></Bundle>')
     tested_bytes = bundle.read_bytes()
     jobs = _workflow()['jobs']

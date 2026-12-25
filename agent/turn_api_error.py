@@ -18,8 +18,9 @@ from typing import Any, Dict, Optional
 from agent.api_error_summary import is_provider_stream_parse_error
 from agent.error_classifier import RETRYABLE_CLIENT_REASONS, FailoverReason, classify_api_error
 from agent.turn_overflow import recover_from_overflow
+from agent.turn_retry_state import MAX_RECOVERY_CONTINUES
 from agent.turn_recovery import (
-    _NONRETRYABLE_LABELS, abort_turn_on_interrupt, compute_error_backoff, free_tier_cooldown_ends_turn,
+    _NONRETRYABLE_LABELS, abort_turn_on_interrupt, compute_error_backoff,
     interruptible_backoff_sleep, log_api_error_attempt,
     max_retries_exhausted_result, nonretryable_client_error_result, recover_after_classification,
     recover_before_classification, route_classified_error, settle_delivered_partial,
@@ -83,7 +84,9 @@ def handle_api_error(
         agent, api_error, messages=messages, api_messages=api_messages, api_kwargs=api_kwargs,
         active_system_prompt=active_system_prompt,
     )
-    if _recovered:
+    if _recovered and getattr(_retry, "recovery_continues", 0) < MAX_RECOVERY_CONTINUES:
+        if hasattr(_retry, "recovery_continues"):
+            _retry.recovery_continues += 1
         return _verdict("continue")
 
     status_code = getattr(api_error, "status_code", None)
@@ -133,7 +136,9 @@ def handle_api_error(
         agent, api_error, classified, _retry, status_code=status_code, error_context=error_context,
         messages=messages, api_messages=api_messages,
     )
-    if _recovered:
+    if _recovered and getattr(_retry, "recovery_continues", 0) < MAX_RECOVERY_CONTINUES:
+        if hasattr(_retry, "recovery_continues"):
+            _retry.recovery_continues += 1
         return _verdict("continue")
 
     retry_count += 1
@@ -353,13 +358,7 @@ def settle_unrecovered_error(
             base_url=_base, model=_model, delivered=_delivered,
         ))
 
-    # An attended session on the free model does not sit through a long cooldown: end the attempt
-    # cycle now (fallback, else the reset time and the ways forward); the copy counts attempts made.
     attempts_made = min(retry_count, max_retries)
-    if is_rate_limited and retry_count < max_retries and free_tier_cooldown_ends_turn(agent, api_error, _base):
-        logger.info("%sFree-tier cooldown outlasts the attended wait — ending retries after attempt %s",
-                    agent.log_prefix, retry_count)
-        retry_count = max_retries
     if retry_count >= max_retries:
         # Before fallback, rebuild the primary client once per API call block for
         # transient transport errors (stale pool, TCP reset).

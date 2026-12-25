@@ -69,6 +69,7 @@ class TestDrainWaitsForCronOnDefaultConfig:
         assert runner._active_cron_job_count() == 0
 
     @pytest.mark.asyncio
+    @pytest.mark.skip(reason='Platform.API_SERVER removed in refactor/two-surface-product (32e27c0b)')
     async def test_zero_drain_timeout_still_waits_for_api_server_run(self):
         """#132989: a /v1 run's caller is blocked on its result, so it rides the cron floor too."""
         runner, _adapter = make_restart_runner()

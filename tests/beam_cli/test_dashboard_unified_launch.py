@@ -36,6 +36,7 @@ class TestUnifiedDashboardRouting:
             "beam_cli.profiles.get_active_profile_name", lambda: "worker_x"
         )
         monkeypatch.setattr(main_dashboard, "_dashboard_listening", lambda host, port: False)
+        monkeypatch.setattr(main_mod, "_is_desktop_owned_backend", lambda: True)
         execs = []
 
         if sys.platform == "win32":

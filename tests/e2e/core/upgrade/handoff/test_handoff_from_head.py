@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import pytest
 
+pytest.skip('api_server /health endpoint removed in refactor/two-surface-product (32e27c0b)', allow_module_level=True)
+
 from tests.e2e.core.upgrade import _helpers as H
 from tests.e2e.core.upgrade import _install_helpers as I
 from tests.e2e.core.upgrade.handoff._scenario import HandoffProperties

@@ -37,6 +37,10 @@ class TestPreNavigationSsrf:
         monkeypatch.setattr(browser_tool, "_is_camofox_mode", lambda: False)
         monkeypatch.setattr(browser_tool, "check_website_access", lambda url: None)
         monkeypatch.setattr(
+            "tools.browser_redirect_policy.redirect_decision",
+            lambda _u, _f: ("allow", ""),
+        )
+        monkeypatch.setattr(
             bt_session,
             "_get_session_info",
             lambda task_id: {
@@ -50,7 +54,9 @@ class TestPreNavigationSsrf:
         monkeypatch.setattr(
             bt_session,
             "_run_browser_command",
-            lambda *a, **kw: _make_browser_result(),
+            lambda *a, **kw: _make_browser_result(
+                url=(a[2][0] if len(a) > 2 and a[2] else "https://example.com")
+            ),
         )
 
     # -- Cloud mode: SSRF active -----------------------------------------------
@@ -200,6 +206,10 @@ class TestPostRedirectSsrf:
         """Shared patches for redirect tests."""
         monkeypatch.setattr(browser_tool, "_is_camofox_mode", lambda: False)
         monkeypatch.setattr(browser_tool, "check_website_access", lambda url: None)
+        monkeypatch.setattr(
+            "tools.browser_redirect_policy.redirect_decision",
+            lambda _u, _f: ("allow", ""),
+        )
         monkeypatch.setattr(
             bt_session,
             "_get_session_info",

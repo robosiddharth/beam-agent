@@ -1,17 +1,9 @@
-import type {
-  ConnectorAccountRow,
-  ConnectorCatalogRow,
-  ConnectorRow as ConnectorListRow,
-  ConnectorPolicyGetResult,
-  ConnectorPolicyLayer,
-  McpRuntimeStatus,
-  McpServerRuntimeRow,
-  McpServerSummary
-} from '@beam/shared'
+import type { McpRuntimeStatus, McpServerRuntimeRow, McpServerSummary } from '@beam/shared'
 
 import type { McpCatalogEntry } from '@/beam'
 import { connectorTitle } from '@/lib/connector-tools'
 import { type McpServers, serverEnabled } from '@/lib/mcp-servers'
+import type { ConnectorAccountRow, ConnectorCatalogRow, ConnectorRow as ConnectorListRow, ConnectorPolicyGetResult, ConnectorPolicyLayer } from '@/types/connectors-compat'
 
 import { canAuthenticate } from '../../mcp/mcp-status'
 import { toolRows } from '../derive-tools'

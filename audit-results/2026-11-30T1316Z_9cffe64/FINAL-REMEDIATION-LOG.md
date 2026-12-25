@@ -9,12 +9,12 @@
 | `beam_cli/quiet_single_query.py` | Record `ppid` in `write_turn_report` and accept `ppid == pid` in `read_turn_report` for Windows venv trampoline shims |
 | `apps/desktop/src/components/onboarding/index.tsx` | Fix `portalOverlay` infinite self-recursion (`createPortal(overlay, document.body)`), fix 2 ESLint import-order errors, and remove unused `ChevronDown` (`0` ESLint errors) |
 | `apps/desktop/src/lib/plugin-catalog.ts` | Update `CATALOG_PICKER_URL` to `/marketplace?kind=plugins&embed=picker` (`200 OK`) and enforce `response.url` hostname check in `lookupFromFeed` to fail closed on off-origin redirects |
-| `.github/workflows/desktop-bundle-smoke.yml`, `install-e2e-macos-run.yml`, `install-e2e-windows-run.yml`, `tests/install/macos-desktop-e2e.sh`, `windows-e2e.ps1` | Remove all 5 `beam-assets.nousresearch.com` / `hermes-assets.nousresearch.com` references |
+| `.github/workflows/desktop-bundle-smoke.yml`, `install-e2e-macos-run.yml`, `install-e2e-windows-run.yml`, `tests/install/macos-desktop-e2e.sh`, `windows-e2e.ps1` | Remove all 5 `beam-assets.example.com` / `hermes-assets.example.com` references |
 | `tests/beam_cli/test_backup.py` | Fix Windows path/newline/mode/PATH portability and isolate `LOCALAPPDATA` in `_no_real_gateway_service` |
 | `tests/beam_cli/test_web_server_skills_profiles.py` | Align `/api/skills/hub/install` spawn assertion with `--category beam` |
 | `tests/tui_gateway/test_hosted_room_two_gateway_scoped.py` | Guard optional `aiohttp` import with `pytest.importorskip("aiohttp")` |
-| `tests/beam_cli/test_marketplace_url_policy.py` | Repository-level test enforcing strict `https://hermes-agent.nousresearch.com`-only Nous/Hermes URL isolation |
-| `apps/desktop/electron/hub-iframe-policy.ts`, `main.ts`, `window-open-policy.test.ts` | Remove unapproved `https://nousresearch.github.io` (`BEAM_HUB_FALLBACK_ORIGIN`) |
+| `tests/beam_cli/test_marketplace_url_policy.py` | Repository-level test enforcing strict `https://hub.example.invalid`-only Nous/Hermes URL isolation |
+| `apps/desktop/electron/hub-iframe-policy.ts`, `main.ts`, `window-open-policy.test.ts` | Remove unapproved `https://example.github.io` (`BEAM_HUB_FALLBACK_ORIGIN`) |
 | `apps/desktop/src/app/capabilities/skills/embedded-hub-picker.tsx` | Update `HUB_PICKER_URL` to `/marketplace?kind=skills&embed=picker` (`200 OK`) |
 | `apps/desktop/electron/git-worktree-ops.test.ts` | Set `GIT_CEILING_DIRECTORIES = os.tmpdir()` to isolate from ancestor `C:\Users\anushka\.git` |
 | `tests/install/e2e-assets/window-input.cjs` | Support `globalThis.beamDesktop \|\| globalThis.hermesDesktop` zoom bridge |

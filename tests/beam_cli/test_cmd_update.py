@@ -122,8 +122,8 @@ class TestGitTrampolineSelfHeal:
 
         candidates = _portable_git_candidates()
         assert candidates[0] == (
-            root / "git" / "mingw64" / "libexec" / "git-core" / "git.exe"
+            root / "git" / "ucrt64" / "libexec" / "git-core" / "git.exe"
         )
-        assert candidates[1] == (
-            profile_home / "git" / "mingw64" / "libexec" / "git-core" / "git.exe"
+        assert candidates[4] == (
+            profile_home / "git" / "ucrt64" / "libexec" / "git-core" / "git.exe"
         )

@@ -1,0 +1,31 @@
+{
+  "description": "Control TV audio volume and muting.",
+  "name": "tv_volume",
+  "parameters": {
+    "properties": {
+      "action": {
+        "description": "Volume action ('up', 'down', 'mute', 'unmute', or 'get')",
+        "enum": [
+          "up",
+          "down",
+          "mute",
+          "unmute",
+          "get"
+        ],
+        "type": "string"
+      },
+      "level": {
+        "description": "Exact volume level percentage (0 to 100)",
+        "maximum": 100,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "tv": {
+        "description": "Optional TV name or room",
+        "type": "string"
+      }
+    },
+    "required": [],
+    "type": "object"
+  }
+}

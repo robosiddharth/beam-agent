@@ -98,7 +98,13 @@ def is_camofox_mode() -> bool:
     written, a set ``CAMOFOX_URL`` still activates Camofox). A CDP override (``BROWSER_CDP_URL``
     env or ``browser.cdp_url``, same precedence as ``browser_tool_cdp._get_cdp_override()``) wins.
     """
-    if os.getenv("BROWSER_CDP_URL", "").strip() or _config_cdp_url():
+    from agent.secret_scope import is_multiplex_active
+    if is_multiplex_active():
+        from tools.browser_tool_cdp import get_profile_cdp_url
+        cdp_override = get_profile_cdp_url()
+    else:
+        cdp_override = os.getenv("BROWSER_CDP_URL", "").strip()
+    if cdp_override or _config_cdp_url():
         return False
     try:
         from tools.tool_backend_helpers import read_selection

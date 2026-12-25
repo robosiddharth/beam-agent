@@ -464,59 +464,6 @@ def test_codex_worker_final_save_is_atomic_with_cancel_delete(tmp_path, monkeypa
 
 
 
-def test_beam_dashboard_poller_preserves_effective_scope_when_token_omits_scope(monkeypatch):
-    from beam_cli import auth as auth_mod
-
-    session_id = "beam-effective-scope-test"
-    _web_server_oauth._oauth_sessions[session_id] = {
-        "session_id": session_id,
-        "provider": "beam",
-        "flow": "device_code",
-        "created_at": time.time(),
-        "status": "pending",
-        "error_message": None,
-        "portal_base_url": "https://portal.beam.eco",
-        "client_id": "beam-cli",
-        "device_code": "device-code",
-        "interval": 5,
-        "expires_at": time.time() + 600,
-        "scope": auth_mod.DEFAULT_BEAM_SCOPE,
-    }
-    captured_state = {}
-
-    def fake_refresh_beam_oauth_from_state(state, **kwargs):
-        captured_state.update(state)
-        return {**state, "agent_key": "jwt-agent-key"}
-
-    monkeypatch.setattr(
-        auth_mod,
-        "_poll_for_token",
-        lambda **kwargs: {
-            "access_token": "access-token",
-            "refresh_token": "refresh-token",
-            "expires_in": 3600,
-            "token_type": "Bearer",
-        },
-    )
-    monkeypatch.setattr(
-        auth_mod,
-        "refresh_beam_oauth_from_state",
-        fake_refresh_beam_oauth_from_state,
-    )
-    monkeypatch.setattr(auth_mod, "persist_beam_credentials", lambda state: None)
-
-    try:
-        _web_server_oauth._beam_plain_poller(session_id)
-        assert captured_state["scope"] == auth_mod.DEFAULT_BEAM_SCOPE
-        assert _web_server_oauth._oauth_sessions[session_id]["status"] == "approved"
-    finally:
-        _web_server_oauth._oauth_sessions.pop(session_id, None)
-
-
-
-
-
-
 def test_anthropic_dashboard_oauth_is_removed_and_external():
     """Anthropic subscription OAuth is not minted by the dashboard anymore."""
 
@@ -790,3 +737,107 @@ def test_dashboard_poller_saves_only_into_the_profile_the_login_started_in(tmp_p
         _web_server_oauth._oauth_sessions.pop(sid, None)
 
     assert saved_into == ([] if event == "cancel" else [str(coder_home)])
+
+
+def test_codex_device_code_timeout_cancels_and_evicts(monkeypatch):
+    import asyncio
+    from fastapi import HTTPException
+
+    captured = {}
+
+    def _fake_start_poller(_target, sid, prefix="oauth-poll"):
+        captured["sid"] = sid
+        captured["sess"] = _web_server_oauth._oauth_sessions[sid]
+
+    real_monotonic = _rt_oauth.time.monotonic
+    ticks = {"n": 0}
+
+    def _fake_monotonic():
+        ticks["n"] += 1
+        return 0.0 if ticks["n"] == 1 else real_monotonic() + 20.0
+
+    monkeypatch.setattr(_rt_oauth, "_start_poller", _fake_start_poller)
+    monkeypatch.setattr(_rt_oauth.time, "monotonic", _fake_monotonic)
+
+    with pytest.raises(HTTPException) as exc_info:
+        asyncio.run(_rt_oauth._start_codex_device_code(profile=None))
+
+    assert exc_info.value.status_code == 504
+    assert captured["sess"]["cancelled"] is True
+    assert captured["sid"] not in _web_server_oauth._oauth_sessions
+
+
+@pytest.mark.parametrize("payload", [None, "oops", {}, {"user_code": "A", "verification_uri": "https://m.test"}])
+def test_minimax_device_code_malformed_json_returns_502(payload):
+    with patch(
+        "beam_cli.auth._minimax_request_user_code",
+        return_value=payload,
+    ), patch(
+        "beam_cli.auth._minimax_pkce_pair",
+        return_value=("verifier-stub", "challenge-stub", "stub-state"),
+    ):
+        resp = client.post("/api/providers/oauth/minimax-oauth/start", headers=HEADERS)
+
+    assert resp.status_code == 502, resp.text
+
+
+@pytest.mark.parametrize("payload", [None, "oops", {}, {"device_code": "d", "user_code": "A"}])
+def test_xai_device_code_malformed_json_returns_502(payload):
+    with patch("beam_cli.auth._xai_oauth_request_device_code", return_value=payload):
+        resp = client.post("/api/providers/oauth/xai-oauth/start", headers=HEADERS)
+
+    assert resp.status_code == 502, resp.text
+
+
+def test_minimax_and_xai_non_json_response_returns_502():
+    import json
+
+    bad_json = json.JSONDecodeError("Expecting value", "<html>", 0)
+    with patch("beam_cli.auth._minimax_request_user_code", side_effect=bad_json), patch(
+        "beam_cli.auth._minimax_pkce_pair",
+        return_value=("verifier-stub", "challenge-stub", "stub-state"),
+    ):
+        resp_mm = client.post("/api/providers/oauth/minimax-oauth/start", headers=HEADERS)
+    assert resp_mm.status_code == 502, resp_mm.text
+
+    with patch("beam_cli.auth._xai_oauth_request_device_code", side_effect=bad_json):
+        resp_xai = client.post("/api/providers/oauth/xai-oauth/start", headers=HEADERS)
+    assert resp_xai.status_code == 502, resp_xai.text
+
+
+def test_minimax_device_code_scopes_base_url_and_disables_redirects(monkeypatch):
+    import asyncio
+
+    seen = {}
+
+    @contextlib.contextmanager
+    def _fake_scope(profile):
+        seen["profile"] = profile
+        monkeypatch.setenv("MINIMAX_PORTAL_BASE_URL", "https://scoped.minimax.test/")
+        yield
+
+    async def _fake_httpx_call(fn, timeout=15.0, **client_kwargs):
+        seen["follow_redirects"] = client_kwargs.get("follow_redirects")
+        return fn(None)
+
+    def _fake_request(**kwargs):
+        seen["portal_base_url"] = kwargs["portal_base_url"]
+        return {
+            "user_code": "ABCD-1234",
+            "verification_uri": "https://scoped.minimax.test/verify",
+            "expired_in": 600,
+            "interval": 2000,
+        }
+
+    monkeypatch.setattr(_rt_oauth, "_config_profile_scope", _fake_scope)
+    monkeypatch.setattr(_rt_oauth, "_httpx_call", _fake_httpx_call)
+    monkeypatch.setattr(_rt_oauth, "_start_poller", lambda *a, **k: None)
+    monkeypatch.setattr("beam_cli.auth._minimax_request_user_code", _fake_request)
+    monkeypatch.setattr("beam_cli.auth._minimax_pkce_pair", lambda: ("v", "c", "s"))
+
+    result = asyncio.run(_rt_oauth._start_minimax_device_code(profile="coder"))
+    _web_server_oauth._oauth_sessions.pop(result["session_id"], None)
+
+    assert seen["profile"] == "coder"
+    assert seen["portal_base_url"] == "https://scoped.minimax.test"
+    assert seen["follow_redirects"] is False

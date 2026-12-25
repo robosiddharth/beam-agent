@@ -30,6 +30,8 @@ from collections import Counter
 
 import pytest
 
+pytest.skip("kanban worker CLI mode removed in refactor/two-surface-product", allow_module_level=True)
+
 from tests.e2e.core.kanban._helpers import PY, Board, pid_alive, wait_until
 from tests.fakes.fake_llm_provider import FakeLLMServer, Text, ToolCall
 

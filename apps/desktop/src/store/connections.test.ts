@@ -98,8 +98,8 @@ const {
 const registry: DesktopConnectionsRegistry = {
   connections: [
     { id: 'local', kind: 'local', label: 'This device', tokenPreview: null, tokenSet: false },
-    { id: 'homelab', kind: 'remote', label: 'Homelab', tokenPreview: '...abc', tokenSet: true },
-    { id: 'work-vps', kind: 'remote', label: 'Work VPS', tokenPreview: '...xyz', tokenSet: true }
+    { id: 'homelab', kind: 'ssh', label: 'Homelab', tokenPreview: '...abc', tokenSet: true },
+    { id: 'work-vps', kind: 'ssh', label: 'Work VPS', tokenPreview: '...xyz', tokenSet: true }
   ],
   primary: 'local',
   secureTokenStorage: true,
@@ -416,72 +416,6 @@ describe('selectConnection', () => {
     expect(setLastUsed).not.toHaveBeenCalled()
     expect($connection.get()?.connectionId).toBe('local')
   })
-
-  it.each(['remote', 'cloud'] as const)(
-    'requires protected REST auth on a warm %s socket before discarding the current workspace',
-    async kind => {
-      const oauthRegistry: DesktopConnectionsRegistry = {
-        ...registry,
-        connections: registry.connections.map(connection =>
-          connection.id === 'homelab' ? { ...connection, kind, authMode: 'oauth' } : connection
-        )
-      }
-
-      setConnectionsRegistry(oauthRegistry)
-      const source = { connectionId: 'work-vps', mode: 'remote' as const, profile: 'research', registryScoped: true }
-      $connection.set(source)
-      $activeGatewayProfile.set('research')
-      $activeSessionId.set('source-runtime')
-      $newChatProfile.set('research')
-      $showAllProfiles.set(true)
-      setApiRequestConnection('work-vps')
-      setApiRequestProfile('research')
-      setLastUsed.mockImplementationOnce(async id => ({ ok: true, registry: { ...oauthRegistry, lastUsed: id } }))
-
-      // A retained socket already passed its handshake; opening it succeeds
-      // even though fresh REST requests no longer authenticate. Connectivity
-      // errors must also preserve the workspace, without being called sign-in.
-      const expired = new Error(kind === 'remote' ? '401 Unauthorized: no_cookie' : '403 Forbidden: session expired')
-      const offline = new Error('net::ERR_CONNECTION_RESET')
-      api.mockRejectedValueOnce(expired).mockRejectedValueOnce(offline)
-
-      for (const error of [expired, offline]) {
-        await expect(selectConnection('homelab', { profile: 'scout' })).rejects.toBe(error)
-        expect($connection.get()).toBe(source)
-        expect($activeConnectionId.get()).toBe('work-vps')
-        expect($activeGatewayProfile.get()).toBe('research')
-        expect($activeSessionId.get()).toBe('source-runtime')
-        expect($newChatProfile.get()).toBe('research')
-        expect($showAllProfiles.get()).toBe(true)
-        expect($pendingConnectionId.get()).toBeNull()
-        expect($gatewaySwitching.get()).toBe(false)
-        expect(ensureGatewayAgent).not.toHaveBeenCalled()
-        expect(beginGatewaySwitch).not.toHaveBeenCalled()
-        expect(wipeSessionListsForGatewaySwitch).not.toHaveBeenCalled()
-        expect(requestFreshSession).not.toHaveBeenCalled()
-        expect(refreshActiveProfile).not.toHaveBeenCalled()
-        expect(setLastUsed).not.toHaveBeenCalled()
-      }
-
-      // Auth is refreshed externally; the very next click must work with the
-      // same module and warm socket, without a cached failed readiness result.
-      await selectConnection('homelab', { profile: 'scout' })
-      expect(api.mock.calls.map(call => (call as unknown[])[0])).toEqual(
-        Array.from({ length: 3 }, () =>
-          expect.objectContaining({ connectionId: 'homelab', profile: 'scout', path: '/api/profiles' })
-        )
-      )
-      expect(openGatewayAgent.mock.calls).toEqual(Array.from({ length: 3 }, () => ['homelab', 'scout']))
-      expect(ensureGatewayAgent).toHaveBeenCalledTimes(1)
-      expect(beginGatewaySwitch).toHaveBeenCalledTimes(1)
-      expect(api.mock.invocationCallOrder[2]).toBeLessThan(beginGatewaySwitch.mock.invocationCallOrder[0])
-      expect($activeConnectionId.get()).toBe('homelab')
-      expect($newChatProfile.get()).toBe('scout')
-      expect($showAllProfiles.get()).toBe(false)
-      expect($activeSessionId.get()).toBeNull()
-      expect(setLastUsed).toHaveBeenCalledWith('homelab')
-    }
-  )
 
   it('an activation that does not land after the wipe lowers the barrier and repaints the still-active source', async () => {
     setConnectionsRegistry(registry)

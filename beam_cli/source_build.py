@@ -89,28 +89,9 @@ def prepare_launch_dependencies(project_root: Path, *, env: dict) -> None:
     prepare_source_dependencies(project_root, workspaces, env=env)
 
 
-def build_source_tui(project_root: Path, *, env: dict) -> None:
-    run_source_script(project_root, "scripts/build/tui.mjs", env=env, label="Building the TUI")
-
-
-def build_source_web(project_root: Path, *, env: dict, icons: Path | None = None) -> None:
-    # Bounded build (#63338): the Vite/Rolldown dashboard build saturates small
-    # hosts; cap the V8 heap and the native bundler's rayon thread pool.
-    from beam_cli.web_build_limits import apply_web_build_limits
-
-    apply_web_build_limits(env)
-    # Default-brand icons are committed; installs never render them.
-    icons = icons or project_root
-    run_source_script(project_root, "scripts/build/web.mjs", "--source", str(project_root),
-                      "--icons", str(icons), "--out", str(project_root / "beam_cli/web_dist"), env=env,
-                      label="Building the web UI")
-
-
 def source_frontends(project_root: Path) -> tuple[str, ...]:
-    """The frontend workspaces this checkout carries. A source slice without them
-    (python-only installs, the installer's acceptance fixture) has no products
-    to build; it still publishes commands and runs the maintenance tail."""
-    return tuple(name for name in ("ui-tui", "web") if (project_root / name / "package.json").is_file())
+    """The frontend workspaces this checkout carries."""
+    return ()
 
 
 class ProductBuildError(RuntimeError):
@@ -155,10 +136,10 @@ def build_update_products(project_root: Path, *, desktop: bool) -> None:
 
     attempt("feature dependencies", lambda: _install_configured_features_missing_deps(project_root))
     frontends = source_frontends(project_root)
-    if frontends:
+    workspaces = frontends + (("apps/desktop",) if desktop else ())
+    if workspaces:
         desktop_built = False
         env: dict = {}
-        workspaces = frontends + (("apps/desktop",) if desktop else ())
         publish_stage("Updating Node dependencies")
 
         def node_dependencies(selected: tuple[str, ...]) -> None:
@@ -171,9 +152,9 @@ def build_update_products(project_root: Path, *, desktop: bool) -> None:
         # Every product compiles from these node_modules: without them there is nothing to build.
         prepared = attempt("Node dependencies", lambda: node_dependencies(workspaces))
         desktop_skipped = False
-        if not prepared and desktop and env:
+        if not prepared and desktop and env and frontends:
             # Only apps/desktop brings native addons (node-pty, electron) into the union: a host
-            # whose compiler cannot build them must still get the TUI and web UI it runs.
+            # whose compiler cannot build them must still get the remaining frontends.
             print("  → Retrying Node dependencies without the desktop app")
             failed = failures.pop()
             prepared = desktop_skipped = attempt("Node dependencies", lambda: node_dependencies(frontends))
@@ -184,23 +165,6 @@ def build_update_products(project_root: Path, *, desktop: bool) -> None:
             print("  ⓘ If this host never runs the desktop app, `beam uninstall --gui` removes it "
                   "and future updates stop building it.")
         if prepared:
-            # An update that changed no TUI/web input reuses the receipted output, as the
-            # launch path already does; recompiling it produces the same bytes. Desktop
-            # additionally needs the packaged app to name HEAD (its baked stamp carries the
-            # commit), so it is reused only when HEAD did not move: "Already up to date",
-            # a retried tail, a takeover re-entry.
-            if "ui-tui" in frontends:
-                if source_product_current(project_root, "tui", project_root / "ui-tui/dist"):
-                    print("  ✓ TUI is up to date")
-                else:
-                    publish_stage("Building the TUI")
-                    attempt("TUI build", lambda: build_source_tui(project_root, env=env))
-            if "web" in frontends:
-                if source_product_current(project_root, "web", project_root / "beam_cli/web_dist"):
-                    print("  ✓ Web UI is up to date")
-                else:
-                    publish_stage("Building the web UI")
-                    attempt("web UI build", lambda: build_source_web(project_root, env=env))
             if desktop and not desktop_skipped:
                 desktop_built = attempt("desktop app build", lambda: _build_desktop_product(project_root, env, publish_stage))
                 desktop_reason = failures[-1][0] if not desktop_built else ""

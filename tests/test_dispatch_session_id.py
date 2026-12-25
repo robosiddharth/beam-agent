@@ -19,7 +19,8 @@ class TestSessionIdForwarding:
     def test_standard_path_forwards_session_id(self):
         """registry.dispatch receives session_id on the normal tool path."""
         captured = {}
-        with patch("model_tools.registry", _make_registry(captured)):
+        with patch("model_tools.registry", _make_registry(captured)), \
+             patch("tools.tool_disclosure.needs_tool_disclosure", return_value=False):
             from model_tools import handle_function_call
             handle_function_call(
                 "web_search",
@@ -33,7 +34,8 @@ class TestSessionIdForwarding:
     def test_execute_code_path_forwards_session_id(self):
         """registry.dispatch receives session_id on the execute_code path."""
         captured = {}
-        with patch("model_tools.registry", _make_registry(captured)):
+        with patch("model_tools.registry", _make_registry(captured)), \
+             patch("tools.tool_disclosure.needs_tool_disclosure", return_value=False):
             from model_tools import handle_function_call
             handle_function_call(
                 "execute_code",

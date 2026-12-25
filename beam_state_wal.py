@@ -627,9 +627,6 @@ def apply_database_pragmas(conn: sqlite3.Connection, *, db_label: str = "state.d
     (pages), ``journal_size_limit`` (bytes), ``synchronous`` (unset leaves the compile-time default, which differs
     between bundled/distro/Homebrew builds). Best-effort: failures are ignored so DB init never breaks on a
     malformed section. Applied to ALL connection types: writer, read_only, WAL readers."""
-    # Resilience: eliminate concurrency locks with a 5s busy timeout on every connection.
-    with contextlib.suppress(sqlite3.Error):
-        conn.execute("PRAGMA busy_timeout=5000")
     try:
         from beam_cli.config import cfg_get, load_config_readonly  # local: avoids a circular import
         cfg = load_config_readonly()

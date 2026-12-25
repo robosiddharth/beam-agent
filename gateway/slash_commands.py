@@ -28,7 +28,6 @@ from gateway.session_transcript import TranscriptReadError
 from gateway.slash_commands_goals import GatewayGoalCommandsMixin
 from gateway.slash_commands_model import GatewayModelCommandsMixin
 from gateway.slash_commands_session import GatewaySessionCommandsMixin
-from gateway.slash_commands_login import GatewayLoginCommandsMixin
 from gateway.slash_commands_status import GatewayStatusCommandsMixin, history_unreadable
 from beam_cli.config import atomic_config_write, cfg_get
 from utils import atomic_json_write, is_truthy_value
@@ -167,7 +166,6 @@ def _home_thread_from_source(source) -> Optional[str]:
 
 
 class GatewaySlashCommandsMixin(
-    GatewayLoginCommandsMixin,
     GatewayModelCommandsMixin,
     GatewaySessionCommandsMixin,
     GatewayStatusCommandsMixin,
@@ -1271,7 +1269,7 @@ class GatewaySlashCommandsMixin(
         import json
         from gateway.run import _beam_home, _resolve_beam_bin
         from beam_cli.config import is_managed, format_managed_message
-        # Block non-messaging platforms (API server, webhooks, ACP); plugin platforms with
+        # Block non-messaging platforms; plugin platforms with
         # allow_update_command=True are also allowed.
         src = event.source
         if src.platform not in self._UPDATE_ALLOWED_PLATFORMS:

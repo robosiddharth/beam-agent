@@ -71,8 +71,6 @@ _PLATFORM_DEFAULTS: dict[str, dict[str, Any]] = {
     "dingtalk": _TIER_LOW,
     "email": _TIER_MINIMAL,
     "sms": _TIER_MINIMAL,
-    "webhook": _TIER_MINIMAL,
-    "api_server": {**_TIER_HIGH, "tool_preview_length": 0},
 }
 
 _TIERS = {"high": _TIER_HIGH, "medium": _TIER_MEDIUM, "low": _TIER_LOW, "minimal": _TIER_MINIMAL}

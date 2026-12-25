@@ -33,7 +33,7 @@ from beam_cli.web_server_messaging import (
     _TelegramOnboardingPairing, _WhatsAppOnboardingSession, _messaging_platform_catalog, _telegram_onboarding_error_message, _telegram_onboarding_lock, _telegram_onboarding_pairings, _whatsapp_onboarding_payload, _whatsapp_onboarding_sessions,
 )
 from beam_cli.web_routers._common import (
-    REDACTED_CREDENTIAL_WRITE_DETAIL, http_failure, is_redacted_credential_preview,
+    REDACTED_CREDENTIAL_WRITE_DETAIL, config_write_scope, http_failure, is_redacted_credential_preview,
     redacted_credential_preview,
 )
 from beam_cli.web_models import (
@@ -622,6 +622,25 @@ async def get_whatsapp_onboarding_status(pairing_id: str):
         return _whatsapp_onboarding_payload(pairing_id, record)
 
 
+def _whatsapp_profile_matches(requested: Optional[str], record_profile: Optional[str]) -> bool:
+    """True when ``requested`` and ``record_profile`` refer to the same profile."""
+    from beam_cli.profiles import profile_matches_home
+    from beam_cli.web_server_profiles import _is_current_profile
+
+    req_cur = _is_current_profile(requested)
+    rec_cur = _is_current_profile(record_profile)
+    if req_cur and rec_cur:
+        return True
+    req = (requested or "").strip()
+    rec = (record_profile or "").strip()
+    if req == rec:
+        return True
+    process_home = get_process_beam_home()
+    return (req_cur or profile_matches_home(req, process_home)) and (
+        rec_cur or profile_matches_home(rec, process_home)
+    )
+
+
 @router.post("/api/messaging/whatsapp/onboarding/{pairing_id}/apply")
 async def apply_whatsapp_onboarding(pairing_id: str, body: WhatsAppOnboardingApply, profile: Optional[str] = None):
     with _whatsapp_onboarding_lock:
@@ -634,9 +653,14 @@ async def apply_whatsapp_onboarding(pairing_id: str, body: WhatsAppOnboardingApp
             allowed_users = record.account_phone or record.account_id or ""
         record_profile = record.profile
 
-    effective_profile = body.profile or profile or record_profile
-    with _onboarding_save_errors("WhatsApp onboarding apply failed", "Failed to save WhatsApp setup."):
-        with _config_profile_scope(effective_profile):
+    if body.profile and not _whatsapp_profile_matches(body.profile, record_profile):
+        raise HTTPException(status_code=403, detail="WhatsApp setup session belongs to a different profile.")
+    if profile and not _whatsapp_profile_matches(profile, record_profile):
+        raise HTTPException(status_code=403, detail="WhatsApp setup session belongs to a different profile.")
+    effective_profile = record_profile
+
+    def _save() -> None:
+        with config_write_scope(effective_profile):
             save_env_value("WHATSAPP_MODE", mode)
             save_env_value("WHATSAPP_DM_POLICY", "pairing")
             # Blank means "keep the existing allowlist"; explicit clearing
@@ -646,10 +670,13 @@ async def apply_whatsapp_onboarding(pairing_id: str, body: WhatsAppOnboardingApp
             save_env_value("WHATSAPP_ENABLED", "true")
             _write_platform_enabled("whatsapp", True)
 
+    with _onboarding_save_errors("WhatsApp onboarding apply failed", "Failed to save WhatsApp setup."):
+        await asyncio.to_thread(_save)
+
     with _whatsapp_onboarding_lock:
         _whatsapp_onboarding_sessions.pop(pairing_id, None)
 
-    restart_result = _restart_gateway_after_whatsapp_onboarding(effective_profile)
+    restart_result = await asyncio.to_thread(_restart_gateway_after_whatsapp_onboarding, effective_profile)
     return {"ok": True, "platform": "whatsapp", "needs_restart": not restart_result["restart_started"], **restart_result}
 
 
@@ -657,9 +684,10 @@ async def apply_whatsapp_onboarding(pairing_id: str, body: WhatsAppOnboardingApp
 async def cancel_whatsapp_onboarding(pairing_id: str):
     with _whatsapp_onboarding_lock:
         record = _whatsapp_onboarding_sessions.pop(pairing_id, None)
+        if record:
+            record.status = "cancelled"
     if record:
-        record.status = "cancelled"
-        _terminate_whatsapp_pairing(record.proc)
+        await asyncio.to_thread(_terminate_whatsapp_pairing, record.proc)
     return {"ok": True}
 
 
@@ -791,7 +819,7 @@ async def apply_telegram_onboarding(pairing_id: str, body: TelegramOnboardingApp
     effective_profile = body.profile or profile
 
     def _apply():
-        with _profile_scope(effective_profile):
+        with config_write_scope(effective_profile):
             save_env_value("TELEGRAM_BOT_TOKEN", bot_token)
             save_env_value("TELEGRAM_ALLOWED_USERS", ",".join(allowed_user_ids))
             _write_platform_enabled("telegram", True)
@@ -841,44 +869,9 @@ async def get_messaging_platforms(profile: Optional[str] = None):
 
 
 def _multiplex_port_binding_conflict(platform_id: str, requested_profile: Optional[str]) -> Optional[str]:
-    """Reason enabling ``platform_id`` on the target profile is pointless under a multiplexed
-    gateway, or ``None`` when allowed.
-
-    With ``gateway.multiplex_profiles`` on, the default profile's listener already mirrors
-    ``api_server`` and ``webhook`` at ``/p/<profile>/`` for every profile, so a SECONDARY must not
-    enable a second one. Every other inbound-port platform (Twilio, LINE, Teams, ...) IS allowed on a
-    secondary: the gateway serves it on the shared listener at ``/p/<profile>/<path>``.
-    """
-    from gateway.config import SHARED_LISTENER_MIRROR_PLATFORMS
-
-    if platform_id not in SHARED_LISTENER_MIRROR_PLATFORMS:
-        return None
-
-    requested = (requested_profile or "").strip()
-    if not requested or requested.lower() == "current":
-        from beam_cli.profiles import get_active_profile_name
-
-        # The dashboard's own profile. "custom" (unrecognized BEAM_HOME) is outside
-        # the profiles tree, so a multiplexed gateway never serves it.
-        target = get_active_profile_name()
-    else:
-        _resolve_profile_dir(requested)  # same 400/404 as _profile_scope
-        target = requested
-    if target in ("default", "custom"):
-        return None
-
-    # The flag that matters is the one the shared gateway settled at startup: its served record when
-    # it runs, else the DEFAULT profile's explicit config (plus the process-wide
-    # GATEWAY_MULTIPLEX_PROFILES override). An unset flag is decided by the gateway, not guessed here.
-    from beam_cli.gateway_multiplex_mode import default_gateway_multiplexes
-    if not default_gateway_multiplexes():
-        return None
-
-    return (
-        f"Cannot enable '{platform_id}' on profile '{target}': gateway.multiplex_profiles is on and the "
-        f"default profile's listener already serves it for every profile at /p/{target}/. Configure it "
-        "on the default profile instead (disabling or clearing it here is still allowed)."
-    )
+    """No shared-listener mirror platforms remain; inbound-port messaging platforms are allowed."""
+    del platform_id, requested_profile
+    return None
 
 
 @router.put("/api/messaging/platforms/{platform_id}")
@@ -904,7 +897,7 @@ async def update_messaging_platform(platform_id: str, body: MessagingPlatformUpd
             raise HTTPException(status_code=400, detail=f"{key} is not configurable for {entry['name']}")
 
     def _apply():
-        with _profile_scope(target_profile):
+        with config_write_scope(target_profile):
             updates: dict[str, str] = {}
 
             # Validate the whole request before clearing or replacing anything.

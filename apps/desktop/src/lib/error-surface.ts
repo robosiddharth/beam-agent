@@ -52,16 +52,7 @@ export const ERROR_CODE_KEYS = [
   'disk_full',
   // Raised by the desktop, never by the backend: the backend reported a turn
   // over after its events stopped, and no reply reached this window.
-  'no_reply',
-  // The Beam free tier refused or could not serve the turn (agent/error_surface.py
-  // `free_tier_<kind>`). The backend's sentence rides in `message` and is the card body.
-  'free_tier_disabled',
-  'free_tier_rate_limited',
-  'free_tier_at_capacity',
-  'free_tier_model_not_free',
-  'free_tier_route',
-  'free_tier_outage',
-  'free_tier_refused'
+  'no_reply'
 ] as const
 
 export type ErrorCodeKey = (typeof ERROR_CODE_KEYS)[number]
@@ -192,12 +183,6 @@ export function formatCountdown(remainingMs: number): string {
   return hours > 0 ? `${hours}h ${tail}` : tail.replace(/^0/, '')
 }
 
-/** True when the Beam free tier refused or could not serve the turn: the way
- *  forward is the free sign-in (or another provider), never an OAuth re-login. */
-export function isFreeTierSurface(surface: ErrorSurface | null | undefined): boolean {
-  return typeof surface?.code === 'string' && surface.code.startsWith('free_tier_')
-}
-
 /** True when the failed turn's provider rejected an OAuth grant — the
  *  one-click recovery is re-running that provider's sign-in, not editing keys. */
 export function isOAuthReauthSurface(surface: ErrorSurface | null | undefined): surface is ErrorSurface & {
@@ -250,8 +235,6 @@ export interface ErrorRecoveryPlan {
   updateApiKey: boolean
   /** Re-run the provider's OAuth sign-in (auth, oauth). */
   signInAgain: boolean
-  /** Open the free-tier sign-in dialog (free_tier_* codes): signing in is free and lifts the refusal. */
-  signInFreeTier: boolean
   /** Open the live session model menu (switches THIS session via
    *  model.switch); Settings → Models deep link fallback when no chat surface
    *  is on screen. */
@@ -290,7 +273,6 @@ export function errorRecoveryPlan(surface: ErrorSurface | null | undefined): Err
     // natural second click.
     retry: !surface || surface.retryable || oauthReauth || apiKeyRejected,
     signInAgain: oauthReauth,
-    signInFreeTier: isFreeTierSurface(surface),
     startNewSession: false,
     switchProvider: surface != null && SWITCH_PROVIDER_LAYERS.includes(surface.layer),
     updateApiKey: apiKeyRejected

@@ -1,4 +1,3 @@
-import type { ConnectorAccountRow, ConnectorToolsResult } from '@beam/shared'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo } from 'react'
 
@@ -8,6 +7,7 @@ import { translateNow } from '@/i18n'
 import { isMissingRpcMethod, isOutOfSyncRpcParams } from '@/lib/gateway-rpc'
 import { queryClient } from '@/lib/query-client'
 import { notifyError } from '@/store/notifications'
+import type { ConnectorAccountRow, ConnectorToolsResult } from '@/types/connectors-compat'
 
 import { hostedPhase } from '../derive'
 import { toolReadStatus } from '../derive-tools'

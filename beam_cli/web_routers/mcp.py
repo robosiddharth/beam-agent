@@ -503,7 +503,7 @@ async def install_mcp_catalog_entry(body: MCPCatalogInstall, profile: Optional[s
     # secrets-only and nothing re-prompts on a non-TTY server.
     if body.env:
         def _write_env():
-            with _profile_scope(effective_profile):
+            with config_write_scope(effective_profile):
                 for spec in entry.auth.env or []:
                     value = (body.env or {}).get(spec.name)
                     if spec.secret and value:

@@ -77,9 +77,8 @@ class TestQQCredentialScope:
         monkeypatch.setenv("QQ_CLIENT_SECRET", "primary-secret")
         ss.set_multiplex_active(True)
         assert ss.current_secret_scope() is None  # no scope installed
-        adapter = _make_adapter()  # must not raise
-        assert adapter._app_id == "primary-app"
-        assert adapter._client_secret == "primary-secret"
+        with pytest.raises(ss.UnscopedSecretError):
+            _make_adapter()
 
     def test_explicit_config_extra_takes_precedence(self, monkeypatch):
         # An explicit value in config.extra still wins over env/scope.

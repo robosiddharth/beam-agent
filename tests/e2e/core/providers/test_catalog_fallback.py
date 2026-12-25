@@ -15,6 +15,8 @@ from pathlib import Path
 
 import pytest
 
+pytest.skip('Terminal CLI mode (beam chat -q / beam -z) removed in refactor/two-surface-product', allow_module_level=True)
+
 from tests.e2e.core.providers._catalog_helpers import (
     AUTH_HEADER_OF_DIALECT, FINAL, Known, Row, decoy_keys, discover_catalog, gate, known_gate, run_beam, write_home,
 )

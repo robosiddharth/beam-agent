@@ -141,12 +141,23 @@ def _text_elem(text: str) -> dict:
     return {"msg_type": _TEXT_ELEM_TYPE, "msg_content": {"text": text}}
 
 
-def _cancel_all(tasks: dict[str, asyncio.Task]) -> None:
-    """Cancel every unfinished task in *tasks* and clear the dict."""
-    for task in list(tasks.values()):
-        if not task.done():
-            task.cancel()
-    tasks.clear()
+async def _cancel_tasks_bounded(tasks: list[asyncio.Task], timeout: float = 5.0) -> None:
+    """Cancel unfinished tasks and wait up to *timeout* seconds for them to unwind."""
+    pending = [t for t in tasks if t is not None and not t.done()]
+    if not pending:
+        return
+    for t in pending:
+        t.cancel()
+    with contextlib.suppress(TimeoutError):
+        await asyncio.wait_for(asyncio.gather(*(asyncio.shield(t) for t in pending), return_exceptions=True), timeout=timeout)
+
+
+def _log_task_exception(task: asyncio.Task, label: str) -> None:
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        logger.warning("%s failed: %s", label, exc, exc_info=exc)
 
 
 class MarkdownProcessor:
@@ -1718,7 +1729,12 @@ class DispatchMiddleware(InboundMiddleware):
     def _track_inbound(adapter, coro, name: str) -> None:
         task = asyncio.create_task(coro, name=name)
         adapter._inbound_tasks.add(task)
-        task.add_done_callback(adapter._inbound_tasks.discard)
+
+        def _done(t: asyncio.Task) -> None:
+            adapter._inbound_tasks.discard(t)
+            _log_task_exception(t, f"[{adapter.name}] inbound task {t.get_name()}")
+
+        task.add_done_callback(_done)
 
     @staticmethod
     async def _consume_group_queue(adapter: YuanbaoAdapter, session_key: str) -> None:
@@ -1776,9 +1792,19 @@ class ConnectionManager:
         self._pending_pong: Optional[asyncio.Future] = None
         self._consecutive_hb_timeouts = self._reconnect_attempts = 0
         self._reconnecting: bool = False
+        self._reconnect_task: Optional[asyncio.Task] = None
+        self._lifecycle_lock: Optional[asyncio.Lock] = None
+        self._lifecycle_lock_loop: Optional[asyncio.AbstractEventLoop] = None
         # Debounce buffer aggregating multi-part inbound messages: sender key -> frames / timer
         self._inbound_buffer: dict[str, list] = {}
         self._inbound_timers: dict[str, asyncio.TimerHandle] = {}
+
+    def _get_lifecycle_lock(self) -> asyncio.Lock:
+        loop = asyncio.get_running_loop()
+        if self._lifecycle_lock is None or self._lifecycle_lock_loop is not loop:
+            self._lifecycle_lock = asyncio.Lock()
+            self._lifecycle_lock_loop = loop
+        return self._lifecycle_lock
 
     @property
     def ws(self):
@@ -1797,6 +1823,10 @@ class ConnectionManager:
 
     async def open(self) -> bool:
         """sign-token → WS connect → AUTH_BIND → start loops. Returns True on success."""
+        async with self._get_lifecycle_lock():
+            return await self._open_unlocked()
+
+    async def _open_unlocked(self) -> bool:
         adapter = self._adapter
         if not WEBSOCKETS_AVAILABLE:
             msg = "Yuanbao startup failed: 'websockets' package not installed"
@@ -1818,9 +1848,11 @@ class ConnectionManager:
             token_data = await adapter._get_cached_token()
             logger.info("[%s] Connecting to %s", adapter.name, adapter._ws_url)
             if not await self._dial(token_data):
+                await self._cleanup_ws()
+                adapter._release_platform_lock()
                 return False
             adapter._loop = asyncio.get_running_loop()
-            self._connected(cancel_existing=False)
+            self._connected(cancel_existing=True)
             logger.info("[%s] Connected. connectId=%s botId=%s", adapter.name, self._connect_id, adapter._bot_id)
             return True
         except TimeoutError:
@@ -1866,6 +1898,13 @@ class ConnectionManager:
 
     async def close(self) -> None:
         """Cancel background tasks, fail pending futures, and close the WebSocket."""
+        for timer in list(self._inbound_timers.values()):
+            timer.cancel()
+        self._inbound_timers.clear()
+        self._inbound_buffer.clear()
+        if self._reconnect_task is not None:
+            await cancel_task(self._reconnect_task)
+            self._reconnect_task = None
         for attr, _coro_name, _tag in self._LOOPS:
             task = getattr(self, attr)
             if task:
@@ -2098,12 +2137,20 @@ class ConnectionManager:
 
     def schedule_reconnect(self) -> None:
         """Schedule a reconnect only if running and not already reconnecting."""
-        if self._adapter._running and not self._reconnecting:
-            asyncio.create_task(self._reconnect_with_backoff())
+        if self._adapter._running and not self._reconnecting and (self._reconnect_task is None or self._reconnect_task.done()):
+            task = asyncio.create_task(self._reconnect_with_backoff(), name=f"yuanbao-reconnect-{self._adapter.name}")
+            self._reconnect_task = task
+
+            def _done(t: asyncio.Task) -> None:
+                if self._reconnect_task is t:
+                    self._reconnect_task = None
+                _log_task_exception(t, f"[{self._adapter.name}] reconnect task")
+
+            task.add_done_callback(_done)
 
     async def _reconnect_with_backoff(self) -> bool:
-        if self._reconnecting:
-            logger.debug("[%s] Reconnect already in progress, skipping", self._adapter.name)
+        if self._reconnecting or not self._adapter._running:
+            logger.debug("[%s] Reconnect skipped (reconnecting=%s, running=%s)", self._adapter.name, self._reconnecting, self._adapter._running)
             return False
         self._reconnecting = True
         try:
@@ -2115,22 +2162,33 @@ class ConnectionManager:
         """Reconnect loop (under the _reconnecting guard) with exponential backoff 1s, 2s, 4s, … capped at 60s."""
         adapter = self._adapter
         for attempt in range(MAX_RECONNECT_ATTEMPTS):
+            if not getattr(adapter, "_running", True):
+                return False
             self._reconnect_attempts = attempt + 1
             wait = min(2 ** attempt, 60)
             logger.info("[%s] Reconnect attempt %d/%d in %ds", adapter.name, attempt + 1, MAX_RECONNECT_ATTEMPTS, wait)
             await asyncio.sleep(wait)
+            if not getattr(adapter, "_running", True):
+                return False
             await self._cleanup_ws()
             try:
                 token_data = await SignManager.force_refresh(
                     adapter._app_key, adapter._app_secret, adapter._api_domain, route_env=adapter._route_env,
                 )
+                if not getattr(adapter, "_running", True):
+                    return False
                 if not await self._dial(token_data):
                     logger.warning("[%s] Re-auth failed on attempt %d", adapter.name, attempt + 1)
                     continue
+                if not getattr(adapter, "_running", True):
+                    await self._cleanup_ws()
+                    return False
                 self._consecutive_hb_timeouts = 0
                 self._connected(cancel_existing=True)
                 logger.info("[%s] Reconnected on attempt %d. connectId=%s", adapter.name, attempt + 1, self._connect_id)
                 return True
+            except asyncio.CancelledError:
+                raise
             except TimeoutError:
                 logger.warning("[%s] Reconnect attempt %d timed out", adapter.name, attempt + 1)
             except Exception as exc:
@@ -2240,13 +2298,15 @@ class ImageUrlHandler(_ImageHandler):
 class ImageFileHandler(_ImageHandler):
     """Image from a local path (read → COS → TIMImageElem)."""
     async def acquire_file(self, adapter, **kwargs):
-        return _read_local_file(adapter, "ImageFileHandler", kwargs["image_path"], "image.jpg", "image/jpeg")
+        return await asyncio.to_thread(_read_local_file, adapter, "ImageFileHandler", kwargs["image_path"], "image.jpg", "image/jpeg")
 
 
 class DocumentHandler(MediaSendHandler):
     """Local file/document (read → COS → TIMFileElem)."""
     async def acquire_file(self, adapter, **kwargs):
-        return _read_local_file(adapter, "DocumentHandler", kwargs["file_path"], "document", "application/octet-stream", kwargs.get("filename"))
+        return await asyncio.to_thread(
+            _read_local_file, adapter, "DocumentHandler", kwargs["file_path"], "document", "application/octet-stream", kwargs.get("filename"),
+        )
 
     def build_msg_body(self, upload_result, **kwargs):
         return build_file_msg_body(url=upload_result["url"], filename=kwargs["filename"], uuid=kwargs["file_uuid"], size=upload_result["size"])
@@ -2341,8 +2401,10 @@ class HeartbeatManager:
             await self.send_heartbeat_once(chat_id, WS_HEARTBEAT_FINISH)
 
     async def close(self) -> None:
-        _cancel_all(self._reply_heartbeat_tasks)
+        tasks = list(self._reply_heartbeat_tasks.values())
+        self._reply_heartbeat_tasks.clear()
         self._reply_hb_last_active.clear()
+        await _cancel_tasks_bounded(tasks)
 
 
 class SlowResponseNotifier:
@@ -2372,7 +2434,9 @@ class SlowResponseNotifier:
             task.cancel()
 
     async def close(self) -> None:
-        _cancel_all(self._tasks)
+        tasks = list(self._tasks.values())
+        self._tasks.clear()
+        await _cancel_tasks_bounded(tasks)
 
 
 class MessageSender:
@@ -2668,7 +2732,12 @@ class YuanbaoAdapter(BasePlatformAdapter):
     def _track_task(self, task: asyncio.Task) -> asyncio.Task:
         """Register a fire-and-forget task so it won't be GC'd prematurely."""
         self._background_tasks.add(task)
-        task.add_done_callback(self._background_tasks.discard)
+
+        def _done(t: asyncio.Task) -> None:
+            self._background_tasks.discard(t)
+            _log_task_exception(t, f"[{self.name}] background task {t.get_name()}")
+
+        task.add_done_callback(_done)
         return task
 
     @property
@@ -2705,22 +2774,23 @@ class YuanbaoAdapter(BasePlatformAdapter):
 
     async def disconnect(self) -> None:
         """Cancel background tasks and close the WebSocket connection."""
-        if YuanbaoAdapter._active_instance is self:
-            YuanbaoAdapter._active_instance = None
-        for home_key, active in list(YuanbaoAdapter._active_instances.items()):
-            if active is self:
-                del YuanbaoAdapter._active_instances[home_key]
-        self._running = False
-        self._mark_disconnected()
-        self._release_platform_lock()
-        await self._connection.close()
-        await self._outbound.close()
-        for task in list(self._inbound_tasks):
-            if not task.done():
-                task.cancel()
-        self._inbound_tasks.clear()
-        self._group_queues.clear()
-        logger.info("[%s] Disconnected", self.name)
+        async with self._connection._get_lifecycle_lock():
+            if YuanbaoAdapter._active_instance is self:
+                YuanbaoAdapter._active_instance = None
+            for home_key, active in list(YuanbaoAdapter._active_instances.items()):
+                if active is self:
+                    del YuanbaoAdapter._active_instances[home_key]
+            self._running = False
+            self._mark_disconnected()
+            self._release_platform_lock()
+            await self._connection.close()
+            await self._outbound.close()
+            inbound = list(self._inbound_tasks)
+            self._inbound_tasks.clear()
+            await _cancel_tasks_bounded(inbound)
+            await self.cancel_background_tasks()
+            self._group_queues.clear()
+            logger.info("[%s] Disconnected", self.name)
 
     async def send(self, chat_id: str, content: str, reply_to: Optional[str] = None,
                    metadata: Optional[dict[str, Any]] = None, group_code: str = "") -> SendResult:

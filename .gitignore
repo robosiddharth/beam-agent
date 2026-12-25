@@ -4,6 +4,7 @@
 /venv.stale.runtime-*/
 /bin/
 /.beam-runtime/
+/.beam/bin/
 /_pycache/
 *.pyc*
 __pycache__/
@@ -72,6 +73,7 @@ privvy*
 images/
 __pycache__/
 hermes_agent.egg-info/
+beam_agent.egg-info/
 wandb/
 testlogs
 playwright-report/
@@ -203,6 +205,7 @@ docs/superpowers/*
 /*.db-shm
 /*.db-journal
 /*.db.*
+/.beam_history
 /gateway/discord_message_recovery.db*
 /sessions/
 /browser-profile/

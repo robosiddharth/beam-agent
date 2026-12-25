@@ -41,7 +41,6 @@ MIGRATED_ADAPTER_MODULES = [
     ("plugins.platforms.photon.auth", "PHOTON_PROJECT_SECRET"),
     ("plugins.platforms.buzz.adapter", "BUZZ_PRIVATE_KEY"),
     ("gateway.platforms.bluebubbles", "BLUEBUBBLES_PASSWORD"),
-    ("gateway.platforms.api_server", "API_SERVER_KEY"),
 ]
 
 MODULE_IDS = [m for m, _ in MIGRATED_ADAPTER_MODULES]
@@ -98,17 +97,18 @@ def test_scoped_miss_returns_default_no_environ_borrow(module_name, var, monkeyp
 
 @pytest.mark.parametrize(("module_name", "var"), MIGRATED_ADAPTER_MODULES, ids=MODULE_IDS)
 def test_unscoped_under_multiplex_falls_back_to_environ(module_name, var, monkeypatch):
-    """The DEFAULT profile constructs its adapters unscoped under multiplexing.
-    A bare get_secret would raise UnscopedSecretError and crash startup; the
-    helper must fall back to os.environ (that profile's own value) instead."""
+    """Wave 2 fail-closed contract (d04fa58a): an unscoped read under multiplexing
+    must raise UnscopedSecretError rather than falling back to os.environ."""
     helper = _helper(module_name)
     monkeypatch.setenv(var, "default-profile-own-value")
     ss.set_multiplex_active(True)
     assert ss.current_secret_scope() is None
-    assert helper(var) == "default-profile-own-value"
+    with pytest.raises(ss.UnscopedSecretError):
+        helper(var)
 
     monkeypatch.delenv(var, raising=False)
-    assert helper(var, "fallback-default") == "fallback-default"
+    with pytest.raises(ss.UnscopedSecretError):
+        helper(var, "fallback-default")
 
 
 @pytest.mark.parametrize(("module_name", "var"), MIGRATED_ADAPTER_MODULES, ids=MODULE_IDS)

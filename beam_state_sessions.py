@@ -1016,30 +1016,62 @@ class SessionSessionsMixin:
         """
         if not session_id:
             return False
+        def _do(conn) -> bool:
+            row = conn.execute(
+                "SELECT id, archived, end_reason FROM sessions WHERE id = ?", (session_id,),
+            ).fetchone()
+            if row is None or not row["archived"]:
+                return False
+            # The accidental stamp lives on the live TIP; judge recoverability there.
+            tip_id = session_id
+            seen = {session_id}
+            current_id = session_id
+            for _ in range(_CHAIN_CAP):
+                child = conn.execute(
+                    "SELECT c.id FROM sessions c JOIN sessions p ON p.id = c.parent_session_id "
+                    "WHERE p.id = ? AND p.end_reason = 'compression' "
+                    f"AND {_sql_json_extract('c.model_config', '$._branched_from')} IS NULL "
+                    f"AND {_sql_json_extract('c.model_config', '$._delegate_from')} IS NULL "
+                    f"AND NOT ({_RESET_CHILD_SQL.format(a='c')}) "
+                    "AND COALESCE(c.source, '') != 'tool' "
+                    "ORDER BY c.started_at DESC LIMIT 1",
+                    (current_id,),
+                ).fetchone()
+                if child is None or child[0] in seen:
+                    break
+                seen.add(child[0])
+                current_id = child[0]
+                tip_id = current_id
+            tip = row if tip_id == session_id else conn.execute(
+                "SELECT id, end_reason FROM sessions WHERE id = ?", (tip_id,),
+            ).fetchone() or row
+            if (tip["end_reason"] or "") not in self.RECOVERABLE_END_REASONS:
+                return False
+            cur = conn.execute(
+                _LINEAGE_CTE_SQL + """
+                UPDATE sessions
+                SET archived = 0, auto_archived = 0
+                WHERE id IN (SELECT id FROM lineage)
+                """,
+                (session_id, session_id),
+            )
+            rowcount = cur.rowcount
+            if rowcount is None or rowcount < 0:
+                rowcount = conn.execute("SELECT changes()").fetchone()[0]
+            if rowcount <= 0:
+                return False
+            # Clear the accidental end stamp in the same transaction, or a LATER deliberate
+            # archive (which never writes end_reason) would auto-resurrect on the next lookup.
+            conn.execute(
+                f"UPDATE sessions SET ended_at = NULL, end_reason = NULL "
+                f"WHERE id = ? AND end_reason IN ({_RECOVERABLE_END_REASONS_SQL})",
+                (tip["id"],),
+            )
+            return True
         try:
-            row = self.get_session(session_id)
+            return bool(self._execute_write(_do))
         except Exception:
             return False
-        if not row or not row.get("archived"):
-            return False
-        # The accidental stamp lives on the live TIP; judge recoverability there.
-        tip = row
-        try:
-            tip_id = self.get_compression_tip(session_id) or session_id
-            if tip_id != session_id:
-                tip = self.get_session(tip_id) or row
-        except Exception:
-            pass
-        if (tip.get("end_reason") or "") not in self.RECOVERABLE_END_REASONS:
-            return False
-        if not self.set_session_archived(session_id, False):
-            return False
-        # Clear the accidental end stamp, or a LATER deliberate archive (which never
-        # writes end_reason) would auto-resurrect on the next lookup.
-        self._write_sql(
-            "UPDATE sessions SET ended_at = NULL, end_reason = NULL WHERE id = ?", (tip["id"],),
-        )
-        return True
 
     def set_session_pinned(self, session_id: str, pinned: bool) -> bool:
         """Pin/unpin a session and its compression lineage (pins are exempt from the auto_archive sweep).
@@ -1048,15 +1080,39 @@ class SessionSessionsMixin:
         Exempt the canonical Bot Chat (hidden + exact registry title): the desktop contract keeps it
         hidden and reachable only through the bot row, and unhiding it would also disable the
         rename guard in ``_set_session_title`` that protects its identity (see review on #106180)."""
-        result = self._set_lineage_column("pinned", session_id, int(pinned))
-        if pinned:
-            row = self.get_session(session_id)
-            is_canonical_bot_chat = bool(row) and bool(row.get("hidden")) and (
-                (row.get("title") or "") == self.CANONICAL_BOT_CHAT_TITLE
+        def _do(conn) -> bool:
+            cur = conn.execute(
+                _LINEAGE_CTE_SQL + """
+                UPDATE sessions
+                SET pinned = ?
+                WHERE id IN (SELECT id FROM lineage)
+                """,
+                (session_id, session_id, int(pinned)),
             )
-            if not is_canonical_bot_chat:
-                self._set_lineage_column("hidden", session_id, 0)
-        return result
+            rowcount = cur.rowcount
+            if rowcount is None or rowcount < 0:
+                rowcount = conn.execute("SELECT changes()").fetchone()[0]
+            changed = rowcount > 0
+            if pinned and changed:
+                row = conn.execute(
+                    "SELECT hidden, title FROM sessions WHERE id = ?", (session_id,),
+                ).fetchone()
+                is_canonical_bot_chat = (
+                    row is not None
+                    and bool(row["hidden"])
+                    and (row["title"] or "") == self.CANONICAL_BOT_CHAT_TITLE
+                )
+                if not is_canonical_bot_chat:
+                    conn.execute(
+                        _LINEAGE_CTE_SQL + """
+                        UPDATE sessions
+                        SET hidden = 0
+                        WHERE id IN (SELECT id FROM lineage)
+                        """,
+                        (session_id, session_id),
+                    )
+            return changed
+        return bool(self._execute_write(_do))
 
     def set_session_hidden(self, session_id: str, hidden: bool) -> bool:
         """Hide/unhide a session and its compression lineage from the default listing; still resumable."""

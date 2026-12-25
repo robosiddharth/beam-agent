@@ -188,26 +188,3 @@ def test_a_handle_the_registry_tore_down_is_reopened_through_the_registry(store,
         registry.release(acquired)
     second_wrapper = runner._open_session_db_for_active_scope()
     assert second_wrapper is not first_wrapper and second_wrapper._db is second
-
-
-def test_api_server_profile_cache_reopens_a_handle_the_registry_tore_down(home):
-    """The API adapter's per-home cache serves routed profiles under their runtime scope; the
-    same ``close_all_under`` must evict its entry too."""
-    import beam_state_registry as registry
-    from gateway.platforms.api_server import APIServerAdapter
-
-    adapter = APIServerAdapter.__new__(APIServerAdapter)
-    adapter._session_dbs = {}
-    adapter._session_db_cache_lock = threading.Lock()
-    adapter._session_db_cache_closed = False
-    profile = home / "profiles" / "work"
-    profile.mkdir(parents=True)
-    first = adapter._open_and_cache_session_db(profile)
-    assert registry.close_all_under(profile) == 1
-
-    second = adapter._open_and_cache_session_db(profile)
-    try:
-        assert second is not first
-        second.create_session("after-unserve", source="api_server")
-    finally:
-        registry.close_all_under(profile)

@@ -9,7 +9,6 @@ working model configured (consumer-onboarding audit finding #7, Aug 2026).
 from unittest.mock import patch
 
 from beam_cli.auth import AuthError
-from beam_cli import beam_subscription
 
 
 def _summary_output(capsys, provider_ready: bool):
@@ -25,9 +24,7 @@ def _summary_output(capsys, provider_ready: bool):
             )
 
     # Keep the summary fast/hermetic: stub the heavier feature probes.
-    with patch("beam_cli.auth.resolve_provider", resolver), \
-         patch.object(beam_subscription, "get_beam_subscription_features") as feats:
-        feats.side_effect = Exception("stubbed")
+    with patch("beam_cli.auth.resolve_provider", resolver):
         try:
             setup_mod._print_setup_summary({}, "/tmp/nowhere")
         except Exception:
@@ -42,7 +39,7 @@ def test_summary_warns_when_no_provider(capsys):
     out = _summary_output(capsys, provider_ready=False)
     assert "No inference provider is configured" in out
     assert "beam model" in out
-    assert "beam setup --portal" in out
+    assert "beam auth add <provider>" in out
 
 
 def test_summary_quiet_when_provider_ready(capsys):

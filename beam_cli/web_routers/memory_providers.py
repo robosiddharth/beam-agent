@@ -134,14 +134,17 @@ def _honcho_resolvers(name: str):
 def _save_submitted_secrets(provider: ProviderConfigSchema, values: dict[str, str]) -> list:
     """Persist each non-blank secret submission to the env store (when the field has an
     ``env_key``); return the ``(field, submitted)`` pairs for backend-specific handling."""
+    from beam_cli.config import _CONFIG_LOCK
+
     saved = []
-    for field in provider.fields:
-        submitted = (values.get(field.key) or "").strip() if field.is_secret else ""
-        if not submitted:
-            continue
-        if field.env_key:
-            save_env_value(field.env_key, submitted)
-        saved.append((field, submitted))
+    with _CONFIG_MUTATION_LOCK, _CONFIG_LOCK:
+        for field in provider.fields:
+            submitted = (values.get(field.key) or "").strip() if field.is_secret else ""
+            if not submitted:
+                continue
+            if field.env_key:
+                save_env_value(field.env_key, submitted)
+            saved.append((field, submitted))
     return saved
 
 
@@ -488,8 +491,12 @@ def _write_memory_provider_config_values(name: str, provider: Any, values: dict[
         raw = values[key] if key in values else existing.get(key, _field_default(field))
         config_values[key] = _coerce_schema_field(field, raw)
     _save_memory_provider_native_config(name, provider, config_values)
-    for env_key, secret in secrets.items():
-        save_env_value(env_key, secret)
+    if secrets:
+        from beam_cli.config import _CONFIG_LOCK
+
+        with _CONFIG_MUTATION_LOCK, _CONFIG_LOCK:
+            for env_key, secret in secrets.items():
+                save_env_value(env_key, secret)
 
 
 # ── Routes ────────────────────────────────────────────────────────────────────

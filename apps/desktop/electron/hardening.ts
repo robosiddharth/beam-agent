@@ -184,8 +184,7 @@ function encryptDesktopSecret(value, safeStorageApi, options: { allowPlainText?:
     throw new Error(
       'Secure token storage is unavailable (no OS keyring service was found), so Beam Desktop cannot save remote gateway tokens. ' +
         'Either enable an OS keyring (e.g. GNOME Keyring or KWallet providing org.freedesktop.secrets) and try again, ' +
-        'confirm the plain-text storage option when prompted in Settings → Gateway, ' +
-        'or set BEAM_DESKTOP_REMOTE_URL and BEAM_DESKTOP_REMOTE_TOKEN in your environment.'
+        'or confirm the plain-text storage option when prompted in Settings → Gateway.'
     )
   }
 
@@ -197,8 +196,7 @@ function encryptDesktopSecret(value, safeStorageApi, options: { allowPlainText?:
   } catch (error) {
     const detail = error instanceof Error && error.message ? ` (${error.message})` : ''
     throw new Error(
-      `Failed to encrypt the remote gateway token for secure storage${detail}. ` +
-        'Set BEAM_DESKTOP_REMOTE_URL and BEAM_DESKTOP_REMOTE_TOKEN in your environment as a fallback.'
+      `Failed to encrypt the remote gateway token for secure storage${detail}.`
     )
   }
 }
@@ -215,8 +213,7 @@ function encryptDesktopSecret(value, safeStorageApi, options: { allowPlainText?:
 // Anything else is a no-op. Returns true only when it actually flipped the flag,
 // so the caller (and tests) can distinguish "enabled" from "left untouched".
 // Never throws: a failure here is non-fatal — encryption simply stays
-// unavailable and the user can fall back to the plain-text opt-in or the
-// BEAM_DESKTOP_REMOTE_* env vars.
+// unavailable and the user can fall back to the plain-text opt-in.
 function enableBasicPasswordStoreEncryption({ platform, passwordStoreSwitch, safeStorageApi }: any = {}) {
   if (platform !== 'linux' || passwordStoreSwitch !== 'basic') {
     return false

@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.mark.platforms("windows")
+@pytest.mark.skip(reason="Publish-UserCommand was replaced by Invoke-SourceCompletion (beam_cli/source_completion.py)")
 @pytest.mark.parametrize("shell", ["powershell", "pwsh"])
 def test_powershell_stage_publishes_without_a_checkout_venv(tmp_path, monkeypatch, shell):
     repo, home, interpreter = fixture_tree(tmp_path, monkeypatch)

@@ -45,7 +45,6 @@ interface OnboardingKickoffOptions extends Pick<ReturnType<typeof useSessionActi
 interface SetupStatus {
   ready?: boolean
   provider_configured?: boolean
-  free_tier_route?: boolean
 }
 
 const answeredSetupCard = (part: ChatMessagePart) =>
@@ -81,9 +80,7 @@ function setupChatOpening(runtimeId: string): { blank: boolean; stalled: boolean
 export async function adoptGuideSession(
   setupProfile: string,
   storedId: string,
-  freeTierRoute: SetupStatus['free_tier_route'],
-  resumeSession: OnboardingKickoffOptions['resumeSession'],
-  guideRequest: AmbientGatewayRequest
+  resumeSession: OnboardingKickoffOptions['resumeSession']
 ): Promise<string> {
   await resumeSession(storedId, true)
   const adoptedRuntimeId = $activeSessionId.get()
@@ -106,14 +103,6 @@ export async function adoptGuideSession(
     storedId
   })
   prefetchGuideCatalogs(storedId)
-
-  if (freeTierRoute) {
-    await guideRequest('config.set', {
-      session_id: adoptedRuntimeId,
-      key: 'reasoning',
-      value: 'minimal'
-    })
-  }
 
   return adoptedRuntimeId
 }
@@ -211,16 +200,7 @@ export function useOnboardingKickoff({ requestGateway, resumeSession, runSlashCo
 
       machine.enter('opening', `session ${setupChat.session_id}`)
 
-      const guideRequest: AmbientGatewayRequest = (method, params, timeout) =>
-        requestGatewayForProfile(setupProfile, method, params, timeout)
-
-      const runtimeId = await adoptGuideSession(
-        setupProfile,
-        setupChat.session_id,
-        record.free_tier_route,
-        resumeSession,
-        guideRequest
-      )
+      const runtimeId = await adoptGuideSession(setupProfile, setupChat.session_id, resumeSession)
 
       // A relaunch reopens the same setup chat; one whose opening was cut off is sent the command again.
       const opening = setupChat.empty ? { blank: true, stalled: true } : setupChatOpening(runtimeId)

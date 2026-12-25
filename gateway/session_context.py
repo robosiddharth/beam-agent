@@ -79,9 +79,9 @@ def _runtime_cwd(func: str, *args: Any) -> None:
 
 
 def set_current_session_id(session_id: str) -> None:
-    """Synchronize ``BEAM_SESSION_ID`` across ContextVar and ``os.environ`` (tools read it
-    with an os.environ fallback).  Delegated subagent children (built in the parent process)
-    get ONLY the task-local write, or they would clobber the parent's id."""
+    """Synchronize ``BEAM_SESSION_ID`` across ContextVar and (single-profile only) ``os.environ``
+    (tools read the ContextVar with an os.environ fallback).  Delegated subagent children and
+    multiplexed hosts get ONLY the task-local write, or they would clobber sibling sessions."""
     _SESSION_ID.set(session_id)
     try:
         from agent.delegation_context import is_delegated_child_context
@@ -89,6 +89,13 @@ def set_current_session_id(session_id: str) -> None:
             return
     except Exception:
         pass
+    try:
+        from agent.secret_scope import is_multiplex_active
+        multiplexed = is_multiplex_active()
+    except Exception:
+        multiplexed = True
+    if multiplexed:
+        return
     os.environ["BEAM_SESSION_ID"] = session_id
 
 
@@ -183,8 +190,8 @@ def get_session_env(name: str, default: str = "") -> str:
 # desktop bind BEAM_SESSION_SOURCE, so both are consulted).  Default-deny: an unrecognized
 # identity counts as messaging.  Mirrors LOCAL_SESSION_SOURCE_IDS in apps/desktop session-source.ts.
 NON_MESSAGING_SESSION_SURFACES = frozenset({
-    "", "api_server", "cli", "codex", "desktop", "gateway", "kanban", "local",
-    "msgraph_webhook", "tool", "tui", "webhook",
+    "", "cli", "codex", "desktop", "gateway", "kanban", "local",
+    "msgraph_webhook", "tool", "tui",
 })
 
 

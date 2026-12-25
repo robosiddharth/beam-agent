@@ -13,7 +13,7 @@ import time
 import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
-from beam_cli._subprocess_compat import windows_detach_flags
+from beam_cli._subprocess_compat import windows_detach_flags, windows_detach_flags_without_breakaway
 from beam_cli.config import get_beam_home
 
 # Same logger the code used before extraction (record parity).
@@ -50,7 +50,7 @@ def _probe_gateway_health() -> tuple[bool, dict | None]:
     # Bearer credential for an auth-protected gateway (issue #76051): sent to the
     # authenticated /health/detailed probe ONLY — never to the public /health fallback,
     # which is unauthenticated by design.
-    api_key = os.environ.get("API_SERVER_KEY", "").strip()
+    api_key = ""
     for path in (f"{base}/health/detailed", f"{base}/health"):
         try:
             req = urllib.request.Request(path, method="GET")
@@ -68,7 +68,7 @@ def _probe_gateway_health() -> tuple[bool, dict | None]:
 # Mirrors PORT_BINDING_PLATFORM_VALUES (gateway/config.py) and each adapter's DEFAULT_PORT /
 # DEFAULT_WEBHOOK_PORT. Display-only data for the topology readout, not a bind source.
 _PORT_BINDING_PLATFORM_PORTS: dict[str, tuple[str, int]] = {
-    "webhook": ("port", 8644), "api_server": ("port", 8642), "msgraph_webhook": ("port", 8646),
+    "msgraph_webhook": ("port", 8646),
     "feishu": ("webhook_port", 8765), "wecom_callback": ("port", 8645), "bluebubbles": ("webhook_port", 8645),
     "sms": ("webhook_port", 8080), "whatsapp_cloud": ("webhook_port", 8090), "line": ("port", 8646),
     "teams": ("port", 3978),
@@ -525,11 +525,22 @@ def _spawn_beam_action(
     # Named-profile actions get a scrubbed, pinned environment so the child cannot inherit the
     # dashboard profile's credentials; see _profile_action_environment (also drops _BEAM_GATEWAY).
     action_env = _profile_action_environment(subcommand, env_overrides)
-    detach = {"creationflags": windows_detach_flags()} if sys.platform == "win32" else {"start_new_session": True}
-    proc = subprocess.Popen(
-        cmd, cwd=str(PROJECT_ROOT), stdin=subprocess.DEVNULL, stdout=log_file, stderr=subprocess.STDOUT,
-        env=action_env, **detach,
-    )
+    if sys.platform == "win32":
+        try:
+            proc = subprocess.Popen(
+                cmd, cwd=str(PROJECT_ROOT), stdin=subprocess.DEVNULL, stdout=log_file, stderr=subprocess.STDOUT,
+                env=action_env, creationflags=windows_detach_flags(),
+            )
+        except PermissionError:
+            proc = subprocess.Popen(
+                cmd, cwd=str(PROJECT_ROOT), stdin=subprocess.DEVNULL, stdout=log_file, stderr=subprocess.STDOUT,
+                env=action_env, creationflags=windows_detach_flags_without_breakaway(),
+            )
+    else:
+        proc = subprocess.Popen(
+            cmd, cwd=str(PROJECT_ROOT), stdin=subprocess.DEVNULL, stdout=log_file, stderr=subprocess.STDOUT,
+            env=action_env, start_new_session=True,
+        )
     log_file.close()  # child holds its own dup'd fd; keeping ours leaks one per action
     _ACTION_RESULTS.pop(name, None)
     _ACTION_COMMANDS[name] = tuple(subcommand)

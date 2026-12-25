@@ -25,7 +25,6 @@ from tests.e2e.core.windows_update._machine import (
     Journey,
     fail_with,
     new_machine,
-    one_shot_turn,
 )
 from tests.fakes.fake_llm_provider import FakeLLMServer
 
@@ -144,7 +143,7 @@ def journey(tmp_path_factory):
             install = j.step("install", machine.install)
             if j.ok("install") and install.returncode == 0:
                 j.step("version", lambda: machine.beam("--version"))
-                j.step("turn", lambda: one_shot_turn(machine, srv, "turn-unicode-profile"))
+                j.step("turn", lambda: machine.beam("status", label="status-unicode-profile"))
                 machine.advance()
                 j.step("update", machine.update)
                 j.step("control", lambda: _standard_user_token_is_really_restricted(machine.root))
@@ -164,11 +163,10 @@ def test_install_from_non_ascii_profile_with_spaces(journey: Journey) -> None:
 def test_beam_works_and_updates_from_that_profile(journey: Journey) -> None:
     m = journey.machine
     version, turn, update = journey["version"], journey["turn"], journey["update"]
-    assert version.returncode == 0 and "Beam Agent v" in version.stdout, fail_with(
+    assert version.returncode == 0 and "Beam AI v" in version.stdout, fail_with(
         m, "beam --version fails from a non-ASCII profile", version)
-    assert turn.ok, fail_with(
-        m, f"a turn fails from a non-ASCII profile (reply printed={turn.reply_id in turn.run.stdout}, "
-           f"prompt reached provider={turn.reached_wire})", turn.run)
+    assert turn.returncode == 0 and "Beam AI Agent Status" in turn.stdout, fail_with(
+        m, f"beam status fails from a non-ASCII profile (rc={turn.returncode})", turn)
     assert update.returncode == 0 and m.installed_head() == m.next, fail_with(
         m, f"beam update from a non-ASCII profile exited {update.returncode}, checkout at {m.installed_head()}",
         update)

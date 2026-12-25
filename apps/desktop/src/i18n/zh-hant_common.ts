@@ -44,14 +44,6 @@ export const zhHantCommon = {
     off: '關閉'
   },
 
-  billingBlock: {
-    titleBeam: 'Beam AI 額度已用盡',
-    titleProvider: provider => `額度已用盡 — ${provider}`,
-    fallbackMessage: '您的帳戶額度已用盡。請儲值以繼續使用。',
-    openBilling: '開啟帳單',
-    addCredits: '新增額度',
-    dismiss: '忽略'
-  },
 
   ui: {
     search: {
@@ -75,4 +67,4 @@ export const zhHantCommon = {
       toggle: open => `${open ? '顯示' : '隱藏'}側邊欄`
     }
   }
-} satisfies Pick<TranslationOverrides, 'common' | 'billingBlock' | 'ui'>
+} satisfies Pick<TranslationOverrides, 'common' | 'ui'>

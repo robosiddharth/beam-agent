@@ -102,7 +102,13 @@ def classify_tool(tool_name: str, args: dict | None = None, transport: str | Non
         return UNKNOWN, "MCP tool", "the MCP server endpoint you configured"
     if name in _MIXED_EXACT:
         return MIXED, _MIXED_EXACT[name], "registries / hosts you configured"
-    if name in ("read_file", "write_file", "patch", "memory", "todo", "display_toggles", "project_directory", "skill_view", "skill_use", "find_files", "directory_tree", "open_file"):
+    if name in (
+        "read_file", "write_file", "patch", "memory", "todo", "display_toggles",
+        "project_directory", "skill_view", "skill_use", "find_files", "directory_tree",
+        "open_file", "drive_preview", "desktop_preview", "read_terminal", "close_terminal",
+        "annotate_preview", "apply_layout", "focus_pane", "gui_tour", "react_to_message",
+        "read_window_below", "show_tip", "desktop_project",
+    ):
         return LOCAL, "Local tool", ""
     if name in ("open_external",):
         return USER_EXTERNAL, "Open external", "the web address you open"

@@ -1617,7 +1617,18 @@ def _rebind_session_context(session_id: str) -> None:
         from gateway.session_context import set_current_session_id
         set_current_session_id(session_id)
     except Exception:
-        os.environ["BEAM_SESSION_ID"] = session_id
+        try:
+            from agent.delegation_context import is_delegated_child_context
+            delegated_child = is_delegated_child_context()
+        except Exception:
+            delegated_child = False
+        try:
+            from agent.secret_scope import is_multiplex_active
+            multiplexed = is_multiplex_active()
+        except Exception:
+            multiplexed = True
+        if not delegated_child and not multiplexed:
+            os.environ["BEAM_SESSION_ID"] = session_id
     with contextlib.suppress(Exception):
         from beam_logging import set_session_context
         set_session_context(session_id)
@@ -1658,7 +1669,7 @@ def _adopt_live_compression_child(
         return None
     agent.session_id = child_session_id
     _rebind_session_context(child_session_id)
-    _hand_off_metrics_segment(parent_session_id, child_session_id)
+    # Metrics segment hand-off removed (shared_metrics deleted).
     agent._session_db_created = True
     # The turn skips restore/rebuild while this slot is set, so it may hold only the child's own
     # prompt, and only when that prompt matches the current runtime (otherwise None -> rebuild).
@@ -1790,7 +1801,10 @@ class _CompressionActivityHeartbeat:
         # quiet context engines emit neither (#98371 follow-up).
         self._emit_client_status = emit_client_status
         self._stop = threading.Event()
-        self._thread = threading.Thread(target=self._run, name="compression-activity-heartbeat", daemon=True)
+        from tools.thread_context import propagate_context_to_thread
+        self._thread = threading.Thread(
+            target=propagate_context_to_thread(self._run), name="compression-activity-heartbeat", daemon=True
+        )
 
     def start(self) -> _CompressionActivityHeartbeat:
         # A new compression episode always republishes agent.compression even
@@ -1908,7 +1922,10 @@ class _CompressionLockLeaseRefresher:
         # outlive its TTL; floor 1 so interval >= ttl still tolerates one blip.
         self._max_consecutive_failures = max(1, int(self._ttl_seconds / self._refresh_interval_seconds))
         self._stop = threading.Event()
-        self._thread = threading.Thread(target=self._run, name="compression-lock-refresh", daemon=True)
+        from tools.thread_context import propagate_context_to_thread
+        self._thread = threading.Thread(
+            target=propagate_context_to_thread(self._run), name="compression-lock-refresh", daemon=True
+        )
 
     def start(self) -> _CompressionLockLeaseRefresher:
         self._thread.start()
@@ -2517,13 +2534,6 @@ def _stamp_scoped_twins(targets: list, source: dict, *, exact_counts_stamped: bo
 _PENDING_CONTEXT_ENGINE_NOTIFICATION = "_pending_context_engine_compression_notification"
 
 
-def _hand_off_metrics_segment(old_session_id: str, new_session_id: str) -> None:
-    """Shared metrics count one conversation across the rotation (a no-op when collection is off)."""
-    with _swallow('shared-metrics segment hand-off failed', exc_info=True):
-        from beam_cli.observability.relay_shared_metrics import rotate_segment
-        rotate_segment(old_session_id, new_session_id)
-
-
 def _notify_context_engine_compression_complete(agent: Any, *, new_session_id: str, old_session_id: str) -> bool:
     """Notify the active context engine after a durable compression commit."""
     # Opt-in relay session-span segmentation. Observer semantics — failure must
@@ -2533,7 +2543,7 @@ def _notify_context_engine_compression_complete(agent: Any, *, new_session_id: s
         relay_runtime.SESSION_COORDINATOR.notify_session_compacted(
             profile_key=relay_runtime.current_profile_key(), session_id=new_session_id, old_session_id=old_session_id
         )
-    _hand_off_metrics_segment(old_session_id, new_session_id)
+    # Metrics segment hand-off removed (shared_metrics deleted).
     callback = getattr(agent.context_compressor, "on_session_start", None)
     if not callable(callback):
         return False
@@ -4049,9 +4059,6 @@ def _begin_compression_attempt(
     }
     with contextlib.suppress(Exception):
         agent._compression_attempt_id = attempt_id
-        from beam_cli.observability.shared_metrics_events import begin_compression_attempt
-
-        begin_compression_attempt(trigger, approx_tokens or getattr(agent.context_compressor, "last_prompt_tokens", None))
     return _Attempt(snapshot, generation, started_at, seed)
 
 

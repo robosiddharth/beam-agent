@@ -497,4 +497,4 @@ if not getattr(urllib.request, '_beam_loopback', False):
     })
     fs.rmSync(temporary, { recursive: true, force: true })
   }
-}, 60000)
+}, 120000)

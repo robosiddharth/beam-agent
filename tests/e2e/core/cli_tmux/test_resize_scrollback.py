@@ -12,6 +12,9 @@ decided by how the terminal re-wraps the rows prompt_toolkit already wrote.
 
 from __future__ import annotations
 
+import pytest
+pytest.skip('Terminal CLI / tmux mode removed in refactor/two-surface-product', allow_module_level=True)
+
 import os
 import re
 import shutil

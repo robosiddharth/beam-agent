@@ -57,6 +57,14 @@ def test_deferred_resume_preserves_model_history_and_db_ownership(tmp_path, monk
         assert db_path == home / "state.db"
         return db
 
+    # The resume path spawns a background git-meta enrichment thread that also
+    # acquires home/state.db via beam_state_registry.acquire. In production that
+    # handle is refcounted (_shared_registry_owned=True); here ``db`` is a bare
+    # SessionDB whose close() tears down _conn immediately, so letting git-meta
+    # borrow it races hydration's close() (either closing early or reopening).
+    # Patch on ``server`` because register() rebinds session_workdir helpers
+    # onto server.__dict__.
+    monkeypatch.setattr(server, "_persist_session_git_meta", lambda *args, **kwargs: None)
     monkeypatch.setattr(db, "close", close)
     monkeypatch.setattr(db, "get_resume_conversations", read_display)
     monkeypatch.setattr(db, "get_ancestor_display_prefix", read_prefix)

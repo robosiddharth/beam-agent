@@ -3,7 +3,6 @@ import type { BeamSkin } from '@beam/shared/skin'
 import type { TranslucencyState } from '@beam/shared/translucency'
 
 import type { CalendarDef, CalendarEventData, CalendarStoreData } from '../electron/calendar-types'
-import type { ChallengeOutcome } from '../electron/challenge-window'
 import type { ScreenshotApi } from '../electron/command-screenshot-types'
 import type { HudModifierApi } from '../electron/hud-modifier-types'
 import type { MachineProfile } from '../electron/machine-profile'
@@ -13,7 +12,6 @@ import type { OfficePackSettings } from '../electron/office-pack-settings'
 import type { PoolLimits } from '../electron/pool-limits'
 import type { KeepAwakeMode } from '../electron/power-save'
 import type { UpdateHoldWire } from '../electron/update-hold-types'
-import type { UpdateRunReport } from '../electron/updater/update-metrics'
 import type { WindowSizeMode } from '../electron/window-size-types'
 
 import type { WakeIndicatorState } from './lib/wake-indicator'
@@ -93,12 +91,6 @@ declare global {
       openSessionWindow: (
         sessionId: string,
         opts?: { connectionId?: null | string; profile?: null | string; watch?: boolean }
-      ) => Promise<{ ok: boolean; error?: string }>
-      // Resume this session in the user's own terminal emulator (`beam --tui
-      // --resume <id>`) — the external terminal, not the in-app pane.
-      openSessionInTerminal: (
-        sessionId: string,
-        opts?: { cwd?: string; profile?: string }
       ) => Promise<{ ok: boolean; error?: string }>
       // Open a new full-chrome app window — a peer instance of the primary that
       // renders the complete app on an explicit connection/profile, or inherits
@@ -268,21 +260,17 @@ declare global {
       }
       sshConfigHosts: () => Promise<DesktopSshHostsResult>
       sshResolveHost: (host: string) => Promise<DesktopSshResolveResult>
-      probeConnectionConfig: (remoteUrl: string) => Promise<DesktopConnectionProbeResult>
+      remoteInstall?: {
+        manualCommands: (commit: string) => Promise<{ linuxCommand: string; windowsScript: string }>
+        install: (payload: { connectionId: string; commit: string; installDir?: string }) => Promise<{ ok: boolean; status: string; error?: string }>
+        repair: (payload: { connectionId: string; commit: string; installDir?: string }) => Promise<{ ok: boolean; status: string; error?: string }>
+        onProgress: (callback: (payload: { connectionId: string; stage: string; message: string }) => void) => () => void
+      }
       oauthLoginConnectionConfig: (
         remoteUrl: string,
         options?: DesktopOauthLoginOptions
       ) => Promise<DesktopOauthLoginResult>
       oauthLogoutConnectionConfig: (remoteUrl: string) => Promise<DesktopOauthLogoutResult>
-      // Beam Cloud: one portal login powers discovery + silent per-agent
-      // sign-in (cloud-auto-discovery Phase 3).
-      cloud: {
-        status: () => Promise<DesktopCloudStatus>
-        login: () => Promise<DesktopCloudStatus & { ok: boolean }>
-        logout: () => Promise<DesktopCloudStatus & { ok: boolean }>
-        discover: (org?: string) => Promise<DesktopCloudDiscoverResult>
-        agentSignIn: (dashboardUrl: string) => Promise<DesktopCloudAgentSignInResult>
-      }
       profile: {
         getDefault: () => Promise<DesktopProfileRoute | null>
         setDefault: (route: DesktopProfileRoute) => Promise<DesktopProfileRoute>
@@ -421,17 +409,6 @@ declare global {
       setPreviewGuestHidden?: (webContentsId: number, hidden: boolean) => void
       openExternal: (url: string) => Promise<void>
       onExternalOpenFailed?: (callback: (payload: ExternalOpenFailedPayload) => void) => () => void
-      /** The free tier's browser challenge (electron/challenge-window.ts): load
-       *  the account service's page in a hidden window, revealed only if the
-       *  page asks for the human. Resolves with how the window ended. */
-      freeTierChallenge?: {
-        run: (request: {
-          url: string
-          required: boolean
-          expiresIn?: number
-          attempt?: number
-        }) => Promise<ChallengeOutcome>
-      }
       /** One-shot loopback callback listener for MCP OAuth against remote
        *  backends (electron/mcp-oauth-callback-ipc.ts): bind on THIS machine,
        *  pass redirectUri as client_redirect_uri to mcp.servers.oauth.start,
@@ -679,19 +656,6 @@ declare global {
         /** Persist this source install's update channel and return the fresh check. */
         setChannel?: (name: 'main' | 'stable') => Promise<DesktopUpdateStatus>
         onProgress: (callback: (payload: DesktopUpdateProgress) => void) => () => void
-        /** Claim the pending packaged self-update run (null when none or already claimed). */
-        takePendingRun?: () => Promise<UpdateRunReport | null>
-        /** `sent` deletes the claimed record; false keeps it for the next attach. */
-        ackPendingRun?: (sent: boolean) => Promise<void>
-        onPendingRun?: (callback: () => void) => () => void
-      }
-      desktopMetrics?: {
-        /** Mirror this window's focused profile and its opt-in; false deletes that profile's pending crashes. */
-        setEnabled?: (on: boolean, profile: string) => Promise<void>
-        /** Claim this window's profile's pending renderer-crash reasons (null when off, none, or claimed). */
-        takeRendererCrashes?: () => Promise<{ reasons: Array<'crash' | 'killed' | 'oom' | 'other'> } | null>
-        /** `sent` drops the claimed reasons; false keeps them for the next attach. */
-        ackRendererCrashes?: (sent: boolean) => Promise<void>
       }
       uninstall: {
         summary: () => Promise<DesktopUninstallSummary>
@@ -1015,13 +979,11 @@ export interface BeamConnection {
   isFullscreen: boolean
   isMaximized?: boolean
   // The live, RESOLVED connection mode. Only ever 'local' or 'remote' — a
-  // 'cloud' saved-config entry resolves to a 'remote' connection under the hood
-  // (cloud-auto-discovery Q3/Q6), so this never carries 'cloud'.
   mode?: 'local' | 'remote'
   authMode?: 'oauth' | 'token'
   remoteHost?: string
   remoteIdentity?: string
-  remoteKind?: 'cloud' | 'ssh' | 'url'
+  remoteKind?: 'ssh'
   remoteBeamVersion?: string
   nativeOverlayWidth: number
   source?: 'env' | 'local' | 'settings'
@@ -1084,12 +1046,8 @@ export interface DesktopActiveProfile {
 
 export interface DesktopConnectionConfig {
   envOverride: boolean
-  // The saved connection mode. 'cloud' is a Beam Cloud connection: it carries
-  // a remote-shaped block (remoteUrl = the selected agent's dashboardUrl,
-  // remoteAuthMode 'oauth') but is remembered as cloud so settings reopens into
-  // the cloud picker. Resolution treats cloud exactly as remote
-  // (cloud-auto-discovery Q3/Q6).
-  mode: 'local' | 'remote' | 'cloud' | 'ssh'
+  // The saved connection mode ('local' or 'ssh').
+  mode: 'local' | 'ssh'
   // The profile this config describes, or null for the global/default
   // connection. Per-profile entries let a profile point at its own backend.
   profile: null | string
@@ -1097,20 +1055,9 @@ export interface DesktopConnectionConfig {
   remoteOauthConnected: boolean
   remoteTokenPreview: string | null
   remoteTokenSet: boolean
-  // Whether OS-keychain-backed encryption (Electron safeStorage) is currently
-  // available on this machine. When false, a persisted remote token can only be
-  // stored as plain text on disk (with an explicit opt-in).
   secureTokenStorage: boolean
-  // Whether the currently-persisted remote token is stored with encoding
-  // 'plain' AND this machine cannot secure it (plain text on disk in
-  // connection.json on a keyring-less machine). Stays false while keychain
-  // encryption is opted out — plain text is the chosen mode there.
   remoteTokenPlainText: boolean
   remoteUrl: string
-  // For a 'cloud' connection: the persisted Beam Cloud org (slug or id) the
-  // connected instance was discovered under, so Settings → Gateway can reopen
-  // into that org. Empty string for remote/local.
-  cloudOrg: string
   sshHost: string
   sshUser: string
   sshPort: number | null
@@ -1120,21 +1067,10 @@ export interface DesktopConnectionConfig {
 }
 
 export interface DesktopConnectionConfigInput {
-  mode: 'local' | 'remote' | 'cloud' | 'ssh'
+  mode: 'local' | 'ssh'
   // When set, the save/apply/test targets this profile's per-profile remote
   // override instead of the global connection.
   profile?: null | string
-  remoteAuthMode?: 'oauth' | 'token'
-  remoteToken?: string
-  // When true and secure (OS-keychain) storage is unavailable, persist the
-  // remote token as plain text on disk instead of failing. Requires an explicit
-  // user opt-in from the renderer.
-  allowPlainTextToken?: boolean
-  remoteUrl?: string
-  // For a 'cloud' connection: the selected Beam Cloud org (slug or id) to
-  // persist so Settings can reopen into it. Ignored for remote/local modes.
-  cloudOrg?: string
-  cloudName?: string
   sshHost?: string
   sshUser?: string
   sshPort?: number | null
@@ -1171,7 +1107,7 @@ export interface DesktopConnectionTestResult {
 
 // ── v2 multi-connection registry (named agent sources) ─────────────────────
 
-export type DesktopConnectionKind = 'cloud' | 'local' | 'remote' | 'ssh'
+export type DesktopConnectionKind = 'local' | 'ssh'
 
 // A registered agent source as the renderer sees it: token bytes never cross
 // the IPC boundary (preview + set flag instead, like DesktopConnectionConfig).
@@ -1335,15 +1271,6 @@ export interface DesktopAuthProvider {
   supportsPassword?: boolean
 }
 
-export interface DesktopConnectionProbeResult {
-  baseUrl: string
-  reachable: boolean
-  authMode: 'oauth' | 'token' | 'unknown'
-  providers: DesktopAuthProvider[]
-  version: string | null
-  error: string | null
-}
-
 export interface ExternalOpenFailedPayload {
   url: string
   message?: string
@@ -1389,59 +1316,9 @@ export interface DesktopOauthLogoutResult {
   connected: boolean
 }
 
-// --- Beam Cloud (cloud-auto-discovery Phase 3) ---
-
-export interface DesktopCloudStatus {
-  // The portal base URL the desktop talks to (default or env-overridden).
-  portalBaseUrl: string
-  // Whether the OAuth partition holds portal access or renewal credentials
-  // (Privy or NAS). Discovery validates them with the portal.
-  signedIn: boolean
-}
-
-// A discovered Beam Cloud agent — the trimmed DTO from NAS GET /api/agents.
-export interface DesktopCloudAgent {
-  id: string
-  name: string
-  status: string
-  // null until the agent has a provisioned dashboard (show "provisioning…").
-  dashboardUrl: string | null
-  // "active" | "degraded" | "down" | "unknown".
-  dashboardGatewayState: string
-}
-
-// An org the signed-in user belongs to — for the org picker shown when a
-// multi-org user's discovery call needs disambiguation (NAS 409).
-export interface DesktopCloudOrg {
-  id: string
-  slug: string | null
-  name: string
-  isPersonal: boolean
-  // "OWNER" | "MEMBER".
-  role: string
-}
-
-// Discovery result: either the agent list, OR a request to pick an org first
-// (multi-org user, no org chosen yet). The renderer shows a picker on the
-// latter and re-calls discover(org). On the agents branch, `org` echoes the
-// authoritatively-resolved org the list was scoped to (from NAS), so the
-// desktop persists it without relying on transient picker state.
-export type DesktopCloudDiscoverResult =
-  | { agents: DesktopCloudAgent[]; org?: DesktopCloudOrg | null; needsOrgSelection?: false }
-  | { needsOrgSelection: true; orgs: DesktopCloudOrg[] }
-
-export interface DesktopCloudAgentSignInResult {
-  // The agent gateway base URL the silent sign-in targeted.
-  baseUrl: string
-  // Whether the agent's gateway session cookie landed (silent cascade done).
-  connected: boolean
-}
-
 export interface DesktopBootProgress {
   error: string | null
   fakeMode: boolean
-  /** True when the boot failure is a Beam Cloud agent that is down (HTTP 502/503/504). */
-  isCloudBackendDown?: boolean
   message: string
   phase: string
   progress: number

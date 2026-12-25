@@ -1,0 +1,20 @@
+{
+  "description": "Switch video input on the TV.",
+  "name": "tv_input",
+  "parameters": {
+    "properties": {
+      "source": {
+        "description": "Input to switch to (e.g. 'HDMI 1', 'HDMI 2', 'PlayStation', 'Xbox')",
+        "type": "string"
+      },
+      "tv": {
+        "description": "Optional TV name or room",
+        "type": "string"
+      }
+    },
+    "required": [
+      "source"
+    ],
+    "type": "object"
+  }
+}

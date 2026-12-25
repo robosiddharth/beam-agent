@@ -359,7 +359,7 @@ def _gateway_compression_progress_notices_enabled() -> bool:
     return False
 
 # Surfaces consuming gateway text programmatically must keep RAW status/error text; unknown/empty -> chat.
-_GATEWAY_RAW_TEXT_PLATFORMS = frozenset({"local", "api_server", "webhook", "msgraph_webhook"})
+_GATEWAY_RAW_TEXT_PLATFORMS = frozenset({"local", "msgraph_webhook"})
 
 
 def _gateway_surface_passes_raw_text(platform: Any) -> bool:
@@ -792,26 +792,15 @@ def _approval_send_outcome(future, timeout: float) -> str:
     #   * `ambiguous: True` (lost ack, mid-write drop) was flattened into a
     #     DEFINITE failure, which re-sends a card that may well have posted.
     # I fixed the text-marker path and tested only the text-marker path.
-    from gateway.relay.egress import declined_send
-
     _raw = getattr(result, "raw_response", None)
     if isinstance(_raw, dict) and _raw.get("ambiguous"):
-        # The frame may have been applied. Same physics as a scheduling
-        # timeout: possibly-delivered, so never re-send. Checked BEFORE the
-        # decline classification because an ambiguous result is a transport
-        # outcome, not an authorization one, and this lane has three verdicts
-        # rather than the boolean the shared helper answers.
         logger.warning("Prompt send AMBIGUOUS (lost ack): %s", _raw.get("error"))
         return "ambiguous"
-    if declined_send(result):
-        # Both shapes, one classifier: a structured body, or the uniform
-        # decline sentence from an older connector.
-        logger.warning(
-            "Prompt send DECLINED by connector egress guard: %s",
-            getattr(result, "error", None),
-        )
+    _err_str = str(getattr(result, "error", None) or "")
+    if (isinstance(_raw, dict) and _raw.get("code") == "egress_declined") or "egress declined:" in _err_str.lower():
+        logger.warning("Prompt send declined: %s", _err_str or "egress_declined")
         return "declined"
-    logger.warning("Prompt send failed: %s", getattr(result, "error", None) or "unknown error")
+    logger.warning("Prompt send failed: %s", _err_str or "unknown error")
     return "failed"
 
 
@@ -2701,8 +2690,6 @@ def _abandon_timed_out_gateway_turn(
             request_hard_interrupt(agent, _INTERRUPT_REASON_TIMEOUT, tool_reason=_INTERRUPT_TOOL_REASON_TIMEOUT)
         except Exception:
             logger.debug("Timed-out agent interrupt failed", exc_info=True)
-        from beam_cli.observability.shared_metrics_process import record_watchdog_turn_abort
-        record_watchdog_turn_abort(agent)
 
     try:
         _reap_gateway_turn_processes(
@@ -3318,10 +3305,6 @@ _BUILTIN_ADAPTERS: dict[Platform, tuple[str, str, str, str]] = {
                       "Signal: runtime requirements not met"),
     Platform.WEIXIN: ("weixin", "WeixinAdapter", "check_weixin_requirements",
                       "Weixin: aiohttp/cryptography not installed"),
-    Platform.API_SERVER: ("api_server", "APIServerAdapter", "check_api_server_requirements",
-                          "API Server: aiohttp not installed"),
-    Platform.WEBHOOK: ("webhook", "WebhookAdapter", "check_webhook_requirements",
-                       "Webhook: aiohttp not installed"),
     Platform.MSGRAPH_WEBHOOK: ("msgraph_webhook", "MSGraphWebhookAdapter", "check_msgraph_webhook_requirements",
                                "MSGraph webhook: aiohttp not installed"),
     Platform.BLUEBUBBLES: ("bluebubbles", "BlueBubblesAdapter", "check_bluebubbles_requirements",
@@ -3701,13 +3684,7 @@ class GatewayRunner(
         self._loop_heartbeat_task: Optional[asyncio.Task] = None
         self._loop_floor_timer_handle = self._loop_liveness_watchdog = None
         # scale-to-zero: gateway-scoped "last inbound seen" clock, stamped in _handle_message (the single
-        # inbound chokepoint) and seeded to "now" so a fresh gateway isn't idle from epoch.
         self._last_inbound_at: float = time.time()
-        # Re-arm cooldown after a wake so we don't go dormant again before the drained backlog updates
-        # the clock; and a one-shot latch so the "platform owns the suspend" notice logs once.
-        self._scale_to_zero_cooldown_until: float = 0.0
-        self._scale_to_zero_no_suspend_logged: bool = False
-        self._scale_to_zero_direct_platform_logged: bool = False
 
     def _open_session_db_for_active_scope(self, raise_on_error: bool = False) -> Any:
         """AsyncSessionDB for the active profile scope, resolved per access (not in ``__init__``) since
@@ -3833,7 +3810,7 @@ class GatewayRunner(
         if os.getenv("TERMINAL_ENV", "").strip().lower() != "docker":
             return
         connected = self.config.get_connected_platforms()
-        messaging_platforms = [p for p in connected if p not in {Platform.LOCAL, Platform.API_SERVER, Platform.WEBHOOK}]
+        messaging_platforms = [p for p in connected if p != Platform.LOCAL]
         if not messaging_platforms:
             return
 
@@ -4542,6 +4519,8 @@ def _run_planned_stop_watcher(
                     stop_event.wait(poll_interval)
                     continue
                 # Same path as a real signal; the handler consumes the marker (validates pid + start_time).
+                if loop.is_closed():
+                    break
                 loop.call_soon_threadsafe(shutdown_handler, None)
                 break
         except Exception as _e:
@@ -5280,7 +5259,18 @@ def _start_gateway_make_shutdown_signal_handler(runner, _signal_initiated_shutdo
             # here, and a sibling-driven --replace takeover is not launchd-timed either, so both
             # keep the configured drain. _stop_impl uses this to cap the drain to the live budget.
             runner._stop_requested_by_signal = True
-        asyncio.create_task(runner.stop())
+        def _on_signal_stop_done(task: asyncio.Task) -> None:
+            if getattr(runner, "_signal_stop_task", None) is task:
+                runner._signal_stop_task = None
+            if task.cancelled():
+                return
+            exc = task.exception()
+            if exc is not None:
+                logger.error("Signal-initiated gateway stop failed: %r", exc, exc_info=exc)
+
+        stop_task = asyncio.create_task(runner.stop())
+        runner._signal_stop_task = stop_task
+        stop_task.add_done_callback(_on_signal_stop_done)
     return shutdown_signal_handler
 
 
@@ -5578,7 +5568,16 @@ async def _start_gateway_start_control_socket(runner):
                 finally:
                     _done.set()
 
-            _main_loop.call_soon_threadsafe(_request)
+            if _main_loop.is_closed():
+                return {
+                    "pausing": False, "already_stopping": True,
+                    "pid": os.getpid(), "drain_timeout": _drain}
+            try:
+                _main_loop.call_soon_threadsafe(_request)
+            except RuntimeError:
+                return {
+                    "pausing": False, "already_stopping": True,
+                    "pid": os.getpid(), "drain_timeout": _drain}
             _done.wait(timeout=5.0)
             accepted = bool(accepted_box and accepted_box[0])
             return {
@@ -5591,8 +5590,12 @@ async def _start_gateway_start_control_socket(runner):
             and wait briefly so the caller learns whether the profile is served."""
             if not getattr(runner.config, "multiplex_profiles", False):
                 return {"multiplex": False, "served_profiles": runner.served_profile_names()}
-            future = asyncio.run_coroutine_threadsafe(
-                runner.reconcile_served_profiles(reason="control-socket"), _main_loop)
+            future = safe_schedule_threadsafe(
+                runner.reconcile_served_profiles(reason="control-socket"),
+                _main_loop, logger=logger, log_message="Profile rescan scheduling failed")
+            if future is None:
+                return {"multiplex": True, "pending": False, "error": "event loop unavailable",
+                        "served_profiles": runner.served_profile_names()}
             try:
                 # Bounded: a token-less create reconciles in milliseconds; a credential-add whose adapter
                 # connect outlasts this keeps running and the caller sees ``pending`` (not an error).
@@ -5669,24 +5672,6 @@ def _start_gateway_start_cron_and_housekeeping(runner):
         cron_provider.start, args=(cron_stop,), kwargs=cron_start_kwargs, stop_event=cron_stop)
     cron_thread.start()
 
-    # External providers fire over loopback HTTP to THIS process's api_server; if it never came up (usually
-    # API_SERVER_KEY missing) every fire fails while manual runs work — misread as a job bug. Say it ONCE.
-    if not isinstance(cron_provider, InProcessCronScheduler):
-        try:
-            _has_api_server = Platform.API_SERVER in (runner.adapters or {})
-        except Exception:
-            _has_api_server = True  # never let the tell break startup
-        if not _has_api_server:
-            logger.warning(
-                "Cron provider '%s' is active but the api_server adapter is "
-                "NOT running in this gateway — scheduled fires arrive over "
-                "loopback HTTP and will all fail (jobs only run when "
-                "triggered manually). Most common cause: API_SERVER_KEY is "
-                "missing from this gateway process's environment. Restart "
-                "the gateway through its supervisor (`beam gateway "
-                "restart`) so the profile env loads.",
-                getattr(cron_provider, "name", "external"))
-
     # Gateway-only housekeeping runs independently of the cron provider; shares cron_stop for shutdown.
     housekeeping_thread = threading.Thread(
         target=_start_gateway_housekeeping, args=(cron_stop,),
@@ -5710,15 +5695,6 @@ async def _start_gateway_shutdown_tail(
             await _control_server.stop()
         except Exception:
             logger.debug("Control socket stop failed (non-fatal)", exc_info=True)
-
-    def _stop_keepalive() -> None:
-        try:
-            from beam_cli.beam_auth_keepalive import stop_beam_auth_keepalive
-            stop_beam_auth_keepalive()
-        except ImportError:
-            pass
-
-    _best_effort(_stop_keepalive)
 
     # Never join(): an in-flight cron delivery is a coroutine on THIS loop; a sync join would drop it.
     # Stop cron scheduler + housekeeping cleanly. These MUST be awaited cooperatively, not join()ed. A cron
@@ -5876,15 +5852,7 @@ async def start_gateway(config: Optional[GatewayConfig] = None, replace: bool = 
         from gateway.lifecycle_ledger import record_startup
         record_startup()
 
-    def _start_keepalive() -> None:
-        try:
-            from beam_cli.beam_auth_keepalive import start_beam_auth_keepalive
-            start_beam_auth_keepalive()
-        except ImportError:
-            pass
-
     _best_effort(_lifecycle_record_startup, "Lifecycle ledger startup record failed: %s")
-    _best_effort(_start_keepalive, "Beam auth keepalive did not start: %s")
     _ensure_windows_gateway_venv_imports()
 
     # discover_mcp_tools() blocks up to 120s; on the loop thread it would freeze platform heartbeats.
@@ -6066,10 +6034,6 @@ def _exit_after_graceful_shutdown(exit_code: int) -> None:
         release_gateway_runtime_lock()
 
     def _mark_exited() -> None:
-        # Single funnel every graceful exit passes through, so the next boot's unclean-death detector
-        # fires only for genuine SIGKILL/OOM/VM deaths. Ownership-guarded against an old --replace life.
-        from beam_cli.observability.shared_metrics_process import stamp_exit
-        stamp_exit("clean")  # the exit-metrics marker too: os._exit skips its atexit stamp (never raises)
         from gateway.lifecycle_ledger import mark_exited
         mark_exited(exit_code, reason="graceful_shutdown")
 

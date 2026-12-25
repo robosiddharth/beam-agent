@@ -23,7 +23,6 @@ import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
 import { formatModifierToken } from '@/lib/keybinds/combo'
 import { cn } from '@/lib/utils'
-import { recordAction } from '@/store/desktop-metrics'
 import { $interfaceMode, shownInMode, type Tiered } from '@/store/interface-mode'
 import {
   $fileBrowserOpen,
@@ -554,10 +553,6 @@ function TitlebarToolButton({ navigate, tool }: { navigate: ReturnType<typeof us
         data-tour={tool.tour}
         disabled={tool.disabled}
         onClick={event => {
-          if (tool.actionId) {
-            recordAction(tool.actionId, 'click')
-          }
-
           if (tool.to) {
             navigate(tool.to)
           }

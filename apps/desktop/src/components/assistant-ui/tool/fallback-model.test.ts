@@ -230,28 +230,28 @@ describe('buildToolView browser_navigate title', () => {
     const view = buildToolView(
       part({
         toolName: 'browser_navigate',
-        args: { url: 'https://beam-agent.beam.com/docs' },
+        args: { url: 'https://example.invalid/docs' },
         result: { success: false, error: 'Command timed out after 60 seconds' }
       }),
       ''
     )
 
     expect(view.status).toBe('error')
-    expect(view.title).toContain('beam-agent.beam.com/docs')
+    expect(view.title).toContain('example.invalid/docs')
   })
 
   it('shows opened title on success', () => {
     const view = buildToolView(
       part({
         toolName: 'browser_navigate',
-        args: { url: 'https://beam-agent.beam.com/docs' },
-        result: { success: true, url: 'https://beam-agent.beam.com/docs', title: 'Docs' }
+        args: { url: 'https://example.invalid/docs' },
+        result: { success: true, url: 'https://example.invalid/docs', title: 'Docs' }
       }),
       ''
     )
 
     expect(view.status).toBe('success')
-    expect(view.title).toContain('beam-agent.beam.com/docs')
+    expect(view.title).toContain('example.invalid/docs')
   })
 })
 

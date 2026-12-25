@@ -29,8 +29,8 @@
 
 set -euo pipefail
 
-OFFICIAL_HTTPS="https://github.com/NousResearch/beam-agent.git"
-OFFICIAL_SSH="git@github.com:NousResearch/beam-agent.git"
+OFFICIAL_HTTPS="https://github.com/example/beam-agent.git"
+OFFICIAL_SSH="git@github.com:example/beam-agent.git"
 DEFAULT_SOURCE="https://github.com/ethernet8023/beam-agent.git"
 
 SUBCMD=""

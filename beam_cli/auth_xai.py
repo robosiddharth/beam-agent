@@ -26,7 +26,7 @@ if TYPE_CHECKING:  # annotation-only; the runtime import would be a cycle
     from beam_cli.auth import ProviderConfig
 logger = logging.getLogger("beam_cli.auth")
 
-_RELOGIN = "Re-authenticate with `beam model`."
+_RELOGIN = "Re-authenticate in Settings → Providers."
 
 
 def _clean(value: Any) -> str:
@@ -226,7 +226,7 @@ def _xai_validate_oauth_endpoint(url: str, *, field: str) -> str:
             f"xAI OIDC discovery {field} host {host!r} is not on the xAI origin "
             f"(expected x.ai or a *.x.ai subdomain). Refusing to use a cached "
             f"endpoint that may have been substituted by a MITM during initial "
-            f"discovery; re-authenticate with `beam model` to re-fetch."
+            f"discovery; re-authenticate in Settings → Providers to re-fetch."
         ),
     }[problem]
     raise _xai_err(message, "xai_discovery_invalid")

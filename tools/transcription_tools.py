@@ -254,7 +254,7 @@ def _get_provider(stt_config: dict) -> str:
         return "none"
     explicit = "provider" in stt_config
     provider = stt_config.get("provider", DEFAULT_PROVIDER)
-    # The managed "Beam Subscription" selection is the OpenAI backend routed via the managed gateway.
+    # OpenAI Whisper / gpt-4o-transcribe backend (OPENAI_API_KEY).
     if isinstance(provider, str) and provider.strip().lower() == "beam":
         provider = "openai"
     if explicit and provider == "local":

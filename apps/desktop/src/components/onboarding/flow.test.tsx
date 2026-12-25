@@ -14,7 +14,7 @@ vi.mock('@/beam', async importOriginal => ({
   getGlobalModelOptions: async () => ({
     providers: [
       { free_tier: false, models: ['gpt-5.6-terra'], name: 'OpenAI OAuth (ChatGPT)', slug: 'openai' },
-      { models: ['deepseek/deepseek-v4-flash-0731'], name: 'Beam', slug: 'beam' }
+      { models: ['deepseek/deepseek-v4-flash-0731'], name: 'OpenRouter', slug: 'openrouter' }
     ]
   })
 }))
@@ -30,8 +30,8 @@ vi.mock('@/components/model-picker', () => ({
     open: boolean
   }) =>
     open ? (
-      <button onClick={() => onSelect({ model: 'deepseek/deepseek-v4-flash-0731', provider: 'beam' })} type="button">
-        pick-beam-model
+      <button onClick={() => onSelect({ model: 'deepseek/deepseek-v4-flash-0731', provider: 'openrouter' })} type="button">
+        pick-openrouter-model
       </button>
     ) : null
 }))
@@ -89,7 +89,7 @@ describe('ConfirmingModelPanel model pick', () => {
           calls.push({ body, path })
 
           if (path === '/api/model/set') {
-            return { ok: true, provider: 'beam', model: 'deepseek/deepseek-v4-flash-0731' }
+            return { ok: true, provider: 'openrouter', model: 'deepseek/deepseek-v4-flash-0731' }
           }
 
           throw new Error(`unexpected api path: ${path}`)
@@ -99,20 +99,14 @@ describe('ConfirmingModelPanel model pick', () => {
 
     render(<Harness />)
 
-    // The Pro badge only renders once the catalog query has resolved — the
-    // relabel below reads the picked provider's name from that catalog.
-    await screen.findByText('Pro')
-
-    // The user signed in with OpenAI OAuth; the picker offers a deepseek
-    // model that only Beam serves.
     fireEvent.click(screen.getByRole('button', { name: 'Change' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'pick-beam-model' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'pick-openrouter-model' }))
 
     await waitFor(() => expect(calls.some(c => c.path === '/api/model/set')).toBe(true))
 
     expect(calls.find(c => c.path === '/api/model/set')?.body).toMatchObject({
       scope: 'main',
-      provider: 'beam',
+      provider: 'openrouter',
       model: 'deepseek/deepseek-v4-flash-0731'
     })
 
@@ -120,8 +114,7 @@ describe('ConfirmingModelPanel model pick', () => {
     expect(flow.status).toBe('confirming_model')
 
     if (flow.status === 'confirming_model') {
-      expect(flow.providerSlug).toBe('beam')
-      expect(flow.label).toBe('Beam')
+      expect(flow.providerSlug).toBe('openrouter')
     }
   })
 })

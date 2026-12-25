@@ -160,10 +160,10 @@ def test_orphan_cell_accepts_exit_120_only_with_a_success_receipt(tmp_path, monk
     monkeypatch.delenv("BEAM_E2E_STRICT_ACCEPTANCE", raising=False)
     target = "a" * 40
     tree = {"head": target, "dirty": "", "diff_rc": 0, "diff_err": "", "target_file": True}
-    ok = subprocess.CompletedProcess([], 0, stdout="", stderr="")
+    ok = subprocess.CompletedProcess([], 0, stdout="Beam AI Agent Status", stderr="")
     cell = {"orphan_finished": True, "orphan_reported_done": True, "orphan_rc": rc, "orphan_receipt": receipt,
             "target": target, "tree_after_orphan": tree, "tree_final": tree, "holders": ["delegate"],
-            "turn": type("Turn", (), {"ok": True, "run": ok})(), "follow_up": ok, "marker_final": False,
+            "turn": ok, "follow_up": ok, "marker_final": False,
             "dead_while_running": None, "marker_after_orphan": None}
     journey = _Journey(_Machine(tmp_path), {"orphaned_update": cell})
     if completed:

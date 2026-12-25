@@ -24,10 +24,10 @@ A quick search before you build saves your time and keeps the PR queue clean —
 
 - **Search both open *and* merged PRs and issues** for your topic or error symptom — the duplicate-check in the PR template fires at review time, after you've already done the work:
   ```bash
-  gh search issues --repo BeamResearch/Beam-agent "<your terms>"
-  gh search prs --repo BeamResearch/Beam-agent --state all "<your terms>"
+  gh search issues --repo example/Beam-agent "<your terms>"
+  gh search prs --repo example/Beam-agent --state all "<your terms>"
   ```
-  Or use the web UI: [issues](https://github.com/BeamResearch/Beam-agent/issues?q=) · [PRs (all states)](https://github.com/BeamResearch/Beam-agent/pulls?q=is%3Apr).
+  Or use the web UI: [issues](https://github.com/example/beam-agent/issues?q=) · [PRs (all states)](https://github.com/example/beam-agent/pulls?q=is%3Apr).
 - **The issue tracker can lag the code.** Many requested features are already implemented in-tree, so also search the source (`search_files`, or your editor's grep) for the capability before proposing it.
 - **If an open PR already addresses it**, consider reviewing or improving that one instead of opening a competing duplicate.
 - **For larger work**, comment on the issue to signal you're working on it, so others don't start the same thing.
@@ -310,7 +310,7 @@ Beam-agent/
 ├── skills/                   # Bundled skills (copied to ~/.Beam/skills/ on install)
 ├── optional-skills/          # Official optional skills (discoverable via hub, not activated by default)
 ├── tests/                    # Test suite
-├── website/                  # Documentation site (Beam-agent.nousresearch.com)
+├── website/                  # Documentation site (hub.example.invalid)
 │
 ├── cli-config.yaml.example   # Example configuration (copied to ~/.Beam/config.yaml)
 └── AGENTS.md                 # Development guide for AI coding assistants
@@ -1018,7 +1018,7 @@ test(tools): add unit tests for file_operations
 
 ## Reporting Issues
 
-- Use [GitHub Issues](https://github.com/BeamResearch/Beam-agent/issues)
+- Use [GitHub Issues](https://github.com/example/beam-agent/issues)
 - Include: OS, Python version, Beam version (`Beam --version`), full error traceback
 - Include steps to reproduce
 - Check existing issues before creating duplicates
@@ -1028,7 +1028,7 @@ test(tools): add unit tests for file_operations
 
 ## Community
 
-- **Discord**: [discord.gg/BeamResearch](https://github.com/beam-agent) — for questions, showcasing projects, and sharing skills
+- **Discord**: [discord.gg/example](https://github.com/beam-agent) — for questions, showcasing projects, and sharing skills
 - **GitHub Discussions**: For design proposals and architecture discussions
 - **Skills Hub**: Upload specialized skills to a registry and share them with the community
 

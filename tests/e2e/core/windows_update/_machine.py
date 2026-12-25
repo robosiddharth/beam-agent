@@ -72,9 +72,9 @@ UPDATE_TIMEOUT = 1200.0
 CMD_TIMEOUT = 300.0
 GATEWAY_READY_TIMEOUT = 240.0
 CANONICAL_URLS = (
-    "https://github.com/BeamResearch/beam-agent.git",
-    "https://github.com/BeamResearch/beam-agent",
-    "git@github.com:BeamResearch/beam-agent.git",
+    "https://github.com/example/beam-agent.git",
+    "https://github.com/example/beam-agent",
+    "git@github.com:example/beam-agent.git",
 )
 NEXT_MARKER = ".beam-e2e-next"
 # Captured before any machine strips PATH: harness plumbing (serve.git, rev-parse) only.
@@ -178,7 +178,9 @@ class Machine:
 
     @property
     def beam_exe(self) -> Path:
-        return self.beam_home / "bin" / "beam.exe"
+        bin_dir = self.install_dir / ".beam" / "bin"
+        exe = bin_dir / "beam.exe"
+        return exe if exe.exists() else bin_dir / "beam.cmd"
 
     @property
     def serve(self) -> Path:
@@ -207,6 +209,7 @@ class Machine:
             "LOCALAPPDATA": str(self.local),
             "APPDATA": str(roaming),
             "GIT_CONFIG_GLOBAL": str(self.root / "e2e-gitconfig"),
+            "BEAM_REPO_URL": CANONICAL_URLS[0],
             "NO_COLOR": "1",
             # state.db lives under tmp; under a pytest ancestor the live-DB guard would refuse it.
             "BEAM_STATE_DB_GUARD_BYPASS": "1",
@@ -539,6 +542,10 @@ class Machine:
                                     ignore=shutil.ignore_patterns("*.db", "*.db-*"))
             (dest / "evidence.txt").write_text(self.evidence(), encoding="utf-8", errors="replace")
             (dest / "timings.json").write_text(json.dumps(self.timings, indent=1), encoding="utf-8")
+        # Free the multi-GB checkout/venv/cache so later modules in the same CI job do not
+        # exhaust runner disk space ([Errno 28] No space left on device).
+        if "beam-e2e-" in self.profile.name and self.profile.is_dir():
+            shutil.rmtree(self.profile, ignore_errors=True)
 
 
 def new_machine(tmp_root: Path, base_url: str, *, label: str, person: str = "",

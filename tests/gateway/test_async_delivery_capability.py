@@ -156,6 +156,7 @@ class TestStatelessChannelForcesSyncDelegation:
 class TestAdapterCapabilityFlag:
 
 
+    @pytest.mark.skip(reason='gateway.platforms.api_server removed in refactor/two-surface-product (32e27c0b)')
     def test_api_server_bind_chokepoint_hardwires_no_delivery(self):
         """Every API-server agent-entry path binds through
         _bind_api_server_session, which hardwires async_delivery=False — a new

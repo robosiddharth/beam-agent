@@ -97,3 +97,47 @@ def test_archive_live_runtime_session_defers_until_row_exists(db):
         assert row["archived"] == 1
     finally:
         srv._sessions.pop(sid, None)
+
+
+def test_archive_rejects_cross_profile_live_session(db, tmp_path, monkeypatch):
+    profile_a = tmp_path / "profile-a"
+    profile_a.mkdir()
+    monkeypatch.setattr(srv, "_profile_home", lambda p: profile_a if p == "a" else None)
+    sid = "cross-profile-live"
+    srv._sessions[sid] = {
+        "session_key": "20260927_000000_other",
+        "history": [],
+        "running": False,
+        "profile_home": str(profile_a),
+    }
+    try:
+        envelope = _call("session.archive", {"session_id": sid, "archived": True})
+        assert envelope.get("error", {}).get("code") == 4001
+        assert "pending_archived" not in srv._sessions[sid]
+    finally:
+        srv._sessions.pop(sid, None)
+
+
+def test_workspace_move_filters_live_session_by_profile(db, tmp_path, monkeypatch):
+    profile_a = tmp_path / "profile-a"
+    profile_b = tmp_path / "profile-b"
+    ws_a = tmp_path / "ws-a"
+    ws_b = tmp_path / "ws-b"
+    for p in (profile_a, profile_b, ws_a, ws_b):
+        p.mkdir()
+    monkeypatch.setattr(srv, "_profile_home", lambda p: profile_a if p == "a" else (profile_b if p == "b" else None))
+    sid = "live-profile-a"
+    srv._sessions[sid] = {
+        "session_key": "shared-key",
+        "history": [],
+        "running": False,
+        "cwd": str(ws_a),
+        "profile_home": str(profile_a),
+    }
+    try:
+        # Profile B has neither a live session nor a DB row for shared-key.
+        envelope = _call("session.workspace.move", {"session_key": "shared-key", "cwd": str(ws_b), "profile": "b"})
+        assert envelope.get("error", {}).get("code") == 4007
+        assert srv._sessions[sid]["cwd"] == str(ws_a)
+    finally:
+        srv._sessions.pop(sid, None)

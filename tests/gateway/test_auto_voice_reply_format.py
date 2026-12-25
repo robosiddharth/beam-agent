@@ -93,6 +93,7 @@ class TestAutoVoiceReplyFormat:
         voice_event = _make_event(Platform.TELEGRAM, chat_id="123", message_type=MessageType.VOICE)
         assert runner._should_send_voice_reply(voice_event, "hello", [], already_sent=True) is True
 
+    @pytest.mark.skip(reason='a2a platform removed in refactor/two-surface-product (32e27c0b)')
     def test_should_send_voice_reply_a2a_ignores_global_auto_tts(self):
         """A2A text tasks must stay text even when voice.auto_tts is on.
 
@@ -119,6 +120,7 @@ class TestAutoVoiceReplyFormat:
 
         assert runner._should_send_voice_reply(telegram, "hello", []) is True
 
+    @pytest.mark.skip(reason='a2a platform removed in refactor/two-surface-product (32e27c0b)')
     def test_sync_voice_mode_state_never_inherits_global_auto_tts_for_a2a(self):
         """The adapter-side default must match the runner-side skip (#90103).
 

@@ -539,14 +539,6 @@ if sys.argv[1:2] == ["pm"]:
 # resolving in every new terminal (venv\Scripts itself must stay off PATH — it shadows the user's
 # ``python``, #83797). Costs a few stat calls when healthy; gates fail toward inaction so source checkouts
 # are untouched.
-if sys.platform == "win32":
-    try:
-        from beam_cli import _install_repair as _install_repair_mod
-
-        _install_repair_mod.ensure_windows_bin_launchers(_bootstrap_root)
-    except Exception:
-        pass
-
 # Load .env from ~/.beam/.env first, then project root as dev fallback.
 # User-managed env files should override stale shell exports on restart.
 from beam_cli.config import get_beam_home
@@ -586,7 +578,7 @@ except Exception:
     pass  # best-effort — redaction stays at default (enabled) on config errors
 
 # Centralized file logging for every subcommand (agent.log + errors.log).
-# Dashboard entrypoints use GUI mode so gui.log captures pre-dispatch failures.
+# Backend entrypoints use GUI mode so gui.log captures pre-dispatch failures.
 try:
     from beam_logging import setup_logging as _setup_logging
 
@@ -594,7 +586,7 @@ try:
         mode=(
             "gui"
             if next((arg for arg in sys.argv[1:] if not arg.startswith("-")), "")
-            in {"dashboard", "serve", "gui", "desktop"}
+            in {"serve", "gui", "desktop"}
             else "cli"
         )
     )
@@ -616,7 +608,6 @@ from datetime import datetime
 
 from beam_cli.model_setup_flows import (
     _model_flow_openrouter,
-    _model_flow_beam,
     _model_flow_openai_codex,
     _model_flow_xai_oauth,
     _model_flow_qwen_oauth,
@@ -640,7 +631,6 @@ from beam_cli.model_setup_flows import (
 from beam_cli.model_setup_flows_local import _model_flow_local
 logger = logging.getLogger(__name__)
 from beam_cli.main_agent_cmds import (
-    cmd_acp,
     cmd_insights,
     cmd_memory,
     cmd_monitoring,
@@ -658,7 +648,6 @@ from beam_cli.main_dashboard import (
     _finalize_update_output,
     _find_stale_dashboard_pids,
     _install_hangup_protection,
-    _is_electron_packaged_web_dist,
     _maybe_setup_dashboard_auth_interactively,
     _read_ssh_session_token_file,
     _report_dashboard_status,
@@ -738,14 +727,9 @@ from beam_cli.main_desktop import (  # frozen updater surface: update_cmd*.py re
     _install_rebuilt_desktop_app,
     _installed_desktop_apps,
 )
-from beam_cli.main_web_build import (
-    _sweep_stale_bytecode_if_checkout_changed,
-)
-from beam_cli.main_web_build import (  # frozen updater surface: update_cmd*.py resolve these via _m()
-    _build_web_ui,
-    _nixos_build_env,
+from beam_cli.bytecode_sweep import (
     _record_bytecode_fingerprint,
-    _run_npm_install_deterministic,
+    _sweep_stale_bytecode_if_checkout_changed,
 )
 from beam_cli.startup_env import (
     pin_kanban_board_env as _pin_kanban_board_env,
@@ -1019,12 +1003,6 @@ def _has_any_provider_configured(*, strict_profile_scope: bool = False) -> bool:
         except Exception:
             pass
 
-    # Nothing explicit anywhere: an existing Beam free-tier identity counts while the tier is on.
-    try:
-        from beam_cli.anon_auth import guest_enabled, has_guest
-        return guest_enabled() and has_guest()
-    except Exception as exc:
-        logger.debug("free tier check on first run skipped: %s", exc)
     return False
 
 
@@ -1576,10 +1554,9 @@ _CHAT_PASSTHROUGH = (
 
 def cmd_chat(args):
     """Beam AI is a native Desktop GUI application."""
-    print("Beam AI is a Desktop GUI application. Terminal CLI mode has been removed.")
-    print("Please launch Beam Desktop.")
-    import sys
-    sys.exit(0)
+    print("Beam AI is a Desktop GUI application. Terminal CLI mode has been removed.", file=sys.stderr)
+    print("Please launch Beam Desktop.", file=sys.stderr)
+    sys.exit(2)
 
 def cmd_gateway(args):
     """Gateway management commands."""
@@ -1588,16 +1565,6 @@ def cmd_gateway(args):
     from beam_cli.gateway import gateway_command
 
     gateway_command(args)
-
-
-def cmd_proxy(args):
-    """Local OpenAI-compatible proxy to OAuth providers."""
-    # aiohttp is an extras install; keep it off the common path.
-    from beam_cli.proxy.cli import cmd_proxy as _cmd_proxy
-
-    rc = _cmd_proxy(args)
-    if isinstance(rc, int) and rc != 0:
-        raise SystemExit(rc)
 
 
 def _forward_command(name: str, module: str, attr: str, *, forward_return: bool = False, doc: str = ""):
@@ -1620,20 +1587,16 @@ def _forward_command(name: str, module: str, attr: str, *, forward_return: bool 
 
 
 cmd_setup = _forward_command("cmd_setup", "beam_cli.setup", "run_setup_wizard", doc='Interactive setup wizard.')
-cmd_login = _forward_command("cmd_login", "beam_cli.auth", "login_command", doc='Authenticate Beam CLI with a provider.')
 cmd_logout = _forward_command("cmd_logout", "beam_cli.auth", "logout_command", doc='Clear provider authentication.')
 cmd_auth = _forward_command("cmd_auth", "beam_cli.auth_commands", "auth_command", doc='Manage pooled credentials.')
 cmd_status = _forward_command("cmd_status", "beam_cli.status", "show_status", doc='Show status of all components.')
 cmd_cron = _forward_command("cmd_cron", "beam_cli.cron", "cron_command", forward_return=True, doc='Cron job management.')
-cmd_webhook = _forward_command("cmd_webhook", "beam_cli.webhook", "webhook_command", doc='Webhook subscription management.')
 cmd_kanban = _forward_command("cmd_kanban", "beam_cli.kanban", "kanban_command", forward_return=True, doc='Multi-profile collaboration board.')
 cmd_project = _forward_command("cmd_project", "beam_cli.projects_cmd", "projects_command", forward_return=True, doc='Manage projects (named, multi-folder workspaces).')
 cmd_hooks = _forward_command("cmd_hooks", "beam_cli.hooks", "hooks_command", doc='Shell-hook inspection and management.')
 cmd_doctor = _forward_command("cmd_doctor", "beam_cli.doctor", "run_doctor", forward_return=True, doc='Check configuration and dependencies.')
 cmd_debug = _forward_command("cmd_debug", "beam_cli.debug", "run_debug", doc='Debug tools (share report, etc.).')
 cmd_import = _forward_command("cmd_import", "beam_cli.backup", "run_import", forward_return=True, doc='Restore a Beam backup from a zip file.')
-cmd_dashboard_register = _forward_command("cmd_dashboard_register", "beam_cli.dashboard_register", "cmd_dashboard_register", doc='Register a self-hosted dashboard OAuth client with Beam Portal.')
-cmd_gateway_enroll = _forward_command("cmd_gateway_enroll", "beam_cli.gateway_enroll", "cmd_gateway_enroll", doc='Enroll a self-hosted gateway with a relay connector.')
 cmd_prompt_size = _forward_command("cmd_prompt_size", "beam_cli.prompt_size", "cmd_prompt_size", doc='Show a byte/char breakdown of the system prompt + tool schemas.')
 cmd_pairing = _forward_command("cmd_pairing", "beam_cli.pairing", "pairing_command")
 cmd_plugins = _forward_command("cmd_plugins", "beam_cli.plugins_cmd", "plugins_command")
@@ -1663,7 +1626,6 @@ def cmd_model(args):
 # ``custom:*``, remove-custom and the generic API-key set are the fallthrough
 # branches in select_provider_and_model.
 _PROVIDER_MODEL_FLOWS = {
-    "beam": lambda c, m, a: _model_flow_beam(c, m, args=a),
     "openrouter": lambda c, m, a: _model_flow_openrouter(c, m),
     "moa": lambda c, m, a: _model_flow_moa(c, m),
     "ai-gateway": lambda c, m, a: _model_flow_ai_gateway(c, m),
@@ -1737,7 +1699,7 @@ def _resolve_active_provider(config, model_cfg, effective_provider, custom_provi
             if exc.code == "no_provider_configured":
                 # The picker that is about to open IS the fix; a warning that says
                 # "run `beam model`" from inside `beam model` is circular.
-                print("No provider is set up yet — pick one below. (Beam Portal works without an API key.)")
+                print("No provider is set up yet — pick one below.")
             elif effective_provider == "auto":
                 print(f"Warning: {format_auth_error(exc)} Falling back to auto provider detection.")
             active = None  # no provider yet; default to first in list
@@ -2228,7 +2190,7 @@ def _coalesce_session_name_args(argv: list) -> list:
     _SUBCOMMANDS = {
         "chat", "model", "gateway", "setup", "whatsapp", "whatsapp-cloud", "login", "logout",
         "auth", "status", "cron", "doctor", "config", "pairing", "skills", "tools", "mcp",
-        "sessions", "insights", "update", "uninstall", "profile", "dashboard", "serve",
+        "sessions", "insights", "update", "uninstall", "profile", "serve",
         "desktop", "gui", "honcho", "plugins", "security", "acp", "webhook", "peer",
         "memory", "debug", "backup", "import", "logs", "usage",
     }
@@ -2275,7 +2237,7 @@ def _dashboard_lifecycle_flags(args, token_file) -> None:
 
         own_home = str(get_beam_home())
         if not _find_stale_dashboard_pids(scope_home=own_home):
-            print("No beam dashboard processes running for this profile.")
+            print("No Beam backend processes running for this profile.")
             sys.exit(0)
         # Reuse the same SIGTERM-grace-SIGKILL path used after `beam update`;
         # it prints outcomes itself. Exit 1 only if a pid was unkillable — judged
@@ -2314,38 +2276,8 @@ def _dashboard_validate_serve_args(args, headless_backend, token_file):
     return ssh_owner_nonce
 
 
-def _dashboard_sanitize_desktop_env(headless_backend) -> None:
-    """Strip Desktop-inherited env that hijacks a standalone launch.
-
-    Desktop Electron spawns its backend with BEAM_DESKTOP=1 plus
-    BEAM_WEB_DIST=<packaged app.asar[/unpacked]/dist> (and often
-    BEAM_SERVE_HEADLESS=1). A shell inheriting those then running
-    `beam dashboard` would serve the desktop renderer ("Desktop IPC bridge
-    is unavailable", #52945) or disable the SPA. Only Electron-packaged
-    WEB_DIST contamination is stripped from browser dashboards — caller-managed
-    overrides (dev / custom builds) must still work, while headless `serve`
-    keeps the packaged path used by the Desktop backend. Headless `serve`
-    re-sets BEAM_SERVE_HEADLESS itself.
-
-    The Desktop's legacy fallback spawn (`dashboard --no-open`, taken when the
-    `serve --help` probe times out on a cold host) is not headless yet must keep
-    its packaged dist: it is told apart by the per-spawn
-    BEAM_DASHBOARD_SESSION_TOKEN, which the terminal pane never receives and
-    the terminal tool's env policy strips from agent children.
-    """
-    desktop_owned_child = _is_desktop_owned_backend()
-    if (
-        not headless_backend
-        and not desktop_owned_child
-        and _is_electron_packaged_web_dist(os.environ.get("BEAM_WEB_DIST", ""))
-    ):
-        os.environ.pop("BEAM_WEB_DIST", None)
-    if not headless_backend:
-        os.environ.pop("BEAM_SERVE_HEADLESS", None)
-
-
-def _require_dashboard_web_deps() -> None:
-    """Exit with the right message when the dashboard's web-server packages can't import.
+def _require_backend_web_deps() -> None:
+    """Exit with the right message when the backend's web-server packages can't import.
 
     A plain missing-package ImportError gets the standard repair guidance; the
     ``DLL load failed ... _ssl`` signature of Windows Smart App Control blocking the
@@ -2361,7 +2293,7 @@ def _require_dashboard_web_deps() -> None:
         )
 
         print(smart_app_control_block_message(e) or missing_optional_deps_message(
-            "dashboard", "its web-server packages (fastapi, uvicorn)", "all"))
+            "serve", "its web-server packages (fastapi, uvicorn)", "all"))
         print(f"Details: {e}")
         sys.exit(1)
 
@@ -2379,7 +2311,7 @@ def _dashboard_prepare_runtime(args, headless_backend) -> bool:
     except Exception:
         pass
 
-    _require_dashboard_web_deps()
+    _require_backend_web_deps()
 
     # Seed bundled skills on first dashboard launch so the desktop GUI's
     # skills picker / agent skill discovery sees the bundled library.
@@ -2457,8 +2389,12 @@ def cmd_dashboard(args):
     # build gate, and start_server.
     _headless_backend = getattr(args, "headless_backend", False)
     _ssh_owner_nonce = _dashboard_validate_serve_args(args, _headless_backend, _token_file)
-    _dashboard_sanitize_desktop_env(_headless_backend)
-
+    if not _is_desktop_owned_backend() and not _token_file:
+        print(
+            "Error: `serve` is reserved for Beam Desktop (requires BEAM_DESKTOP=1 on loopback).",
+            file=sys.stderr,
+        )
+        sys.exit(2)
     _attach_to_host_backend(args, _headless_backend)
     _route_named_profile_dashboard(args, _headless_backend, _ssh_owner_nonce, _token_file)
 
@@ -2530,23 +2466,21 @@ def cmd_logs(args):
 # entry would let a plugin command silently fail to parse.
 _BUILTIN_SUBCOMMANDS = frozenset(
     {
-        "acp", "approvals", "auth", "backup", "bundles", "checkpoints", "codex-runtime",
-        "computer-use", "connectors",
-        "config", "cron", "dashboard", "serve", "debug", "doctor",
+        "approvals", "auth", "backup", "bundles", "checkpoints", "codex-runtime",
+        "computer-use",
+        "config", "cron", "serve", "debug", "doctor",
         "egress", "fallback", "gateway", "hooks", "import", "import-agent", "insights",
-        "gui", "desktop", "kanban", "login", "logout", "logs", "lsp", "mcp", "memory", "migrate", "moa",
-        "model", "monitoring", "pairing", "pause", "peer", "plugins", "portal", "profile",
+        "gui", "desktop", "kanban", "logout", "logs", "lsp", "mcp", "memory", "migrate", "moa",
+        "model", "monitoring", "pairing", "pause", "plugins", "profile",
         "project", "proxy",
         "prompt-size",
         "resume",
-        "send", "sessions", "setup",
+        "sessions", "setup",
         "skills", "slack", "status", "tools", "uninstall", "update",
         "usage", "vault",
-        "webhook", "whatsapp", "whatsapp-cloud", "chat", "secrets", "security",
+        "whatsapp", "whatsapp-cloud", "chat", "secrets", "security",
         "browser",
         "verify",
-        # Plugin commands missing from top-level --help is an accepted trade-off.
-        "help",
     }
 )
 
@@ -2601,11 +2535,10 @@ def _resolve_deferred_platform_cli_command(command_name: str | None) -> None:
         )
 
 
-_AGENT_COMMANDS = {None, "chat", "acp", "rl"}
+_AGENT_COMMANDS = {None, "chat", "rl"}
 _AGENT_SUBCOMMANDS = {
     "cron": ("cron_command", {"run", "tick"}),
     "gateway": ("gateway_command", {"run"}),
-    "mcp": ("mcp_action", {"serve"}),
 }
 
 
@@ -2782,43 +2715,6 @@ def _set_chat_arg_defaults(args) -> None:
             setattr(args, attr, default)
 
 
-def _run_oneshot_from_args(args) -> None:
-    """Top-level --oneshot / -z: single-shot mode, stdout = final response only.
-
-    Bypasses cli.py entirely; _run_and_exit_oneshot never returns.
-    """
-    _confirm_startup_expensive_model_override(args)
-    # -z honors --resume/-c/--in exactly like chat (#105892): normalize BEFORE the
-    # oneshot exit path takes over, else the flags parse fine but silently do nothing
-    # and the turn starts a fresh session (every wire request loses all history).
-    _resolve_chat_session_args(args, use_tui=False)
-    _run_and_exit_oneshot(
-        args.oneshot,
-        model=getattr(args, "model", None),
-        provider=getattr(args, "provider", None),
-        toolsets=getattr(args, "toolsets", None),
-        skills=getattr(args, "skills", None),
-        usage_file=getattr(args, "usage_file", None),
-        resume=getattr(args, "resume", None),
-        reasoning=getattr(args, "reasoning", None),
-    )
-
-
-def _light_chat_parser():
-    """Top-level + chat parser only (no subcommand tree); chat dispatches to cmd_chat."""
-    from beam_cli._parser import build_top_level_parser
-
-    parser, _subparsers, chat_parser = build_top_level_parser()
-    chat_parser.set_defaults(func=cmd_chat)
-    return parser
-
-
-def _promote_top_level_resume(args) -> None:
-    """Top-level --resume/--continue with no subcommand is a chat shortcut."""
-    if (args.resume or args.continue_last) and args.command is None:
-        args.command = "chat"
-
-
 def _try_fast_serve_launch() -> bool:
     """Dispatch an unambiguous built-in ``serve`` without the full CLI tree.
 
@@ -2869,113 +2765,6 @@ def _try_fast_serve_launch() -> bool:
     return True
 
 
-def _try_fast_chat_launch() -> bool:
-    """Fast path for unambiguous interactive chat launches (all hosts).
-
-    Building all ~40 subcommand parsers costs ~140ms the chat path never
-    uses. Bails out (False) whenever the invocation is not certainly a chat
-    launch — subcommand positional, ``--help``, unknown flags. Mirrors
-    ``_try_termux_fast_cli_launch`` minus the Termux deferred startup; kept
-    separate so phone-tuned behavior doesn't leak to desktops.
-    """
-    if os.environ.get("BEAM_DISABLE_FAST_CHAT_LAUNCH") == "1":
-        return False
-    argv = sys.argv[1:]
-    if "-h" in argv or "--help" in argv:
-        return False
-    # Container routing must win: NixOS container mode forwards EVERY invocation.
-    try:
-        from beam_cli.config import get_container_exec_info
-        if get_container_exec_info():
-            return False
-    except Exception:
-        return False
-    if _first_positional_argv() not in {None, "chat"}:
-        return False
-
-    parser = _light_chat_parser()
-    try:
-        args, unknown = parser.parse_known_args(_coalesce_session_name_args(argv))
-    except SystemExit:
-        return False
-    if unknown:  # plugin subcommand or full-parser-only flag → full dispatch
-        return False
-    if getattr(args, "version", False):
-        return False
-    if getattr(args, "command", None) not in {None, "chat"}:
-        return False
-
-    if getattr(args, "yolo", False):
-        os.environ["BEAM_YOLO_MODE"] = "1"
-    _prepare_agent_startup(args)
-
-    if getattr(args, "oneshot", None):
-        _run_oneshot_from_args(args)
-
-    _promote_top_level_resume(args)
-    _set_chat_arg_defaults(args)
-    cmd_chat(args)
-    return True
-
-
-def _try_termux_fast_tui_launch() -> bool:
-    """Termux fast TUI launch hook (no-op on non-Termux hosts)."""
-    return False
-
-
-def _try_termux_fast_cli_launch() -> bool:
-    """Run obvious Termux non-TUI chat/oneshot/version paths on a light parser."""
-    if not _is_termux_startup_environment():
-        return False
-    if os.environ.get("BEAM_TERMUX_DISABLE_FAST_CLI") == "1":
-        return False
-
-    argv = sys.argv[1:]
-    if "-h" in argv or "--help" in argv:
-        return False
-
-    if _startup_fast.is_global_fast_version_argv(argv):
-        _print_version_info(check_updates=True)
-        return True
-
-    first = _first_positional_argv()
-    has_oneshot = any(
-        arg == "-z" or arg == "--oneshot" or arg.startswith("--oneshot=")
-        for arg in argv
-    )
-    if not has_oneshot and first not in {None, "chat"}:
-        return False
-
-    parser = _light_chat_parser()
-    args = parser.parse_args(_coalesce_session_name_args(argv))
-
-    if getattr(args, "version", False):
-        _print_version_info(check_updates=True)
-        return True
-
-    if getattr(args, "oneshot", None):
-        _prepare_agent_startup(args)
-        _run_oneshot_from_args(args)
-
-    _promote_top_level_resume(args)
-    if args.command in {None, "chat"}:
-        _set_chat_arg_defaults(args)
-        interactive_prompt = not getattr(args, "query", None) and not getattr(args, "image", None)
-        if interactive_prompt:
-            # Reach the prompt first; agent-only discovery on the first turn.
-            args.compact = True
-            os.environ["BEAM_DEFER_AGENT_STARTUP"] = "1"
-            os.environ["BEAM_FAST_STARTUP_BANNER"] = "1"
-            if getattr(args, "accept_hooks", False):
-                os.environ["BEAM_ACCEPT_HOOKS"] = "1"
-        else:
-            _prepare_agent_startup(args)
-        cmd_chat(args)
-        return True
-
-    return False
-
-
 def _advertise_agent_env() -> None:
     """Advertise the agent harness to child processes.
 
@@ -2990,48 +2779,6 @@ def _advertise_agent_env() -> None:
     """
     os.environ.setdefault("AI_AGENT", "beam-agent")
     os.environ.setdefault("BEAM_AGENT", "true")
-
-
-def _attach_plugin_cli_command(subparsers, cmd_info) -> None:
-    """Register one plugin-provided top-level command from its descriptor."""
-    plugin_parser = subparsers.add_parser(
-        cmd_info["name"],
-        help=cmd_info["help"],
-        description=cmd_info.get("description", ""),
-        formatter_class=__import__("argparse").RawDescriptionHelpFormatter,
-    )
-    cmd_info["setup_fn"](plugin_parser)
-    if cmd_info.get("handler_fn") is not None:
-        plugin_parser.set_defaults(func=cmd_info["handler_fn"])
-
-
-def _register_plugin_cli_commands(subparsers) -> None:
-    """Register plugin-provided top-level commands (each plugin builds its own argparse tree).
-
-    Skipped when the invocation targets a known built-in — eagerly importing
-    every bundled plugin module costs 500-650ms.
-    """
-    if not _plugin_cli_discovery_needed():
-        return
-    try:
-        from plugins.memory import discover_plugin_cli_commands
-        from beam_cli.plugins import discover_plugins, get_plugin_manager
-
-        seen_plugin_commands = set()
-        for cmd_info in discover_plugin_cli_commands():
-            _attach_plugin_cli_command(subparsers, cmd_info)
-            seen_plugin_commands.add(cmd_info["name"])
-
-        discover_plugins()
-        # The invoked platform may still be a deferred entry; import it so its
-        # register_cli_command side effect runs before we read _cli_commands.
-        # See #54678.
-        _resolve_deferred_platform_cli_command(_first_positional_argv())
-        for cmd_info in get_plugin_manager()._cli_commands.values():
-            if cmd_info["name"] not in seen_plugin_commands:
-                _attach_plugin_cli_command(subparsers, cmd_info)
-    except Exception as _exc:
-        logging.getLogger(__name__).debug("Plugin CLI discovery failed: %s", _exc)
 
 
 def _build_cli_parser():
@@ -3049,12 +2796,10 @@ def _build_cli_parser():
     from beam_cli.subcommands.setup import build_setup_parser
     from beam_cli.subcommands.whatsapp import build_whatsapp_parser, build_whatsapp_cloud_parser
     from beam_cli.subcommands.slack import build_slack_parser
-    from beam_cli.subcommands.login import build_login_parser
     from beam_cli.subcommands.logout import build_logout_parser
     from beam_cli.subcommands.auth import build_auth_parser
     from beam_cli.subcommands.status import build_status_parser
     from beam_cli.subcommands.pause import build_pause_parser
-    from beam_cli.subcommands.webhook import build_webhook_parser
     from beam_cli.subcommands.hooks import build_hooks_parser
     from beam_cli.subcommands.doctor import build_doctor_parser
     from beam_cli.subcommands.verify import build_verify_parser
@@ -3067,12 +2812,11 @@ def _build_cli_parser():
     from beam_cli.subcommands.config import build_config_parser
     from beam_cli.subcommands.update import build_update_parser
     from beam_cli.subcommands.uninstall import build_uninstall_parser
-    from beam_cli.subcommands.dashboard import build_dashboard_parser, build_serve_parser
+    from beam_cli.subcommands.dashboard import attach_serve_parser, build_serve_parser
     from beam_cli.subcommands.gui import build_gui_parser
     from beam_cli.subcommands.logs import build_logs_parser
     from beam_cli.subcommands.prompt_size import build_prompt_size_parser
     from beam_cli.subcommands.memory import build_memory_parser
-    from beam_cli.subcommands.acp import build_acp_parser
     from beam_cli.subcommands.tools import build_tools_parser
     from beam_cli.subcommands.insights import build_insights_parser
     from beam_cli.subcommands.usage import build_usage_parser
@@ -3081,8 +2825,6 @@ def _build_cli_parser():
     from beam_cli.subcommands.pairing import build_pairing_parser
     from beam_cli.subcommands.plugins import build_plugins_parser
     from beam_cli.subcommands.mcp import build_mcp_parser
-    from beam_cli.subcommands.connectors import build_connectors_parser
-    from beam_cli.subcommands.composio import build_composio_parser
     from beam_cli.subcommands.vault import build_vault_parser
     from beam_cli.subcommands.moa import build_moa_parser
     from beam_cli.subcommands.fallback import build_fallback_parser
@@ -3109,7 +2851,7 @@ def _build_cli_parser():
     build_migrate_parser(subparsers)
     build_codex_runtime_parser(subparsers)
     build_gateway_parser(
-        subparsers, cmd_gateway=cmd_gateway, cmd_proxy=cmd_proxy, cmd_gateway_enroll=cmd_gateway_enroll
+        subparsers, cmd_gateway=cmd_gateway
     )
 
     # LSP is optional — a registration failure must not break the CLI.
@@ -3124,19 +2866,11 @@ def _build_cli_parser():
     build_whatsapp_cloud_parser(subparsers, cmd_whatsapp_cloud=cmd_whatsapp_cloud)
     build_slack_parser(subparsers, cmd_slack=cmd_slack)
 
-    from beam_cli.send_cmd import register_send_subparser
-    register_send_subparser(subparsers)
-
-    build_login_parser(subparsers, cmd_login=cmd_login)
     build_logout_parser(subparsers, cmd_logout=cmd_logout)
     build_auth_parser(subparsers, cmd_auth=cmd_auth)
     build_status_parser(subparsers, cmd_status=cmd_status)
     build_pause_parser(subparsers)
     build_cron_parser(subparsers, cmd_cron=cmd_cron)
-    build_webhook_parser(subparsers, cmd_webhook=cmd_webhook)
-
-    from beam_cli.subcommands.peer import build_peer_parser
-    build_peer_parser(subparsers)
 
     from beam_cli.kanban import build_parser as _build_kanban_parser
     _build_kanban_parser(subparsers).set_defaults(func=cmd_kanban)
@@ -3160,14 +2894,10 @@ def _build_cli_parser():
     build_bundles_parser(subparsers)
     build_plugins_parser(subparsers, cmd_plugins=cmd_plugins)
 
-    _register_plugin_cli_commands(subparsers)
-
     build_memory_parser(subparsers, cmd_memory=cmd_memory)
     build_tools_parser(subparsers, cmd_tools=cmd_tools)
     build_computer_use_parser(subparsers)
     build_mcp_parser(subparsers, cmd_mcp=cmd_mcp)
-    build_connectors_parser(subparsers)
-    build_composio_parser(subparsers)
     build_sessions_parser(subparsers, cmd_sessions=cmd_sessions_lazy)
     build_insights_parser(subparsers, cmd_insights=cmd_insights)
     build_usage_parser(subparsers)
@@ -3175,13 +2905,8 @@ def _build_cli_parser():
     build_vault_parser(subparsers)
     build_update_parser(subparsers, cmd_update=cmd_update)
     build_uninstall_parser(subparsers, cmd_uninstall=cmd_uninstall)
-    build_acp_parser(subparsers, cmd_acp=cmd_acp)
     build_profile_parser(subparsers, cmd_profile=cmd_profile)
-    build_dashboard_parser(
-        subparsers,
-        cmd_dashboard=cmd_dashboard,
-        cmd_dashboard_register=cmd_dashboard_register,
-    )
+    attach_serve_parser(subparsers, cmd_dashboard=cmd_dashboard)
     # "desktop" is canonical (Beam-Setup.exe tells users to run it, so it
     # must be the name --help shows); "gui" is a deprecated alias.
     build_gui_parser(subparsers, cmd_gui=cmd_gui)
@@ -3226,13 +2951,6 @@ def _parse_cli_args(parser, subparsers, argv):
         subparsers.required = False
         args = parser.parse_args(_processed_argv)
     return args
-
-
-def _default_to_chat(args) -> None:
-    """No subcommand given: run chat."""
-    _promote_top_level_resume(args)
-    _set_chat_arg_defaults(args)
-    cmd_chat(args)
 
 
 def main():
@@ -3291,11 +3009,7 @@ def main():
 
         logging.getLogger(__name__).debug("pm startup check failed", exc_info=True)
 
-    if _try_termux_fast_cli_launch():
-        return
     if _try_fast_serve_launch():
-        return
-    if _try_fast_chat_launch():
         return
 
     parser, subparsers = _build_cli_parser()
@@ -3328,13 +3042,8 @@ def main():
     # trigger no consent prompts for hooks the user is still inspecting.
     _prepare_agent_startup(args)
 
-    if getattr(args, "oneshot", None):
-        _run_oneshot_from_args(args)
-
-
-    # No subcommand (optionally with top-level --resume / --continue) → chat.
-    if args.command is None:
-        _default_to_chat(args)
+    if getattr(args, "oneshot", None) or args.command is None:
+        cmd_chat(args)
         return
 
     # A handler's int return code becomes the exit code (None = success).

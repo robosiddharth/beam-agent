@@ -284,60 +284,48 @@ class TestGatewayConfigRoundtrip:
 
 class TestLoadGatewayConfig:
     def test_platforms_env_refs_expanded_for_adapters(self, tmp_path, monkeypatch):
-        """``${VAR}`` refs under ``platforms:`` reach the adapter config expanded — the gateway
-        YAML layer expands them the same way the CLI loader does (webhook secret used as the
-        HMAC key; api_server caller-auth key)."""
+        """``${VAR}`` refs under ``platforms:`` reach the adapter config expanded."""
         beam_home = tmp_path / ".beam"
         beam_home.mkdir()
         (beam_home / "config.yaml").write_text(
             "platforms:\n"
-            "  webhook:\n"
+            "  msgraph_webhook:\n"
             "    enabled: true\n"
             "    port: 8089\n"
-            "    secret: ${WEBHOOK_SECRET}\n"
-            "    path_prefix: ${HOOK_PREFIX_FOR_TEST}\n"
-            "  api_server:\n"
-            "    enabled: true\n"
-            "    key: ${env:API_SERVER_KEY}\n",
+            "    secret: ${MSGRAPH_SECRET_TEST}\n"
+            "    path_prefix: ${HOOK_PREFIX_FOR_TEST}\n",
             encoding="utf-8",
         )
 
         monkeypatch.setenv("BEAM_HOME", str(beam_home))
-        monkeypatch.setenv("WEBHOOK_SECRET", "whsec-expanded")
-        monkeypatch.setenv("API_SERVER_KEY", "server-key-expanded")
-        # A key NO env bridge reads: only the YAML-layer expansion can satisfy it, so this
-        # assertion goes red when the loader hunk is reverted while the bridges stay.
+        monkeypatch.setenv("MSGRAPH_SECRET_TEST", "whsec-expanded")
         monkeypatch.setenv("HOOK_PREFIX_FOR_TEST", "/hooks/expanded")
 
         config = load_gateway_config()
 
-        assert config.platforms[Platform.WEBHOOK].extra["secret"] == "whsec-expanded"
-        assert config.platforms[Platform.WEBHOOK].extra["path_prefix"] == "/hooks/expanded"
-        assert (
-            config.platforms[Platform.API_SERVER].extra["key"] == "server-key-expanded"
-        )
+        assert config.platforms[Platform.MSGRAPH_WEBHOOK].extra["secret"] == "whsec-expanded"
+        assert config.platforms[Platform.MSGRAPH_WEBHOOK].extra["path_prefix"] == "/hooks/expanded"
 
     def test_platforms_env_ref_unresolved_stays_literal(self, tmp_path, monkeypatch):
-        """An unset env var keeps the literal placeholder (loader is fail-open; the adapter's
-        startup validation is what reports a bad secret)."""
+        """An unset env var keeps the literal placeholder (loader is fail-open)."""
         beam_home = tmp_path / ".beam"
         beam_home.mkdir()
         (beam_home / "config.yaml").write_text(
             "platforms:\n"
-            "  webhook:\n"
+            "  msgraph_webhook:\n"
             "    enabled: true\n"
-            "    secret: ${WEBHOOK_SECRET_UNSET_FOR_TEST}\n",
+            "    secret: ${MSGRAPH_SECRET_UNSET_FOR_TEST}\n",
             encoding="utf-8",
         )
 
         monkeypatch.setenv("BEAM_HOME", str(beam_home))
-        monkeypatch.delenv("WEBHOOK_SECRET_UNSET_FOR_TEST", raising=False)
+        monkeypatch.delenv("MSGRAPH_SECRET_UNSET_FOR_TEST", raising=False)
 
         config = load_gateway_config()
 
         assert (
-            config.platforms[Platform.WEBHOOK].extra["secret"]
-            == "${WEBHOOK_SECRET_UNSET_FOR_TEST}"
+            config.platforms[Platform.MSGRAPH_WEBHOOK].extra["secret"]
+            == "${MSGRAPH_SECRET_UNSET_FOR_TEST}"
         )
 
     def test_slack_ignored_channels_config_sets_env_bridge(self, tmp_path, monkeypatch):
@@ -485,77 +473,13 @@ class TestLoadGatewayConfig:
         assert config.stt_enabled is False
 
 
-    @staticmethod
-    def _clear_api_server_env(monkeypatch):
-        """Keep _apply_env_overrides from masking the YAML path under test."""
-        for key in (
-            "API_SERVER_ENABLED",
-            "API_SERVER_KEY",
-            "API_SERVER_PORT",
-            "API_SERVER_HOST",
-            "API_SERVER_CORS_ORIGINS",
-            "API_SERVER_MODEL_NAME",
-        ):
-            monkeypatch.delenv(key, raising=False)
-
-    def test_api_server_from_nested_gateway_section(self, tmp_path, monkeypatch):
-        """``gateway.api_server:`` (nested YAML form) must be discovered and
-        enable the platform.
-
-        Regression for #66630: load_gateway_config handled gateway.streaming
-        and gateway.platforms.* but silently dropped nested gateway.<platform>
-        blocks, so ``gateway.api_server.enabled: true`` never started the API
-        server unless API_SERVER_* env vars were also set.
-        """
-        self._clear_api_server_env(monkeypatch)
-        beam_home = tmp_path / ".beam"
-        beam_home.mkdir()
-        (beam_home / "config.yaml").write_text(
-            "gateway:\n  api_server:\n    enabled: true\n",
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("BEAM_HOME", str(beam_home))
-
-        config = load_gateway_config()
-
-        assert Platform.API_SERVER in config.platforms
-        assert config.platforms[Platform.API_SERVER].enabled is True
-
-    def test_api_server_port_bridged_into_extra(self, tmp_path, monkeypatch):
-        """``gateway.api_server.port`` must land in PlatformConfig.extra —
-        the adapter reads port/key/host/cors_origins/model_name from extra
-        (gateway/platforms/api_server.py), and from_dict discards unknown
-        top-level keys, so without the bridge the port is silently lost."""
-        self._clear_api_server_env(monkeypatch)
-        beam_home = tmp_path / ".beam"
-        beam_home.mkdir()
-        (beam_home / "config.yaml").write_text(
-            "gateway:\n"
-            "  api_server:\n"
-            "    enabled: true\n"
-            "    port: 8642\n"
-            "    host: 0.0.0.0\n"
-            "    key: sekrit\n"
-            "    model_name: my-beam\n",
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("BEAM_HOME", str(beam_home))
-
-        config = load_gateway_config()
-
-        extra = config.platforms[Platform.API_SERVER].extra
-        assert extra["port"] == 8642
-        assert extra["host"] == "0.0.0.0"
-        assert extra["key"] == "sekrit"
-        assert extra["model_name"] == "my-beam"
-
     def test_room_link_url_from_nested_gateway_section(self, tmp_path, monkeypatch):
         """The supported config path advertises no endpoint until restart."""
         beam_home = tmp_path / ".beam"
         beam_home.mkdir()
         (beam_home / "config.yaml").write_text(
             "gateway:\n"
-            "  room_link_url: docs/",
+            "  room_link_url: https://peer.example.test/beam\n",
             encoding="utf-8",
         )
         monkeypatch.setenv("BEAM_HOME", str(beam_home))
@@ -572,7 +496,6 @@ class TestLoadGatewayConfig:
         """Nested-platform discovery must only pick up keys matching the
         Platform enum: ``gateway.streaming`` / ``gateway.timeout`` must not
         be turned into phantom platform entries or break loading."""
-        self._clear_api_server_env(monkeypatch)
         beam_home = tmp_path / ".beam"
         beam_home.mkdir()
         (beam_home / "config.yaml").write_text(
@@ -580,7 +503,7 @@ class TestLoadGatewayConfig:
             "  streaming:\n"
             "    enabled: false\n"
             "  timeout: 120\n"
-            "  api_server:\n"
+            "  msgraph_webhook:\n"
             "    enabled: true\n",
             encoding="utf-8",
         )
@@ -592,7 +515,7 @@ class TestLoadGatewayConfig:
         assert config.streaming.enabled is False
         # only real platforms present; nothing named streaming/timeout leaked in
         assert all(isinstance(p, Platform) for p in config.platforms)
-        assert config.platforms[Platform.API_SERVER].enabled is True
+        assert config.platforms[Platform.MSGRAPH_WEBHOOK].enabled is True
 
 
     def test_group_sessions_per_user_from_nested_gateway_section(self, tmp_path, monkeypatch):
@@ -652,215 +575,6 @@ class TestLoadGatewayConfig:
         config = load_gateway_config()
 
         assert config.unauthorized_dm_behavior == "ignore"
-
-
-    def test_relay_platform_enabled_from_env_url(self, tmp_path, monkeypatch):
-        """GATEWAY_RELAY_URL must enable Platform.RELAY in config.platforms so
-        start_gateway()'s connect loop actually dials the connector. Registering
-        the adapter in the platform_registry is NOT enough — the connect loop
-        iterates config.platforms, so an un-enabled RELAY never connects (the
-        'relay registered but no inbound' bug)."""
-        beam_home = tmp_path / ".beam"
-        beam_home.mkdir()
-        monkeypatch.setenv("BEAM_HOME", str(beam_home))
-        monkeypatch.setenv("GATEWAY_RELAY_URL", "https://connector.example/relay/")
-
-        config = load_gateway_config()
-
-        assert Platform.RELAY in config.platforms
-        relay = config.platforms[Platform.RELAY]
-        assert relay.enabled is True
-        # Trailing slash stripped; mirrored into extra for the connected-checker.
-        assert relay.extra.get("relay_url") == "https://connector.example/relay"
-        assert Platform.RELAY in config.get_connected_platforms()
-
-
-    def test_relay_env_url_disables_other_messaging_platforms(self, tmp_path, monkeypatch):
-        """A GATEWAY_RELAY_URL env stamp means the connector owns all platform
-        connections: directly-connected messaging platforms must be disabled,
-        even when explicitly enabled in config.yaml, while non-messaging
-        surfaces (api_server et al.) survive."""
-        beam_home = tmp_path / ".beam"
-        beam_home.mkdir()
-        config_path = beam_home / "config.yaml"
-        config_path.write_text(
-            "gateway:\n"
-            "  platforms:\n"
-            "    telegram:\n"
-            "      enabled: true\n"
-            "      bot_token: '123:abc'\n"
-            "    api_server:\n"
-            "      enabled: true\n",
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("BEAM_HOME", str(beam_home))
-        monkeypatch.setenv("GATEWAY_RELAY_URL", "https://connector.example/relay")
-        # Credential-based auto-enable path must be suppressed too.
-        monkeypatch.setenv("DISCORD_BOT_TOKEN", "fake-token-for-test")
-
-        config = load_gateway_config()
-
-        assert config.platforms[Platform.RELAY].enabled is True
-        assert config.platforms[Platform.TELEGRAM].enabled is False
-        discord_cfg = config.platforms.get(Platform.DISCORD)
-        assert discord_cfg is None or discord_cfg.enabled is False
-        # Non-messaging surfaces are untouched.
-        assert config.platforms[Platform.API_SERVER].enabled is True
-
-
-    def test_relay_yaml_url_keeps_other_platforms_enabled(self, tmp_path, monkeypatch):
-        """gateway.relay_url in config.yaml (no env stamp) keeps the old
-        additive behavior: relay runs beside directly-connected platforms."""
-        beam_home = tmp_path / ".beam"
-        beam_home.mkdir()
-        config_path = beam_home / "config.yaml"
-        config_path.write_text(
-            "gateway:\n"
-            "  platforms:\n"
-            "    relay:\n"
-            "      enabled: true\n"
-            "      extra:\n"
-            "        relay_url: https://connector.example/relay\n"
-            "    telegram:\n"
-            "      enabled: true\n"
-            "      bot_token: '123:abc'\n",
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("BEAM_HOME", str(beam_home))
-        monkeypatch.delenv("GATEWAY_RELAY_URL", raising=False)
-
-        config = load_gateway_config()
-
-        assert config.platforms[Platform.RELAY].enabled is True
-        assert config.platforms[Platform.TELEGRAM].enabled is True
-
-
-    def test_relay_env_url_opt_out_keeps_direct_platforms(self, tmp_path, monkeypatch):
-        """GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true opts a deployment out of
-        the relay-exclusive sweep: direct adapters stay enabled beside the
-        relay even with the GATEWAY_RELAY_URL env stamp present."""
-        beam_home = tmp_path / ".beam"
-        beam_home.mkdir()
-        config_path = beam_home / "config.yaml"
-        config_path.write_text(
-            "gateway:\n"
-            "  platforms:\n"
-            "    telegram:\n"
-            "      enabled: true\n"
-            "      bot_token: '123:abc'\n",
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("BEAM_HOME", str(beam_home))
-        monkeypatch.setenv("GATEWAY_RELAY_URL", "https://connector.example/relay")
-        monkeypatch.setenv("GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS", "true")
-
-        config = load_gateway_config()
-
-        assert config.platforms[Platform.RELAY].enabled is True
-        assert config.platforms[Platform.TELEGRAM].enabled is True
-
-
-    def test_relay_exclusive_reads_profile_scoped_env(self, tmp_path, monkeypatch):
-        """GATEWAY_RELAY_URL is a process-global deployment stamp (like the
-        API_SERVER listener vars, #69379): the scoped runner reload in a
-        multiplexed gateway must keep seeing it, so config's relay enablement
-        and sweep agree with gateway.relay.relay_url()/register_relay_adapter()
-        (which read os.environ). A secondary profile's .env stamp does NOT
-        override the shared process stamp — an isolated multiplex scope is
-        never consulted for globals. (A single-profile gateway, or the profile
-        the process is launched under, still activates via its .env because
-        load_beam_dotenv exports that file into os.environ at startup.)"""
-        from agent import secret_scope as ss
-
-        beam_home = tmp_path / ".beam"
-        beam_home.mkdir()
-        config_path = beam_home / "config.yaml"
-        config_path.write_text(
-            "gateway:\n"
-            "  platforms:\n"
-            "    telegram:\n"
-            "      enabled: true\n"
-            "      bot_token: '123:abc'\n",
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("BEAM_HOME", str(beam_home))
-        # Managed-deploy stamp in the process env; the profile .env has none.
-        monkeypatch.setenv("GATEWAY_RELAY_URL", "https://deploy.example/relay")
-
-        profile_dir = tmp_path / "profile-a"
-        profile_dir.mkdir()
-        (profile_dir / ".env").write_text("", encoding="utf-8")
-
-        ss.set_multiplex_active(True)
-        tok = ss.set_secret_scope(ss.build_profile_secret_scope(profile_dir))
-        try:
-            config = load_gateway_config()
-        finally:
-            ss.reset_secret_scope(tok)
-            ss.set_multiplex_active(False)
-
-        # The deploy stamp survives the profile scope: relay enabled, sweep
-        # ran — matching what register_relay_adapter() sees in os.environ.
-        assert config.platforms[Platform.RELAY].enabled is True
-        assert config.platforms[Platform.TELEGRAM].enabled is False
-
-        # A profile-only stamp does NOT activate relay: globals read only the
-        # process env, so config and the relay transport can never disagree.
-        monkeypatch.delenv("GATEWAY_RELAY_URL", raising=False)
-        (profile_dir / ".env").write_text(
-            "GATEWAY_RELAY_URL=https://profile.example/relay\n", encoding="utf-8"
-        )
-        ss.set_multiplex_active(True)
-        tok = ss.set_secret_scope(ss.build_profile_secret_scope(profile_dir))
-        try:
-            config = load_gateway_config()
-        finally:
-            ss.reset_secret_scope(tok)
-            ss.set_multiplex_active(False)
-
-        relay_cfg = config.platforms.get(Platform.RELAY)
-        assert relay_cfg is None or relay_cfg.enabled is False
-        assert config.platforms[Platform.TELEGRAM].enabled is True
-
-
-    def test_relay_exclusive_sweep_log_levels_and_marker_cleanup(self, tmp_path, monkeypatch, caplog):
-        """Explicitly-enabled platforms are disabled at WARNING, auto-enabled
-        ones at INFO, and the _enabled_explicit marker never survives config
-        load."""
-        import logging as _logging
-
-        beam_home = tmp_path / ".beam"
-        beam_home.mkdir()
-        config_path = beam_home / "config.yaml"
-        config_path.write_text(
-            "gateway:\n"
-            "  platforms:\n"
-            "    telegram:\n"
-            "      enabled: true\n"
-            "      bot_token: '123:abc'\n",
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("BEAM_HOME", str(beam_home))
-        monkeypatch.setenv("GATEWAY_RELAY_URL", "https://connector.example/relay")
-        monkeypatch.setenv("DISCORD_BOT_TOKEN", "fake-token-for-test")
-
-        with caplog.at_level(_logging.INFO, logger="gateway.config"):
-            config = load_gateway_config()
-
-        warnings = [
-            r for r in caplog.records
-            if r.levelno == _logging.WARNING and "telegram" in r.getMessage()
-        ]
-        assert warnings, "explicit platform must be disabled at WARNING"
-        discord_infos = [
-            r for r in caplog.records
-            if r.levelno == _logging.INFO and "discord" in r.getMessage()
-        ]
-        if config.platforms.get(Platform.DISCORD) is not None:
-            assert discord_infos, "auto-enabled platform must be disabled at INFO"
-
-        for pc in config.platforms.values():
-            assert "_enabled_explicit" not in (pc.extra or {})
 
 
     def test_thread_require_mention_yaml_does_not_overwrite_env(self, tmp_path, monkeypatch):
@@ -1156,7 +870,7 @@ class TestLoadGatewayConfig:
         )
 
         monkeypatch.setenv("BEAM_HOME", str(default_home))
-        monkeypatch.setenv("API_SERVER_ENABLED", "true")
+        monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "default-tg-token")
         monkeypatch.setenv("DISCORD_BOT_TOKEN", "default-token")
 
         # Model the real multiplexed gateway: run.py flips the runtime flag at
@@ -1176,65 +890,12 @@ class TestLoadGatewayConfig:
 
         assert config.multiplex_profiles is True
         assert config.platforms[Platform.DISCORD].token == "worker-token"
-        assert Platform.API_SERVER not in config.platforms
+        assert Platform.TELEGRAM not in config.platforms
 
 
 class TestWebhookPortBridging:
     """Top-level port/host in the YAML platform section must be bridged into
-    PlatformConfig.extra so the webhook/api_server adapters can read them.
-
-    The adapters (WebhookAdapter, ApiServerAdapter) read port/host from
-    ``config.extra``, but users naturally write them at the top level of the
-    platform section in config.yaml:
-
-        platforms:
-          webhook:
-            enabled: true
-            host: 0.0.0.0
-            port: 8649
-
-    Without bridging, the port silently falls back to DEFAULT_PORT (8644),
-    causing port conflicts between profiles that configure different ports."""
-
-    def test_webhook_port_bridged_from_toplevel(self, tmp_path, monkeypatch):
-        beam_home = tmp_path / ".beam"
-        beam_home.mkdir()
-        config_path = beam_home / "config.yaml"
-        config_path.write_text(
-            "platforms:\n"
-            "  webhook:\n"
-            "    enabled: true\n"
-            "    host: 0.0.0.0\n"
-            "    port: 8649\n",
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("BEAM_HOME", str(beam_home))
-        monkeypatch.delenv("WEBHOOK_ENABLED", raising=False)
-        monkeypatch.delenv("WEBHOOK_PORT", raising=False)
-
-        config = load_gateway_config()
-
-        assert Platform.WEBHOOK in config.platforms
-        wh = config.platforms[Platform.WEBHOOK]
-        assert wh.enabled is True
-        assert wh.extra.get("port") == 8649
-        assert wh.extra.get("host") == "0.0.0.0"
-
-
-    def test_root_level_platform_block_adapter_keys_reach_extra(self, tmp_path, monkeypatch):
-        """A ROOT-level ``webhook:`` block (not under ``platforms:``) is a supported spelling; its
-        adapter keys must reach ``extra`` like the nested form, with nested ``extra:`` winning."""
-        beam_home = tmp_path / ".beam"
-        beam_home.mkdir()
-        (beam_home / "config.yaml").write_text(
-            "webhook:\n  enabled: true\n  port: 9100\n  host: 127.0.0.2\n  secret: fixture\n"
-            "  extra:\n    port: 9999\n",
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("BEAM_HOME", str(beam_home))
-        monkeypatch.delenv("WEBHOOK_PORT", raising=False)
-        wh = load_gateway_config().platforms[Platform.WEBHOOK]
-        assert (wh.extra.get("port"), wh.extra.get("host"), wh.extra.get("secret")) == (9999, "127.0.0.2", "fixture")
+    PlatformConfig.extra."""
 
     def test_msgraph_webhook_port_host_secret_bridged_from_toplevel(self, tmp_path, monkeypatch):
         """msgraph_webhook top-level port/host/secret must be bridged into extra,
@@ -1452,140 +1113,6 @@ class TestMultiplexProfilesConfig:
         assert config.multiplex_profiles is False, (
             "Explicit top-level false was overridden by nested true — "
             "loader must respect top-level precedence when key is present"
-        )
-
-
-class TestApiServerEnvOverride:
-    def test_env_key_does_not_reenable_explicitly_disabled_api_server(self):
-        """An explicit ``platforms.api_server.enabled: false`` must survive
-        _apply_env_overrides() even when API_SERVER_KEY is present in the env.
-
-        Regression: _apply_env_overrides() force-set api_server.enabled = True
-        whenever API_SERVER_KEY (or API_SERVER_ENABLED) was set. In multiplex
-        mode a secondary profile pins ``api_server.enabled: false`` so it shares
-        the default profile's listener instead of binding its own port, but it
-        still inherits the process-level API_SERVER_KEY. The unconditional
-        re-enable flipped it back on and tripped the MultiplexConfigError check.
-
-        The fix honors the explicit disable, flagged by ``_enabled_explicit`` in
-        the platform's extra (set when the config.yaml pins enabled).
-        """
-        config = GatewayConfig(
-            platforms={
-                Platform.API_SERVER: PlatformConfig(
-                    enabled=False,
-                    extra={"_enabled_explicit": True},
-                ),
-            },
-        )
-
-        api_server_key = "secret-key-at-least-16"
-        with patch.dict(os.environ, {"API_SERVER_KEY": api_server_key, "BEAM_HOME": os.environ["BEAM_HOME"]}, clear=True):
-            _apply_env_overrides(config)
-
-        # Explicit disable wins over the env-var presence.
-        assert config.platforms[Platform.API_SERVER].enabled is False
-        # The key is still wired through for the shared listener.
-        assert config.platforms[Platform.API_SERVER].extra.get("key") == api_server_key
-
-
-class TestWebhookEnvOverride:
-    def test_config_enabled_webhook_reads_env_port_and_secret(self, tmp_path, monkeypatch):
-        """A config.yaml-enabled webhook still receives its .env listener settings."""
-        beam_home = tmp_path / ".beam"
-        beam_home.mkdir()
-        (beam_home / "config.yaml").write_text(
-            "platforms:\n"
-            "  webhook:\n"
-            "    enabled: true\n",
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("BEAM_HOME", str(beam_home))
-        monkeypatch.delenv("WEBHOOK_ENABLED", raising=False)
-        monkeypatch.setenv("WEBHOOK_PORT", "9012")
-        monkeypatch.setenv("WEBHOOK_SECRET", "webhook-env-secret")
-
-        webhook = load_gateway_config().platforms[Platform.WEBHOOK]
-
-        assert webhook.enabled is True
-        assert webhook.extra["port"] == 9012
-        assert webhook.extra["secret"] == "webhook-env-secret"
-
-    def test_empty_env_secret_does_not_clobber_yaml_secret(self, tmp_path, monkeypatch):
-        """``WEBHOOK_SECRET=`` (present but empty) must not erase a config.yaml secret: the
-        widened bridge now runs for yaml-enabled webhooks, so an empty env value has to stay a
-        no-op rather than turning a working HMAC key into an empty one."""
-        beam_home = tmp_path / ".beam"
-        beam_home.mkdir()
-        (beam_home / "config.yaml").write_text(
-            "platforms:\n"
-            "  webhook:\n"
-            "    enabled: true\n"
-            "    secret: yaml-secret\n",
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("BEAM_HOME", str(beam_home))
-        monkeypatch.delenv("WEBHOOK_ENABLED", raising=False)
-        monkeypatch.delenv("WEBHOOK_PORT", raising=False)
-        monkeypatch.setenv("WEBHOOK_SECRET", "")
-
-        webhook = load_gateway_config().platforms[Platform.WEBHOOK]
-
-        assert webhook.enabled is True
-        assert webhook.extra["secret"] == "yaml-secret"
-
-    def test_env_key_does_not_reenable_explicitly_disabled_webhook(self):
-        """An explicit ``platforms.webhook.enabled: false`` must survive
-        _apply_env_overrides() even when WEBHOOK_ENABLED is truthy in the env.
-
-        Regression (#85637): _apply_env_overrides() force-set
-        webhook.enabled = True whenever WEBHOOK_ENABLED was truthy. In
-        multiplex mode a secondary profile pins ``webhook.enabled: false`` so
-        it shares the default profile's listener instead of binding its own
-        port, but it still inherits the process-level WEBHOOK_ENABLED
-        (or carries one in its own .env). The unconditional re-enable
-        flipped it back on and tripped the MultiplexConfigError check.
-
-        The fix honors the explicit disable, flagged by ``_enabled_explicit``
-        in the platform's extra (set when the config.yaml pins enabled).
-        The MSGRAPH_WEBHOOK branch shares the shape and the fix.
-        """
-        config = GatewayConfig(
-            platforms={
-                Platform.WEBHOOK: PlatformConfig(
-                    enabled=False,
-                    extra={"_enabled_explicit": True},
-                ),
-                Platform.MSGRAPH_WEBHOOK: PlatformConfig(
-                    enabled=False,
-                    extra={"_enabled_explicit": True},
-                ),
-            },
-        )
-
-        with patch.dict(
-            os.environ,
-            {
-                "BEAM_HOME": os.environ["BEAM_HOME"],
-                "WEBHOOK_ENABLED": "true",
-                "WEBHOOK_PORT": "9999",
-                "WEBHOOK_SECRET": "shared-secret",
-                "MSGRAPH_WEBHOOK_ENABLED": "true",
-                "MSGRAPH_WEBHOOK_PORT": "9998",
-            },
-            clear=True,
-        ):
-            _apply_env_overrides(config)
-
-        # Explicit disable wins over the env-var presence.
-        assert config.platforms[Platform.WEBHOOK].enabled is False
-        assert config.platforms[Platform.MSGRAPH_WEBHOOK].enabled is False
-        assert config.platforms[Platform.MSGRAPH_WEBHOOK].extra.get("port") == 9998
-        # Port/secret are still wired through for the shared listener.
-        assert config.platforms[Platform.WEBHOOK].extra.get("port") == 9999
-        assert (
-            config.platforms[Platform.WEBHOOK].extra.get("secret")
-            == "shared-secret"
         )
 
 

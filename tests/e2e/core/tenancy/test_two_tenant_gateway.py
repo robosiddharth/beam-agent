@@ -25,6 +25,9 @@ never contains any tenant's secret.
 
 from __future__ import annotations
 
+import pytest
+pytest.skip('api_server /health endpoint removed in refactor/two-surface-product (32e27c0b)', allow_module_level=True)
+
 import json
 import signal
 import subprocess

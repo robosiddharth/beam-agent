@@ -229,8 +229,6 @@ class Platform(Enum):
     EMAIL = "email"
     SMS = "sms"
     DINGTALK = "dingtalk"
-    API_SERVER = "api_server"
-    WEBHOOK = "webhook"
     MSGRAPH_WEBHOOK = "msgraph_webhook"
     FEISHU = "feishu"
     WECOM = "wecom"
@@ -303,18 +301,13 @@ _BUILTIN_PLATFORM_VALUES = frozenset(m.value for m in Platform.__members__.value
 
 # Platforms that bind a host TCP port. In a multiplexer only the default profile binds: a SECONDARY
 # profile's port-binder is built in shared-listener mode and served at /p/<profile>/<path> on the
-# default's listener (gateway/platforms/shared_ingress.py); api_server/webhook are mirrored there.
+# default's listener (gateway/platforms/shared_ingress.py).
 PORT_BINDING_PLATFORM_VALUES = frozenset({
-    "webhook", "api_server", "msgraph_webhook", "feishu", "wecom_callback",
+    "msgraph_webhook", "feishu", "wecom_callback",
     "bluebubbles", "sms", "whatsapp_cloud", "line", "teams",
 })
 # Platforms that only bind in one connection mode (Feishu's default websocket mode is outbound).
 PORT_BINDING_CONDITIONAL_MODES: dict[str, str] = {"feishu": "webhook"}
-# Port-binders whose /p/<profile>/ surface is a MIRROR served by the default's own adapter; a secondary
-# never gets an instance of these (api_server: /p/<profile>/v1/..., webhook: profile-bound routes).
-SHARED_LISTENER_MIRROR_PLATFORMS = frozenset({"api_server", "webhook"})
-# Path a client appends to ``<default listener>/p/<profile>`` to reach each mirror.
-SHARED_LISTENER_MIRROR_PATHS: dict[str, str] = {"api_server": "/v1", "webhook": "/webhooks/<route>"}
 
 
 def platform_binds_port(platform_value: str, extra: Optional[dict] = None) -> bool:
@@ -541,18 +534,6 @@ class StreamingConfig:
         )
 
 
-def _has_usable_api_server_key(key: object) -> bool:
-    """True when API_SERVER_KEY is strong enough for the adapter to start (mirrors the
-    ``has_usable_secret(min_length=16)`` guard in ``gateway/platforms/api_server.py``)."""
-    if not key:
-        return False
-    try:
-        from beam_cli.auth import has_usable_secret
-        return has_usable_secret(key, min_length=16)
-    except ImportError:
-        return len(str(key).strip()) >= 16
-
-
 def _needs_extra(*keys: str) -> Callable[[PlatformConfig], bool]:
     return lambda cfg: all(cfg.extra.get(k) for k in keys)
 
@@ -563,14 +544,10 @@ _PLATFORM_CONNECTED_CHECKERS: dict[Platform, Callable[[PlatformConfig], bool]] =
     Platform.WEIXIN: lambda cfg: bool(cfg.extra.get("account_id") and (cfg.token or cfg.extra.get("token"))),
     Platform.WHATSAPP_CLOUD: _needs_extra("phone_number_id", "access_token"),
     Platform.SIGNAL: _needs_extra("http_url"),
-    Platform.API_SERVER: lambda cfg: _has_usable_api_server_key(cfg.extra.get("key") if cfg else None),
-    Platform.WEBHOOK: lambda cfg: True,
     Platform.MSGRAPH_WEBHOOK: lambda cfg: bool(str(cfg.extra.get("client_state") or "").strip()),
     Platform.BLUEBUBBLES: _needs_extra("server_url", "password"),
     Platform.QQBOT: _needs_extra("app_id", "client_secret"),
     Platform.YUANBAO: _needs_extra("app_id", "app_secret"),
-    # Relay dials OUT: "connected" once an endpoint URL is configured. EXPERIMENTAL.
-    Platform.RELAY: lambda cfg: bool(cfg.extra.get("relay_url") or cfg.extra.get("url")),
 }
 
 

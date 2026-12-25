@@ -8,12 +8,11 @@ import pytest
 from beam_cli import skills_hub as cli_hub
 from beam_cli.subcommands.skills import build_skills_parser
 from tools.skills_hub_github import GitHubAuth, GitHubSource, _tap_cache_key, github_provider_for
-from tools.skills_hub_models import SkillMeta, _cache_metas, _skill_meta_to_dict
-from tools.skills_hub_official import BeamIndexSource
-from tools.skills_hub_search import _beam_index_cache_file, parallel_search_sources
+from tools.skills_hub_models import SkillMeta, _cache_metas
+from tools.skills_hub_search import parallel_search_sources
 
 
-@pytest.fixture(params=["index", "github"])
+@pytest.fixture(params=["github"])
 def catalog(request, monkeypatch):
     def entry(repo, provider, name):
         return SkillMeta(
@@ -23,22 +22,16 @@ def catalog(request, monkeypatch):
         )
 
     # All match the same query, but the requested provider sits beyond the
-    # default per-source search window. Neither source's search is mocked.
+    # default per-source search window. The source's search is not mocked.
     others = [entry("openai/skills", "OpenAI", f"gpu-other-{i}") for i in range(60)]
     wanted = [entry("NVIDIA/skills", "NVIDIA", f"gpu-target-{i}") for i in range(3)]
     auth = GitHubAuth()
-    if request.param == "index":
-        path = _beam_index_cache_file()
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"skills": [_skill_meta_to_dict(m) for m in others + wanted]}), encoding="utf-8")
-        source = BeamIndexSource(auth)
-    else:
-        source = GitHubSource(auth)
-        for tap in source.taps:
-            key = _tap_cache_key(tap["repo"], tap.get("path", ""), tap.get("bucket"))
-            label = github_provider_for(tap["repo"])
-            entries = others if label == "OpenAI" else wanted if label == "NVIDIA" else []
-            _cache_metas(key, entries)
+    source = GitHubSource(auth)
+    for tap in source.taps:
+        key = _tap_cache_key(tap["repo"], tap.get("path", ""), tap.get("bucket"))
+        label = github_provider_for(tap["repo"])
+        entries = others if label == "OpenAI" else wanted if label == "NVIDIA" else []
+        _cache_metas(key, entries)
     monkeypatch.setattr(cli_hub, "_sources", lambda: [source])
     return source, others, wanted
 

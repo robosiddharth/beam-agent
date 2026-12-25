@@ -70,7 +70,7 @@ class CLILoopsMixin:
     def _cmd_exit(self, cmd_original: str):
         # /exit --delete also removes the session's transcripts + SQLite history.
         from cli import _DIM, _RST, _cprint, _slash_args
-        _args = _slash_args(cmd_original).lower()
+        _args = _slash_args(cmd_original).strip().lower()
         # Ported from google-gemini/gemini-cli#19332.
         if _args in {"--delete", "-d"}:
             self._delete_session_on_exit = True
@@ -203,12 +203,8 @@ class CLILoopsMixin:
         self.new_session(title=title)
 
     def _record_model_friction(self, signal: str, turns: int = 1) -> None:
-        # The TUI slash worker's shadow CLI has no metrics surface: tui_gateway counts what it executes.
-        if self._slash_metrics_surface:
-            from beam_cli.observability.shared_metrics_model import record_model_friction
-            record_model_friction(
-                signal, session_id=getattr(self, "session_id", None), agent=getattr(self, "agent", None),
-                provider=getattr(self, "provider", None), model=getattr(self, "model", None), turns=turns)
+        # Model friction telemetry removed (local-only two-surface build).
+        del signal, turns
 
     def _cmd_retry(self, cmd_original: str):
         retry_msg = self.retry_last()

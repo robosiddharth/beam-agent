@@ -448,10 +448,7 @@ class _TurnAgent:
         self.session_id = kwargs.get("session_id")
         self.tools = []
         self.request_overrides = dict(kwargs.get("request_overrides") or {})
-        # Mirror AIAgent.__init__: the welcome host pins its one model, and the primary
-        # route is snapshotted for the post-turn fallback classifier.
-        from beam_cli.anon_auth import pin_model_for_route
-        self.model = pin_model_for_route(self.provider, self.base_url, self.model)
+        # Primary route is snapshotted for the post-turn fallback classifier.
         self._primary_runtime = {"model": self.model, "provider": self.provider, "base_url": self.base_url}
 
     def run_conversation(self, user_message, conversation_history=None, task_id=None, **kwargs):
@@ -469,9 +466,8 @@ class _TurnAgent:
     "runtime, global_model, expected_model",
     [
         ({"api_key": "fake", "provider": "openrouter"}, "default/model", "chan/model"),
-        ({"api_key": "fake", "provider": "beam", "base_url": _WELCOME}, "beam/welcome", "beam/welcome"),
     ],
-    ids=["named-channel-model", "welcome-host-pins-over-channel-model"],
+    ids=["named-channel-model"],
 )
 @pytest.mark.asyncio
 async def test_channel_override_turns_keep_one_cached_agent_and_the_pin(

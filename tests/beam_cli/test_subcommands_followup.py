@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 
 
-from beam_cli.subcommands.acp import build_acp_parser
 from beam_cli.subcommands.mcp import build_mcp_parser
 
 
@@ -26,12 +25,10 @@ def _h(name):
 
 
 
-def test_mcp_and_acp_accept_hooks_flag():
-    # mcp/acp parser blocks use the shared add_accept_hooks_flag helper.
+def test_mcp_subparser_registers():
     parser = argparse.ArgumentParser(prog="beam")
     sub = parser.add_subparsers(dest="command")
-    build_mcp_parser(sub, cmd_mcp=_h("mcp"))
-    build_acp_parser(sub, cmd_acp=_h("acp"))
-    # acp takes --accept-hooks at top level
-    ns = parser.parse_args(["acp", "--accept-hooks"])
-    assert ns.accept_hooks is True
+    handler = _h("mcp")
+    build_mcp_parser(sub, cmd_mcp=handler)
+    ns = parser.parse_args(["mcp", "list"])
+    assert ns.func is handler

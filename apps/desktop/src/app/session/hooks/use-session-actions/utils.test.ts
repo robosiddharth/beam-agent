@@ -2342,6 +2342,40 @@ describe('overlayConcurrentMessageChanges', () => {
       ['4-assistant', 'A2 finished']
     ])
   })
+
+  it('drops an optimistic user row once its newly committed twin is on the hydrated page', () => {
+    const baseline = [
+      msg('1-user', 'user', 'U6 in session b', { rowId: 1 }),
+      msg('2-assistant', 'assistant', 'A6 finished', { rowId: 2 })
+    ]
+
+    const page = [...baseline, msg('1798127031.0618489-2-user', 'user', 'U7 continue b', { rowId: 3 })]
+    const current = [...baseline, msg('user-1798127030752-frnrjs', 'user', 'U7 continue b')]
+
+    const overlaid = overlayConcurrentMessageChanges(page, baseline, current)
+
+    expect(overlaid.map(message => message.id)).toEqual([
+      '1-user',
+      '2-assistant',
+      '1798127031.0618489-2-user'
+    ])
+
+    // An identical prompt committed before baseline (an earlier turn) must not swallow a new send.
+    const repeatedCurrent = [...baseline, msg('user-new-repeat', 'user', 'U6 in session b')]
+    const repeatedOverlaid = overlayConcurrentMessageChanges(baseline, baseline, repeatedCurrent)
+
+    expect(repeatedOverlaid.map(message => message.id)).toEqual(['1-user', '2-assistant', 'user-new-repeat'])
+
+    // A conflicting durable rowId keeps both rows distinct.
+    const conflictCurrent = [...baseline, msg('user-conflict', 'user', 'U7 continue b', { rowId: 99 })]
+
+    expect(overlayConcurrentMessageChanges(page, baseline, conflictCurrent).map(message => message.id)).toEqual([
+      '1-user',
+      '2-assistant',
+      '1798127031.0618489-2-user',
+      'user-conflict'
+    ])
+  })
 })
 
 describe('preserveEquivalentTranscript', () => {

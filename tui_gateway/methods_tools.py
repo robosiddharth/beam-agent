@@ -511,11 +511,11 @@ def _(rid, params: dict) -> dict:
     actually in (#114359); a session-less draft is bound to ``params['profile']`` (#124651), and an
     unknown profile is 4064 like ``complete.slash`` — never a launch-profile palette."""
     cat = _Catalog()
-    _catalog_registry(cat)
     warning = ""
     skills: dict[str, dict] = {}
     with _session_home_scope(_sessions.get(params.get("session_id", "")), cwd=_completion_cwd(params),
                              profile=params.get("profile")):
+        _catalog_registry(cat)
         try:
             _catalog_quick_commands(cat)
         except Exception as e:
@@ -574,9 +574,23 @@ def _dispatch_quick(rid, params, session, name, arg):
     if qc is None:
         return None
     if qc.get("type") == "exec":
+        cmd = qc.get("command", "")
+        try:
+            approval = _tools_mod("tools.approval_detection")
+            is_hardline, hardline_desc = approval.detect_hardline_command(cmd)
+            if is_hardline:
+                return _err(rid, 4005, f"blocked (hardline): {hardline_desc}. Use the agent for dangerous commands.")
+            is_dangerous, _, desc = approval.detect_dangerous_command(cmd)
+            if is_dangerous:
+                return _err(rid, 4005, f"blocked: {desc}. Use the agent for dangerous commands.")
+        except ImportError:
+            return _err(rid, 5001, "quick command unavailable: approval safety module not importable")
         # Sanitized env: the TUI server process holds every API key in os.environ.
         env = _tools_mod("tools.environments.local").build_subprocess_env()
-        r = subprocess.run(qc.get("command", ""), shell=True, env=env, **_capture_run_kwargs(30))
+        try:
+            r = subprocess.run(cmd, shell=True, env=env, **_capture_run_kwargs(30))
+        except subprocess.TimeoutExpired:
+            return _err(rid, 5002, "command timed out (30s)")
         output = _joined_output(r)[:4000]
         output = _tools_mod("agent.redact").redact_sensitive_text(output) if output else output
         if r.returncode != 0:
@@ -621,15 +635,24 @@ def _session_home_scope(session, cwd: str | None = None, profile: str | None = N
     ``profile`` scopes a session-less call (a Desktop draft names its rail-selected profile) (#124651)."""
     hc = _tools_mod("beam_constants")
     rc = _tools_mod("agent.runtime_cwd")
+    ss = _tools_mod("agent.secret_scope")
     profile_home = session.get("profile_home") if session else None
     if not session and profile:
         profile_home = str(_profile_home(profile) or "") or None
     cwd = cwd or (str(session.get("cwd") or "") if session else "")
     token = hc.set_beam_home_override(profile_home) if profile_home else None
     cwd_token = rc.set_session_cwd(cwd) if cwd else None
+    secret_token = None
+    if profile_home and ss.current_secret_scope() is None:
+        from pathlib import Path
+        secret_token = ss.set_secret_scope(
+            ss.build_profile_secret_scope(Path(profile_home)), profile_home=profile_home,
+        )
     try:
         yield
     finally:
+        if secret_token is not None:
+            ss.reset_secret_scope(secret_token)
         if cwd_token is not None:
             rc.reset_session_cwd(cwd_token)
         if token is not None:
@@ -864,7 +887,6 @@ def _cmd_retry(rid, params, session, name, arg):
         if err:
             return err
         content = cc.retryable_user_text(rewound[1].get("content"))
-    _tui_model_friction("retry", session)
     return _ok(rid, {"type": "send", "message": content})
 
 
@@ -963,7 +985,6 @@ def _cmd_undo(rid, params, session, name, arg):
         ):
             with contextlib.suppress(Exception):
                 step()
-    _tui_model_friction("undo", session, turns_undone)
     turn_word = "turn" if turns_undone == 1 else "turns"
     notice = f"↶ Undid {turns_undone} {turn_word} ({rewound_count} message(s)). Edit and resubmit, or send a new message."
     return _ok(rid, {"type": "prefill", "message": target_text, "notice": notice})
@@ -1360,20 +1381,21 @@ def _configure_session_tools(rid, params: dict, sid: str, session) -> dict:
     if not targets:
         return _err(rid, 4018, "names required")
     hc, tc = _tools_mod("beam_cli.config"), _tools_mod("beam_cli.tools_config")
-    cfg = hc.load_config()
-    valid_toolsets = {ts_key for ts_key, _, _ in tc.CONFIGURABLE_TOOLSETS} | tc._get_plugin_toolset_keys()
-    mcp_targets = [name for name in targets if ":" in name]
-    unknown = [name for name in targets if ":" not in name and name not in valid_toolsets]
-    toolset_targets = [name for name in targets if ":" not in name and name in valid_toolsets]
-    if toolset_targets:
-        tc._apply_toolset_change(cfg, "cli", toolset_targets, action)
-    plugins = _mcp_server_rows()[1]
-    for target in mcp_targets:
-        server_name = target.split(":", 1)[0]
-        if err := _mcp_plugin_write_error(rid, server_name, plugins):
-            return err
-    missing_servers = tc._apply_mcp_change(cfg, mcp_targets, action) if mcp_targets else set()
-    hc.save_config(cfg)
+    with hc._CONFIG_LOCK:
+        cfg = hc.load_config()
+        valid_toolsets = {ts_key for ts_key, _, _ in tc.CONFIGURABLE_TOOLSETS} | tc._get_plugin_toolset_keys()
+        mcp_targets = [name for name in targets if ":" in name]
+        unknown = [name for name in targets if ":" not in name and name not in valid_toolsets]
+        toolset_targets = [name for name in targets if ":" not in name and name in valid_toolsets]
+        if toolset_targets:
+            tc._apply_toolset_change(cfg, "cli", toolset_targets, action)
+        plugins = _mcp_server_rows()[1]
+        for target in mcp_targets:
+            server_name = target.split(":", 1)[0]
+            if err := _mcp_plugin_write_error(rid, server_name, plugins):
+                return err
+        missing_servers = tc._apply_mcp_change(cfg, mcp_targets, action) if mcp_targets else set()
+        hc.save_config(cfg)
     info = _reset_session_agent(sid, session) if session else None
     enabled = sorted(tc._get_platform_tools(hc.load_config(), "cli", include_default_mcp_servers=False))
     changed = [
@@ -1625,25 +1647,30 @@ def _(rid, params: dict) -> dict:
         return err
     value = params.get("value")
     env_var = _str_arg(params, "env_var") or mc._env_key_for_server(name)
+    try:
+        hc.validate_env_var_name_for_write(env_var)
+    except ValueError as exc:
+        return _err(rid, 4063, str(exc))
     entry = servers[name]
     if not isinstance(entry, dict):
         return _err(rid, 4001, "malformed server config")
-    if entry.get("url"):
-        normalized = mc._strip_bearer_prefix(str(value))
-        if not normalized or normalized.lower() == "bearer":
-            return _err(rid, 4063, "value is not a valid credential")
-        hc.save_env_value(env_var, normalized)
-        is_default = env_var == mc._env_key_for_server(name)
-        entry["headers"] = (
-            mc._bearer_auth_headers(name) if is_default else {"Authorization": f"Bearer ${{{env_var}}}"})
-    else:
-        hc.save_env_value(env_var, str(value))
-        env_block = entry.get("env")
-        entry["env"] = env_block if isinstance(env_block, dict) else {}
-        entry["env"][env_var] = f"${{{env_var}}}"
-    cfg = hc.load_config()
-    cfg.setdefault("mcp_servers", {})[name] = entry
-    hc.save_config(cfg)
+    with hc._CONFIG_LOCK:
+        if entry.get("url"):
+            normalized = mc._strip_bearer_prefix(str(value))
+            if not normalized or normalized.lower() == "bearer":
+                return _err(rid, 4063, "value is not a valid credential")
+            hc.save_env_value(env_var, normalized)
+            is_default = env_var == mc._env_key_for_server(name)
+            entry["headers"] = (
+                mc._bearer_auth_headers(name) if is_default else {"Authorization": f"Bearer ${{{env_var}}}"})
+        else:
+            hc.save_env_value(env_var, str(value))
+            env_block = entry.get("env")
+            entry["env"] = env_block if isinstance(env_block, dict) else {}
+            entry["env"][env_var] = f"${{{env_var}}}"
+        cfg = hc.load_config()
+        cfg.setdefault("mcp_servers", {})[name] = entry
+        hc.save_config(cfg)
     return _ok(rid, {"ok": True, "name": name, "env_var": env_var, "server": _mcp_summarize_server(name, entry)})
 
 
@@ -1901,8 +1928,13 @@ def _plugins_update(rid, params):
     name = (params.get("name") or "").strip()
     if not name:
         return _err(rid, 4019, "plugins.update requires a 'name'")
+    if Path(name).is_absolute() or "/" in name or "\\" in name or ".." in name:
+        return _err(rid, 4019, f"invalid plugin name: '{name}'")
     pc, cat = _tools_mod("beam_cli.plugins_cmd"), _tools_mod("beam_cli.plugins_cmd_catalog")
-    target = pc._plugins_dir() / name
+    plugins_root = pc._plugins_dir().resolve()
+    target = (plugins_root / name).resolve()
+    if target == plugins_root or not target.is_relative_to(plugins_root):
+        return _err(rid, 4019, f"invalid plugin name: '{name}'")
     sidecar = cat.catalog_install_record(target) if target.is_dir() else None
     if not sidecar:
         return _err(rid, 4020, f"'{name}' is not a catalog install — update it via the CLI")

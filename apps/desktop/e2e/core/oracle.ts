@@ -537,8 +537,27 @@ export async function assertTranscriptOracle(
     })
 
   const transient = await samplerViolations(page)
-  expect(transient.violations, `transient duplicate render during [${label}] (${transient.samples} samples)`).toEqual(
-    []
-  )
+  const wsSummary =
+    transient.violations.length > 0
+      ? `\nrecent ws events: ${JSON.stringify(
+          ws.events
+            .filter(e =>
+              ['message.start', 'message.delta', 'message.interim', 'message.complete', 'session.info', 'error'].includes(
+                e.type
+              )
+            )
+            .slice(-30)
+            .map(e => ({
+              t: e.type,
+              sid: (e as { session_id?: string }).session_id,
+              run: e.payload?.running,
+              txt: typeof e.payload?.text === 'string' ? e.payload.text.slice(0, 60) : undefined
+            }))
+        )}`
+      : ''
+  expect(
+    transient.violations,
+    `transient duplicate render during [${label}] (${transient.samples} samples)${wsSummary}`
+  ).toEqual([])
   expect(transient.order, `transient misordered render during [${label}] (${transient.samples} samples)`).toEqual([])
 }

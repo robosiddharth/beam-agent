@@ -1,0 +1,14 @@
+{
+  "description": "Scan the local Wi-Fi / Ethernet subnet to discover all smart TVs.",
+  "name": "tv_discover",
+  "parameters": {
+    "properties": {
+      "timeout": {
+        "description": "Scan duration in seconds (default: 4)",
+        "type": "integer"
+      }
+    },
+    "required": [],
+    "type": "object"
+  }
+}

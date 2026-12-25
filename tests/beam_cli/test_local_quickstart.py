@@ -124,7 +124,7 @@ def test_quickstart_refuses_when_nothing_fits(client, monkeypatch):
 @pytest.fixture
 def capable_hardware(monkeypatch):
     """Success-path orchestration tests need a model to fit, independent of host load."""
-    from beam_cli.local_runtime import hardware
+    import beam_cli.web_routers.local_models as lm
     from beam_cli.local_runtime.estimator import HardwareBudget
 
     gib = 1 << 30
@@ -132,7 +132,7 @@ def capable_hardware(monkeypatch):
         usable_vram_bytes=64 * gib, total_device_bytes=64 * gib,
         ram_available_bytes=128 * gib, uma=False,
     )
-    monkeypatch.setattr(hardware, "probe_budget", lambda **kw: budget)
+    monkeypatch.setattr(lm.hardware, "probe_budget", lambda **kw: budget)
 
 
 def test_quickstart_runs_all_three_legs(client, capable_hardware, monkeypatch, tmp_path):
@@ -202,8 +202,13 @@ def test_quickstart_skips_satisfied_legs(client, capable_hardware, monkeypatch):
     the job goes straight to activation."""
     calls: list[str] = []
 
+    import beam_cli.web_routers.local_models as lm
+
     monkeypatch.setattr(
-        "beam_cli.local_runtime.binaries.installed_engine", lambda *args, **kwargs: Engine("cpu", "b10362", Path("unused")))
+        lm.binaries,
+        "installed_engine",
+        lambda *args, **kwargs: Engine(lm._runtime_target()[1], lm._runtime_target()[0], Path("unused")),
+    )
     monkeypatch.setattr(
         "beam_cli.local_runtime.binaries.ensure_engine",
         lambda backend, **kwargs: calls.append("install"))
@@ -251,8 +256,13 @@ def quickstart_ready(monkeypatch):
     preflight on machines where nothing fits."""
     from beam_cli.local_runtime.catalog import VariantChoice
 
+    import beam_cli.web_routers.local_models as lm
+
     monkeypatch.setattr(
-        "beam_cli.local_runtime.binaries.installed_engine", lambda *args, **kwargs: Engine("cpu", "b10362", Path("unused")))
+        lm.binaries,
+        "installed_engine",
+        lambda *args, **kwargs: Engine(lm._runtime_target()[1], lm._runtime_target()[0], Path("unused")),
+    )
     monkeypatch.setattr(
         "beam_cli.local_runtime.catalog.select_variant",
         lambda entry, budget: VariantChoice(variant=entry.variants[0],

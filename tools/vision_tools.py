@@ -8,6 +8,7 @@ model (multimodal tool-result envelope) or are described by the auxiliary vision
 
 import base64
 import asyncio
+import contextvars
 import json
 from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
@@ -120,7 +121,9 @@ async def _run_encode_on_cpu_executor(fn, *args, **kwargs):
     """Run a sync encode/resize callable on the bounded vision CPU executor (never the LLM call)."""
     import functools
     loop = asyncio.get_running_loop()
-    return await loop.run_in_executor(_vision_cpu_executor, functools.partial(fn, *args, **kwargs))
+    ctx = contextvars.copy_context()
+    return await loop.run_in_executor(
+        _vision_cpu_executor, functools.partial(ctx.run, fn, *args, **kwargs))
 
 
 async def _validate_image_url_async(url: str) -> bool:

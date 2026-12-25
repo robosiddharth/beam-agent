@@ -250,7 +250,11 @@ def _update_read_timestamp(filepath: str, task_id: str) -> None:
 # absent: Windows reports a different ctime from ``os.fstat`` on the open handle than
 # from ``os.stat`` on the path (opening the file bumps it), so including it made every
 # freshly written file unversionable and silently dropped every write baseline.
-_VERSION_FIELDS = ("st_dev", "st_ino", "st_size", "st_mtime_ns")
+_VERSION_FIELDS = (
+    ("st_dev", "st_ino", "st_size", "st_mtime_ns")
+    if os.name == "nt"
+    else ("st_dev", "st_ino", "st_size", "st_mtime_ns", "st_ctime_ns")
+)
 
 
 def _file_metadata(resolved: str) -> tuple | None:

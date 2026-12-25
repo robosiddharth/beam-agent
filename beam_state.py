@@ -821,9 +821,10 @@ class SessionDB(
         self._conn = self._open_writer_conn()
         try:
             self._init_schema()
-        except Exception:
+        except BaseException:
             with suppress(Exception):
-                self._conn.execute("ROLLBACK TO beam_migration_sp")
+                if self._conn.in_transaction:
+                    self._conn.rollback()
             raise
 
     def _connect_and_init_with_lock_patience(self) -> None:
@@ -1209,8 +1210,8 @@ class SessionDB(
         except sqlite3.Error as exc:
             logger.debug("state.db generation stamp skipped: %s", exc)
 
-    def _record_db_file_identity(self) -> None:
-        """Snapshot inode plus the on-disk generation header when present."""
+    def _record_db_file_identity_locked(self) -> None:
+        """Snapshot inode plus the on-disk generation header while holding ``self._lock``."""
         self._db_file_identity = _stat_db_file_identity(self.db_path)
         self._db_sidecar_identity = _stat_sqlite_sidecar_identity(self.db_path)
         disk_id = _read_sqlite_application_id(self.db_path)
@@ -1218,11 +1219,16 @@ class SessionDB(
             self._db_file_application_id = disk_id
         elif self._conn is not None and not self._db_file_application_id:
             try:
-                pragma_row = self._read_one("PRAGMA application_id")
+                pragma_row = self._conn.execute("PRAGMA application_id").fetchone()
             except sqlite3.Error:
                 pragma_row = None
             if pragma_row and pragma_row[0]:
                 self._db_file_application_id = int(pragma_row[0])
+
+    def _record_db_file_identity(self) -> None:
+        """Snapshot inode plus the on-disk generation header when present."""
+        with self._lock:
+            self._record_db_file_identity_locked()
 
     def _db_file_was_replaced(self) -> bool:
         """True when the path no longer names the file this instance opened."""
@@ -1662,6 +1668,9 @@ class SessionDB(
         if self.get_meta(gate) == "1":
             return 0
         def _do(conn):
+            row = conn.execute("SELECT value FROM state_meta WHERE key = ?", (gate,)).fetchone()
+            if row is not None and row[0] == "1":
+                return 0
             esc = _escape_like(prefix)
             cursor = conn.execute(
                 "UPDATE sessions SET source = 'kanban' "

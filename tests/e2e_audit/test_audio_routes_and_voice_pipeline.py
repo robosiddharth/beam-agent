@@ -26,6 +26,7 @@ def test_voice_live_status_route_registered():
 
 def test_bvie_clause_chunker_imports_cleanly():
     """tools.voice.bvie.tts.clause_chunker must import without NameError on Optional."""
+    pytest.importorskip("numpy", reason="numpy optional dep not installed in test env")
     from tools.voice.bvie.tts.clause_chunker import ClauseChunker
 
     chunker = ClauseChunker()
@@ -36,6 +37,7 @@ def test_bvie_context_ledger_monotonic_clock_alignment():
     """SpokenWordContextLedger must work cleanly with monotonic timestamps from BargeInController."""
     import time
 
+    pytest.importorskip("numpy", reason="numpy optional dep not installed in test env")
     from tools.voice.bvie.orchestrator.context_ledger import SpokenWordContextLedger
 
     ledger = SpokenWordContextLedger()

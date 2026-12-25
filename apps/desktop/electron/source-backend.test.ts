@@ -144,7 +144,7 @@ test.skipIf(process.platform === 'win32')(
 
         const child: ChildProcess = spawn(backend.command, backend.args, {
           cwd: temp,
-          env: { ...env, ...backend.env },
+          env: { ...env, BEAM_DESKTOP: '1', ...backend.env },
           shell: backend.shell,
           stdio: ['ignore', 'pipe', 'pipe']
         })

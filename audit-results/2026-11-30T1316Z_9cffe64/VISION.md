@@ -24,5 +24,5 @@ The product should enable individual developers, operators, and power users in l
 ## Confirmed Vision Checkpoint Decisions (2026-11-30)
 1. **Target Operation Scope (`SRC-005`):** Local-first Desktop + optional SSH remote gateways only; standalone multi-user web deployment is outside mandatory release scope.
 2. **Existing Errors (`SRC-006`):** Pre-existing ESLint formatting/import-order warnings tracked as non-blocking cleanup; investigate the 4 failing tests in `tests/tui_gateway/` and fix genuine failures.
-3. **Marketplace Origin (`SRC-007`):** Keep `https://hermes-agent.nousresearch.com` strictly for Skills/Plugins Marketplace discovery/browsing, isolated and configurable; no auth, billing, cloud profiles, core startup, or telemetry usage.
+3. **Marketplace Origin (`SRC-007`):** Keep `https://hub.example.invalid` strictly for Skills/Plugins Marketplace discovery/browsing, isolated and configurable; no auth, billing, cloud profiles, core startup, or telemetry usage.
 4. **Working Copy Dependencies (`SRC-008`):** Approved `uv sync --locked` and `npm ci` sequentially inside `E:\beam-audit-copy`.

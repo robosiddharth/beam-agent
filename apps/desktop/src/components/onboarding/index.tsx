@@ -587,7 +587,7 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
     window.location.hash = '#/settings?tab=providers&pview=local'
   }
 
-  const overlay = (
+  return (
     <div className="grid gap-2">
       <div className="grid max-h-[60dvh] gap-2 overflow-y-auto p-1">
         {/* The no-account path: everything runs on this machine. Shipped
@@ -611,8 +611,6 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
       </div>
     </div>
   )
-
-  return portalOverlay(overlay)
 }
 
 // "I'll choose a provider later" — dismisses the first-run picker and persists
@@ -767,7 +765,7 @@ export function ApiKeyForm({
       ) : null}
 
       <div className="grid max-h-[42dvh] gap-2 overflow-y-auto p-1 sm:grid-cols-2">
-        {options.map(o => (
+        {safeOptions.map(o => (
           <button
             className={cn(
               'rounded-2xl border bg-background/60 p-3 text-left transition hover:bg-accent/50',
@@ -847,5 +845,5 @@ export function ApiKeyForm({
     </div>
   )
 
-  return portalOverlay(overlay)
+  return overlay
 }

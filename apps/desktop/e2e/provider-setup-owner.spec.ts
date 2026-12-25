@@ -170,7 +170,7 @@ async function startRemote(python: string, env: Record<string, string>, logPath:
     ['-m', 'beam_cli.main', 'serve', '--isolated', '--host', '127.0.0.1', '--port', String(port), '--skip-build'],
     {
       cwd: REPO_ROOT,
-      env: { ...env, BEAM_DASHBOARD_SESSION_TOKEN: REMOTE_TOKEN },
+      env: { ...env, BEAM_DESKTOP: '1', BEAM_DASHBOARD_SESSION_TOKEN: REMOTE_TOKEN },
       stdio: ['ignore', log, log]
     }
   )

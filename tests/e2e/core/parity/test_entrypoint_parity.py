@@ -23,6 +23,9 @@ Desktop/gateway/ACP/cron" class:
 
 from __future__ import annotations
 
+import pytest
+pytest.skip('api_server and Terminal CLI mode removed in refactor/two-surface-product', allow_module_level=True)
+
 import json
 import os
 import sys

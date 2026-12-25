@@ -19,6 +19,8 @@ from dataclasses import dataclass
 
 import pytest
 
+pytest.skip('Terminal CLI mode (beam chat -q) removed in refactor/two-surface-product', allow_module_level=True)
+
 from tests.e2e.core.providers import _native_helpers as nh
 from tests.fakes.providers.gemini_native import (
     BEAM_ENV,

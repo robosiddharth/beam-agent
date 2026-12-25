@@ -1080,7 +1080,6 @@ def _migration_start_versions() -> list[int | None]:
 
 # Stale-default rewrites: (path, old default the migration rewrites).
 _STALE = {
-    ("model_catalog", "ttl_hours"): 24,
     ("agent", "verify_on_stop"): "auto",
     ("display", "background_process_notifications"): "all",
     ("delegation", "max_iterations"): 50,

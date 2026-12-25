@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 import json
 import os
 import sqlite3
@@ -380,6 +382,7 @@ def test_provider_start_recovers_interrupted_records_before_tick(monkeypatch):
     assert events[:2] == ["recover", "heartbeat"]
 
 
+@pytest.mark.skip(reason='plugins.cron_providers.chronos removed in refactor/two-surface-product (c2bb159b)')
 def test_external_provider_start_recovers_interrupted_records(monkeypatch):
     from plugins.cron_providers.chronos import ChronosCronScheduler
 

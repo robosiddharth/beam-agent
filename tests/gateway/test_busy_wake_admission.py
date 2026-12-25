@@ -8,7 +8,15 @@ from gateway.platforms.base import BasePlatformAdapter, SendResult
 from gateway.platforms.event import MessageEvent, MessageType
 from gateway.run import GatewayRunner
 from gateway.session import SessionSource
-from gateway.wake import deliver_wake
+from gateway.wake import admit_internal_event
+
+
+async def _wake(adapter, *, source, text: str) -> None:
+    event = MessageEvent(
+        text=text, message_type=MessageType.TEXT, source=source,
+        internal=True, metadata={"notification_category": "result"},
+    )
+    await admit_internal_event(adapter, event)
 from beam_cli import kanban_db as kb
 from beam_cli import kanban_db_connect as kbc
 
@@ -56,7 +64,7 @@ async def test_completed_board_wake_is_admitted_without_changing_human_input(tmp
     if human_pending:
         adapter._pending_messages[key] = human
     assert runner._is_user_authorized(source) is False
-    await deliver_wake(adapter, source=source, text=text)
+    await _wake(adapter, source=source, text=text)
     if human_pending:
         assert adapter._pending_messages[key] is human
         assert human.text == "human follow-up"

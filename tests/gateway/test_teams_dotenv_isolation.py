@@ -228,32 +228,3 @@ class TestTeamsAdapterImportDoesNotLeakDotenv:
         assert teams_adapter.check_teams_requirements() is True
         assert CANARY_KEY not in os.environ
         assert teams_adapter.App is not None
-
-
-class TestLoadGatewayConfigApiServerExplicitDisable:
-    def test_load_gateway_config_honors_explicit_api_server_disable(
-        self, tmp_path, monkeypatch
-    ):
-        beam_home = tmp_path / ".beam"
-        beam_home.mkdir()
-        (beam_home / "config.yaml").write_text(
-            "platforms:\n"
-            "  api_server:\n"
-            "    enabled: false\n",
-            encoding="utf-8",
-        )
-        monkeypatch.setenv("BEAM_HOME", str(beam_home))
-        monkeypatch.setenv("API_SERVER_ENABLED", "true")
-        # Must satisfy _has_usable_api_server_key (min_length=16) — a weaker
-        # key never enters the env-override branch on current main, which
-        # would vacuously pass the enabled=False assertion below.
-        monkeypatch.setenv("API_SERVER_KEY", "test-key-0123456789abcdef")
-        monkeypatch.chdir(tmp_path)
-
-        from gateway.config import Platform, load_gateway_config
-
-        config = load_gateway_config()
-        api_cfg = config.platforms.get(Platform.API_SERVER)
-        assert api_cfg is not None
-        assert api_cfg.enabled is False
-        assert api_cfg.extra.get("key") == "test-key-0123456789abcdef"

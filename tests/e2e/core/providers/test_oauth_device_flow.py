@@ -13,6 +13,8 @@ from dataclasses import dataclass
 
 import pytest
 
+pytest.skip('Terminal CLI OAuth flow removed in refactor/two-surface-product', allow_module_level=True)
+
 from tests.e2e.core._pending_fixes import known_gate
 from tests.e2e.core.providers._oauth_helpers import kill_tagged, make_home, run_beam
 from tests.fakes.providers.oauth_token_server import OAuthTokenServer, unsigned_jwt

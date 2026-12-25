@@ -192,6 +192,7 @@ def test_sequential_tool_timeout_suppresses_late_terminal_event(tmp_path, monkey
     try:
         with (
             patch.object(model_tools.registry, "dispatch", side_effect=_dispatch),
+            patch("tools.tool_disclosure.needs_tool_disclosure", return_value=False),
             patch.object(lifecycle, "has_hook", return_value=True),
             patch.object(
                 lifecycle,

@@ -139,8 +139,7 @@ def _live_owner(owner: str) -> str:
 
 
 def onboarding_eligible() -> bool:
-    from beam_cli.anon_auth import GUEST_ONBOARDING_ENV
-    return os.environ.get(GUEST_ONBOARDING_ENV, "").strip() == "1"
+    return False
 
 
 def read_state() -> dict:
@@ -220,8 +219,15 @@ def read_cards(session_id: str) -> dict:
     return read_json_or_empty(_cards_path(session_id))
 
 
+_NAME_NOUNS = (
+    "amber", "atlas", "aurora", "cedar", "cinder", "cobalt", "coral", "drift",
+    "ember", "fern", "flint", "frost", "harbor", "hazel", "iris", "jade",
+    "lapis", "linden", "maple", "moss", "opal", "pine", "quartz", "reed",
+    "river", "sage", "sable", "slate", "spruce", "stone", "tide", "willow",
+)
+
+
 def _free_setup_profile_name() -> str:
-    from beam_cli.dashboard_register import _NAME_NOUNS
     name = SETUP_PROFILE_NAME
     while profiles_mod.get_profile_dir(name).exists():
         name = f"{SETUP_PROFILE_NAME}-{random.choice(_NAME_NOUNS)}"

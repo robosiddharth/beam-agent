@@ -325,12 +325,19 @@ class TestMultiplexProfileScope:
         from plugins.platforms.sms.adapter import _standalone_send
 
         env = {"TWILIO_ACCOUNT_SID": "ACtest", "TWILIO_AUTH_TOKEN": "", "TWILIO_PHONE_NUMBER": "+15550001111"}
-        with patch.dict(os.environ, env):
-            result = await _standalone_send(PlatformConfig(enabled=True, api_key="   "), "+15550002222", "hi")
-            assert "not configured" in result["error"]
-            env["TWILIO_ACCOUNT_SID"] = ""  # keep the int case off the network
+        from agent.secret_scope import reset_secret_scope, set_secret_scope
+        tok = set_secret_scope(env)
+        try:
             with patch.dict(os.environ, env):
+                result = await _standalone_send(PlatformConfig(enabled=True, api_key="   "), "+15550002222", "hi")
+                assert "not configured" in result["error"]
+            env2 = dict(env, TWILIO_ACCOUNT_SID="")  # keep the int case off the network
+            reset_secret_scope(tok)
+            tok = set_secret_scope(env2)
+            with patch.dict(os.environ, env2):
                 result = await _standalone_send(PlatformConfig(enabled=True, api_key=123), "+15550002222", "hi")
+        finally:
+            reset_secret_scope(tok)
         assert "not configured" in result["error"]
 
 

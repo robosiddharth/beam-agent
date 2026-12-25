@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 import traceback
 from contextlib import suppress
@@ -30,6 +31,8 @@ _bedrock_control_client_cache: dict[str, Any] = {}
 # Routed multiplex profiles: one client per (profile home, region). boto3 freezes the credential
 # chain into the client at construction, so a region-only slot would sign profile B's calls with A's keys.
 _bedrock_clients_by_home: dict[tuple[str, str, str], Any] = {}
+# Leaf lock guarding all Bedrock client/profile/warning caches below (never held across _CONFIG_LOCK or boto3 import).
+_bedrock_cache_lock = threading.RLock()
 
 # botocore session kwarg <- profile .env variable (the explicit sources of the default chain).
 _AWS_SCOPED_CREDENTIAL_VARS: tuple[tuple[str, str], ...] = (
@@ -129,17 +132,28 @@ def _cached_client(cache: dict[str, Any], service: str, region: str):
     ``AWS_*`` (falling back to the default chain only for what the profile does not set)."""
     from beam_constants import get_beam_home_override, beam_home_key
     if get_beam_home_override() is None:
-        if region not in cache:
-            cache[region] = _require_boto3().client(service, region_name=region)
-        return cache[region]
+        with _bedrock_cache_lock:
+            cached = cache.get(region)
+        if cached is not None:
+            return cached
+        boto3 = _require_boto3()
+        with _bedrock_cache_lock:
+            cached = cache.get(region)
+            if cached is None:
+                cached = cache[region] = boto3.client(service, region_name=region)
+            return cached
     key = (beam_home_key(), service, region)
-    client = _bedrock_clients_by_home.get(key)
+    with _bedrock_cache_lock:
+        client = _bedrock_clients_by_home.get(key)
     if client is None:
         # Scope check first: a cred-less multiplex profile must hit the ambient-chain
         # refusal, not a boto3 ImportError on hosts that lack the package.
         kwargs = scoped_aws_session_kwargs()
-        client = _require_boto3().Session(**kwargs).client(service, region_name=region)
-        _bedrock_clients_by_home[key] = client
+        boto3 = _require_boto3()
+        with _bedrock_cache_lock:
+            client = _bedrock_clients_by_home.get(key)
+            if client is None:
+                client = _bedrock_clients_by_home[key] = boto3.Session(**kwargs).client(service, region_name=region)
     return client
 
 
@@ -153,19 +167,21 @@ def _get_bedrock_control_client(region: str):
 
 def reset_client_cache():
     """Clear cached boto3 clients. Used in tests and profile switches."""
-    _bedrock_runtime_client_cache.clear()
-    _bedrock_control_client_cache.clear()
-    _bedrock_clients_by_home.clear()
-    _inference_profile_model_cache.clear()
-    _DEFAULT_WINDOW_WARNED.clear()
+    with _bedrock_cache_lock:
+        _bedrock_runtime_client_cache.clear()
+        _bedrock_control_client_cache.clear()
+        _bedrock_clients_by_home.clear()
+        _inference_profile_model_cache.clear()
+        _DEFAULT_WINDOW_WARNED.clear()
 
 
 def invalidate_runtime_client(region: str) -> bool:
     """Evict one region's cached ``bedrock-runtime`` client (stale HTTP pool); True if evicted."""
     from beam_constants import get_beam_home_override, beam_home_key
-    if get_beam_home_override() is not None:
-        return _bedrock_clients_by_home.pop((beam_home_key(), "bedrock-runtime", region), None) is not None
-    return _bedrock_runtime_client_cache.pop(region, None) is not None
+    with _bedrock_cache_lock:
+        if get_beam_home_override() is not None:
+            return _bedrock_clients_by_home.pop((beam_home_key(), "bedrock-runtime", region), None) is not None
+        return _bedrock_runtime_client_cache.pop(region, None) is not None
 
 
 
@@ -1080,6 +1096,12 @@ def normalize_converse_stream_events(event_stream) -> SimpleNamespace:
     return stream_converse_with_callbacks(event_stream)
 
 
+_CONVERSE_STREAM_ERROR_KEYS = (
+    "internalServerException", "modelStreamErrorException", "validationException",
+    "throttlingException", "serviceUnavailableException",
+)
+
+
 def stream_converse_with_callbacks(
     event_stream, on_text_delta=None, on_tool_start=None, on_reasoning_delta=None,
     on_interrupt_check=None, on_event=None,
@@ -1093,9 +1115,11 @@ def stream_converse_with_callbacks(
     text blocks get NO contentBlockStart, so a counter keyed on starts shredded them (#108200)."""
     parts = _ResponseParts()
     stream_blocks: dict[int, dict[str, Any]] = {}
+    active_tools: dict[int, dict[str, Any]] = {}
+    completed_tools: dict[int, tuple[str, str, Any]] = {}
+    seen_tool_ids: set[str] = set()
+    text_buffers: dict[int, list[str]] = {}
     current_block_index: Optional[int] = None
-    current_tool: Optional[dict] = None
-    current_text_buffer: list[str] = []
     has_tool_use = False
     stop_reason = None
     interrupted = False
@@ -1105,70 +1129,128 @@ def stream_converse_with_callbacks(
         """Index of the block a contentBlock* event addresses. Without ``contentBlockIndex`` (test doubles,
         proxies) a start opens a fresh slot and a delta/stop continues the current one."""
         idx = payload.get("contentBlockIndex")
-        if isinstance(idx, int):
+        if isinstance(idx, int) and not isinstance(idx, bool):
             return idx
         return len(stream_blocks) if new_block or current_block_index is None else current_block_index
 
-    def flush_text() -> None:
-        if current_text_buffer:
-            parts.text_parts.append("".join(current_text_buffer))
-            current_text_buffer.clear()
+    def unique_tool_id(raw_id: Any, idx: int) -> str:
+        candidate = raw_id if isinstance(raw_id, str) and raw_id else f"call_{idx}"
+        if candidate in seen_tool_ids:
+            suffix = 1
+            while f"{candidate}_{suffix}" in seen_tool_ids:
+                suffix += 1
+            candidate = f"{candidate}_{suffix}"
+        seen_tool_ids.add(candidate)
+        return candidate
 
-    for event in event_stream.get("stream", []):
-        if on_event is not None:
+    def flush_text(idx: Optional[int] = None) -> None:
+        keys = [idx] if idx is not None else sorted(text_buffers)
+        for key in keys:
+            buf = text_buffers.pop(key, None)
+            if buf:
+                parts.text_parts.append("".join(buf))
+
+    raw_stream = event_stream.get("stream") if isinstance(event_stream, dict) else None
+    try:
+        for event in raw_stream or ():
+            if on_event is not None:
+                with suppress(Exception):
+                    on_event()
+            if on_interrupt_check and on_interrupt_check():
+                interrupted = True
+                break
+            if not isinstance(event, dict):
+                continue
+            error_key = next((k for k in _CONVERSE_STREAM_ERROR_KEYS if k in event), None)
+            if error_key is not None:
+                err_payload = event.get(error_key)
+                err_msg = err_payload.get("message") if isinstance(err_payload, dict) else str(err_payload or "")
+                raise RuntimeError(f"Bedrock Converse stream error ({error_key}): {err_msg}")
+            if "contentBlockStart" in event:
+                start_event = event["contentBlockStart"]
+                if not isinstance(start_event, dict):
+                    continue
+                idx = current_block_index = block_index(start_event, new_block=True)
+                start = start_event.get("start")
+                tool_use = start.get("toolUse") if isinstance(start, dict) else None
+                if isinstance(tool_use, dict):
+                    has_tool_use = True
+                    flush_text()
+                    tool_id = unique_tool_id(tool_use.get("toolUseId"), idx)
+                    tool_name = str(tool_use.get("name") or "")
+                    active_tools[idx] = {"toolUseId": tool_id, "name": tool_name, "input_json": ""}
+                    stream_blocks[idx] = _tool_use_block(tool_id, tool_name, {})
+                    if on_tool_start:
+                        on_tool_start(tool_name)
+            elif "contentBlockDelta" in event:
+                delta_event = event["contentBlockDelta"]
+                if not isinstance(delta_event, dict):
+                    continue
+                idx = current_block_index = block_index(delta_event)
+                delta = delta_event.get("delta")
+                if not isinstance(delta, dict):
+                    continue
+                if "text" in delta:
+                    text = delta["text"]
+                    if isinstance(text, str):
+                        block = stream_blocks.setdefault(idx, {"text": ""})
+                        block["text"] = block.get("text", "") + text
+                        text_buffers.setdefault(idx, []).append(text)
+                        if on_text_delta and not has_tool_use:
+                            on_text_delta(text)
+                elif "toolUse" in delta and idx in active_tools:
+                    tool_delta = delta["toolUse"]
+                    chunk_input = tool_delta.get("input") if isinstance(tool_delta, dict) else None
+                    if isinstance(chunk_input, str):
+                        active_tools[idx]["input_json"] += chunk_input
+                elif "reasoningContent" in delta:
+                    reasoning = delta["reasoningContent"]
+                    if isinstance(reasoning, dict) and (reasoning.get("text", "") or reasoning.get("signature") or _encode_redacted(reasoning.get("redactedContent"))):
+                        block = stream_blocks.setdefault(idx, {"reasoningContent": {}}).setdefault("reasoningContent", {})
+                        parts.absorb_reasoning(reasoning, block, on_reasoning_delta)
+            elif "contentBlockStop" in event:
+                stop_event = event["contentBlockStop"]
+                if not isinstance(stop_event, dict):
+                    continue
+                idx = block_index(stop_event)
+                current_block_index = None  # a following index-less delta opens a fresh slot, not this one
+                tool = active_tools.pop(idx, None)
+                if tool is not None:
+                    raw_json = tool["input_json"]
+                    if not raw_json.strip():
+                        input_dict = {}
+                    else:
+                        try:
+                            input_dict = json.loads(raw_json)
+                        except (json.JSONDecodeError, TypeError) as exc:
+                            raise EmptyStreamError(
+                                f"Bedrock Converse stream produced invalid JSON arguments for tool {tool['name']!r}: {exc}"
+                            ) from exc
+                    completed_tools[idx] = (tool["toolUseId"], tool["name"], input_dict)
+                    if "toolUse" in stream_blocks.get(idx, {}):
+                        stream_blocks[idx]["toolUse"]["input"] = input_dict
+                else:
+                    flush_text(idx)
+            elif "messageStop" in event:
+                stop_event = event["messageStop"]
+                if isinstance(stop_event, dict):
+                    stop_reason = stop_event.get("stopReason", "end_turn")
+            elif "metadata" in event:
+                meta_event = event["metadata"]
+                meta_usage = meta_event.get("usage") if isinstance(meta_event, dict) else None
+                if isinstance(meta_usage, dict):
+                    usage_data = {key: meta_usage.get(key, 0) for key in ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheWriteInputTokens")}
+    finally:
+        close_fn = getattr(raw_stream, "close", None)
+        if callable(close_fn):
             with suppress(Exception):
-                on_event()
-        if on_interrupt_check and on_interrupt_check():
-            interrupted = True
-            break
-        if "contentBlockStart" in event:
-            start_event = event["contentBlockStart"]
-            idx = current_block_index = block_index(start_event, new_block=True)
-            start = start_event.get("start", {})
-            if "toolUse" in start:
-                has_tool_use = True
-                flush_text()
-                current_tool = {"toolUseId": start["toolUse"].get("toolUseId", ""), "name": start["toolUse"].get("name", ""), "input_json": ""}
-                stream_blocks[idx] = _tool_use_block(current_tool["toolUseId"], current_tool["name"], {})
-                if on_tool_start:
-                    on_tool_start(current_tool["name"])
-        elif "contentBlockDelta" in event:
-            delta_event = event["contentBlockDelta"]
-            idx = current_block_index = block_index(delta_event)
-            delta = delta_event.get("delta", {})
-            if "text" in delta:
-                text = delta["text"]
-                block = stream_blocks.setdefault(idx, {"text": ""})
-                block["text"] = block.get("text", "") + text
-                current_text_buffer.append(text)
-                if on_text_delta and not has_tool_use:
-                    on_text_delta(text)
-            elif "toolUse" in delta and current_tool is not None:
-                current_tool["input_json"] += delta["toolUse"].get("input", "")
-            elif "reasoningContent" in delta:
-                reasoning = delta["reasoningContent"]
-                if isinstance(reasoning, dict) and (reasoning.get("text", "") or reasoning.get("signature") or _encode_redacted(reasoning.get("redactedContent"))):
-                    block = stream_blocks.setdefault(idx, {"reasoningContent": {}}).setdefault("reasoningContent", {})
-                    parts.absorb_reasoning(reasoning, block, on_reasoning_delta)
-        elif "contentBlockStop" in event:
-            idx = block_index(event["contentBlockStop"])
-            current_block_index = None  # a following index-less delta opens a fresh slot, not this one
-            if current_tool is not None:
-                input_dict = _parse_tool_args(current_tool["input_json"])  # "" → {} via the JSON-error path
-                parts.tool_calls.append(_tool_call_ns(current_tool["toolUseId"], current_tool["name"], input_dict))
-                if "toolUse" in stream_blocks.get(idx, {}):
-                    stream_blocks[idx]["toolUse"]["input"] = input_dict
-                current_tool = None
-            else:
-                flush_text()
-        elif "messageStop" in event:
-            stop_reason = event["messageStop"].get("stopReason", "end_turn")
-        elif "metadata" in event:
-            meta_usage = event["metadata"].get("usage", {})
-            usage_data = {key: meta_usage.get(key, 0) for key in ("inputTokens", "outputTokens", "cacheReadInputTokens", "cacheWriteInputTokens")}
+                close_fn()
     if stop_reason is None and not interrupted:
         raise EmptyStreamError("Bedrock Converse stream ended before messageStop; response is incomplete")
+    if active_tools and not interrupted:
+        raise EmptyStreamError("Bedrock Converse stream ended with an incomplete toolUse block")
     flush_text()
+    parts.tool_calls = [_tool_call_ns(*completed_tools[i]) for i in sorted(completed_tools)]
     return parts.build([stream_blocks[i] for i in sorted(stream_blocks)], usage_data, stop_reason or "end_turn", "")
 
 
@@ -1487,12 +1569,16 @@ def get_bedrock_context_length(model_id: str, region: str = "", probe: bool = Tr
             f"{BEDROCK_DEFAULT_CONTEXT_LENGTH:,}",
         )
     elif model_id not in _DEFAULT_WINDOW_WARNED:
-        _DEFAULT_WINDOW_WARNED.add(model_id)
-        logger.warning(
-            "Bedrock model %s has no known context window; using the static %s-token fallback "
-            "(not a detected limit). Set model.context_length in config.yaml if the model's window is larger.",
-            model_id, f"{BEDROCK_DEFAULT_CONTEXT_LENGTH:,}",
-        )
+        with _bedrock_cache_lock:
+            should_warn = model_id not in _DEFAULT_WINDOW_WARNED
+            if should_warn:
+                _DEFAULT_WINDOW_WARNED.add(model_id)
+        if should_warn:
+            logger.warning(
+                "Bedrock model %s has no known context window; using the static %s-token fallback "
+                "(not a detected limit). Set model.context_length in config.yaml if the model's window is larger.",
+                model_id, f"{BEDROCK_DEFAULT_CONTEXT_LENGTH:,}",
+            )
     return BEDROCK_DEFAULT_CONTEXT_LENGTH
 
 
@@ -1504,16 +1590,19 @@ def get_bedrock_context_length(model_id: str, region: str = "", probe: bool = Tr
 # production caller (agent/model_metadata.py::_resolve_bedrock_context_length) passes none.
 _APPLICATION_PROFILE_ARN_RE = re.compile(r":application-inference-profile/")
 _ARN_REGION_RE = re.compile(r"^arn:[^:]+:bedrock:([a-z0-9-]+):", re.IGNORECASE)
-_inference_profile_model_cache: dict[str, str] = {}
+_inference_profile_model_cache: dict[Any, str] = {}
 
 
 def _resolve_inference_profile_model_id(profile_arn: str, region: str = "") -> str:
     """Application-profile ARN → the wrapped model's ARN (its ``foundation-model/<id>`` tail satisfies the
     static-table substring match); the profile ARN itself when ``bedrock:GetInferenceProfile`` is not
     granted or unavailable, so callers keep the default-window behaviour. Both outcomes are cached per
-    process: this runs on every context-length resolution, not once per model."""
-    if profile_arn in _inference_profile_model_cache:
-        return _inference_profile_model_cache[profile_arn]
+    profile/process: this runs on every context-length resolution, not once per model."""
+    from beam_constants import get_beam_home_override, beam_home_key
+    cache_key: Any = (beam_home_key(), profile_arn) if get_beam_home_override() is not None else profile_arn
+    with _bedrock_cache_lock:
+        if cache_key in _inference_profile_model_cache:
+            return _inference_profile_model_cache[cache_key]
     arn_region = _ARN_REGION_RE.match(profile_arn)
     region = (arn_region.group(1) if arn_region else "") or region or resolve_bedrock_region()
     resolved = profile_arn
@@ -1523,5 +1612,6 @@ def _resolve_inference_profile_model_id(profile_arn: str, region: str = "") -> s
         resolved = next((m["modelArn"] for m in models if m.get("modelArn")), profile_arn)
     except Exception as exc:  # no boto3 / credentials / GetInferenceProfile not granted
         logger.debug("Inference profile resolution skipped for %s: %s", profile_arn, exc)
-    _inference_profile_model_cache[profile_arn] = resolved
+    with _bedrock_cache_lock:
+        _inference_profile_model_cache[cache_key] = resolved
     return resolved

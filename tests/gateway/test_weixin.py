@@ -865,3 +865,66 @@ class TestWeixinVoiceGatewayHandoff:
             "VOICE event body leaked Tencent's STT text — runner would trust "
             "the wrong transcript instead of re-transcribing (#27300)."
         )
+
+
+class TestWeixinBackgroundTasksAndStreamingCap:
+    @pytest.mark.asyncio
+    async def test_download_bytes_aborts_oversized_chunked_stream(self, monkeypatch):
+        monkeypatch.setattr(weixin, "get_inbound_media_max_bytes", lambda: 10)
+        yielded = 0
+
+        class _FakeContent:
+            async def iter_chunked(self, _size):
+                nonlocal yielded
+                for chunk in (b"123456", b"789012", b"NEVER"):
+                    yielded += 1
+                    yield chunk
+
+        class _FakeResp:
+            headers = {}
+            content = _FakeContent()
+
+            def raise_for_status(self):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+        class _FakeSession:
+            def get(self, _url):
+                return _FakeResp()
+
+        with pytest.raises(ValueError, match="too large"):
+            await weixin._download_bytes(_FakeSession(), url="https://example.com/big", timeout_seconds=5.0)
+        assert yielded == 2
+
+    @pytest.mark.asyncio
+    async def test_poll_and_typing_tasks_tracked_and_cancelled_on_disconnect(self, monkeypatch):
+        adapter = _make_adapter()
+        adapter._running = True
+        adapter._poll_session = Mock()
+        adapter._poll_session.closed = False
+        adapter._poll_session.close = AsyncMock()
+        adapter._send_session = None
+        adapter._release_platform_lock = Mock()
+
+        cancelled = []
+
+        async def _hang(label):
+            try:
+                await asyncio.sleep(60)
+            except asyncio.CancelledError:
+                cancelled.append(label)
+                raise
+
+        adapter._track_bg_task(_hang("process_message"), "process_message")
+        adapter._track_bg_task(_hang("fetch_typing_ticket"), "fetch_typing_ticket")
+        await asyncio.sleep(0)
+        assert len(adapter._background_tasks) == 2
+
+        await adapter.disconnect()
+        assert set(cancelled) == {"process_message", "fetch_typing_ticket"}
+        assert not adapter._background_tasks

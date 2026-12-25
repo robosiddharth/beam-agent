@@ -2546,7 +2546,7 @@ def test_load_enabled_toolsets_rejects_disabled_mcp_env(monkeypatch, capsys):
     assert result is not None
     assert {"memory", "project"} <= set(result)
     assert "kanban" not in result
-    assert set(result) - {"memory", "project"} <= _RECENTLY_SHIPPED_TOOLSETS
+    assert set(result) - {"memory", "project", "apps"} <= _RECENTLY_SHIPPED_TOOLSETS
     err = capsys.readouterr().err
     assert "mcp-off" in err
 
@@ -2571,7 +2571,7 @@ def test_load_enabled_toolsets_falls_back_when_tui_env_invalid(monkeypatch, caps
     assert result is not None
     assert {"memory", "project"} <= set(result)
     assert "kanban" not in result
-    assert set(result) - {"memory", "project"} <= _RECENTLY_SHIPPED_TOOLSETS
+    assert set(result) - {"memory", "project", "apps"} <= _RECENTLY_SHIPPED_TOOLSETS
     assert capsys.readouterr().err.strip()  # a fallback warning is printed
 
 
@@ -6693,6 +6693,8 @@ def test_prompt_submit_truncates_by_message_id(monkeypatch):
         {"id": "msg-2", "role": "user", "content": "second"},
         {"role": "assistant", "content": "reply 2"},
     ]
+    import tui_gateway.methods_prompt as _methods_prompt
+
     server._sessions["msg-id-trunc-sid"] = _session(history=list(history))
     monkeypatch.setattr(server, "_get_db", lambda: _FakeDB())
     monkeypatch.setattr(
@@ -6701,6 +6703,7 @@ def test_prompt_submit_truncates_by_message_id(monkeypatch):
     monkeypatch.setattr(
         server, "_start_inflight_turn", lambda *a, **k: None
     )
+    monkeypatch.setattr(_methods_prompt, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(
@@ -6719,7 +6722,9 @@ def test_prompt_submit_truncates_by_message_id(monkeypatch):
         assert len(replaced) == 1
         assert replaced[0][1] == history[:2]
     finally:
-        server._sessions.pop("msg-id-trunc-sid", None)
+        thread = (server._sessions.pop("msg-id-trunc-sid", None) or {}).get("_run_thread")
+        if thread is not None:
+            thread.join(timeout=5)
 
 
 def test_prompt_submit_truncation_falls_back_to_sid_when_session_key_null(monkeypatch):
@@ -6750,12 +6755,15 @@ def test_prompt_submit_truncation_falls_back_to_sid_when_session_key_null(monkey
         {"_row_id": 103, "role": "user", "content": "second"},
         {"_row_id": 104, "role": "assistant", "content": "reply 2"},
     ]
+    import tui_gateway.methods_prompt as _methods_prompt
+
     server._sessions["null-key-trunc-sid"] = _session(
         history=list(history), session_key=None
     )
     monkeypatch.setattr(server, "_get_db", lambda: _FakeDB())
     monkeypatch.setattr(server, "_start_agent_build", lambda *a, **k: None)
     monkeypatch.setattr(server, "_start_inflight_turn", lambda *a, **k: None)
+    monkeypatch.setattr(_methods_prompt, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(
@@ -6777,7 +6785,9 @@ def test_prompt_submit_truncation_falls_back_to_sid_when_session_key_null(monkey
         assert replaced[0][0] == "null-key-trunc-sid"
         assert replaced[0][1] == history[:2]
     finally:
-        server._sessions.pop("null-key-trunc-sid", None)
+        thread = (server._sessions.pop("null-key-trunc-sid", None) or {}).get("_run_thread")
+        if thread is not None:
+            thread.join(timeout=5)
 
 
 def test_prompt_submit_refuses_ordinal_and_message_id_mismatch(monkeypatch):
@@ -6940,6 +6950,8 @@ def test_prompt_submit_truncates_by_row_id(monkeypatch):
         {"_row_id": 103, "role": "user", "content": "second"},
         {"_row_id": 104, "role": "assistant", "content": "reply 2"},
     ]
+    import tui_gateway.methods_prompt as _methods_prompt
+
     sess = _session(history=list(history))
     server._sessions["row-id-trunc-sid"] = sess
     monkeypatch.setattr(server, "_get_db", lambda: _FakeDB())
@@ -6947,6 +6959,7 @@ def test_prompt_submit_truncates_by_row_id(monkeypatch):
     monkeypatch.setattr(
         server, "_start_agent_build", lambda *a, **k: started.append(k)
     )
+    monkeypatch.setattr(_methods_prompt, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(
@@ -6968,7 +6981,9 @@ def test_prompt_submit_truncates_by_row_id(monkeypatch):
         assert len(replaced) == 1
         assert replaced[0][1] == history[:2]
     finally:
-        server._sessions.pop("row-id-trunc-sid", None)
+        thread = (server._sessions.pop("row-id-trunc-sid", None) or {}).get("_run_thread")
+        if thread is not None:
+            thread.join(timeout=5)
 
 
 def test_prompt_submit_truncates_by_string_row_id(monkeypatch):
@@ -6992,10 +7007,13 @@ def test_prompt_submit_truncates_by_string_row_id(monkeypatch):
         {"_row_id": "103", "role": "user", "content": "second"},
         {"_row_id": "104", "role": "assistant", "content": "reply 2"},
     ]
+    import tui_gateway.methods_prompt as _methods_prompt
+
     sess = _session(history=list(history))
     server._sessions["str-row-id-trunc-sid"] = sess
     monkeypatch.setattr(server, "_get_db", lambda: _FakeDB())
     monkeypatch.setattr(server, "_start_agent_build", lambda *a, **k: None)
+    monkeypatch.setattr(_methods_prompt, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(
@@ -7013,7 +7031,9 @@ def test_prompt_submit_truncates_by_string_row_id(monkeypatch):
         assert resp.get("error") is None
         assert len(sess["history"]) == 2
     finally:
-        server._sessions.pop("str-row-id-trunc-sid", None)
+        thread = (server._sessions.pop("str-row-id-trunc-sid", None) or {}).get("_run_thread")
+        if thread is not None:
+            thread.join(timeout=5)
 
 
 def test_prompt_submit_refuses_ordinal_and_row_id_mismatch(monkeypatch):
@@ -7269,11 +7289,14 @@ def test_prompt_submit_resolves_row_id_swallowed_by_marker_merge(monkeypatch):
     live = [
         {k: v for k, v in message.items() if k != "_row_id"} for message in verbatim
     ]
+    import tui_gateway.methods_prompt as _methods_prompt
+
     server._sessions["marker-merge-sid"] = _session(history=list(live))
     monkeypatch.setattr(server, "_session_db", _fake_session_db)
     monkeypatch.setattr(server, "_get_db", lambda: fake_db)
     monkeypatch.setattr(server, "_start_agent_build", lambda *a, **k: None)
     monkeypatch.setattr(server, "_start_inflight_turn", lambda *a, **k: None)
+    monkeypatch.setattr(_methods_prompt, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(
@@ -7303,7 +7326,9 @@ def test_prompt_submit_resolves_row_id_swallowed_by_marker_merge(monkeypatch):
         ]
         assert len(server._sessions["marker-merge-sid"]["history"]) == 4
     finally:
-        server._sessions.pop("marker-merge-sid", None)
+        thread = (server._sessions.pop("marker-merge-sid", None) or {}).get("_run_thread")
+        if thread is not None:
+            thread.join(timeout=5)
 
 
 def test_prompt_submit_resolves_row_id_swallowed_by_plain_user_merge(monkeypatch):
@@ -9416,36 +9441,6 @@ def test_enable_gateway_prompts_sets_gateway_env(monkeypatch):
 
 
 
-def test_setup_status_answers_from_the_bootstrap_record_once_it_exists(monkeypatch):
-    """Under ``beam serve`` the boot bootstrap owns the free-tier identity; ``setup.status`` reports
-    its record (blocking for it while it is in flight) instead of re-probing, so a client's first poll
-    sees the identity that exists rather than racing the mint."""
-    import threading
-    from beam_cli import free_tier_bootstrap as fb
-    fb.reset_for_tests()
-    monkeypatch.setattr("beam_cli.main._has_any_provider_configured",
-                        lambda **_kw: pytest.fail("setup.status must read the record, not re-probe"))
-    release = threading.Event()
-
-    def slow_bootstrap():
-        release.wait(5)
-        with fb._lock:
-            fb._record = fb.SetupRecord(provider_configured=True, inference_provider="beam", free_tier_account=True,
-                                        has_identity=True, other_providers=False)
-            fb._done.set()
-    with fb._lock:
-        fb._started = True
-    threading.Thread(target=slow_bootstrap, daemon=True).start()
-    try:
-        release.set()
-        resp = server.handle_request({"id": "1", "method": "setup.status", "params": {}})
-        assert resp["result"]["provider_configured"] is True
-        assert resp["result"]["ready"] is True and resp["result"]["free_tier_account"] is True
-        assert resp["result"]["inference_provider"] == "beam"
-    finally:
-        fb.reset_for_tests()
-
-
 def test_invalid_params_and_unknown_method_name_the_version_skew_fix():
     """The only signal of a TUI/backend version mismatch; the lead phrases stay for clients."""
     resp = server.handle_request({"id": "1", "method": "no.such.method", "params": {}})
@@ -9691,7 +9686,6 @@ def test_setup_runtime_check_scopes_launch_profile_in_multiplex_backend(monkeypa
         "provider": "openai-codex",
         "model": "gpt-5.3-codex",
         "source": "credential-pool",
-        "free_tier_route": False,
     }
 
 
@@ -9722,7 +9716,7 @@ def test_setup_readiness_scopes_to_requested_profile(monkeypatch, tmp_path):
         status = server.handle_request(
             {"id": "1", "method": "setup.status", "params": {"profile": "bot"}}
         )
-        assert status["result"] == {"provider_configured": False, "profile": "bot"}
+        assert status["result"] == {"provider_configured": False, "profile": "bot", "ready": True}
 
         (bot_home / ".env").write_text("OPENROUTER_API_KEY=sk-or-bot-profile-secret-00001\n", encoding="utf-8")
         status = server.handle_request(
@@ -9734,7 +9728,7 @@ def test_setup_readiness_scopes_to_requested_profile(monkeypatch, tmp_path):
     finally:
         secret_scope.set_multiplex_active(False)
 
-    assert status["result"] == {"provider_configured": True, "profile": "bot"}
+    assert status["result"] == {"provider_configured": True, "profile": "bot", "ready": True}
     assert runtime["result"]["ok"] is True
     assert runtime["result"]["profile"] == "bot"
     assert seen == {"home": bot_home.resolve(), "secret": "sk-or-bot-profile-secret-00001"}
@@ -17400,43 +17394,6 @@ def test_model_save_key_uses_credential_lifecycle_and_picker_context(monkeypatch
     save_credential.assert_called_once_with(env_var, fake_key)
 
 
-def test_model_save_key_reconciles_the_launch_profiles_stale_setup_record(monkeypatch, tmp_path):
-    """The gated picker's own chat waits on ``setup.status``, which answers from the boot record:
-    a key saved for the launch profile must flip a ``False`` record (+ ``setup.ready``) at once;
-    a key saved for another profile (``profile`` param) must leave the launch record alone."""
-    from beam_cli import free_tier_bootstrap as fb
-
-    monkeypatch.setattr("beam_cli.auth.PROVIDER_REGISTRY", {"test-provider": types.SimpleNamespace(
-        name="Test Provider", auth_type="api_key", api_key_env_vars=("TEST_PROVIDER_API_KEY",))})
-    monkeypatch.setattr("beam_cli.config.is_managed", lambda: False)
-    monkeypatch.setattr("beam_cli.credential_lifecycle.save_provider_env_credential", Mock())
-    monkeypatch.setattr("beam_cli.inventory.build_models_payload", Mock(return_value={"providers": []}))
-    monkeypatch.setenv("TEST_PROVIDER_API_KEY", "previous-value")  # save_key exports the new key
-    monkeypatch.setattr(fb, "_inventory_other_providers", lambda: True)
-    monkeypatch.setattr(fb, "_resolve_inference", lambda: "test-provider")
-    broadcasts = []
-    monkeypatch.setattr(fb, "_broadcast", broadcasts.append)
-    other_home = tmp_path / "profiles" / "other"  # model.save_key is profile scoped: "other" must exist
-    other_home.mkdir(parents=True)
-    monkeypatch.setattr(server, "_profile_home", lambda name: other_home if name == "other" else None)
-    fb.reset_for_tests()
-    stale = fb.SetupRecord(provider_configured=False, inference_provider="", free_tier_account=False,
-                           has_identity=False, other_providers=False)
-    with fb._lock:
-        fb._record, fb._started = stale, True
-        fb._done.set()
-    try:
-        params = {"slug": "test-provider", "api_key": "k-" + "1"}
-        assert "result" in server._methods["model.save_key"](104, {**params, "profile": "other"})
-        assert fb.current_record() is stale and broadcasts == [], "another profile's key is not ours"
-        assert "result" in server._methods["model.save_key"](105, params)
-        record = fb.current_record()
-        assert record.provider_configured is True and record.inference_provider == "test-provider"
-        assert broadcasts == [record]
-    finally:
-        fb.reset_for_tests()
-
-
 # ---------------------------------------------------------------------------
 # prompt.submit — auto-title
 # ---------------------------------------------------------------------------
@@ -20509,228 +20466,7 @@ def test_reset_session_agent_clears_session_overrides(monkeypatch):
     assert session["agent"] is new_agent
 
 
-@pytest.mark.parametrize(
-    "card,expected",
-    [
-        ("canonical", {"kind": "canonical"}),
-        (
-            "distinct",
-            {
-                "kind": "distinct",
-                "payment_method_id": "pm_auto",
-                "brand": None,
-                "last4": None,
-            },
-        ),
-        ("none", {"kind": "none"}),
-    ],
-)
-def test_billing_state_serializes_auto_reload_card_union(monkeypatch, card, expected):
-    from agent.billing_view import AutoReload, AutoReloadCard, BillingState
 
-    monkeypatch.setattr(server, "_usage_payload", lambda state: {"available": False})
-    auto_reload_card = AutoReloadCard(
-        kind=card,
-        payment_method_id="pm_auto" if card == "distinct" else None,
-    )
-    state = BillingState(
-        logged_in=True,
-        auto_reload=AutoReload(enabled=True, card=auto_reload_card),
-    )
-
-    result = server._serialize_billing_state(state)
-
-    assert result["auto_reload"]["card"] == expected
-
-
-def test_billing_state_serializes_server_plan_capability(monkeypatch):
-    from agent.billing_view import BillingState
-
-    monkeypatch.setattr(server, "_usage_payload", lambda state: {"available": False})
-    state = BillingState(
-        logged_in=True,
-        role="MEMBER",
-        can_change_plan_raw=True,
-    )
-
-    result = server._serialize_billing_state(state)
-
-    assert result["is_admin"] is False
-    assert result["can_change_plan"] is True
-
-
-class _BillingHeaders:
-    def __init__(self, values):
-        self._values = values
-
-    def get(self, key):
-        return self._values.get(key)
-
-
-@pytest.mark.parametrize(
-    "status,error,retry_after",
-    [
-        (503, "stripe_unavailable", 75),
-        (429, "upgrade_cap_exceeded", None),
-        (429, "rate_limited", None),
-    ],
-)
-def test_billing_error_serialization_preserves_server_code(
-    status, error, retry_after
-):
-    import beam_cli.beam_billing as nb
-
-    headers = _BillingHeaders({"Retry-After": str(retry_after)}) if retry_after else None
-    with pytest.raises(nb.BillingTransient) as ei:
-        nb._raise_for_error(status, {"error": error}, headers)
-
-    result = server._serialize_billing_error(ei.value)
-
-    assert result["error"] == error
-    assert ei.value.error == error
-    assert result["retry_after"] == retry_after
-
-
-def test_billing_rate_limit_without_error_defaults_wire_code():
-    import beam_cli.beam_billing as nb
-
-    exc = nb.BillingRateLimited("slow down", status=429, retry_after=10)
-
-    result = server._serialize_billing_error(exc)
-
-    assert result["error"] == "rate_limited"
-
-
-# ── subscription change RPCs (V3): preview + pending-change + upgrade ──
-
-
-def _sub_rpc(method, params):
-    # These RPCs are in _LONG_HANDLERS (pool-routed → dispatch returns None and the
-    # worker writes via the transport), so drive the inline handler directly.
-    return server.handle_request({"id": "1", "method": method, "params": params})["result"]
-
-
-def test_subscription_preview_serializes_quote(monkeypatch):
-    import beam_cli.beam_billing as nb
-
-    monkeypatch.setattr(
-        nb,
-        "post_subscription_preview",
-        lambda subscription_type_id: {
-            "effect": "charge_now",
-            "reason": None,
-            "currentTierId": "plus",
-            "currentTierName": "Plus",
-            "targetTierId": "ultra",
-            "targetTierName": "Ultra",
-            "monthlyCreditsDelta": "6000",
-            "amountDueNowCents": 1234,
-            "effectiveAt": None,
-        },
-    )
-    res = _sub_rpc("subscription.preview", {"subscription_type_id": "ultra"})
-    assert res["ok"] is True
-    assert res["effect"] == "charge_now"
-    assert res["amount_due_now_cents"] == 1234
-    assert res["target_tier_name"] == "Ultra"
-    assert res["monthly_credits_delta"] == "6000"
-
-
-def test_subscription_preview_requires_tier():
-    res = _sub_rpc("subscription.preview", {})
-    assert res["ok"] is False
-    assert res["error"] == "invalid_request"
-
-
-def test_subscription_preview_scope_error_maps_to_step_up(monkeypatch):
-    import beam_cli.beam_billing as nb
-
-    def _raise(subscription_type_id):
-        raise nb.BillingScopeRequired("billing:manage required")
-
-    monkeypatch.setattr(nb, "post_subscription_preview", _raise)
-    res = _sub_rpc("subscription.preview", {"subscription_type_id": "ultra"})
-    assert res["ok"] is False
-    assert res["error"] == "insufficient_scope"
-
-
-def test_subscription_change_cancellation(monkeypatch):
-    import beam_cli.beam_billing as nb
-
-    seen = {}
-
-    def _put(*, subscription_type_id=None, cancel=False):
-        seen["tier"] = subscription_type_id
-        seen["cancel"] = cancel
-        return {"rail": "stripe", "cancelAtPeriodEnd": True, "message": "Scheduled to cancel."}
-
-    monkeypatch.setattr(nb, "put_subscription_pending_change", _put)
-    res = _sub_rpc("subscription.change", {"cancel": True})
-    assert res["ok"] is True
-    assert seen == {"tier": None, "cancel": True}
-    assert res["message"] == "Scheduled to cancel."
-
-
-def test_subscription_change_tier_downgrade(monkeypatch):
-    import beam_cli.beam_billing as nb
-
-    seen = {}
-
-    def _put(*, subscription_type_id=None, cancel=False):
-        seen["tier"] = subscription_type_id
-        seen["cancel"] = cancel
-        return {"rail": "stripe", "changeType": "downgrade", "targetTierName": "Plus", "message": "Scheduled."}
-
-    monkeypatch.setattr(nb, "put_subscription_pending_change", _put)
-    res = _sub_rpc("subscription.change", {"subscription_type_id": "plus"})
-    assert res["ok"] is True
-    assert seen == {"tier": "plus", "cancel": False}
-
-
-def test_subscription_change_requires_tier_or_cancel():
-    res = _sub_rpc("subscription.change", {})
-    assert res["ok"] is False
-    assert res["error"] == "invalid_request"
-
-
-
-
-def test_subscription_upgrade_echoes_status_and_idempotency(monkeypatch):
-    import beam_cli.beam_billing as nb
-
-    seen = {}
-
-    def _upgrade(*, subscription_type_id, idempotency_key):
-        seen["key"] = idempotency_key
-        return {"status": "upgraded", "targetTierId": "ultra", "targetTierName": "Ultra"}
-
-    monkeypatch.setattr(nb, "post_subscription_upgrade", _upgrade)
-    res = _sub_rpc("subscription.upgrade", {"subscription_type_id": "ultra", "idempotency_key": "k-1"})
-    assert res["ok"] is True
-    assert res["status"] == "upgraded"
-    assert res["target_tier_name"] == "Ultra"
-    assert res["idempotency_key"] == "k-1"
-    assert seen["key"] == "k-1"
-
-
-def test_subscription_upgrade_requires_action_surfaces_recovery(monkeypatch):
-    import beam_cli.beam_billing as nb
-
-    monkeypatch.setattr(
-        nb,
-        "post_subscription_upgrade",
-        lambda *, subscription_type_id, idempotency_key: {
-            "status": "requires_action",
-            "reason": "authentication_required",
-            "recoveryUrl": "https://portal.example/subscription?org_id=o",
-        },
-    )
-    res = _sub_rpc("subscription.upgrade", {"subscription_type_id": "ultra"})
-    # The RPC succeeds; the CHARGE needs 3DS → status + recovery_url for the portal.
-    assert res["ok"] is True
-    assert res["status"] == "requires_action"
-    assert res["recovery_url"].startswith("https://portal.example")
-    assert res["idempotency_key"]  # minted when the caller omits one
 # ── _get_usage active_subagents (TUI status-bar ⛓ indicator) ──────────────
 # Mirrors the classic CLI status bar: _get_usage embeds a live count of
 # background/async subagents from tools.async_delegation.active_count() so the

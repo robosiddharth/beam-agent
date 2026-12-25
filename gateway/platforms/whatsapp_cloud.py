@@ -41,7 +41,10 @@ except ImportError:
 
 from gateway.config import Platform, PlatformConfig
 from agent.i18n import t
-from gateway.platforms.base import BasePlatformAdapter, ExecApprovalPrompt, SendResult, transcode_to_ogg_opus
+from gateway.platforms.base import (
+    BasePlatformAdapter, ExecApprovalPrompt, SendResult,
+    _read_httpx_body_with_limit, transcode_to_ogg_opus,
+)
 from gateway.platforms.base_exec_approval import ea_header_text
 from gateway.platforms.helpers import bounded_put
 from gateway.platforms.event import MessageEvent, MessageType
@@ -211,12 +214,12 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
         # Latest inbound wamid per chat: Meta's typing/read-receipt API needs a
         # message_id to attach to, and the base send_typing contract has none.
         self._last_inbound_wamid_by_chat: OrderedDict[str, str] = OrderedDict()
-        # Interactive-button state: short id (in the button payload) → session_key for
-        # the gateway resolver. Popped on tap; FIFO-capped via bounded_put so ignored
-        # prompts don't accumulate (an evicted tap degrades to text fallback).
-        self._clarify_state: OrderedDict[str, str] = OrderedDict()
-        self._exec_approval_state: OrderedDict[str, str] = OrderedDict()
-        self._slash_confirm_state: OrderedDict[str, str] = OrderedDict()
+        # Interactive-button state: short id (in the button payload) → bound owner record
+        # (session_key, sender_id, chat_id, optional request_id) for the gateway resolver.
+        # Popped on tap; FIFO-capped via bounded_put so ignored prompts don't accumulate.
+        self._clarify_state: OrderedDict[str, Any] = OrderedDict()
+        self._exec_approval_state: OrderedDict[str, Any] = OrderedDict()
+        self._slash_confirm_state: OrderedDict[str, Any] = OrderedDict()
         self._runner = self._http_client = None
 
     # ------------------------------------------------------------------ helpers
@@ -417,18 +420,29 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
     # ------------------------------------------------------------------ interactive messages
     async def _send_interactive(
         self, chat_id: str, interactive: dict[str, Any], metadata: Optional[dict[str, Any]],
-        state: OrderedDict[str, str], state_id: str, session_key: str,
+        state: OrderedDict[str, Any], state_id: str, session_key: str,
+        request_id: Optional[str] = None,
     ) -> SendResult:
         """POST an ``interactive`` message (caller supplies ``type``/``body``/``action``) and, on
-        success, remember ``state_id → session_key`` for the tap. Free-form interactives need no
-        Meta approval but are only valid inside the 24h window — fine, all senders here reply to a user."""
+        success, remember ``state_id`` bound to ``session_key``, ``sender_id``, ``chat_id``, and
+        optional ``request_id`` for the tap. Free-form interactives need no Meta approval but are
+        only valid inside the 24h window — fine, all senders here reply to a user."""
         result = await self._post_message_result(
             self._outbound_payload(chat_id, "interactive", interactive, _reply_to_from(metadata)),
             fail_log="[whatsapp_cloud] interactive send failed",
             reject_log="[whatsapp_cloud] interactive rejected (status=%d): %s",
         )
         if result.success:
-            bounded_put(state, state_id, session_key, INTERACTIVE_STATE_CACHE_SIZE)
+            meta = metadata or {}
+            sender_id = str(meta.get("sender_id") or meta.get("user_id") or chat_id or "").strip()
+            entry: dict[str, Any] = {
+                "session_key": session_key,
+                "sender_id": sender_id,
+                "chat_id": str(chat_id or "").strip(),
+            }
+            if request_id:
+                entry["request_id"] = request_id
+            bounded_put(state, state_id, entry, INTERACTIVE_STATE_CACHE_SIZE)
         return result
 
     @staticmethod
@@ -504,8 +518,10 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
             self._truncate_body(prompt.text),
             (f"appr:{approval_id}:approve", self._truncate_button_label(t("platform.whatsapp.approve_button"))),
             (f"appr:{approval_id}:deny", self._truncate_button_label(t("platform.whatsapp.deny_button"))))
+        request_id = str((prompt.metadata or {}).get("request_id") or "").strip() or None
         return await self._send_interactive(
-            prompt.chat_id, interactive, prompt.metadata, self._exec_approval_state, approval_id, prompt.session_key)
+            prompt.chat_id, interactive, prompt.metadata, self._exec_approval_state, approval_id,
+            prompt.session_key, request_id=request_id)
 
     async def send_slash_confirm(
         self, chat_id: str, title: str, message: str, session_key: str, confirm_id: str, metadata: Optional[dict[str, Any]] = None,
@@ -528,9 +544,9 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
         """Upload a local file to Graph /media. Returns ``(media_id, None)`` or ``(None, error)``."""
         if self._http_client is None:
             return None, "Not connected"
-        if not os.path.exists(file_path):
+        if not await asyncio.to_thread(os.path.exists, file_path):
             return None, f"File not found: {file_path}"
-        size, cap = os.path.getsize(file_path), _MEDIA_SIZE_LIMITS.get(media_kind, _MEDIA_SIZE_LIMITS["document"])
+        size, cap = await asyncio.to_thread(os.path.getsize, file_path), _MEDIA_SIZE_LIMITS.get(media_kind, _MEDIA_SIZE_LIMITS["document"])
         if size > cap:
             return None, f"File {os.path.basename(file_path)} is {size} bytes; Cloud API {media_kind} cap is {cap} bytes"
         mime_type = mime_type or mimetypes.guess_type(file_path)[0] or _DEFAULT_MIME.get(media_kind, "application/octet-stream")
@@ -615,7 +631,7 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
         """Voice message: ``audio/ogg; codecs=opus`` renders as a voice bubble, so a
         local MP3 (Beam TTS output) is converted via ffmpeg first; other audio is sent as-is."""
         mime_type: Optional[str] = None
-        if not audio_path.startswith(_HTTP_PREFIXES) and audio_path.lower().endswith(".mp3") and os.path.exists(audio_path):
+        if not audio_path.startswith(_HTTP_PREFIXES) and audio_path.lower().endswith(".mp3") and await asyncio.to_thread(os.path.exists, audio_path):
             opus_path = await self._convert_to_opus(audio_path)
             if opus_path:
                 try:
@@ -624,7 +640,7 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
                     )
                 finally:
                     with contextlib.suppress(OSError):  # the .ogg is a transient artifact next to the source MP3
-                        os.unlink(opus_path)
+                        await asyncio.to_thread(os.unlink, opus_path)
             # No ffmpeg (warn-once logged in _convert_to_opus) → MP3 attachment.
             mime_type = "audio/mpeg"
         return await self._send_media_from_path_or_link(chat_id, audio_path, "audio", caption=caption, reply_to=reply_to, mime_type=mime_type)
@@ -679,13 +695,27 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
         if not temp_url:
             return None, None
         # Auth is required even though the URL is signed (Meta documents this).
-        blob_resp = await self._graph_get(temp_url, headers, "bytes", media_id)
-        if blob_resp is None:
-            return None, None
-        _INBOUND_MEDIA_CACHE.mkdir(parents=True, exist_ok=True)
-        out_path = _INBOUND_MEDIA_CACHE / f"{media_id}{ext_hint or _ext_for_mime(mime) or '.bin'}"
+        # Stream with the shared inbound media cap so an oversized/chunked response aborts early.
         try:
-            out_path.write_bytes(blob_resp.content)
+            async with self._http_client.stream("GET", temp_url, headers=headers) as blob_resp:
+                if blob_resp.status_code != 200:
+                    logger.warning("[whatsapp_cloud] media bytes fetch failed (id=%s, status=%d)", media_id, blob_resp.status_code)
+                    return None, None
+                data = await _read_httpx_body_with_limit(blob_resp, media_type="media")
+        except ValueError as exc:
+            logger.warning("[whatsapp_cloud] media bytes rejected (id=%s): %s", media_id, exc)
+            return None, None
+        except Exception:
+            logger.exception("[whatsapp_cloud] media bytes fetch raised (id=%s)", media_id)
+            return None, None
+        out_path = _INBOUND_MEDIA_CACHE / f"{media_id}{ext_hint or _ext_for_mime(mime) or '.bin'}"
+
+        def _write_cached() -> None:
+            _INBOUND_MEDIA_CACHE.mkdir(parents=True, exist_ok=True)
+            out_path.write_bytes(data)
+
+        try:
+            await asyncio.to_thread(_write_cached)
         except OSError:
             logger.exception("[whatsapp_cloud] failed to write cached media (id=%s)", media_id)
             return None, None
@@ -845,7 +875,22 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
         # Unknown prefix (maybe a plugin-defined adapter's) — text dispatch is the safe default.
         if handler is None or len(parts) != 3:
             return False
-        return await handler(self, str(raw_message.get("from") or ""), inner, parts)
+        state_map = {
+            "cl:": (self._clarify_state, parts[1]),
+            "appr:": (self._exec_approval_state, parts[1]),
+            "sc:": (self._slash_confirm_state, parts[2]),
+        }
+        state_dict, state_key = state_map[f"{parts[0]}:"]
+        entry = state_dict.get(state_key)
+        if isinstance(entry, dict):
+            bound_sender = str(entry.get("sender_id") or "").strip()
+            if bound_sender and sender_id != bound_sender:
+                logger.warning(
+                    "[whatsapp_cloud] Rejected interactive tap from %s for %s owned by %s (button_id=%r)",
+                    sender_id, state_key, bound_sender, button_id,
+                )
+                return True  # claim without popping so the owner can still respond
+        return await handler(self, sender_id, inner, parts)
 
     async def _reply_best_effort(self, to: str, text: str, fail_log: str) -> None:
         try:
@@ -855,25 +900,28 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
 
     @staticmethod
     def _pop_tap_state(
-        state: OrderedDict[str, str], key: str, stale_log: str, choice: str = "", valid: tuple = (),
-    ) -> Optional[str]:
-        """Pop the session_key for a tapped prompt. None (info-logged) when nothing is live — likely
+        state: OrderedDict[str, Any], key: str, stale_log: str, choice: str = "", valid: tuple = (),
+    ) -> Optional[dict[str, Any]]:
+        """Pop the bound entry for a tapped prompt. None (info-logged) when nothing is live — likely
         a stale tap; an unrecognised ``choice`` keeps the prompt live and also yields None."""
-        session_key = state.pop(key, None)
-        if not session_key:
+        raw = state.pop(key, None)
+        if not raw:
             logger.info(stale_log, key)
-        elif valid and choice not in valid:
-            state[key] = session_key
             return None
-        return session_key
+        if valid and choice not in valid:
+            state[key] = raw
+            return None
+        if isinstance(raw, dict):
+            return raw
+        return {"session_key": raw}
 
     async def _handle_clarify_tap(self, to: str, inner: dict[str, Any], parts: list) -> bool:
         _, clarify_id, choice = parts
-        session_key = self._pop_tap_state(
+        entry = self._pop_tap_state(
             self._clarify_state, clarify_id,
             "[whatsapp_cloud] clarify tap with no matching state (clarify_id=%s) — likely stale; falling back to text",
         )
-        if not session_key:
+        if not entry or not entry.get("session_key"):
             return False
         clarify_gateway = _optional_module(
             "tools.clarify_gateway", "[whatsapp_cloud] clarify resolver unavailable; falling back to text dispatch"
@@ -894,14 +942,14 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
                 logger.info("[whatsapp_cloud] clarify 'Other' tap but entry missing (clarify_id=%s); falling back to text", clarify_id)
                 return False
             # Keep the mapping live for further taps on the same prompt.
-            self._clarify_state[clarify_id] = session_key
+            self._clarify_state[clarify_id] = entry if len(entry) > 1 else entry["session_key"]
             await self._reply_best_effort(to, t("platform.whatsapp.clarify_type_answer"), "[whatsapp_cloud] clarify other-prompt failed")
             return True
         try:
             idx = int(choice)
         except ValueError:
             logger.warning("[whatsapp_cloud] clarify tap had non-int choice: %r", choice)
-            self._clarify_state[clarify_id] = session_key  # a follow-up text can still resolve
+            self._clarify_state[clarify_id] = entry if len(entry) > 1 else entry["session_key"]  # a follow-up text can still resolve
             return False
         # Title is the numeric label; the agent has the prompt in context to interpret it.
         if not clarify_gateway.resolve_gateway_clarify(clarify_id, str(inner.get("title") or str(idx + 1))):
@@ -911,17 +959,22 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
 
     async def _handle_approval_tap(self, to: str, inner: dict[str, Any], parts: list) -> bool:
         _, approval_id, choice = parts
-        session_key = self._pop_tap_state(
+        entry = self._pop_tap_state(
             self._exec_approval_state, approval_id,
             "[whatsapp_cloud] approval tap with no matching state (approval_id=%s) — likely stale; falling back to text",
             choice, ("approve", "deny"),
         )
-        if not session_key:
+        if not entry or not entry.get("session_key"):
             return False
+        session_key = entry["session_key"]
+        request_id = entry.get("request_id")
         approval = _optional_module("tools.approval", "[whatsapp_cloud] approval resolver unavailable")
         if approval is None:
             return False
-        count = approval.resolve_gateway_approval(session_key, choice)
+        if request_id:
+            count = approval.resolve_gateway_approval(session_key, choice, request_id=request_id)
+        else:
+            count = approval.resolve_gateway_approval(session_key, choice)
         # A tap after the wait timed out (count == 0) must not claim approval:
         # the command was already denied fail-closed.
         if count:
@@ -934,13 +987,14 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
 
     async def _handle_slash_confirm_tap(self, to: str, inner: dict[str, Any], parts: list) -> bool:
         _, choice, confirm_id = parts
-        session_key = self._pop_tap_state(
+        entry = self._pop_tap_state(
             self._slash_confirm_state, confirm_id,
             "[whatsapp_cloud] slash_confirm tap with no matching state (confirm_id=%s) — likely stale",
             choice, ("once", "always", "cancel"),
         )
-        if not session_key:
+        if not entry or not entry.get("session_key"):
             return False
+        session_key = entry["session_key"]
         slash_confirm = _optional_module("tools.slash_confirm", "[whatsapp_cloud] slash_confirm resolver unavailable")
         if slash_confirm is None:
             return False
@@ -1028,7 +1082,7 @@ class WhatsAppCloudAdapter(WhatsAppBehaviorMixin, BasePlatformAdapter):
         if msg_type_str in _INBOUND_MEDIA_KINDS:
             media_urls, media_types, body = await self._collect_inbound_media(msg_type_str, raw_message, body)
             if msg_type_str == "document" and media_urls:
-                body, media_text_inlined = self._inject_document_text(media_urls, body)
+                body, media_text_inlined = await asyncio.to_thread(self._inject_document_text, media_urls, body)
         # Meta's ``context`` gives only the quoted message's id (+ author), never its text or
         # bytes; resolve both from rich_sent_store so run.py can build "[Replying to: ...]" and
         # the quoted attachment reaches the vision/audio pipeline like a direct one.

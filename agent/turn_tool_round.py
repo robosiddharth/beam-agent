@@ -107,6 +107,7 @@ def run_tool_round(
     assistant_msg, duplicate_previous_interim = stage_tool_call_message(
         agent, assistant_message=assistant_message, finish_reason=finish_reason, messages=messages
     )
+    _rollback_len = len(messages)
     append_message(messages, assistant_msg)
 
     # Mixed batch: error-result invalid calls and drop them from execution.
@@ -140,6 +141,9 @@ def run_tool_round(
         )
 
     if _tool_turn_persisted is False:
+        # Roll back the unpersisted assistant tool_calls (and any mixed-batch error rows) so
+        # finalize_turn/result["messages"] never persist or retain orphaned tool_calls.
+        del messages[_rollback_len:]
         # Canonical append failed: never project the row or run tools from process-only
         # state; break rather than retry. No recorded cause means genuinely unknown.
         if getattr(agent, "_last_persistence_error_cause", None) is None:
@@ -161,9 +165,7 @@ def run_tool_round(
             agent.stream_delta_callback(None)
 
     agent._execute_tool_calls(assistant_message, messages, effective_task_id, api_call_count)
-    from beam_cli.observability.shared_metrics_harness import finish_tool_round
-
-    finish_tool_round(agent)
+    # Tool round end (shared_metrics removed).
 
     if getattr(agent, "_incremental_persistence_failed", False):
         # Tool result could not be made canonical: never send the in-memory result to

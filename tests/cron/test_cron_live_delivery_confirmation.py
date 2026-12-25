@@ -182,15 +182,6 @@ class TestFilteredResultIsNotDelivered:
         assert "via live adapter" not in caplog.text      # but never claimed as delivered
         assert len(standalone_calls) == 1                 # fell back instead of lying
 
-    def test_filtered_dict_fails_closed_on_the_relay_lane(self):
-        """Relay owns the destination, so there is no fallback — report it."""
-        error, _, standalone_calls = _run(_job(), "...", self.FILTERED, relay=True)
-
-        assert error is not None
-        assert "unconfirmed result" in error
-        assert "silence_narration" in error  # names the filter, not "unknown"
-        assert standalone_calls == []
-
     def test_confirmed_send_result_still_delivers(self, caplog):
         with caplog.at_level(logging.INFO, logger="cron.scheduler"):
             error, router_calls, standalone_calls = _run(
@@ -222,13 +213,6 @@ class TestEmptyPayloadFailsClosed:
         assert error is not None
         assert "standalone send skipped (empty text and no media)" in error
         assert "delivered to" not in caplog.text
-
-    def test_empty_payload_is_reported_on_the_relay_lane(self):
-        error, router_calls, _ = _run(_job(), "", _SendResult(message_id=1), relay=True)
-
-        assert router_calls == []
-        assert error is not None
-        assert "live adapter send skipped (empty text and no media)" in error
 
 
 

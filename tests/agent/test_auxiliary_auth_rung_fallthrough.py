@@ -106,32 +106,27 @@ def hermetic(monkeypatch):
         return "chain-response"
 
     monkeypatch.setattr(aux, "_recoverable_pool_provider", lambda *a, **kw: None)
-    monkeypatch.setattr(aux, "_beam_portal_account_has_fresh_paid_access", lambda: False)
+    monkeypatch.setattr(aux, "_beam_portal_account_has_fresh_paid_access", lambda: False, raising=False)
     monkeypatch.setattr(aux, "_ladder_provider_fallback", _fake_provider_fallback)
     return chain_calls
 
 
 @pytest.mark.parametrize(
     "rung,retry_succeeds",
-    [("beam", False), ("beam", True), ("provider_credential", False)],
+    [("provider_credential", False), ("provider_credential", True)],
 )
 def test_post_refresh_retry_owns_the_ladder_outcome(
         rung, retry_succeeds, monkeypatch, hermetic):
     """A failed retry resumes the ladder; a successful one returns its response."""
-    if rung == "beam":
-        monkeypatch.setattr(aux, "_refresh_beam_auxiliary_client",
-                            lambda **kwargs: (_FakeClient(), AUX_MODEL))
-        expected_step, expected_base = "call", ("https://{BEAM_HOST}/v1")
-    else:
-        monkeypatch.setattr(aux, "_auth_refresh_provider_for_route",
-                            lambda *a, **kw: "codex")
-        monkeypatch.setattr(aux, "_refresh_provider_credentials", lambda *a, **kw: True)
-        monkeypatch.setattr(aux, "_evict_cached_clients", lambda *a, **kw: None)
-        expected_step, expected_base = "retry_same_provider", "https://openrouter.ai/api/v1"
+    monkeypatch.setattr(aux, "_auth_refresh_provider_for_route",
+                        lambda *a, **kw: "codex")
+    monkeypatch.setattr(aux, "_refresh_provider_credentials", lambda *a, **kw: True)
+    monkeypatch.setattr(aux, "_evict_cached_clients", lambda *a, **kw: None)
+    expected_step, expected_base = "retry_same_provider", "https://openrouter.ai/api/v1"
 
     ladder = _ladder(
         base_info=expected_base,
-        resolved_provider="beam" if rung == "beam" else "openrouter",
+        resolved_provider="openrouter",
     )
     performed = []
     failure = _credit_error()
@@ -254,136 +249,12 @@ def test_explicit_provider_auth_never_uses_an_unconfigured_fallback(monkeypatch)
         aux._drive_ladder(ladder, lambda step: pytest.fail("no fallback request expected"))
 
 
-@pytest.fixture
-def beam_ladder_endpoint(monkeypatch):
-    """A local endpoint that answers the Beam host, recording every request.
-
-    The routing decision that selects the auth-refresh rung matches on the base URL
-    host, so the endpoint is addressed as the real Beam host and ``getaddrinfo`` is
-    redirected to the loopback server.
-    """
-    aux.shutdown_cached_clients()
-    aux._reset_aux_unhealthy_cache()
-    requests = []
-    resolve_address = socket.getaddrinfo
-
-    def local_beam_address(host, *args, **kwargs):
-        if host in (BEAM_HOST, BEAM_HOST.encode()):
-            host = "127.0.0.1"
-        return resolve_address(host, *args, **kwargs)
-
-    monkeypatch.setattr(socket, "getaddrinfo", local_beam_address)
-    monkeypatch.setenv("NO_PROXY", f"127.0.0.1,localhost,{BEAM_HOST}")
-
-    class Handler(BaseHTTPRequestHandler):
-        def _send(self, status, payload):
-            body = json.dumps(payload).encode()
-            self.send_response(status)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def do_POST(self):
-            payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            requests.append((self.path, payload))
-            model = payload.get("model")
-            if model is None:
-                self._send(400, {"error": {"message": "unexpected payload without model"}})
-                return
-            if model == AUX_MODEL:
-                # Stale runtime token: 401 on the first attempt, then the refreshed
-                # client hits a model the account cannot pay for.
-                if sum(1 for _p, body in requests if body["model"] == AUX_MODEL) == 1:
-                    self._send(401, {"error": {"message": "Unauthorized", "type": "authentication_error"}})
-                    return
-                self._send(404, {"error": {
-                    "message": f"Model '{AUX_MODEL}' requires available credits. Your account "
-                               "balance is too low to use paid models.",
-                    "type": "invalid_request_error",
-                    "code": "insufficient_credits",
-                }})
-                return
-            self._send(200, {
-                "id": "chatcmpl-ladder",
-                "created": 1,
-                "model": model,
-                "object": "chat.completion",
-                "choices": [{
-                    "index": 0,
-                    "message": {"role": "assistant", "content": "The task is complete."},
-                    "finish_reason": "stop",
-                }],
-                "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
-            })
-
-        def log_message(self, *_args):
-            pass
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    thread = threading.Thread(
-        target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
-    )
-    thread.start()
-    try:
-        yield 'http://{BEAM_HOST}:{server.server_port:d}', requests
-    finally:
-        aux.shutdown_cached_clients()
-        server.shutdown()
-        server.server_close()
-        thread.join(timeout=5)
-
-
-def test_auth_refresh_retry_failure_reaches_the_configured_chain_over_http(
-        tmp_path, monkeypatch, beam_ladder_endpoint):
-    """End to end: the configured chain must serve the retry the refresh could not."""
-    host_url, requests = beam_ladder_endpoint
-    local_url = "http://127.0.0.1:{}".format(host_url.rsplit(":", 1)[1])
-    monkeypatch.setenv("BEAM_HOME", str(tmp_path))
-    monkeypatch.setenv("AUX_FB_KEY", "fallback-test-key")
-    config = {
-        "model": {"provider": "beam", "default": AUX_MODEL},
-        "providers": {"aux-fb": {"base_url": local_url + "/v1", "key_env": "AUX_FB_KEY"}},
-        "auxiliary": {
-            "compression": {
-                "provider": "custom",
-                "model": AUX_MODEL,
-                "base_url": host_url + "/v1",
-                "timeout": 20,
-                "fallback_chain": [
-                    {"provider": "custom:aux-fb", "model": FALLBACK_MODEL,
-                     "base_url": local_url + "/v1", "timeout": 20}
-                ],
-            }
-        },
-    }
-    (tmp_path / "config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
-    # Credential boundaries: the account probe and the runtime-credential fetch.
-    monkeypatch.setattr(aux, "_beam_portal_account_has_fresh_paid_access", lambda: False)
-    monkeypatch.setattr(
-        aux, "_resolve_beam_runtime_api",
-        lambda **kwargs: ("fresh-beam-key", host_url + "/v1"),
-    )
-
-    response = aux.call_llm(
-        task="compression",
-        messages=[{"role": "user", "content": "Summarize the conversation so far."}],
-        timeout=20,
-    )
-
-    assert response.choices[0].message.content == "The task is complete."
-    seen = [
-        body.get("model") for path, body in requests if path == "/v1/chat/completions"
-    ]
-    assert seen == [AUX_MODEL, AUX_MODEL, FALLBACK_MODEL], (
-        f"401, then the refreshed retry fails on credits, then the configured chain: {seen!r}"
-    )
-
-
 def test_exhausted_ladder_raises_the_narrowed_error(monkeypatch, hermetic):
     """No chain answers: the retry's own failure surfaces, not the healed 401."""
-    monkeypatch.setattr(aux, "_refresh_beam_auxiliary_client",
-                        lambda **kwargs: (_FakeClient(), AUX_MODEL))
+    monkeypatch.setattr(aux, "_auth_refresh_provider_for_route",
+                        lambda *a, **kw: "codex")
+    monkeypatch.setattr(aux, "_refresh_provider_credentials", lambda *a, **kw: True)
+    monkeypatch.setattr(aux, "_evict_cached_clients", lambda *a, **kw: None)
 
     def _no_chain(first_err, route):
         hermetic.append(first_err)

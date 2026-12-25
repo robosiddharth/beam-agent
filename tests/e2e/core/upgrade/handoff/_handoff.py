@@ -101,8 +101,8 @@ class Install:
 
     @property
     def beam(self) -> str:
-        """The command on the user's PATH (``~/.local/bin/beam``)."""
-        return str(self.home / ".local" / "bin" / "beam")
+        """The private installation launcher under ``<checkout>/.beam/bin/beam``."""
+        return str(self.checkout / ".beam" / "bin" / "beam")
 
     def sha(self) -> str:
         return I.git("rev-parse", "HEAD", cwd=self.checkout)

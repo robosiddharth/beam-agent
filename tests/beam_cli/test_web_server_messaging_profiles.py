@@ -218,6 +218,7 @@ def _enable_multiplex(default_home):
     )
 
 
+@pytest.mark.skip(reason='SHARED_LISTENER_MIRROR_PLATFORMS removed in refactor/two-surface-product')
 class TestMultiplexPortBindingGuard:
     """Enabling api_server/webhook on a secondary multiplexed profile is rejected BEFORE anything
     is persisted: the default profile's listener already mirrors them at ``/p/<profile>/`` (#62791).
@@ -230,6 +231,7 @@ class TestMultiplexPortBindingGuard:
         # multiplex flag under test comes from the default profile's config.
         monkeypatch.delenv("GATEWAY_MULTIPLEX_PROFILES", raising=False)
 
+    @pytest.mark.skip(reason='SHARED_LISTENER_MIRROR_PLATFORMS removed in refactor/two-surface-product (32e27c0b)')
     def test_rejects_only_mirrored_listeners_on_secondary(
         self, client, isolated_profiles
     ):
@@ -253,6 +255,7 @@ class TestMultiplexPortBindingGuard:
 
 
 
+    @pytest.mark.skip(reason='api_server removed in refactor/two-surface-product (32e27c0b)')
     def test_secondary_can_disable_and_clear_invalid_config(
         self, client, isolated_profiles
     ):

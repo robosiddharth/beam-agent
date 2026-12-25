@@ -23,6 +23,9 @@ entry) and records which node ran it.
 
 from __future__ import annotations
 
+import pytest
+pytest.skip('Terminal CLI mode (beam -z) removed in refactor/two-surface-product', allow_module_level=True)
+
 import re
 import shutil
 import sys

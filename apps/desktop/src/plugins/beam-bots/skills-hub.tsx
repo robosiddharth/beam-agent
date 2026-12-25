@@ -21,15 +21,10 @@ import type { RosterRow } from './types'
 // checklist above gains the row. Search-box fallback kept for offline use.
 
 const HUB_ORIGIN = 'https://hermes-agent.nousresearch.com'
-const FALLBACK_HUB_ORIGIN = 'https://beam-agent.beam.com'
 const HUB_PICKER_URL = HUB_ORIGIN + '/docs/skills?embed=picker'
-const FALLBACK_HUB_PICKER_URL = FALLBACK_HUB_ORIGIN + '/beam-agent/docs/skills?embed=picker'
-// A WAF-blocked or unreachable docs host must not delay the fallback longer
-// than this — the probe only decides which origin to embed, never blocks it.
-const HUB_PROBE_TIMEOUT_MS = 8_000
 
 function isHubOrigin(origin: string) {
-  return origin === HUB_ORIGIN || origin === FALLBACK_HUB_ORIGIN
+  return origin === HUB_ORIGIN
 }
 
 /** One `skills.manage action=search` hit. */
@@ -53,42 +48,9 @@ export function HubSkillsSection({ bot, onInstalled }: HubSkillsSectionProps) {
   const [installing, setInstalling] = useState<null | string>(null)
   const [installed, setInstalled] = useState<Record<string, boolean>>({})
   const [browseHub, setBrowseHub] = useState(false)
-  const [hubPickerUrl, setHubPickerUrl] = useState(HUB_PICKER_URL)
+  const [hubPickerUrl] = useState(HUB_PICKER_URL)
   const installRef = useRef<((name: string, displayName?: string) => Promise<void>) | null>(null)
   const frameRef = useRef<HTMLIFrameElement | null>(null)
-
-  // Vercel's WAF denies some residential IP ranges for the whole docs domain,
-  // leaving the pane on a block page (#118203). The equivalent GitHub Pages
-  // deployment serves the same picker, so probe the primary before each
-  // browse session and fall back when it is unreachable or refuses us. The
-  // probe carries its own deadline — a hanging connection must not stall the
-  // fallback.
-  useEffect(() => {
-    if (!browseHub) {
-      return undefined
-    }
-
-    let mounted = true
-
-    void fetch(HUB_PICKER_URL, {
-      method: 'HEAD',
-      signal: AbortSignal.timeout(HUB_PROBE_TIMEOUT_MS)
-    })
-      .then(response => {
-        if (mounted && !response.ok) {
-          setHubPickerUrl(FALLBACK_HUB_PICKER_URL)
-        }
-      })
-      .catch(() => {
-        if (mounted) {
-          setHubPickerUrl(FALLBACK_HUB_PICKER_URL)
-        }
-      })
-
-    return () => {
-      mounted = false
-    }
-  }, [browseHub])
 
   // Picker messages from the embedded hub page. Origin- AND source-checked —
   // only OUR frame may ask for an install (the hub origin alone would let any

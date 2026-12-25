@@ -68,8 +68,8 @@ class TestEnsureBeamHome:
     # module) so this fixture keeps testing the OLD text regardless of any
     # future change to _LEGACY_TEMPLATE_SOULS's length or ordering.
     _PRE_REWRITE_DEFAULT_SOUL = (
-        "You are Beam Agent, an intelligent AI assistant created by Beam "
-        "Research. You are helpful, knowledgeable, and direct. You assist "
+        "You are Beam AI Agent, an intelligent AI assistant created by Beam "
+        "AI. You are helpful, knowledgeable, and direct. You assist "
         "users with a wide range of tasks including answering questions, "
         "writing and editing code, analyzing information, creative work, "
         "and executing actions via your tools. You communicate clearly, "
@@ -942,9 +942,6 @@ class TestConfigSupportFloor:
         },
         "memory": {"write_approval": True},
         "model": {"default": "openai/gpt-5.4", "provider": "openrouter"},
-        # v25 lowered the old 24h default to 1h; v40 drops that 1h default so
-        # the shipped ttl_minutes (20) applies.
-        "model_catalog": {},
         "plugins": {"enabled": []},
         "stt": {"provider": "local"},
     }
@@ -959,11 +956,7 @@ class TestConfigSupportFloor:
     }
     _V20_EXPECTED = {
         "_config_version": 33,
-        # v31 writes verify_on_stop=False, but False now equals the schema
-        # default (opt-in) so the write invariant strips it, and the emptied
-        # section goes with it (it survived only as the phantom `agent: {}`).
-        "model": {"default": "anthropic/claude-fable-5", "provider": "beam"},
-        "model_catalog": {},
+        # v51 strips legacy first-party `beam` provider and `model_catalog`.
         "plugins": {"disabled": ["foo"], "enabled": []},
     }
 
@@ -1412,7 +1405,8 @@ class TestEnvWriteDenylist:
             "GIT_COMMITTER_NAME", "GIT_AUTHOR_NAME", "GIT_TERMINAL_PROMPT",
             "GIT_EDITOR_WIDE",  # near-miss: not the real GIT_EDITOR
             # POSIX case: lowercase exec names are different, inert variables.
-            "git_config_parameters", "ld_preload",
+            pytest.param("git_config_parameters", marks=pytest.mark.skipif(sys.platform == "win32", reason="Windows env is case-insensitive")),
+            pytest.param("ld_preload", marks=pytest.mark.skipif(sys.platform == "win32", reason="Windows env is case-insensitive")),
         ],
     )
     def test_non_exec_near_misses_still_writable(self, allowed_key):

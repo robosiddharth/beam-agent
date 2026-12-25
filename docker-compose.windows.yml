@@ -11,7 +11,7 @@
 #
 services:
   gateway:
-    image: nousresearch/beam-agent:latest
+    image: example/beam-agent:latest
     container_name: beam
     restart: unless-stopped
     volumes:
@@ -22,7 +22,7 @@ services:
     command: ["gateway", "run"]
 
   dashboard:
-    image: nousresearch/beam-agent:latest
+    image: example/beam-agent:latest
     container_name: beam-dashboard
     restart: unless-stopped
     depends_on:

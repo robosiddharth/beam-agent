@@ -336,12 +336,23 @@ def _emit(pack_id: str, state: _DownloadState, callback: Optional[ProgressCallba
         asyncio.ensure_future(result)
 
 
+async def _ssrf_redirect_guard(response: Any) -> None:
+    """Re-validate each redirect target (a public URL 302ing to 169.254.169.254 would otherwise
+    bypass connect-time validation). Async because httpx.AsyncClient awaits hooks."""
+    from tools.url_safety import async_is_safe_url, redirect_target_from_response
+    redirect_url = redirect_target_from_response(response)
+    if redirect_url and not await async_is_safe_url(redirect_url):
+        raise ValueError(f"Blocked redirect to private/internal address: {redirect_url}")
+
+
 def _open_http_client() -> Any:
     import httpx
+    from tools.url_safety import create_ssrf_safe_async_client
 
-    return httpx.AsyncClient(
+    return create_ssrf_safe_async_client(
         timeout=httpx.Timeout(DOWNLOAD_TIMEOUT_SECONDS),
         follow_redirects=True,
+        event_hooks={"response": [_ssrf_redirect_guard]},
         headers={"User-Agent": "Beam/voice-pack-downloader"},
     )
 

@@ -74,51 +74,11 @@ def build_serve_parser(
     return parser
 
 
-def build_dashboard_parser(
-    subparsers, *, cmd_dashboard: Callable, cmd_dashboard_register: Callable) -> None:
-    """Attach ``dashboard`` (browser UI) and ``serve`` (headless backend the desktop spawns)."""
-    dashboard_parser = subparsers.add_parser(
-        "dashboard", help="Start the web UI dashboard",
-        description="Launch the Beam Agent web dashboard for managing config, API keys, and sessions",
-    )
-    _add_server_runtime_args(dashboard_parser)
-    dashboard_parser.add_argument(
-        "--no-open", action="store_true", help="Don't open browser automatically")
-    # Compat shim: desktop shells <= 0.15.x spawn `beam dashboard --no-open --tui ...`;
-    # `--tui` was removed (embedded chat always on). Accept + ignore so an old app with a
-    # new CLI doesn't die on "unrecognized arguments". Drop once the app floor is > 0.16.0.
-    dashboard_parser.add_argument("--tui", action="store_true", help=argparse.SUPPRESS)
-    dashboard_parser.set_defaults(func=cmd_dashboard)
-
-    # `serve`: same gateway as `dashboard`, never opens a browser. Exists so the desktop
-    # app / remote backends launch a backend WITHOUT invoking `dashboard` — independent
-    # surfaces that merely share this server.
+def attach_serve_parser(subparsers, *, cmd_dashboard: Callable) -> None:
+    """Attach ``serve`` (headless backend the desktop spawns)."""
     serve_parser = subparsers.add_parser(
         "serve",
-        help="Start the Beam backend server (headless; powers the desktop app and remote backends)",
+        help="Start the Beam backend server (headless; powers the desktop app)",
         description="Run the Beam backend server — the JSON-RPC/WebSocket gateway the "
-            "desktop app and remote clients connect to. Headless: it never opens "
-            "a browser UI.")
+            "desktop app connects to. Headless: it never opens a browser UI.")
     _configure_serve_parser(serve_parser, cmd_dashboard=cmd_dashboard)
-
-    # `register` is nested so bare `beam dashboard` keeps launching the server.
-    dashboard_subparsers = dashboard_parser.add_subparsers(dest="dashboard_subcommand")
-    dashboard_register_parser = dashboard_subparsers.add_parser(
-        "register",
-        help=argparse.SUPPRESS,
-        description="Register this install as a self-hosted dashboard. "
-            "Requires being logged in (beam setup).")
-    dashboard_register_parser.add_argument(
-        "--name", default=None,
-        help="Human-readable label for the dashboard (default: an auto-generated name)")
-    dashboard_register_parser.add_argument(
-        "--redirect-uri", dest="redirect_uri", default=None,
-        help="Optional public HTTPS OAuth redirect URI for the dashboard, e.g. "
-            "https://beam.example.com/auth/callback. Omit for localhost-only use.")
-    dashboard_register_parser.add_argument(
-        "--portal-url", dest="portal_url", default=None,
-        help="Override the Beam Portal base URL for registration (default: the "
-            "portal you logged into). The access token must be valid at this "
-            "portal. Also settable via BEAM_DASHBOARD_PORTAL_URL. Mainly for "
-            "testing against a staging/preview portal.")
-    dashboard_register_parser.set_defaults(func=cmd_dashboard_register)

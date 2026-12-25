@@ -17,7 +17,7 @@ from tools.skills_hub_install import (
 from tools.skills_hub_models import SkillBundle, SkillMeta, SkillSource, _referenced_support_paths
 from tools.skills_hub_official import OptionalSkillSource
 from tools.skills_hub_search import (
-    BEAM_INDEX_TTL, _load_beam_index, create_source_router, parallel_search_sources, unified_search,
+    create_source_router, parallel_search_sources, unified_search,
 )
 from tools.skills_hub_skillssh import SkillsShSource
 from tools.skills_hub_sources import LobeHubSource, UrlSource, WellKnownSkillSource
@@ -216,7 +216,7 @@ class TestSkillsShSource:
 
     @patch("tools.skills_hub._write_index_cache")
     @patch("tools.skills_hub._read_index_cache", return_value=None)
-    @patch("tools.skills_hub.httpx.get")
+    @patch("tools.skills_hub._skills_hub_http_get")
     def test_search_maps_skills_sh_results_to_prefixed_identifiers(self, mock_get, _mock_read_cache, _mock_write_cache):
         mock_get.return_value = MagicMock(
             status_code=200,
@@ -276,7 +276,7 @@ class TestSkillsShSource:
 
     @patch("tools.skills_hub._write_index_cache")
     @patch("tools.skills_hub._read_index_cache", return_value=None)
-    @patch("tools.skills_hub.httpx.get")
+    @patch("tools.skills_hub._skills_hub_http_get")
     @patch.object(GitHubSource, "fetch")
     def test_fetch_falls_back_to_tree_search_for_deeply_nested_skills(
         self, mock_fetch, mock_get, _mock_read_cache, _mock_write_cache,
@@ -344,7 +344,7 @@ class TestFindSkillInRepoTree:
         auth.get_headers.return_value = {"Accept": "application/vnd.github.v3+json"}
         return GitHubSource(auth=auth)
 
-    @patch("tools.skills_hub.httpx.get")
+    @patch("tools.skills_hub._skills_hub_http_get")
     def test_finds_deeply_nested_skill(self, mock_get):
         tree_entries = [
             {"path": "README.md", "type": "blob"},
@@ -369,7 +369,7 @@ class TestFindSkillInRepoTree:
         result = self._source()._find_skill_in_repo_tree("davila7/claude-code-templates", "senior-backend")
         assert result == "davila7/claude-code-templates/cli-tool/components/skills/development/senior-backend"
 
-    @patch("tools.skills_hub.httpx.get")
+    @patch("tools.skills_hub._skills_hub_http_get")
     def test_returns_none_when_repo_api_fails(self, mock_get):
         mock_get.return_value = MagicMock(status_code=404)
         result = self._source()._find_skill_in_repo_tree("owner/repo", "my-skill")
@@ -423,7 +423,7 @@ class TestRepoRootSkillLayout:
 
     @patch("tools.skills_hub._write_index_cache")
     @patch("tools.skills_hub._read_index_cache", return_value=None)
-    @patch("tools.skills_hub.httpx.get")
+    @patch("tools.skills_hub._skills_hub_http_get")
     def test_inspect_resolves_skill_md_at_repo_root(self, mock_get, _mock_read_cache, _mock_write_cache):
         mock_get.side_effect = self._github_stub(self.ROOT_TREE)
 
@@ -436,7 +436,7 @@ class TestRepoRootSkillLayout:
 
     @patch("tools.skills_hub._write_index_cache")
     @patch("tools.skills_hub._read_index_cache", return_value=None)
-    @patch("tools.skills_hub.httpx.get")
+    @patch("tools.skills_hub._skills_hub_http_get")
     def test_fetch_resolves_and_names_bundle_for_repo_root_skill(self, mock_get, _mock_read_cache, _mock_write_cache):
         mock_get.side_effect = self._github_stub(self.ROOT_TREE)
 
@@ -453,7 +453,7 @@ class TestRepoRootSkillLayout:
 
     @patch("tools.skills_hub._write_index_cache")
     @patch("tools.skills_hub._read_index_cache", return_value=None)
-    @patch("tools.skills_hub.httpx.get")
+    @patch("tools.skills_hub._skills_hub_http_get")
     def test_root_layout_does_not_resolve_as_a_multi_skill_repo(self, mock_get, _mock_read_cache, _mock_write_cache):
         """A repo with a root SKILL.md AND another skill dir is not a root-layout single skill."""
         mock_get.side_effect = self._github_stub(self.ROOT_TREE + [{"path": "skills/other/SKILL.md", "type": "blob"}])
@@ -493,7 +493,7 @@ class TestWellKnownSkillSource:
 
     @patch("tools.skills_hub._write_index_cache")
     @patch("tools.skills_hub._read_index_cache", return_value=None)
-    @patch("tools.skills_hub.httpx.get")
+    @patch("tools.skills_hub._skills_hub_http_get")
     def test_fetch_rejects_unsafe_file_paths_from_well_known_endpoint(self, mock_get, _mock_read_cache, _mock_write_cache):
         def fake_get(url, *args, **kwargs):
             if url.endswith("/index.json"):
@@ -947,42 +947,6 @@ class TestGithubProviderLabeling:
         assert meta.source == "github"
         # ... but the per-tap provider label rides along in extra
         assert meta.extra.get("provider") == "NVIDIA"
-
-def _make_index_source(skills):
-    """Build a BeamIndexSource pre-loaded with a fixed skill list."""
-    from tools.skills_hub_official import BeamIndexSource
-    src = BeamIndexSource(auth=GitHubAuth())
-    src._index = {"skills": skills}
-    src._loaded = True
-    return src
-
-class TestBeamIndexSearch:
-    def test_search_matches_identifier_and_provider(self):
-        # NVIDIA skill whose name/description does NOT contain "nvidia" — only
-        # the identifier and the provider label do. The old substring-only
-        # search over name/description/tags would miss it entirely.
-        skills = [
-            {
-                "name": "accelerated-computing-cudf",
-                "description": "GPU DataFrames.",
-                "source": "github",
-                "identifier": "NVIDIA/skills/skills/accelerated-computing-cudf",
-                "tags": [],
-                "extra": {"provider": "NVIDIA"},
-            },
-            {
-                "name": "unrelated",
-                "description": "nothing here",
-                "source": "clawhub",
-                "identifier": "clawhub/unrelated",
-                "tags": [],
-            },
-        ]
-        src = _make_index_source(skills)
-        hits = src.search("nvidia", limit=25)
-        ids = [h.identifier for h in hits]
-        assert "NVIDIA/skills/skills/accelerated-computing-cudf" in ids
-        assert "clawhub/unrelated" not in ids
 
 class TestProviderFilter:
     def test_filter_results_by_provider_narrows_exactly(self):
@@ -1990,149 +1954,6 @@ class TestParallelSearchSourcesTimeout:
         assert source_counts.get("fast") == 1
         assert "fast" not in timed_out_ids
         assert any(r.source == "fast" for r in all_results)
-
-class TestIndexMissFallback:
-    """An available beam-index stands in for the external registries; when it
-    has no match for a query the registries it displaced must still be asked
-    (#112503: a skill live on skills.sh but not yet in the index returned zero
-    results on every surface)."""
-
-    def _meta(self, sid: str) -> SkillMeta:
-        return SkillMeta(name="humanizar", description="x", source=sid,
-                         identifier=f"{sid}/humanizar", trust_level="community")
-
-    def _sources(self, index_results):
-        index = _FakeSource("beam-index", results=index_results)
-        index.is_available = True
-        skills_sh = _FakeSource("skills-sh", results=[self._meta("skills-sh")])
-        github = _FakeSource("github", results=[self._meta("github")])
-        return index, skills_sh, github
-
-    def test_index_miss_consults_displaced_registries_but_not_github(self):
-        index, skills_sh, github = self._sources([])
-
-        results, source_counts, timed_out = parallel_search_sources(
-            [index, skills_sh, github], query="humanizar", overall_timeout=5.0)
-
-        assert [r.identifier for r in results] == ["skills-sh/humanizar"]
-        assert source_counts == {"beam-index": 0, "skills-sh": 1}
-        assert timed_out == []
-        assert github.calls == 0  # one miss must not spend the unauthenticated GitHub budget
-
-        # A browse (empty query) with an empty index is not a miss: no fan-out.
-        index, skills_sh, github = self._sources([])
-        results, _, _ = parallel_search_sources([index, skills_sh, github], query="", overall_timeout=5.0)
-        assert results == [] and skills_sh.calls == 0
-
-    def test_index_hit_leaves_registries_untouched(self):
-        index, skills_sh, github = self._sources([self._meta("beam-index")])
-
-        results, source_counts, _ = parallel_search_sources(
-            [index, skills_sh, github], query="humanizar", overall_timeout=5.0)
-
-        assert [r.identifier for r in results] == ["beam-index/humanizar"]
-        assert source_counts == {"beam-index": 1}
-        assert skills_sh.calls == 0 and github.calls == 0
-
-    def test_provider_filter_miss_skips_registries_without_provider_data(self):
-        # `--source nvidia` selects like "all"; the fallback registries carry no
-        # extra.provider so re-asking them is guaranteed-empty and only burns budget.
-        index, skills_sh, github = self._sources([])
-        clawhub = _FakeSource("clawhub", sleep=5)
-
-        started = time.monotonic()
-        results, source_counts, timed_out = parallel_search_sources(
-            [index, skills_sh, clawhub, github], query="foo", source_filter="nvidia", overall_timeout=5.0)
-
-        assert time.monotonic() - started < 1.0
-        assert results == [] and timed_out == []
-        assert source_counts == {"beam-index": 0}
-        assert skills_sh.calls == 0 and clawhub.calls == 0
-
-    def test_fallback_pass_has_its_own_short_budget(self, monkeypatch):
-        # A slow registry (ClawHub takes minutes) must not stall a miss for the
-        # callers' full 30 s overall_timeout when the index answered instantly.
-        monkeypatch.setattr("tools.skills_hub_search._INDEX_MISS_FALLBACK_BUDGET", 0.3, raising=False)
-        index, skills_sh, github = self._sources([])
-        clawhub = _FakeSource("clawhub", sleep=5)
-
-        started = time.monotonic()
-        results, source_counts, timed_out = parallel_search_sources(
-            [index, skills_sh, clawhub, github], query="humanizar", overall_timeout=30.0)
-
-        assert time.monotonic() - started < 2.0
-        assert [r.identifier for r in results] == ["skills-sh/humanizar"]
-        assert source_counts == {"beam-index": 0, "skills-sh": 1}
-        assert timed_out == ["clawhub"]
-
-# ---------------------------------------------------------------------------
-# _load_beam_index — centralized index fetch (Browse-hub landing / search)
-# ---------------------------------------------------------------------------
-
-class TestLoadBeamIndex:
-    """Regression coverage for the Skills-Hub index fetch.
-
-    The centralized index is a large body served with Content-Encoding: br.
-    httpx's streaming Brotli decoder (brotlicffi 1.2.0.1, pinned for Discord
-    attachment decoding) raises DecodingError on payloads this size, which
-    used to cascade into a silently-empty Skills Hub. The fetch must therefore
-    (a) not ask for Brotli, and (b) survive a DecodingError by retrying
-    uncompressed instead of blanking the hub.
-    """
-
-    @staticmethod
-    def _isolate_cache(monkeypatch, tmp_path):
-        """Point the on-disk cache at an empty tmp dir so no real cache leaks in."""
-        cache_file = tmp_path / "beam-index.json"
-        monkeypatch.setattr("tools.skills_hub_search._beam_index_cache_file", lambda: cache_file)
-        return cache_file
-
-    def test_fetch_does_not_request_brotli(self, monkeypatch, tmp_path):
-        """The index fetch must not negotiate Brotli (the broken decoder path)."""
-        import tools.skills_hub_search as hub_search
-
-        self._isolate_cache(monkeypatch, tmp_path)
-
-        captured = {}
-
-        def fake_get(url, *args, **kwargs):
-            captured["headers"] = kwargs.get("headers", {})
-            resp = MagicMock()
-            resp.status_code = 200
-            resp.json.return_value = {"skills": [{"name": "x"}]}
-            return resp
-
-        monkeypatch.setattr(hub_search.httpx, "get", fake_get)
-
-        data = _load_beam_index()
-        assert data == {"skills": [{"name": "x"}]}
-
-        accept = captured["headers"].get("Accept-Encoding", "")
-        assert "br" not in [tok.strip() for tok in accept.split(",")], (
-            f"index fetch must not request Brotli, got Accept-Encoding={accept!r}"
-        )
-
-    def test_persistent_decoding_error_falls_back_to_stale_cache(
-        self, monkeypatch, tmp_path
-    ):
-        """If every attempt fails to decode, serve the stale cache rather than None."""
-        import tools.skills_hub_search as hub_search
-
-        cache_file = self._isolate_cache(monkeypatch, tmp_path)
-        cache_file.write_text(json.dumps({"skills": [{"name": "stale"}]}))
-        # Force the cache to look expired so the network path runs.
-        old = time.time() - (BEAM_INDEX_TTL + 100)
-        import os
-
-        os.utime(cache_file, (old, old))
-
-        def fake_get(url, *args, **kwargs):
-            raise httpx.DecodingError("brotli boom")
-
-        monkeypatch.setattr(hub_search.httpx, "get", fake_get)
-
-        data = _load_beam_index()
-        assert data == {"skills": [{"name": "stale"}]}
 
 # ---------------------------------------------------------------------------
 # Referenced-path extraction & missing support files (regression: a prose

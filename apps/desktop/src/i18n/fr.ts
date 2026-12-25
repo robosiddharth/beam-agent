@@ -10,12 +10,10 @@ import { frModelMenu } from './fr_model_menu'
 import { frNotices } from './fr_notices'
 import { frOnboarding } from './fr_onboarding'
 import { frProjects } from './fr_projects'
-import { frSharedMetrics } from './fr_shared_metrics'
 import { frUpdateChannel } from './fr_update_channel'
 import { introFr } from './intro-fr'
 
 export const frOverrides = {
-  sharedMetrics: frSharedMetrics,
   intro: introFr,
   connectors: frConnectorCard,
   connectorsPage: {
@@ -102,7 +100,6 @@ export const frOverrides = {
         `${count} autre${count > 1 ? 's' : ''} résultat${count > 1 ? 's' : ''} dans d’autres groupes.`,
       showAllMatches: 'Afficher tous les résultats',
       segmentNoMatch: (segment: string) => `Aucun résultat dans ${segment} : tous les résultats sont affichés.`,
-      freeTierNote: 'Les connexions restent sur cet ordinateur jusqu’à ce que vous vous connectiez.',
       signInLine: 'Connectez-vous à Beam AI pour utiliser les applications gérées.',
       signIn: 'Se connecter',
       managedUnavailable: 'Les applications gérées ne sont pas encore disponibles pour ce compte.',
@@ -489,14 +486,6 @@ export const frOverrides = {
     }
   },
   ...frNotices,
-  billingBlock: {
-    titleBeam: 'Plus de crédits Beam AI',
-    titleProvider: provider => `Plus de crédits — ${provider}`,
-    fallbackMessage: 'Votre compte est à court de crédits. Ajoutez-en pour continuer.',
-    openBilling: 'Ouvrir la facturation',
-    addCredits: 'Ajouter des crédits',
-    dismiss: 'Fermer'
-  },
   sendDiagnostics: {
     title: 'Envoyer les diagnostics à Beam AI',
     privacyNotice:
@@ -1758,12 +1747,8 @@ export const frOverrides = {
       unavailableTitle: 'Paramètres du gateway indisponibles',
       unavailableDesc: "Le pont IPC du desktop n'expose pas les paramètres du gateway.",
       title: 'Connexion au gateway',
-      envOverride: "remplacement par variable d'environnement",
       intro:
         'Local par défaut. Utilisez distant quand cette application doit piloter un backend Beam ailleurs. Remplacements par profil ci-dessous.',
-      envOverrideTitle: "Des variables d'environnement contrôlent cette session desktop.",
-      envOverrideDesc:
-        'Supprimez les variables BEAM_DESKTOP_REMOTE_URL et BEAM_DESKTOP_REMOTE_TOKEN pour utiliser le paramètre enregistré ci-dessous.',
       modeTitle: 'Mode de connexion',
       localTitle: 'Gateway local',
       localDesc:
@@ -1772,47 +1757,6 @@ export const frOverrides = {
       remoteDesc: 'Connecter ce shell desktop à un backend Beam distant.',
       remoteAuthHint:
         "Les gateways hébergés utilisent OAuth ou un nom d'utilisateur et un mot de passe ; les auto-hébergés peuvent utiliser un jeton de session.",
-      cloudTitle: 'Beam Cloud',
-      cloudDesc:
-        "Connectez-vous une fois à Beam Cloud et choisissez parmi les agents de votre compte — pas d'URL à coller.",
-      cloudSignInTitle: 'Beam Cloud',
-      cloudSignIn: 'Se connecter à Beam Cloud',
-      cloudSignedIn: 'Connecté à Beam Cloud',
-      cloudNeedsSignIn: 'Connectez-vous à Beam Cloud pour découvrir les agents de votre compte.',
-      cloudSignedInDesc:
-        'Vous êtes connecté. Choisissez un agent ci-dessous ; la session se rafraîchit automatiquement.',
-      cloudAgentsTitle: 'Vos agents',
-      cloudOrgPickerTitle: 'Choisir une organisation',
-      cloudOrgSelect: 'Sélectionner',
-      cloudOrgChange: "Changer d'organisation",
-      cloudOrgRole: role => `Rôle : ${role}`,
-      cloudLoadingAgents: 'Chargement de vos agents…',
-      cloudNoAgents: {
-        before: 'Aucun agent trouvé sur ce compte… Créez-en un dans le ',
-        linkText: 'portail Beam AI',
-        after: ', puis actualisez.'
-      },
-      cloudRefresh: 'Actualiser',
-      cloudConnect: 'Connecter',
-      cloudSavedTitle: 'Gateways Cloud enregistrés',
-      cloudSavedDesc:
-        'Utilisez un gateway enregistré sans modifier celui par défaut. Connectez-vous ci-dessous pour ajouter des instances. Gérez leurs noms et leur connexion dans la liste des connexions enregistrées.',
-      cloudUseSaved: 'Utiliser le gateway',
-      cloudActive: 'Actif dans cette fenêtre',
-      cloudConnecting: 'Connexion…',
-      cloudDiscoverFailed: 'Impossible de charger vos agents Beam Cloud',
-      cloudConnectFailed: 'Impossible de se connecter à cet agent',
-      cloudSignInFailed: 'Échec de la connexion à Beam Cloud',
-      cloudSignedOutTitle: 'Déconnecté de Beam Cloud',
-      cloudSignedOutMessage: 'Session Beam Cloud effacée.',
-      cloudConnectedTitle: 'Connecté',
-      cloudConnectedPill: 'Connecté',
-      cloudConnectedTo: name => `Connecté à ${name}.`,
-      cloudAgentProvisioning: 'Provisionnement…',
-      cloudStatusLabel: status => `État : ${status}`,
-      remoteUrlTitle: 'URL distante',
-      remoteUrlDesc:
-        'URL de base du backend de tableau de bord distant. Les préfixes de chemin sont pris en charge, par exemple /beam.',
       probing: "Vérification de la méthode d'authentification de ce gateway…",
       probeError:
         "Impossible d'atteindre ce gateway pour le moment. Vérifiez l'URL — la méthode d'authentification apparaîtra une fois qu'il répondra.",
@@ -2036,289 +1980,6 @@ export const frOverrides = {
       tasks: frAuxTasks
     },
     localModels: frLocalModels,
-    billing: {
-      perMonth: (amount: string) => `${amount}/mois`,
-      creditsPerMonth: (amount: string) => `${amount} crédits/mois`,
-      usageLabel: (label: string) => `Utilisation ${label}`,
-      freeTier: {
-        signIn: 'Se connecter',
-        title: 'Vous utilisez l’offre gratuite Beam AI',
-        message: 'Connectez-vous avec un compte Beam AI pour débloquer davantage de modèles et d’outils.',
-        caption:
-          'Fonctionne avec beam/welcome, connecteurs inclus. La connexion conserve vos connecteurs et ajoute les outils qui nécessitent un compte ainsi que tous les autres modèles.',
-        name: 'Beam AI · offre gratuite',
-        footnote:
-          'L’offre gratuite n’a ni solde ni rien à payer. Le paiement et l’utilisation apparaissent une fois connecté avec un compte Beam AI.',
-        plan: 'Offre gratuite',
-        model: 'Modèle',
-        connectors: 'Connecteurs',
-        included: 'Inclus'
-      },
-      amountValidation: {
-        reloadTo: 'Recharger jusqu’à',
-        greaterThanThreshold: 'Le montant de recharge doit être supérieur au seuil.',
-        decimal: (label: string) => `${label} : saisissez un montant en dollars avec au plus 2 décimales.`,
-        positive: (label: string) => `${label} : le montant doit être supérieur à 0 $.`,
-        minimum: (label: string, amount: string) => `${label} : le minimum est de ${amount}.`,
-        maximum: (label: string, amount: string) => `${label} : le maximum est de ${amount}.`
-      },
-      stepUp: {
-        openVerification: 'Ouvrir la page de vérification',
-        dismiss: 'Ignorer',
-        waiting: 'En attente du lien de vérification…',
-        verify: 'Vérifier pour continuer',
-        deniedTitle: 'La vérification n’a pas été approuvée',
-        deniedBody: 'La vérification s’est terminée sans autoriser les dépenses à distance pour ce terminal.',
-        successTitle: 'Vérification terminée',
-        successBody: 'Les dépenses à distance sont autorisées pour ce terminal.'
-      },
-      charge: {
-        added: (amount?: string) => (amount ? `${amount} $ ajoutés.` : 'Crédits ajoutés.'),
-        failedTitle: 'Échec du paiement',
-        unconfirmedTitle: 'Résultat du paiement non confirmé',
-        unconfirmedBody: (message: string) =>
-          `${message} Le résultat de votre dernier paiement n’est pas confirmé - vérifiez votre solde/historique avant de réessayer.`,
-        checkTitle: 'Impossible de vérifier le paiement',
-        checkBody: 'Impossible de vérifier le paiement.',
-        untrackedTitle: 'Le paiement n’a pas pu être suivi',
-        untrackedBody: 'Le service de facturation a accepté la demande mais n’a renvoyé aucun identifiant de paiement.',
-        timeoutTitle: 'Toujours en cours après 5 minutes',
-        timeoutBody: 'Le paiement peut encore aboutir. Consultez le portail avant de réessayer.',
-        authenticationRequired:
-          'Votre banque exige une vérification (3DS). Terminez-la sur le portail pour finaliser cet achat.',
-        expired: 'Votre carte a expiré. Mettez-la à jour sur le portail.',
-        declined: 'Votre carte a été refusée. Essayez une autre carte sur le portail.',
-        failedBody: (reason: string) => `Le paiement n’a pas abouti (${reason}).`
-      },
-      title: 'Facturation',
-      preview: 'aperçu',
-      summary: {
-        balance: 'Solde',
-        plan: 'Forfait',
-        autoRefill: 'Recharge auto'
-      },
-      sections: {
-        invoices: 'Factures',
-        plan: 'Forfait',
-        paymentAndCredits: 'Paiement et crédits',
-        usage: 'Utilisation'
-      },
-      usage: {
-        title: 'Utilisation'
-      },
-      buyCredits: {
-        customAmount: 'Montant de crédits personnalisé',
-        title: 'Acheter des crédits maintenant',
-        buyButton: 'Acheter',
-        processing: 'Traitement… vérification du règlement',
-        added: (amount: string) => `${amount} ajoutés. Actualisation du solde.`,
-        retry: 'Réessayer',
-        openPortal: 'Ouvrir le portail'
-      },
-      plan: {
-        title: 'Forfaits',
-        changePlan: 'Changer de forfait',
-        viewPlans: 'Voir les forfaits',
-        backAria: 'Retour à la facturation',
-        current: 'Forfait actuel',
-        scheduled: 'Planifié',
-        empty: 'Aucun forfait n’est disponible pour le moment.',
-        undo: 'Annuler',
-        undoing: 'Annulation…',
-        downgrade: 'Rétrograder',
-        confirmDowngrade: 'Confirmer la rétrogradation',
-        tryAgain: 'Réessayer',
-        checkingChange: 'Vérification de ce changement…',
-        cannotChange: 'Ce changement ne peut pas être effectué ici.',
-        alreadyOn: (name: string) => `Vous avez déjà le forfait ${name} — rien à changer.`,
-        notScheduleable: 'Ce changement ne peut pas être planifié ici.',
-        scheduling: 'Planification…',
-        cancel: 'Annuler',
-        effectScheduled: (targetName: string, effectiveAt: string, creditsDelta?: string) =>
-          `Passage à ${targetName} — effectif ${effectiveAt}. Aucun débit maintenant ; vous conservez votre forfait actuel jusque-là.${creditsDelta ? ` Variation des crédits mensuels : ${creditsDelta}.` : ''}`
-      },
-      autoReload: {
-        threshold: 'Seuil',
-        thresholdAria: 'Seuil de recharge automatique',
-        reloadTo: 'Recharger jusqu’à',
-        reloadToAria: 'Montant cible de la recharge automatique',
-        turnOffConfirm: 'Désactiver la recharge automatique ?',
-        turnOff: 'Désactiver',
-        disable: 'Désactiver',
-        updated: 'Recharge automatique mise à jour.',
-        turnedOff: 'Recharge automatique désactivée.',
-        manage: 'Gérer',
-        save: 'Enregistrer',
-        saving: 'Enregistrement…',
-        cancel: 'Annuler'
-      },
-      state: {
-        notice: {
-          loggedOut: {
-            title: 'Connectez votre compte Beam AI',
-            message:
-              'Connectez-vous avec votre compte Beam AI pour voir ici votre solde, votre offre et votre utilisation.',
-            action: 'Se connecter'
-          },
-          openPortal: 'Ouvrir le portail ↗',
-          noCard: {
-            title: 'Aucun moyen de paiement enregistré',
-            message:
-              'L’achat de crédits et la recharge automatique restent désactivés tant qu’aucune carte n’est enregistrée. Ajoutez-en une sur le portail.',
-            action: 'Ajouter une carte ↗'
-          }
-        },
-        paymentMethod: {
-          title: 'Moyen de paiement',
-          description: 'Gérez la carte utilisée pour les recharges et les renouvellements d’abonnement.',
-          addAction: 'Ajouter un moyen de paiement',
-          updateAction: 'Mettre à jour',
-          provenance: {
-            autoRefill: 'carte de recharge automatique',
-            customerDefault: 'carte client par défaut',
-            subPin: 'carte d’abonnement',
-            suffix: (label: string) => ` - ${label}`
-          }
-        },
-        buyCredits: {
-          description: 'Un débit unique sur votre carte, ajouté à votre solde dès aujourd’hui.'
-        },
-        autoRefill: {
-          title: 'Recharger quand le solde est bas',
-          genericDescription: 'Maintenez votre solde approvisionné lorsqu’il passe sous votre seuil.',
-          offPill: 'Désactivée',
-          enabledPill: 'Activée',
-          notAvailablePill: '—',
-          manageCaption: 'Gérez la recharge automatique depuis le portail.',
-          turnOnCaption: 'Activez la recharge automatique depuis le portail',
-          chargesDescription: (reloadTo: string, threshold: string) =>
-            `Débite automatiquement ${reloadTo} lorsque votre solde passe sous ${threshold}.`,
-          distinctCardCaption: (cardLabel: string) =>
-            `La recharge automatique débite ${cardLabel} — harmonisez sur le portail`,
-          distinctCardFallback: 'une autre carte',
-          reconcileAction: 'Harmoniser ↗'
-        },
-        usage: {
-          subscriptionCredits: {
-            title: 'Crédits d’abonnement',
-            barLabel: 'Crédits d’abonnement restants',
-            captionResets: (date: string) => `Réinitialisation ${date}`,
-            valueOf: (remaining: string, monthly: string) => `${remaining} sur ${monthly} restants`,
-            valueOver: (remaining: string, monthly: string, over: string) =>
-              `${remaining} sur ${monthly} restants · ${over} de dépassement`
-          },
-          topupCredits: {
-            title: 'Crédits rechargés',
-            caption: 'N’expirent pas'
-          },
-          monthlyCap: {
-            title: 'Plafond de dépenses mensuel',
-            barLabel: 'Plafond de dépenses mensuel utilisé',
-            captionDefault: 'Plafond par défaut',
-            captionSpending: 'Dépenses mensuelles à distance',
-            valueUsed: (spent: string, limit: string) => `${spent} sur ${limit} utilisés`
-          }
-        },
-        planCard: {
-          freeTier: 'Gratuit',
-          chooseAction: 'Choisir ↗',
-          adjustPlanAction: 'Ajuster le forfait ↗',
-          unavailableCaption:
-            'Les détails de l’abonnement sont indisponibles ; vous pouvez toujours ouvrir le portail.',
-          downgradeCaption: (tierName: string, when: string) => `Passe à ${tierName} le ${when}.`,
-          cancellationCaption: (when: string) => `Résiliation le ${when}.`,
-          renewsCaption: (date: string) => `Renouvellement ${date}`,
-          noSubscriptionCaption: 'Aucun abonnement actif — les modèles payants consomment les crédits rechargés.'
-        }
-      },
-      errors: {
-        consentRequired: {
-          title: 'Confirmation de la carte requise',
-          message: 'Confirmez cette carte pour les débits du terminal dans le portail'
-        },
-        insufficientScope: {
-          title: 'Les dépenses à distance doivent être approuvées',
-          message:
-            'Cette action nécessite l’autorisation des dépenses à distance. Lancez une recharge pour l’autoriser, puis réessayez.'
-        },
-        remoteSpendingRevoked: {
-          title: 'Les dépenses à distance ont été arrêtées',
-          messageByAdmin: 'Un administrateur a arrêté les dépenses à distance pour ce terminal.',
-          messageBySelf: 'Vous avez arrêté les dépenses à distance pour ce terminal.'
-        },
-        remoteSpendingReconnect: (who: string) =>
-          `${who} Reconnectez-vous depuis Paramètres -> Gateway pour réautoriser cet appareil.`,
-        sessionRevoked: {
-          title: 'Session déconnectée',
-          message: 'Votre session a été déconnectée. Reconnectez-vous depuis Paramètres → Gateway.'
-        },
-        cliBillingDisabled: {
-          title: 'Les dépenses à distance sont désactivées',
-          message:
-            'Les dépenses à distance sont désactivées pour ce compte — un administrateur de facturation peut les activer depuis la page Beam AI du portail.'
-        },
-        roleRequired: {
-          title: 'Rôle administrateur requis',
-          message:
-            'L’ajout de fonds nécessite un administrateur ou propriétaire de l’organisation. Demandez à un administrateur, ou gérez-le sur le portail.'
-        },
-        idempotencyConflict: {
-          title: 'Lancez une nouvelle recharge',
-          message: '🔴 Cette clé de paiement a déjà été utilisée pour un autre montant. Lancez une nouvelle recharge.'
-        },
-        noPaymentMethod: {
-          title: 'Aucune carte enregistrée',
-          message:
-            '💳 Aucune carte enregistrée pour les débits du terminal. Configurez-en une sur le portail ' +
-            '(les achats ponctuels de crédits n’enregistrent pas de carte réutilisable).'
-        },
-        orgAccessDenied: {
-          title: 'Accès à l’organisation refusé',
-          message: 'Ce jeton n’est lié à aucune organisation que vous pouvez gérer'
-        },
-        monthlyCapExceeded: {
-          title: 'Plafond de dépenses mensuel atteint',
-          messageReached: '🔴 Plafond de dépenses mensuel atteint.',
-          messageHeadroom: (remaining: string) =>
-            `🔴 Plafond de dépenses mensuel atteint — marge restante : ${remaining} $.`
-        },
-        rateLimited: {
-          title: 'Trop de paiements pour le moment',
-          message: (mins: number) =>
-            mins > 0
-              ? `🟡 Trop de paiements pour le moment (réessayez dans ~${mins} min). Il ne s’agit pas d’un échec de paiement.`
-              : '🟡 Trop de paiements pour le moment. Il ne s’agit pas d’un échec de paiement.'
-        },
-        stripeUnavailable: {
-          title: 'Stripe rencontre des difficultés',
-          message: (mins: number) =>
-            mins > 0
-              ? `Stripe rencontre des difficultés — réessayez dans ~${mins} min`
-              : 'Stripe rencontre des difficultés — réessayez sous peu'
-        },
-        upgradeCapExceeded: {
-          title: 'Limite quotidienne de changements de forfait atteinte',
-          message: 'Limite quotidienne de changements de forfait atteinte — réessayez demain'
-        },
-        endpointUnavailable: {
-          title: 'Point de terminaison de facturation indisponible',
-          message:
-            'Le point de terminaison de facturation a renvoyé une réponse non JSON (il n’est peut-être pas disponible sur ce déploiement).'
-        },
-        timeout: {
-          title: 'Délai de la requête de facturation dépassé',
-          message: 'Délai de la requête de facturation dépassé.'
-        },
-        transport: {
-          title: 'Échec de la connexion de facturation',
-          message: 'La requête de facturation a échoué avant d’atteindre le gateway.'
-        },
-        default: {
-          title: 'Échec de la requête de facturation',
-          message: 'La requête de facturation a échoué.'
-        }
-      }
-    },
     providers: {
       connectAccount: 'Connecter un compte',
       haveApiKey: 'Vous avez une clé API ?',
@@ -2408,16 +2069,6 @@ export const frOverrides = {
       activeBackend: 'Actif',
       activeBackendHint: "Il s'agit de votre backend actif",
       useBackend: 'Utiliser ce backend',
-      beamIncluded: 'Inclus avec un abonnement Beam AI — connectez-vous au portail Beam AI pour activer.',
-      beamAuthNeededTitle: 'Se connecter au portail Beam AI',
-      beamAuthNeededMessage: provider =>
-        `${provider} est enregistré mais ne s'activera pas tant que vous ne vous serez pas connecté au portail Beam AI.`,
-      beamAuthSignIn: 'Se connecter',
-      beamAuthDoneTitle: 'Portail Beam AI connecté',
-      beamAuthDoneMessage: "Vos backends d'abonnement sont maintenant actifs.",
-      beamAuthFailed: "La connexion au portail Beam AI n'a pas été terminée",
-      beamAuthFailedMessage: 'Réessayez.',
-      beamAuthTryAgain: 'Réessayer',
       noApiKeyRequired: 'Aucune clé API requise.',
       postSetupHint: step =>
         `Ce backend nécessite une installation unique (${step}). S'exécute sur cette machine — peut prendre quelques minutes.`,
@@ -3785,7 +3436,6 @@ export const frOverrides = {
       archive: 'Archiver',
       unarchive: 'Restaurer',
       newWindow: 'Nouvelle fenêtre',
-      openInTerminal: 'Ouvrir dans le terminal',
       hideTabBar: "Masquer la barre d'onglets",
       openInNewTab: 'Ouvrir dans un nouvel onglet',
       openInSplit: 'Ouvrir en split',
@@ -3968,8 +3618,6 @@ export const frOverrides = {
       '/palette': 'Ouvrir la palette de commandes floue (aussi Ctrl+P)',
       '/usage':
         'Afficher l’utilisation des jetons et les limites de débit ; `reset` utilise une réinitialisation de limite Codex en réserve',
-      '/subscription': 'Voir votre forfait Beam AI et le modifier dans le navigateur',
-      '/topup': 'Afficher votre solde Beam AI et gérer la facturation sur le portail',
       '/platform': 'Suspendre, reprendre ou lister une plateforme de gateway en échec',
       '/version': 'Afficher la version de Beam AI',
       '/debug': 'Téléverser un rapport de débogage (infos système + journaux) et obtenir des liens partageables',
@@ -4457,9 +4105,6 @@ export const frOverrides = {
     remoteSetupTitle: 'Se connecter à un Beam existant',
     remoteSetupDesc:
       "Entrez l'URL du gateway. Beam détectera s'il a besoin d'un jeton ou d'une connexion par navigateur.",
-    remoteUrlTitle: 'URL du gateway',
-    remoteUrlDesc: "Utilisez l'URL de base du gateway Beam, y compris https:// pour les connexions distantes.",
-    remoteUrlPlaceholder: 'https://gateway.example.com/beam',
     probing: "Détection de l'authentification du gateway...",
     probeError: "Impossible d'atteindre ce gateway Beam.",
     probeErrorDetails: 'Détails',
@@ -4505,81 +4150,6 @@ export const frOverrides = {
     openLogs: 'Ouvrir les journaux'
   },
   onboarding: frOnboarding,
-  freeTier: {
-    providerRowTitle: 'Beam AI · offre gratuite',
-    providerRowPitch: 'Connectez-vous avec un compte Beam AI pour débloquer davantage de modèles et outils.',
-    readyTitle: 'Beam est prêt.',
-    readyCaption: 'Gratuit · connecteurs inclus',
-    begin: 'Commencer',
-    signInInstead: 'Se connecter plutôt avec un compte Beam AI',
-    otherProviders: 'Autres fournisseurs',
-    stripTitle: "L'inférence Beam AI gratuite et les connecteurs sont maintenant disponibles.",
-    stripBody: 'Ouvrez le sélecteur de modèle pour les essayer ou connectez-vous avec un compte Beam AI.',
-    openModelPicker: 'Ouvrir le sélecteur de modèle',
-    dismiss: 'Fermer',
-    providerName: 'Beam AI',
-    statusLabel: model => `Beam AI · ${model}`,
-    signIn: 'Se connecter',
-    signInHeading: 'Connectez-vous avec un compte Beam AI pour débloquer davantage de modèles et outils.',
-    settingUp: "Configuration de l'inférence gratuite…",
-    codeBody: 'Saisissez ce code dans votre navigateur pour terminer la connexion.',
-    copyLink: 'Copier le lien',
-    doNotShare: 'Ne partagez pas ce code.',
-    waiting: 'En attente de la connexion…',
-    finishingHeading: 'Finalisation de la connexion…',
-    finishingBody: 'Autorisation accordée dans le navigateur. Récupération des jetons de votre compte.',
-    signedInAs: email => `Connecté en tant que ${email}`,
-    signedIn: 'Connecté.',
-    completedBody: "Votre compte donne maintenant accès à l'inférence et aux outils.",
-    defaultModel: 'Modèle par défaut',
-    change: 'Modifier',
-    done: 'Terminé',
-    notNow: 'Pas maintenant',
-    tryAgain: 'Réessayer',
-    startAgain: 'Recommencer',
-    didNotComplete: "La connexion n'a pas abouti",
-    rejectedBody: "La connexion a été refusée dans le navigateur. Vous restez sur l'offre gratuite.",
-    supersededBody: 'Un code de connexion plus récent a remplacé celui-ci.',
-    timedOutHeading: 'Délai de connexion dépassé',
-    timedOutBody: "Le code n'a pas été utilisé à temps. Vous restez sur l'offre gratuite.",
-    retiredBody:
-      "Cette identité d'offre gratuite a déjà été utilisée ou a expiré ; une nouvelle sera créée au prochain démarrage.",
-    errorBody: "La connexion n'a pas abouti ; relancez-la.",
-    busyHeading: 'Presque terminé',
-    busyBody: wait =>
-      `Beam n'a pas pu terminer votre connexion car le service Beam AI est occupé. Réessayez dans ${wait}. Votre session reste disponible entre-temps.`,
-    unreachableBody:
-      "Beam n'a pas pu joindre le service Beam AI pour terminer votre connexion. Vérifiez votre connexion Internet et réessayez. Votre session reste disponible.",
-    alreadySignedInHeading: 'Déjà connecté.',
-    alreadySignedInBody: 'Cette installation Beam est déjà connectée à un compte Beam AI.',
-    offer: {
-      heading: 'Continuez avec Beam',
-      body: 'Vous utilisez le quota gratuit. Si vous continuez à utiliser Beam, vous allez commencer à atteindre des limites. Connectez-vous avec un compte Beam AI gratuit pour obtenir un quota plus important.',
-      signIn: 'Se connecter',
-      notNow: 'Pas maintenant'
-    },
-    setupFailed: {
-      gateClosed:
-        'Cette version de Beam ne peut pas démarrer sans compte Beam AI. Connectez-vous ou créez-en un gratuitement en une minute.',
-      paused:
-        "L'utilisation de Beam sans connexion est momentanément suspendue. Beam continuera à vérifier. La connexion est gratuite et vous permet de continuer immédiatement.",
-      rateLimited: wait =>
-        `Beaucoup de personnes démarrent en ce moment ; Beam réessaiera dans ${wait}. La connexion est gratuite et évite l'attente.`,
-      unreachable:
-        "Beam n'a pas pu joindre le service Beam AI. Vérifiez votre connexion Internet, puis appuyez sur Réessayer. Vous pouvez aussi connecter un autre fournisseur.",
-      serverError:
-        'Le service Beam AI a rencontré un problème. Réessayez dans un instant ou connectez un autre fournisseur.',
-      powRequired:
-        "Le serveur Beam AI a demandé une preuve de travail qui n'est pas encore gérée par votre Agent. Connectez-vous ou créez un compte Beam AI gratuit pour continuer.",
-      locked:
-        'Cette session ne peut pas continuer sans connexion. Connectez-vous ou créez un compte Beam AI gratuit pour poursuivre.',
-      generic:
-        "Beam n'a pas pu configurer l'accès gratuit sans connexion. Connectez-vous gratuitement ou choisissez un autre fournisseur.",
-      signInBelow: 'La connexion est gratuite. Choisissez Beam AI ci-dessous.',
-      tryAgain: 'Réessayer',
-      retrying: 'Nouvelle tentative…'
-    }
-  },
   modelPicker: {
     title: 'Changer de modèle',
     current: 'actuel :',
@@ -4711,7 +4281,6 @@ export const frOverrides = {
       toggleTerminal: 'Terminal',
       toggleTokensPerSecond: 'Tokens par seconde',
       toggleVersion: 'Version et mises à jour',
-      toggleFreeTier: 'Offre gratuite',
       toggleWorkspace: 'Espace de travail',
       cacheHitRateTitle:
         'Taux de cache des prompts pour cette session — les tokens en cache coûtent moins cher, un taux élevé est donc plus économique',
@@ -5177,34 +4746,6 @@ export const frOverrides = {
         disk_full: {
           title: 'Disque plein',
           body: "Votre disque est plein ; Beam n'a pas pu enregistrer cette conversation. Libérez de l'espace puis réessayez."
-        },
-        free_tier_disabled: {
-          title: "L'utilisation de Beam sans connexion est désactivée pour le moment",
-          body: 'Connectez-vous avec un compte Beam AI gratuit pour continuer.'
-        },
-        free_tier_rate_limited: {
-          title: 'Vous avez épuisé le quota sans connexion',
-          body: 'Il sera bientôt renouvelé. Connectez-vous avec un compte Beam AI gratuit pour obtenir un quota plus élevé.'
-        },
-        free_tier_at_capacity: {
-          title: 'Le service sans connexion est très sollicité',
-          body: 'Connectez-vous gratuitement pour éviter la file, ou réessayez un peu plus tard.'
-        },
-        free_tier_model_not_free: {
-          title: "Ce modèle n'est pas disponible sans connexion",
-          body: 'Beam utilise le modèle gratuit pour le moment. Connectez-vous avec un compte Beam AI gratuit pour accéder à plus de modèles.'
-        },
-        free_tier_route: {
-          title: "Beam n'a pas pu joindre le modèle gratuit par cette route",
-          body: 'Connectez-vous avec un compte Beam AI gratuit ou vérifiez le paramètre BEAM_INFERENCE_BASE_URL.'
-        },
-        free_tier_outage: {
-          title: 'Le modèle gratuit rencontre des difficultés',
-          body: 'Renvoyez votre message dans une minute.'
-        },
-        free_tier_refused: {
-          title: "Beam n'a pas pu envoyer ce message sans connexion",
-          body: 'La connexion avec un compte Beam AI est gratuite.'
         }
       },
       errorAuthKinds: {
@@ -5234,7 +4775,6 @@ export const frOverrides = {
       errorOpenBeamFolderFailed: "Impossible d'ouvrir le dossier Beam",
       errorUpdateApiKey: 'Mettre à jour la clé API',
       errorSignInAgain: provider => `Se reconnecter à ${provider}`,
-      errorSignInFreeTier: 'Se connecter avec un compte Beam AI',
       errorOauthExpired: provider =>
         `Votre connexion à ${provider} a expiré ou a été révoquée. Reconnectez-vous pour continuer la conversation.`,
       errorOpenLogs: 'Ouvrir les journaux',

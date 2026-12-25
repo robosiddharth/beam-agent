@@ -1,10 +1,7 @@
 /**
- * Remote-backend topology for the core suite: a real `beam serve` the TEST
- * spawns (not the app) under its OWN sandbox HOME / BEAM_HOME / cwd, reached
- * by the Desktop only by URL + token (BEAM_DESKTOP_REMOTE_URL/_TOKEN). Paths
- * that exist on the client sandbox do not exist on the backend's filesystem
- * view of the world (different root), which is the shape of a Desktop talking
- * to a backend on another machine.
+ * Remote-backend helpers for the core suite: a real `beam serve` the TEST
+ * spawns under its OWN sandbox HOME / BEAM_HOME / cwd, plus SQLite inspection
+ * helpers (sessionRows, messageRows) and PNG fixtures.
  */
 
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
@@ -172,6 +169,7 @@ export async function startRemoteBackend(
         PYTHONPATH: REPO_ROOT,
         HOME: sandbox.home,
         BEAM_HOME: sandbox.beamHome,
+        BEAM_DESKTOP: '1',
         BEAM_DASHBOARD_SESSION_TOKEN: token,
         GIT_NO_LAZY_FETCH: '1'
       },
@@ -213,11 +211,6 @@ export async function startRemoteBackend(
     logTail: () => log.slice(-60).join('\n'),
     hidden: hiding !== null
   }
-}
-
-/** Remote-mode env for the app: no local backend, attach by URL + token. */
-export function remoteEnv(backend: RemoteBackend): Record<string, string> {
-  return { BEAM_DESKTOP_REMOTE_URL: backend.url, BEAM_DESKTOP_REMOTE_TOKEN: backend.token }
 }
 
 function withDb<T>(dbPath: string, read: (db: DatabaseSync) => T): null | T {

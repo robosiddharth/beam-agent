@@ -127,3 +127,168 @@ def test_custom_endpoint_activate_racing_moa_save_keeps_both_writes(client, monk
     on_disk = _on_disk()
     assert on_disk["model"]["provider"] == "racebox"
     assert on_disk["moa"]["aggregator"]["model"] == "openai/gpt-5.5"
+
+
+def test_messaging_platform_update_racing_config_autosave_keeps_both_writes(client, monkeypatch):
+    """PUT /api/messaging/platforms/{id} writes .env and platforms.<id>.enabled under
+    config_write_scope so a concurrent PUT /api/config cannot drop either mutation."""
+    monkeypatch.setattr(
+        "beam_cli.web_routers.messaging._notify_multiplexer_hot_serve",
+        lambda _profile: False,
+    )
+    autosave = lambda: client.put(
+        "/api/config", json={"config": {"display": {"personality": "messaging-canary"}}})
+    platform_update = lambda: client.put(
+        "/api/messaging/platforms/telegram",
+        json={"enabled": True, "env": {"TELEGRAM_ALLOWED_USERS": "123456"}})
+
+    r1, r2 = _race_second_writer_into_first_writers_save(monkeypatch, autosave, platform_update)
+    assert r1.status_code == 200, r1.text
+    assert r2.status_code == 200, r2.text
+
+    on_disk = _on_disk()
+    assert on_disk["display"]["personality"] == "messaging-canary"
+    assert on_disk["platforms"]["telegram"]["enabled"] is True
+
+
+def test_config_raw_update_serializes_under_config_write_scope(client, monkeypatch):
+    """PUT /api/config/raw must hold config_write_scope (both _CONFIG_MUTATION_LOCK
+    and beam_cli.config._CONFIG_LOCK) across read_raw_config -> save_config."""
+    import beam_cli.config as cfg_mod
+    import beam_cli.web_routers.analytics as analytics_mod
+
+    observed = {}
+    real_save = cfg_mod.save_config
+
+    def spying_save(config, *args, **kwargs):
+        # Verify the current thread holds _CONFIG_LOCK before save_config enters it
+        # (RLock acquire(blocking=False) succeeds, and we can also check lock contention
+        # from a second thread).
+        contended = []
+
+        def _probe():
+            got = cfg_mod._CONFIG_LOCK.acquire(blocking=False)
+            contended.append(not got)
+            if got:
+                cfg_mod._CONFIG_LOCK.release()
+
+        t = threading.Thread(target=_probe)
+        t.start()
+        t.join(timeout=5)
+        observed["config_lock_held"] = contended == [True]
+        return real_save(config, *args, **kwargs)
+
+    monkeypatch.setattr(analytics_mod, "save_config", spying_save)
+    raw = yaml.safe_dump({"model": {"provider": "openrouter", "default": "openai/gpt-5.5"}})
+    resp = client.put("/api/config/raw", json={"yaml_text": raw})
+    assert resp.status_code == 200, resp.text
+    assert observed.get("config_lock_held") is True
+
+
+def test_config_write_scope_serializes_with_config_lock_caller(monkeypatch, _isolate_beam_home):
+    """A writer holding beam_cli.config._CONFIG_LOCK (as tui_gateway/methods_tools.py and
+    methods_voice.py do) must serialize against config_write_scope so neither drops updates."""
+    import beam_cli.config as cfg_mod
+    from beam_cli.web_routers._common import config_write_scope
+
+    def _web_writer():
+        with config_write_scope(None):
+            cfg = cfg_mod.load_config()
+            cfg.setdefault("display", {})["personality"] = "from-web"
+            cfg_mod.save_config(cfg)
+
+    def _rpc_writer():
+        with cfg_mod._CONFIG_LOCK:
+            cfg = cfg_mod.load_config()
+            cfg.setdefault("wake_word", {})["enabled"] = True
+            cfg_mod.save_config(cfg)
+
+    _race_second_writer_into_first_writers_save(monkeypatch, _web_writer, _rpc_writer)
+
+    on_disk = _on_disk()
+    assert on_disk["display"]["personality"] == "from-web"
+    assert on_disk["wake_word"]["enabled"] is True
+
+
+def test_persist_wake_enabled_holds_config_lock(monkeypatch, _isolate_beam_home):
+    """tui_gateway.methods_voice._persist_wake_enabled must hold beam_cli.config._CONFIG_LOCK
+    around save_config_value so it cannot race atomic_roundtrip_yaml_update."""
+    import beam_cli.config as cfg_mod
+    import cli
+    from tui_gateway import methods_voice
+
+    observed = {}
+    real_save_value = cli.save_config_value
+
+    def spying_save_value(key, value):
+        contended = []
+
+        def _probe():
+            got = cfg_mod._CONFIG_LOCK.acquire(blocking=False)
+            contended.append(not got)
+            if got:
+                cfg_mod._CONFIG_LOCK.release()
+
+        t = threading.Thread(target=_probe)
+        t.start()
+        t.join(timeout=5)
+        observed["config_lock_held"] = contended == [True]
+        return real_save_value(key, value)
+
+    monkeypatch.setattr(cli, "save_config_value", spying_save_value)
+    assert methods_voice._persist_wake_enabled(True) is True
+    assert observed.get("config_lock_held") is True
+    assert _on_disk()["wake_word"]["enabled"] is True
+
+
+def test_write_config_key_serializes_with_config_write_scope(monkeypatch, _isolate_beam_home):
+    """tui_gateway.server._write_config_key must hold beam_cli.config._CONFIG_LOCK so it
+    serializes against config_write_scope with zero lost keys."""
+    import beam_cli.config as cfg_mod
+    from beam_cli.web_routers._common import config_write_scope
+    from tui_gateway import server as tui_server
+
+    cfg_mod.save_config({"model": {"provider": "openrouter", "default": "openai/gpt-5.5"}})
+
+    real_save = cfg_mod.save_config
+    real_load_raw = tui_server._load_cfg_raw
+    first_at_save, second_loaded = threading.Event(), threading.Event()
+    gate = threading.Lock()
+
+    def gated_save(config, *args, **kwargs):
+        if not first_at_save.is_set():
+            first_at_save.set()
+            second_loaded.wait(1.5)
+            with gate:
+                return real_save(config, *args, **kwargs)
+        return real_save(config, *args, **kwargs)
+
+    def spied_load_raw():
+        data = real_load_raw()
+        if first_at_save.is_set() and not gate.locked():
+            second_loaded.set()
+        return data
+
+    monkeypatch.setattr(cfg_mod, "save_config", gated_save)
+    monkeypatch.setattr(tui_server, "_load_cfg_raw", spied_load_raw)
+
+    def _web_writer():
+        with config_write_scope(None):
+            cfg = cfg_mod.load_config()
+            cfg.setdefault("display", {})["personality"] = "from-web"
+            cfg_mod.save_config(cfg)
+
+    def _tui_writer():
+        tui_server._write_config_key("approvals.mode", "smart")
+
+    t1 = threading.Thread(target=_web_writer)
+    t2 = threading.Thread(target=_tui_writer)
+    t1.start()
+    assert first_at_save.wait(30), "web writer never reached save_config"
+    t2.start()
+    t1.join(timeout=60)
+    t2.join(timeout=60)
+
+    on_disk = _on_disk()
+    assert on_disk["display"]["personality"] == "from-web"
+    assert on_disk["approvals"]["mode"] == "smart"

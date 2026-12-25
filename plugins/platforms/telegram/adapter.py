@@ -6801,7 +6801,8 @@ class TelegramAdapter(TelegramHeldInboundMixin, BasePlatformAdapter):
             await self._handle_sticker(msg, event)
             await self.handle_message(self._apply_telegram_group_observe_attribution(event))
             return
-        event = self._apply_telegram_group_observe_attribution(event)
+        with self._media_delivery_scope(event.source):
+            event = self._apply_telegram_group_observe_attribution(event)
         # Cache photo locally: Telegram's file URLs expire (~1 hour) before vision may run.
         if msg.photo:
             try:

@@ -230,6 +230,7 @@ async def test_telegram_video_size_gate_rejects_oversized_media_before_download(
         text="caption",
         media_urls=[],
         media_types=[],
+        source=None,
     )
     adapter._apply_telegram_group_observe_attribution = lambda event: event
 

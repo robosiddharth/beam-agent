@@ -35,7 +35,6 @@ __all__ = [
     "is_desktop_ssh_backend_argv",
     "is_global_fast_version_argv",
     "normalize_beam_home_env",
-    "normalize_beam_home_env",
     "print_fast_version_info",
     "project_root_str",
     "read_install_method",

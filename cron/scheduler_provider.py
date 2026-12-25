@@ -370,8 +370,9 @@ def fire_overdue_jobs(
             claimed = provider.claim_fire(job_id)
             if claimed is None:
                 continue
+            from tools.thread_context import propagate_context_to_thread
             threading.Thread(
-                target=provider.fire_claimed, args=(claimed,),
+                target=propagate_context_to_thread(provider.fire_claimed), args=(claimed,),
                 kwargs={"adapters": adapters, "loop": loop}, daemon=True,
                 name=f"cron-misfire-{job_id[:12]}",
             ).start()

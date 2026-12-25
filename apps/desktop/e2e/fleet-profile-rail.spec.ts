@@ -104,6 +104,7 @@ async function startRemoteGateway(root: string, mockUrl: string, profiles: strin
       env: {
         ...process.env,
         BEAM_HOME: home,
+        BEAM_DESKTOP: '1',
         BEAM_DASHBOARD_SESSION_TOKEN: REMOTE_TOKEN,
       },
       stdio: ['ignore', 'pipe', 'pipe'],

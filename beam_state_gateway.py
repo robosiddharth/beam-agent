@@ -378,13 +378,13 @@ class SessionGatewayMixin:
                 return entry
         return None
 
-    def _delete_routing_entries_for_sessions(self, session_ids: set[str]) -> int:
-        """Drop ``gateway_routing`` rows pointing at any of *session_ids*; the target id
-        lives only inside ``entry_json``, so matching is done in Python over all scopes."""
+    @staticmethod
+    def _delete_routing_entries_for_sessions_conn(conn, session_ids: set[str]) -> int:
+        """Drop ``gateway_routing`` rows pointing at any of *session_ids* on *conn*."""
         if not session_ids:
             return 0
         doomed: list[tuple[str, str]] = []
-        for row in self._read_all("SELECT scope, session_key, entry_json FROM gateway_routing"):
+        for row in conn.execute("SELECT scope, session_key, entry_json FROM gateway_routing").fetchall():
             try:
                 entry = json.loads(row["entry_json"] or "{}")
             except Exception:
@@ -393,31 +393,80 @@ class SessionGatewayMixin:
                 doomed.append((row["scope"], row["session_key"]))
         if not doomed:
             return 0
-        self._write_sql("DELETE FROM gateway_routing WHERE scope = ? AND session_key = ?", doomed, many=True)
+        conn.executemany("DELETE FROM gateway_routing WHERE scope = ? AND session_key = ?", doomed)
         return len(doomed)
+
+    def _delete_routing_entries_for_sessions(self, session_ids: set[str]) -> int:
+        """Drop ``gateway_routing`` rows pointing at any of *session_ids*; scan and delete share
+        one write transaction so a concurrent routing update is never clobbered."""
+        if not session_ids:
+            return 0
+        return self._execute_write(
+            lambda conn: self._delete_routing_entries_for_sessions_conn(conn, session_ids))
 
     def prune_never_active_keyed_sessions(
         self, *, older_than_days: float, sessions_dir: Optional[Path] = None) -> tuple[int, int, int]:
-        """Delete never-active keyed rows and the routing entries naming them; returns
-        ``(sessions_deleted, routing_entries_deleted, sessions_skipped)``. Deletion goes through
-        :meth:`delete_sessions` (one transaction; delegate cascade, FTS, transcripts).
+        """Delete never-active keyed rows and the routing entries naming them in ONE transaction;
+        returns ``(sessions_deleted, routing_entries_deleted, sessions_skipped)``.
         Rows under a live turn lease or compression lock are skipped (#123583): the
         never-active predicate reads committed state, so a keyed row whose first turn lease
         is already held — its messages not yet flushed — would otherwise be deleted
-        mid-turn. Routing entries are dropped only after the rows commit, for every
-        candidate except the guarded ones: rows that vanished concurrently are gone too,
-        and a stale entry outliving its target would have the gateway resume a
-        nonexistent id. The row sweep is one transaction; routing entries are dropped in a
-        second write after it commits. ``sessions_skipped`` counts only the guarded rows."""
-        candidates = self.list_never_active_keyed_sessions(older_than_days=older_than_days)
-        if not candidates:
-            return (0, 0, 0)
-        ids = {str(row["id"]) for row in candidates}
-        skipped: list[str] = []
-        deleted = self.delete_sessions(
-            list(ids), sessions_dir=sessions_dir, exclude_active_write_guards=True, skipped_ids=skipped)
-        routing_deleted = self._delete_routing_entries_for_sessions(ids - set(skipped))
-        return (deleted, routing_deleted, len(skipped))
+        mid-turn. Routing entries are dropped in the same transaction for every deleted row."""
+        if older_than_days < 0:
+            raise ValueError(
+                f"older_than_days must be >= 0, got {older_than_days!r}: a negative "
+                "retention builds a future cutoff that matches every never-active keyed row.")
+        cutoff = time.time() - (float(older_than_days) * 86400.0)
+        from beam_state_common import _id_chunks, _placeholders
+        from beam_state_sessions import _delete_delegate_children
+        removed_ids: list[str] = []
+
+        def _do(conn) -> tuple[int, int, int]:
+            rows = conn.execute(
+                """
+                SELECT s.id
+                  FROM sessions s
+                 WHERE s.session_key IS NOT NULL
+                   AND s.ended_at IS NULL
+                   AND s.title IS NULL
+                   AND s.last_activity_at IS NULL
+                   AND COALESCE(s.message_count, 0) = 0
+                   AND COALESCE(s.tool_call_count, 0) = 0
+                   AND COALESCE(s.api_call_count, 0) = 0
+                   AND COALESCE(s.input_tokens, 0) = 0
+                   AND COALESCE(s.output_tokens, 0) = 0
+                   AND COALESCE(s.pinned, 0) = 0
+                   AND COALESCE(s.archived, 0) = 0
+                   AND s.started_at IS NOT NULL
+                   AND s.started_at < ?
+                   AND NOT EXISTS (
+                           SELECT 1 FROM messages m WHERE m.session_id = s.id
+                       )
+                """,
+                (cutoff,),
+            ).fetchall()
+            if not rows:
+                return (0, 0, 0)
+            candidate_ids = [str(r["id"]) for r in rows]
+            guarded = self._guarded_ids(conn, candidate_ids)
+            to_delete = [sid for sid in candidate_ids if sid not in guarded]
+            if not to_delete:
+                return (0, 0, len(guarded))
+            removed_ids.extend(_delete_delegate_children(conn, to_delete))
+            for chunk in _id_chunks(to_delete):
+                ph = _placeholders(chunk)
+                conn.execute(f"UPDATE sessions SET parent_session_id = NULL WHERE parent_session_id IN ({ph})", chunk)
+                conn.execute(f"DELETE FROM messages WHERE session_id IN ({ph})", chunk)
+                conn.execute(f"DELETE FROM sessions WHERE id IN ({ph})", chunk)
+            self._delete_unreferenced_system_prompts(conn)
+            removed_ids.extend(to_delete)
+            routing_deleted = self._delete_routing_entries_for_sessions_conn(conn, set(to_delete))
+            return (len(to_delete), routing_deleted, len(guarded))
+
+        deleted, routing_deleted, skipped = self._execute_write(_do)
+        for sid in removed_ids:
+            self._remove_session_files(sessions_dir, sid)
+        return (deleted, routing_deleted, skipped)
 
     def list_gateway_sessions(
         self, *, platform: Optional[str] = None, active_only: bool = True) -> list[dict[str, Any]]:

@@ -21,7 +21,6 @@ from contextvars import Context
 from datetime import datetime, timedelta, timezone, UTC
 from gateway.config import (
     ON_ALL_ADAPTERS_DOWN_POLICIES,
-    SHARED_LISTENER_MIRROR_PLATFORMS,
     Platform,
     platform_binds_port as _platform_binds_port,
 )
@@ -30,7 +29,6 @@ from gateway.platforms.helpers import carry_inbound_dedup, hand_over_held_inboun
 from gateway.restart import is_global_startup_conflict
 from gateway.run_shutdown import _log_suppressed
 from gateway.session import SessionSource
-from beam_cli.observability.shared_metrics_gateway import record_platform_connect, record_platform_disconnect
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, Optional
 
@@ -190,13 +188,7 @@ class GatewayAdapterLifecycleMixin:
         ``initial`` selects the capped cold-start budget for platforms whose full connect budget is too long
         to spend before the gateway reaches ``running`` (#85993 — Telegram's 180s).
         """
-        try:
-            ok = await self._connect_adapter_bounded(adapter, platform, is_reconnect=is_reconnect, initial=initial)
-        except Exception as exc:
-            record_platform_connect(adapter, platform, is_reconnect=is_reconnect, ok=False, exc=exc)
-            raise
-        record_platform_connect(adapter, platform, is_reconnect=is_reconnect, ok=bool(ok))
-        return ok
+        return await self._connect_adapter_bounded(adapter, platform, is_reconnect=is_reconnect, initial=initial)
 
     async def _connect_adapter_bounded(self, adapter, platform, *, is_reconnect: bool, initial: bool) -> bool:
         timeout = self._platform_connect_timeout_secs(platform, initial=initial)
@@ -386,7 +378,6 @@ class GatewayAdapterLifecycleMixin:
             error_message=adapter.fatal_error_message,
         )
         if existing is adapter:
-            record_platform_disconnect(adapter)
             # Claim for teardown BEFORE awaiting disconnect(), else a second fatal disconnects it twice.
             self.adapters.pop(adapter.platform, None)
             self.delivery_router.adapters = self.adapters
@@ -1280,18 +1271,6 @@ class GatewayAdapterLifecycleMixin:
                     "in this profile's secrets", profile_name, platform.value,
                 )
                 continue
-            # Relay still uses process-level shared ingress; WhatsApp owns a session per profile.
-            if multiplex and platform is Platform.RELAY:
-                self._note_unserved_secondary_platform(profile_name, platform)
-                continue
-            # api_server / webhook: the default's listener already mirrors them at /p/<profile>/; a second
-            # instance here would fight the default for the port (#100397).
-            if multiplex and platform.value in SHARED_LISTENER_MIRROR_PLATFORMS:
-                logger.info(
-                    "[MULTIPLEX] Profile '%s': %s is served by the default profile's listener at /p/%s/ — "
-                    "not starting a second listener", profile_name, platform.value, profile_name,
-                )
-                continue
             adapter = None
             with _log_suppressed(
                 logging.ERROR, "[MULTIPLEX] Profile '%s': _create_adapter('%s') raised %s", profile_name,
@@ -1409,7 +1388,7 @@ class GatewayAdapterLifecycleMixin:
         adapter._beam_profile_name = profile_name
         # A secondary's port-binding adapter never binds: the default profile owns the one shared
         # listener, which forwards /p/<profile>/<path> to this adapter's app (shared_ingress.py).
-        if self._multiplex_on() and platform.value not in SHARED_LISTENER_MIRROR_PLATFORMS \
+        if self._multiplex_on() \
                 and _platform_binds_port(platform.value, getattr(getattr(adapter, "config", None), "extra", None)):
             adapter._shared_listener_profile = profile_name
 
@@ -1618,9 +1597,6 @@ class GatewayAdapterLifecycleMixin:
             )
             return
         profile_map.pop(platform, None)
-        # The notification may arrive outside the profile's scope: the row is that profile's.
-        if (profile_home := self._routed_profile_home(profile_name)) is not UNRESOLVED_PROFILE_HOME:
-            record_platform_disconnect(adapter, beam_home=profile_home)
         await self._safe_adapter_disconnect(adapter, platform)
         if not self._running:
             return

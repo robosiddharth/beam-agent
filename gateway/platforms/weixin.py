@@ -34,6 +34,7 @@ from agent.i18n import t
 from gateway.platforms.base import (
     _IMAGE_EXTS, _VIDEO_EXTS, gateway_trust_env, BasePlatformAdapter, SendResult,
     cache_audio_from_bytes_async, cache_document_from_bytes_async, cache_image_from_bytes_async,
+    get_inbound_media_max_bytes, validate_inbound_media_size,
 )
 from gateway.platforms.event import MessageEvent, MessageType
 from beam_constants import get_beam_home
@@ -346,9 +347,24 @@ async def _upload_ciphertext(session: aiohttp.ClientSession, *, ciphertext: byte
 
 async def _download_bytes(session: aiohttp.ClientSession, *, url: str, timeout_seconds: float = 60.0) -> bytes:
     async def _do() -> bytes:
+        max_bytes = get_inbound_media_max_bytes()
         async with session.get(url) as response:
             response.raise_for_status()
-            return await response.read()
+            content_length = response.headers.get("content-length") if getattr(response, "headers", None) else None
+            if content_length:
+                try:
+                    declared = int(content_length)
+                except ValueError:
+                    logger.debug("weixin: ignoring invalid Content-Length: %r", content_length)
+                else:
+                    validate_inbound_media_size(declared, media_type="media", max_bytes=max_bytes)
+            chunks: list[bytes] = []
+            total = 0
+            async for chunk in response.content.iter_chunked(65536):
+                total += len(chunk)
+                validate_inbound_media_size(total, media_type="media", max_bytes=max_bytes)
+                chunks.append(chunk)
+            return b"".join(chunks)
     return await asyncio.wait_for(_do(), timeout=timeout_seconds)
 
 
@@ -741,6 +757,20 @@ class WeixinAdapter(OwnAccessPolicyMixin, BasePlatformAdapter):
         items = value.split(",") if isinstance(value, str) else value if isinstance(value, (list, tuple, set)) else [value]
         return [str(item).strip() for item in items if str(item).strip()]
 
+    def _track_bg_task(self, coro, label: str) -> asyncio.Task:
+        task = asyncio.create_task(coro)
+        self._background_tasks.add(task)
+
+        def _done(t: asyncio.Task) -> None:
+            self._background_tasks.discard(t)
+            if not t.cancelled():
+                exc = t.exception()
+                if exc is not None:
+                    logger.warning("[%s] %s failed: %s", self.name, label, exc, exc_info=exc)
+
+        task.add_done_callback(_done)
+        return task
+
     async def connect(self, *, is_reconnect: bool = False) -> bool:
         preflight = (
             (check_weixin_requirements(), "weixin_missing_dependency", "aiohttp and cryptography are required"),
@@ -760,7 +790,7 @@ class WeixinAdapter(OwnAccessPolicyMixin, BasePlatformAdapter):
         # total=None disables aiohttp's ClientTimeout so send() works via run_coroutine_threadsafe() from cron;
         # _api_post/_api_get enforce timeouts with asyncio.wait_for() instead.
         self._send_session = _new_session(timeout=aiohttp.ClientTimeout(total=None, connect=None, sock_connect=None, sock_read=None))
-        self._token_store.restore(self._account_id)
+        await asyncio.to_thread(self._token_store.restore, self._account_id)
         self._poll_task = asyncio.create_task(self._poll_loop(), name="weixin-poll")
         self._mark_connected()
         _LIVE_ADAPTERS[self._token] = self
@@ -778,13 +808,14 @@ class WeixinAdapter(OwnAccessPolicyMixin, BasePlatformAdapter):
     async def disconnect(self) -> None:
         _LIVE_ADAPTERS.pop(self._token, None)
         self._running = False
-        for task in self._pending_text_batch_tasks.values():
-            if not task.done():
-                task.cancel()
+        batch_tasks = list(self._pending_text_batch_tasks.values())
         self._pending_text_batches.clear()
         self._pending_text_batch_tasks.clear()
+        for task in batch_tasks:
+            await cancel_task(task)
         await cancel_task(self._poll_task)
         self._poll_task = None
+        await self.cancel_background_tasks()
         for attr in ("_poll_session", "_send_session"):
             session = getattr(self, attr)
             if session and not session.closed:
@@ -796,7 +827,7 @@ class WeixinAdapter(OwnAccessPolicyMixin, BasePlatformAdapter):
 
     async def _poll_loop(self) -> None:
         assert self._poll_session is not None
-        sync_buf = _load_sync_buf(self._beam_home, self._account_id)
+        sync_buf = await asyncio.to_thread(_load_sync_buf, self._beam_home, self._account_id)
         timeout_ms = LONG_POLL_TIMEOUT_MS
         consecutive_failures = 0
 
@@ -828,7 +859,7 @@ class WeixinAdapter(OwnAccessPolicyMixin, BasePlatformAdapter):
                 # Dispatch before persisting: the off-loop write is an await, and a disconnect that
                 # cancels it must not leave the advanced cursor on disk with this batch undelivered.
                 for message in response.get("msgs") or []:
-                    asyncio.create_task(self._process_message_safe(message))
+                    self._track_bg_task(self._process_message_safe(message), "process_message")
                 # atomic_json_write fsyncs + renames: persist off the loop, and only when the cursor
                 # moved (an empty long-poll echoes the same buffer back every cycle).
                 if response.get("get_updates_buf") and str(response["get_updates_buf"]) != sync_buf:
@@ -890,7 +921,10 @@ class WeixinAdapter(OwnAccessPolicyMixin, BasePlatformAdapter):
         if context_token:
             await self._token_store.set(self._account_id, sender_id, context_token)
         if self._poll_session and self._token and not self._typing_cache.get(sender_id):
-            asyncio.create_task(self._fetch_typing_ticket(self._poll_session, sender_id, context_token or None, "getConfig failed"))
+            self._track_bg_task(
+                self._fetch_typing_ticket(self._poll_session, sender_id, context_token or None, "getConfig failed"),
+                "fetch_typing_ticket",
+            )
         media_paths, media_types = [], []  # type: List[str], List[str]
         for item in item_list:
             ref_item = (item.get("ref_msg") or {}).get("message_item")
@@ -1092,9 +1126,9 @@ class WeixinAdapter(OwnAccessPolicyMixin, BasePlatformAdapter):
         try:
             return await self.send_document(chat_id, file_path, caption=caption, metadata=metadata)
         finally:
-            if cleanup and file_path and os.path.exists(file_path):
+            if cleanup and file_path and await asyncio.to_thread(os.path.exists, file_path):
                 with contextlib.suppress(OSError):
-                    os.unlink(file_path)
+                    await asyncio.to_thread(os.unlink, file_path)
 
     async def send_image_file(self, chat_id: str, image_path: str, caption: Optional[str] = None, reply_to=None, metadata=None, **kwargs) -> SendResult:
         return await self.send_document(chat_id=chat_id, file_path=image_path, caption=caption, metadata=metadata)
@@ -1122,18 +1156,22 @@ class WeixinAdapter(OwnAccessPolicyMixin, BasePlatformAdapter):
         return await self._send_file_result(chat_id, audio_path, caption or self.warning_text(t("platform.weixin.voice_as_attachment")), "send_voice", force_file_attachment=True)
 
     async def _download_remote_media(self, url: str) -> str:
-        from tools.url_safety import is_safe_url
-        if not is_safe_url(url):
+        from tools.url_safety import async_is_safe_url
+        if not await async_is_safe_url(url):
             raise ValueError(f"Blocked unsafe URL (SSRF protection): {url}")
         assert self._send_session is not None
         data = await _download_bytes(self._send_session, url=url, timeout_seconds=30)
-        with tempfile.NamedTemporaryFile(delete=False, suffix=Path(url.split("?", 1)[0]).suffix or ".bin") as handle:
-            handle.write(data)
-            return handle.name
+
+        def _write_temp() -> str:
+            with tempfile.NamedTemporaryFile(delete=False, suffix=Path(url.split("?", 1)[0]).suffix or ".bin") as handle:
+                handle.write(data)
+                return handle.name
+
+        return await asyncio.to_thread(_write_temp)
 
     async def _send_file(self, chat_id: str, path: str, caption: str, force_file_attachment: bool = False) -> str:
         assert self._send_session is not None and self._token is not None
-        plaintext = Path(path).read_bytes()
+        plaintext = await asyncio.to_thread(Path(path).read_bytes)
         media_type, item_builder = self._outbound_media_builder(path, force_file_attachment=force_file_attachment)
         filekey, aes_key = secrets.token_hex(16), secrets.token_bytes(16)
         rawsize, rawfilemd5 = len(plaintext), hashlib.md5(plaintext).hexdigest()

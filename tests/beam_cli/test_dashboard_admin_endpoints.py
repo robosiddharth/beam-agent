@@ -360,103 +360,6 @@ class TestPairingEndpoints:
         assert self.client.get("/api/pairing?profile=ghost").status_code == 404
 
 
-class TestWebhookEndpoints:
-    @pytest.fixture(autouse=True)
-    def _setup(self, _isolate_beam_home):
-        self.client, _ = _client()
-
-
-    def test_create_webhook_persists_script(self):
-        from beam_cli.config import load_config, save_config
-
-        cfg = load_config()
-        cfg.setdefault("platforms", {})["webhook"] = {
-            "enabled": True,
-            "extra": {"host": "0.0.0.0", "port": 8644},
-        }
-        save_config(cfg)
-
-        r = self.client.post(
-            "/api/webhooks",
-            json={
-                "name": "todoist",
-                "deliver": "log",
-                "script": "todoist_filter.py",
-            },
-        )
-        assert r.status_code == 200
-        assert r.json()["script"] == "todoist_filter.py"
-
-        subs = self.client.get("/api/webhooks").json()["subscriptions"]
-        assert subs[0]["script"] == "todoist_filter.py"
-
-        # A re-POST is a general update, not an enable: an explicit disable must survive it.
-        assert self.client.put("/api/webhooks/todoist/enabled", json={"enabled": False}).status_code == 200
-        assert self.client.post("/api/webhooks", json={"name": "todoist", "deliver": "log"}).status_code == 200
-        from beam_cli.webhook import _load_subscriptions
-        assert _load_subscriptions()["todoist"]["enabled"] is False
-
-    def test_enable_platform_starts_gateway_restart(self, monkeypatch):
-        from beam_cli.config import load_config
-
-        _web_server_gateway._ACTION_PROCS.pop("gateway-restart", None)
-        restart_calls = []
-
-        class FakeRestartProc:
-            pid = 4242
-
-        def fake_spawn_action(subcommand, name):
-            restart_calls.append((subcommand, name))
-            return FakeRestartProc()
-
-        monkeypatch.setattr(_web_server_gateway, "_spawn_beam_action", fake_spawn_action)
-
-        r = self.client.post("/api/webhooks/enable")
-
-        assert r.status_code == 200
-        assert r.json() == {
-            "ok": True,
-            "platform": "webhook",
-            "enabled": True,
-            "needs_restart": False,
-            "restart_started": True,
-            "restart_action": "gateway-restart",
-            "restart_pid": 4242,
-        }
-        # The default home is named explicitly: a bare child would re-read the sticky active_profile.
-        assert restart_calls == [(["-p", "default", "gateway", "restart"], "gateway-restart")]
-        assert load_config()["platforms"]["webhook"]["enabled"] is True
-        assert self.client.get("/api/webhooks").json()["enabled"] is True
-
-
-    def test_enable_platform_reuses_inflight_gateway_restart(self, monkeypatch):
-        from beam_cli.config import load_config
-
-        _web_server_gateway._ACTION_PROCS.pop("gateway-restart", None)
-
-        class FakeRunningProc:
-            pid = 5151
-
-            def poll(self):
-                return None
-
-        monkeypatch.setitem(_web_server_gateway._ACTION_PROCS, "gateway-restart", FakeRunningProc())
-
-        def fail_spawn_action(subcommand, name):
-            raise AssertionError("must not spawn a second concurrent restart")
-
-        monkeypatch.setattr(_web_server_gateway, "_spawn_beam_action", fail_spawn_action)
-
-        r = self.client.post("/api/webhooks/enable")
-
-        assert r.status_code == 200
-        data = r.json()
-        assert data["needs_restart"] is False
-        assert data["restart_started"] is True
-        assert data["restart_pid"] == 5151
-        assert load_config()["platforms"]["webhook"]["enabled"] is True
-
-
 class TestOpsEndpoints:
     @pytest.fixture(autouse=True)
     def _setup(self, _isolate_beam_home):
@@ -1144,7 +1047,7 @@ def test_desktop_lifespan_terminates_managed_gateway_restart(monkeypatch):
 
     monkeypatch.setenv("BEAM_DESKTOP", "1")
     monkeypatch.setenv("BEAM_DASHBOARD_SESSION_TOKEN", "desktop-spawn-token")
-    monkeypatch.setattr(ws, "_warm_gateway_module", lambda: None)
+    monkeypatch.setattr(ws, "_warm_gateway_module", lambda: None, raising=False)
     monkeypatch.setattr(ws, "_start_desktop_cron_ticker", lambda *_args: None)
     monkeypatch.setitem(_web_server_gateway._ACTION_PROCS, "gateway-restart", _FakeRunningProc())
 
@@ -1172,7 +1075,7 @@ def test_desktop_lifespan_reaps_orphans_with_a_startup_grace(monkeypatch):
 
     monkeypatch.setenv("BEAM_DESKTOP", "1")
     monkeypatch.setenv("BEAM_DASHBOARD_SESSION_TOKEN", "desktop-spawn-token")
-    monkeypatch.setattr(ws, "_warm_gateway_module", lambda: None)
+    monkeypatch.setattr(ws, "_warm_gateway_module", lambda: None, raising=False)
     monkeypatch.setattr(ws, "_start_desktop_cron_ticker", lambda *_args: None)
     monkeypatch.setattr("beam_cli.gateway._reap_unsupervised_gateway_orphans", _fake_reap)
 

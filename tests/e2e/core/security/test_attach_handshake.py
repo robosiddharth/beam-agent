@@ -47,6 +47,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
+pytest.skip("TUI CLI attach handshake removed in refactor/two-surface-product", allow_module_level=True)
+
 from tests.e2e.core._pending_fixes import known_gate
 from tests.e2e.core.security._helpers import (
     BoundaryBreach,

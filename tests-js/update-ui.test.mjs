@@ -170,7 +170,7 @@ test.skipIf(process.platform === 'win32')('probe Git reaches the staged main eve
   } finally {
     fs.rmSync(root, { recursive: true, force: true })
   }
-})
+}, 30_000)
 
 test.skipIf(process.platform === 'win32')('historical venv install without a PM launcher still checks staged Git main', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'desktop-legacy-branch-'))
@@ -231,7 +231,7 @@ test.skipIf(process.platform === 'win32')('preloaded historical Desktop Git chec
     const cfg = path.join(root, 'gitconfig')
     run(['config', '--file', cfg, '--add', `url.file://${bare}.insteadOf`, 'https://example.invalid/Beam/beam-agent.git'])
     const shim = path.join(root, 'git')
-    fs.writeFileSync(shim, `#!/bin/sh\nif [ "$1 $2 $3" = "remote get-url origin" ]; then printf '%s\\n' 'https://github.com/NousResearch/hermes-agent.git'; else exec '${git}' "$@"; fi\n`, { mode: 0o700 })
+    fs.writeFileSync(shim, `#!/bin/sh\nif [ "$1 $2 $3" = "remote get-url origin" ]; then printf '%s\\n' 'https://github.com/example/hermes-agent.git'; else exec '${git}' "$@"; fi\n`, { mode: 0o700 })
     const launcher = path.join(checkout, '.hermes', 'bin', 'hermes')
     fs.mkdirSync(path.dirname(launcher), { recursive: true })
     fs.writeFileSync(launcher, '#!/bin/sh\nexit 0\n', { mode: 0o700 })

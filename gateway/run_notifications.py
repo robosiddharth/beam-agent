@@ -112,17 +112,6 @@ def _mark_internal_notification(text: str) -> str:
     return text + "\n\n" + INTERNAL_NOTIFICATION_FOOTER
 
 
-def _raw_process_event_session_id(evt: dict) -> str:
-    """Recognize API routes, not malformed structured or partial messaging routes."""
-    session_key = str(evt.get("session_key") or "").strip()
-    platform = str(evt.get("platform") or "").strip().lower()
-    if session_key.startswith("agent:") or platform not in {"", "api_server"}:
-        return ""
-    if not platform and any(evt.get(field) for field in ("chat_id", "chat_type", "thread_id")):
-        return ""
-    return str(evt.get("origin_session_id") or session_key or "").strip()
-
-
 class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
     """Process/completion/update notifications, media delivery and async-delegation delivery for GatewayRunner."""
 
@@ -314,19 +303,6 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
                                 "Queued-lane final reconciled by editing message %s in place (no duplicate send).",
                                 _sc_msg_id,
                             )
-                        else:
-                            # P5(b): a DECLINE is not "editing unavailable". The
-                            # send below re-delivers the whole response to the
-                            # chat the connector just refused.
-                            from gateway.relay.egress import declined_send
-
-                            if declined_send(_edit_res):
-                                logger.warning(
-                                    "Queued-lane reconcile edit DECLINED by the "
-                                    "connector's egress guard; not falling back "
-                                    "to a send (the destination is not approved)."
-                                )
-                                return True
                     except Exception as _qe:
                         logger.debug("Queued-lane reconcile edit failed (%s); falling back to send.", _qe)
                 if not _reconciled:
@@ -786,23 +762,6 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
             logger.warning(failure_fmt, platform.value, home.chat_id, exc)
             return False
 
-    def _free_tier_startup_line(self) -> Optional[str]:
-        """Extra startup line when the gateway's inference is carried by the Beam free tier; None otherwise.
-
-        Best-effort: a resolution failure (no provider, auth error) must not block the online notice."""
-        try:
-            # Persisted state only. The free-tier check reads auth.json; it runs FIRST so the resolver
-            # is only consulted when a free-tier identity already exists and its own free-tier rung
-            # (which may mint on a fresh install, NS-829) answers from that identity without a network
-            # call. No token refresh at boot either way.
-            from beam_cli.anon_auth import free_tier_route
-            if not free_tier_route():
-                return None
-        except Exception as exc:
-            logger.debug("Free tier startup line skipped: %s", exc)
-            return None
-        return t("gateway.startup.free_tier_line")
-
     _planned_restart_notice_lock: Optional[asyncio.Lock] = None
 
     async def _replay_pending_planned_restart_notification(self) -> None:
@@ -858,9 +817,6 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
         delivered: set[tuple[str, str, Optional[str]]] = set()
         skipped = skip_targets or set()
         message = t("gateway.startup.online")
-        free_tier_line = self._free_tier_startup_line()
-        if free_tier_line:
-            message = f"{message}\n{free_tier_line}"
         targets = list(self._served_home_channel_transports())
         # A chat already notified for ANOTHER profile is not notified again.
         notified_chats = {
@@ -970,10 +926,6 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
         chat_type = str(evt.get("chat_type") or derived.get("chat_type") or "").strip().lower()
         chat_id = str(evt.get("chat_id") or derived.get("chat_id") or "").strip()
         if not platform_name or not chat_type or not chat_id:
-            # Raw API keys legitimately have no messaging source. Resolve persisted
-            # origins first, then leave this recognized route to the API dispatcher.
-            if _raw_process_event_session_id(evt):
-                return None
             logger.warning(
                 "Synthetic event source unresolvable: "
                 "session_key=%r platform=%r chat_type=%r chat_id=%r evt_type=%s",
@@ -1048,68 +1000,6 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
                 return a
         return None
 
-    async def _self_post_api_server(self, adapter, synth_text: str, raw_sid: str, evt: dict) -> bool:
-        """Deliver to a non-push (api_server) session by raw session id.
-
-        Async-delegation completions are persisted as a durable delivery row — after the parent
-        turn's event.complete the CLIENT owns the next turn on this stateless surface, so never
-        self-post them as a new role=user prompt. Other watch events wake the session via self-post.
-        """
-        from gateway.wake import deliver_wake, persist_delegation_delivery
-        scope = contextlib.nullcontext()
-        if evt.get("type") == "async_delegation":
-            info = "Async delegation completion — persisting delivery row for api_server session %s (no wake turn)"
-            fail = "Async delegation delivery persist failed for session %s: %s"
-            deliver = lambda: persist_delegation_delivery(adapter, text=synth_text, session_id=raw_sid, evt=evt)
-        else:
-            info = "Watch pattern notification — waking api_server session %s via self-post"
-            fail = "Watch notification self-post wake failed for session %s: %s"
-            from agent.notification_presentation import diagnostic_process_event
-            try:
-                served = await asyncio.to_thread(self._served_api_server_wake_profile, evt, raw_sid)
-            except LookupError as e:
-                logger.warning(fail, raw_sid, e)
-                return False
-            if served:
-                # The wake runs in the OWNING profile's scope, in-process (see ``deliver_wake``):
-                # the raw event carries no profile, so a completion scope was never installed.
-                from gateway.run import _async_profile_runtime_scope
-                source = SessionSource(platform=Platform.API_SERVER, chat_id=raw_sid, profile=served)
-                scope = _async_profile_runtime_scope(self._resolve_profile_home_for_source(source))
-            deliver = lambda: deliver_wake(adapter, text=_mark_internal_notification(synth_text), session_id=raw_sid, profile=served,
-                notification_category="diagnostic" if diagnostic_process_event(evt) else "result")
-        try:
-            logger.info(info, raw_sid)
-            async with scope:
-                await deliver()
-            return True
-        except Exception as e:
-            logger.warning(fail, raw_sid, e)
-            return False
-
-    def _served_api_server_wake_profile(self, evt: dict, raw_sid: str) -> Optional[str]:
-        """The served (non-primary) profile whose own session store holds *raw_sid*, else ``None``
-        (the default profile's HTTP self-post). Blocking: reads served ``state.db`` files.
-
-        A served profile's ``api_server`` turn binds the RAW session id as its session key, so its
-        completion event names no profile: the only ownership proof is the served profile's own
-        store, exactly the rung the Kanban notifier applies. An event whose source DOES name a
-        served profile (structured key / persisted origin) must be owned by that profile or it
-        raises ``LookupError`` — never a wake in the default profile's store.
-        """
-        if not getattr(self.config, "multiplex_profiles", False):
-            return None
-        from gateway.run import _multiplex_profile_homes
-        from gateway.wake import session_owned_by_profile
-        primary = getattr(self, "_primary_profile_name", None) or "default"
-        hinted = str(getattr(self._build_process_event_source(evt), "profile", None) or "").strip()
-        if hinted and hinted != primary:
-            if session_owned_by_profile(self.config, hinted, raw_sid):
-                return hinted
-            raise LookupError(f"session is not in served profile {hinted!r}'s own store")
-        return next((name for name, _home in _multiplex_profile_homes(self.config)
-                     if name != primary and session_owned_by_profile(self.config, name, raw_sid)), None)
-
     def _resolve_injection_adapter(self, platform_name: str, source=None):
         """Adapter for a synthetic-event platform: alias-aware transport resolver first (one
         Platform.RELAY adapter fronts N logical platforms; native wins), literal ``p.value`` scan as
@@ -1119,8 +1009,6 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
             owner = self._transport_owner(source)
             if owner is not None:
                 return owner[0]
-            if getattr(source, "delivered_via_upstream_relay", False) is True:
-                return self.adapters.get(Platform.RELAY)
         # One resolver with authz/kanban/cron: a secondary's own map, or the primary's for a
         # shared-bot satellite; a disconnected secondary fails closed to ``{}``.
         adapters = self._adapters_for_profile(getattr(source, "profile", None))
@@ -1141,20 +1029,9 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
         ``True`` on adapter acceptance, ``False`` on retryable adapter failure, ``None`` with no
         gateway route. Not transactional: a crash after acceptance can replay (at-least-once).
         """
-        from gateway.wake import WakeNotAccepted, adapter_supports_push, admit_internal_event
+        from gateway.wake import WakeNotAccepted, admit_internal_event
         source = await asyncio.to_thread(self._build_process_event_source, evt)
         if not source:
-            # API-server sessions bind the RAW X-Beam-Session-Id key, not a structured ``agent:...`` key.
-            raw_sid = _raw_process_event_session_id(evt)
-            if raw_sid:
-                adapter = self.adapters.get(Platform.API_SERVER)
-                if adapter is not None and not adapter_supports_push(adapter):
-                    return await self._self_post_api_server(adapter, synth_text, raw_sid, evt)
-                logger.debug(
-                    "Deferring watch notification for raw session %s: no api_server adapter to self-post through",
-                    raw_sid,
-                )
-                return False
             logger.warning(
                 "Dropping watch notification with no routing metadata for process %s",
                 evt.get("session_id", "unknown"),
@@ -1162,17 +1039,8 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
             return None
         platform_name = source.platform.value if hasattr(source.platform, "value") else str(source.platform)
         adapter = self._resolve_injection_adapter(platform_name, source)
-        if not adapter and platform_name == Platform.API_SERVER.value and getattr(source, "profile", None):
-            # A route-only served profile owns no adapter map; the shared listener wakes exactly the
-            # session that profile's store owns (proven in ``_self_post_api_server``), fail-closed.
-            adapter = self.adapters.get(Platform.API_SERVER)
         if not adapter:
             return False
-        if not adapter_supports_push(adapter):
-            # Non-push adapter (api_server): its chat_id IS the raw session id, so handle_message would
-            # key the wake under a build_session_key() that never matches — self-post instead.
-            raw_sid = str(evt.get("origin_session_id") or "").strip() or str(source.chat_id or "")
-            return await self._self_post_api_server(adapter, synth_text, raw_sid, evt)
         try:
             metadata: dict[str, Any] = {"notification_origin": "process_registry_synthetic"}
             synth_text = _mark_internal_notification(synth_text)
@@ -1343,10 +1211,7 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
             platform = source.platform.value if hasattr(source.platform, "value") else str(source.platform)
             adapter = self._resolve_injection_adapter(platform, source)
         else:
-            raw_sid = _raw_process_event_session_id(evt)
-            adapter = self.adapters.get(Platform.API_SERVER) if raw_sid else None
-            if adapter is not None and adapter_supports_push(adapter):
-                return False
+            adapter = None
         if adapter is None:
             return False
         if not adapter_supports_push(adapter):
@@ -1434,9 +1299,6 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
         from beam_constants import get_beam_home_override
         source = self._build_process_event_source(evt)
         if source is None or not getattr(source, "profile", None):
-            raw_sid = _raw_process_event_session_id(evt)
-            if raw_sid and getattr(getattr(self, "config", None), "multiplex_profiles", False):
-                return self._served_api_server_event_scope(evt, raw_sid)
             # No routed profile: the launch profile's own completion. Bind ITS scope once the
             # process multiplexes — unscoped, a fail-closed ledger read raises on a legitimate
             # launch-profile event (no-op while single-profile).
@@ -1446,21 +1308,6 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
         if get_beam_home_override() == str(profile_home):
             return contextlib.nullcontext()  # already inside this profile's scope
         return _async_profile_runtime_scope(profile_home)
-
-    @contextlib.asynccontextmanager
-    async def _served_api_server_event_scope(self, evt: dict, raw_sid: str):
-        """Scope of the served profile whose own store holds a raw api_server session (its events name no
-        profile), else the launch profile's, as for any unrouted event."""
-        from gateway.run import _async_profile_runtime_scope
-        from tui_gateway.launch_profile_policy import async_launch_profile_scope_if_multiplexed
-        served = await asyncio.to_thread(self._served_api_server_wake_profile, evt, raw_sid)
-        if served:
-            source = SessionSource(platform=Platform.API_SERVER, chat_id=raw_sid, profile=served)
-            scope = _async_profile_runtime_scope(self._resolve_profile_home_for_source(source))
-        else:
-            scope = async_launch_profile_scope_if_multiplexed()
-        async with scope:
-            yield
 
     async def _deliver_completion_notification(
         self, synth_text: str, evt: dict, *, sibling_claims=(),
@@ -2012,7 +1859,8 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
                 # wait/log (poll() is read-only and deliberately does NOT mark consumed).
                 if agent_notify and not process_registry.is_completion_consumed(session_id):
                     completion_evt = self._build_process_completion_event(watcher, session, session_id)
-                    synth_text = format_process_notification(completion_evt)
+                    async with self._completion_event_scope(watcher):
+                        synth_text = format_process_notification(completion_evt)
                     if not synth_text:
                         break
                     # Captured before injection: afterwards the key is busy either way (the injected
@@ -2030,8 +1878,9 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
                     if turn_busy and (notify_mode in {"concise", "all", "result"} or (
                         notify_mode == "error" and session.exit_code not in {0, None}
                     )):
-                        message_text = self._format_process_final_message(session_id, session, "concise")
-                        await self._send_watcher_message(platform_name, chat_id, thread_id, message_text, watcher)
+                        async with self._completion_event_scope(watcher):
+                            message_text = self._format_process_final_message(session_id, session, "concise")
+                            await self._send_watcher_message(platform_name, chat_id, thread_id, message_text, watcher)
                     break
                 # Text-only notification; skip when already consumed via wait/log (the agent_notify branch
                 # FALLS THROUGH here, hence the re-check).
@@ -2044,9 +1893,9 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
                 if notify_mode in {"concise", "all", "result"} or (
                     notify_mode == "error" and session.exit_code not in {0, None}
                 ):
-                    message_text = self._format_process_final_message(session_id, session, notify_mode)
                     from gateway.warning_notifications import present_notification
                     async with self._completion_event_scope(watcher):
+                        message_text = self._format_process_final_message(session_id, session, notify_mode)
                         # Non-zero exit is the automatic diagnostic; a clean completion is the requested result.
                         await present_notification(
                             lambda: self._send_watcher_message(platform_name, chat_id, thread_id, message_text, watcher),
@@ -2055,7 +1904,9 @@ class GatewayNotificationsMixin(GatewayNotificationOwnershipMixin):
             elif has_new_output and notify_mode == "all" and not agent_notify:
                 # New output — deliver a status update (only in "all" mode; agent_notify watchers
                 # only care about completion).
-                await self._send_watcher_message(
-                    platform_name, chat_id, thread_id, self._format_process_running_message(session), watcher,
-                )
+                async with self._completion_event_scope(watcher):
+                    running_text = self._format_process_running_message(session)
+                    await self._send_watcher_message(
+                        platform_name, chat_id, thread_id, running_text, watcher,
+                    )
         logger.debug("Process watcher ended%s: %s", " (silent)" if silent else "", session_id)

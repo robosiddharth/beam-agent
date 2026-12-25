@@ -122,7 +122,7 @@ class TestFirstContactTurnNote:
             install_has_prior_sessions=False,
             message="hello",
         )
-        expected = SETUP_OFFER_NOTE.format(command="/initiate-setup") if guest else profile_build_directive().strip()
+        expected = profile_build_directive().strip()
         assert note == expected
         loaded = yaml.safe_load(cfg_path.read_text())
         assert loaded["onboarding"]["seen"][PROFILE_BUILD_FLAG] is True
@@ -164,7 +164,7 @@ class TestFirstContactTurnNote:
     def test_a_first_message_quoting_the_handoff_marker_still_gets_the_offer(self, tmp_path, monkeypatch):
         # Only start_chat marks a handoff; a user who types the marker text is still a first contact.
         from agent.first_task_prompt import MARKER
-        from agent.onboarding import SETUP_OFFER_NOTE, first_contact_turn_note
+        from agent.onboarding import first_contact_turn_note, profile_build_directive
 
         monkeypatch.setenv("BEAM_GUEST_ONBOARDING", "1")
         note = first_contact_turn_note(
@@ -174,7 +174,7 @@ class TestFirstContactTurnNote:
             install_has_prior_sessions=False,
             message=f"what does this mean?{MARKER}",
         )
-        assert note == SETUP_OFFER_NOTE.format(command="/initiate-setup")
+        assert note == profile_build_directive().strip()
 
     def test_returns_none_when_not_first_contact(self, tmp_path):
         from agent.onboarding import first_contact_turn_note

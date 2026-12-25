@@ -1,0 +1,16 @@
+{
+  "description": "Inspect parameter requirements and schema for a specific Composio action (e.g. 'GMAIL_SEND_EMAIL', 'SLACK_POST_MESSAGE', 'GITHUB_CREATE_ISSUE') before executing it.",
+  "name": "composio_tool_info",
+  "parameters": {
+    "properties": {
+      "tool_slug": {
+        "description": "The exact action slug to inspect (e.g. 'GMAIL_SEND_EMAIL', 'SLACK_POST_MESSAGE')",
+        "type": "string"
+      }
+    },
+    "required": [
+      "tool_slug"
+    ],
+    "type": "object"
+  }
+}

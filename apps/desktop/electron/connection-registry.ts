@@ -28,44 +28,24 @@
  */
 
 import {
-  hostLabelFromBaseUrl,
-  modeIsRemoteLike,
-  normalizeRemoteBaseUrl,
-  normalizeRemoteHeaders,
-  normalizeSshConfig,
-  normAuthMode
+  normalizeSshConfig
 } from './connection-config'
-import { matchingConnectionId, type StoredRoute } from './connection-route-identity'
+import { matchingConnectionId } from './connection-route-identity'
 
 export const REGISTRY_VERSION = 2
 
 export const LOCAL_CONNECTION_ID = 'local'
 
-/** Connection kinds. 'cloud' is remote-shaped (see modeIsRemoteLike) but keeps
- * its provenance so the UI can render the right card and updates can skip
- * platform-managed instances. */
-export type ConnectionKind = 'cloud' | 'local' | 'remote' | 'ssh'
+/** Active connection kinds in the two-surface product (Local and SSH). */
+export type ConnectionKind = 'local' | 'ssh'
 
 export interface RegistryConnection {
   id: string
   kind: ConnectionKind
   /** Required, unique (case-insensitive) display name — the "device name". */
   label: string
-  /** remote/cloud: normalized base URL. */
-  url?: string
-  /** remote/cloud: 'token' | 'oauth'. */
-  authMode?: 'oauth' | 'token'
-  /** remote: encrypted token envelope (opaque here; main.ts encrypts/decrypts). */
+  /** ssh: encrypted adopted session-token envelope (opaque here; main.ts encrypts/decrypts). */
   token?: unknown
-  /** remote/cloud: extra gateway headers (Cloudflare Access etc.). Secret
-   * envelopes, same shape as `token`; names pre-filtered through
-   * normalizeRemoteHeaders. Optional and additive — v2 registries written
-   * before this field keep loading unchanged. */
-  headers?: Record<string, unknown>
-  /** cloud: portal org slug/id the instance was discovered under. */
-  org?: string
-  /** Cloud instance name, separate from the user-editable label. */
-  name?: string
   /** ssh fields (normalizeSshConfig shapes). */
   host?: string
   user?: string
@@ -245,7 +225,7 @@ export interface ResolvedConnectionDescriptor {
   mode?: 'local' | 'remote'
   org?: unknown
   remoteHost?: string
-  remoteKind?: 'cloud' | 'ssh' | 'url'
+  remoteKind?: 'ssh'
   ssh?: ResolvedConnectionSshDescriptor
   token?: unknown
 }
@@ -318,60 +298,7 @@ export function resolvedConnectionId(
     return matchingConnectionId(registry, { kind: 'ssh', ...ssh }, 'unique') ?? null
   }
 
-  const kind = descriptor.remoteKind === 'cloud' ? 'cloud' : descriptor.remoteKind === 'url' ? 'remote' : null
-
-  if (!kind) {
-    return null
-  }
-
-  let url = ''
-
-  try {
-    url = normalizeRemoteBaseUrl(descriptor.baseUrl)
-  } catch {
-    return null
-  }
-
-  const authMode = normAuthMode(descriptor.authMode)
-
-  const route: StoredRoute = {
-    authMode,
-    headers: descriptor.headers,
-    kind,
-    org: descriptor.org,
-    token: descriptor.token,
-    url
-  }
-
-  const hasExactEnvelope =
-    Object.prototype.hasOwnProperty.call(descriptor, 'authMode') &&
-    Object.prototype.hasOwnProperty.call(descriptor, 'headers') &&
-    (authMode === 'oauth' || Object.prototype.hasOwnProperty.call(descriptor, 'token')) &&
-    (kind === 'remote' || Object.prototype.hasOwnProperty.call(descriptor, 'org'))
-
-  if (!hasExactEnvelope) {
-    // A URL alone cannot choose among legal registrations that differ by auth,
-    // headers, Cloud organization, or account. Require one coarse candidate
-    // before the same full-envelope matcher is allowed to accept the legacy
-    // defaults; otherwise zero/multiple candidates fail closed.
-    const coarseMatches = registry.connections.filter(connection => {
-      if (connection.kind !== kind) {
-        return false
-      }
-
-      try {
-        return normalizeRemoteBaseUrl(connection.url) === url
-      } catch {
-        return false
-      }
-    })
-
-    if (coarseMatches.length !== 1) {
-      return null
-    }
-  }
-
-  return matchingConnectionId(registry, route, 'unique') ?? null
+  return null
 }
 
 export interface ReuseMatchingPrimarySshBackendOptions {
@@ -819,8 +746,8 @@ export function buildAgentRoster(
 }
 
 /** Deterministic route priority for same-backend rows: local is definitionally
- * this box; ssh beats HTTP remotes; cloud last. */
-const CANONICAL_KIND_PRIORITY: Record<ConnectionKind, number> = { cloud: 3, local: 0, remote: 2, ssh: 1 }
+ * this box; ssh follows. */
+const CANONICAL_KIND_PRIORITY: Record<ConnectionKind, number> = { local: 0, ssh: 1 }
 
 /**
  * Which connection represents a collapsed same-backend roster row: the ACTIVE
@@ -848,21 +775,12 @@ function pickCanonicalConnection<T extends { connection: RegistryConnection; ord
 
 export interface UpdateEligibility {
   eligible: boolean
-  /** Present when not eligible: 'cloud-managed' (platform updates it). */
-  reason?: 'cloud-managed'
 }
 
 /**
- * Whether "Update all instances" may drive this connection. Beam Cloud
- * instances are platform-managed — we never run `beam update` against them.
- * Local, remote, and ssh sources are all eligible (reachability and busy
- * checks happen at dispatch time, not here).
+ * Whether "Update all instances" may drive this connection.
  */
-export function updateEligibility(connection: RegistryConnection): UpdateEligibility {
-  if (connection.kind === 'cloud') {
-    return { eligible: false, reason: 'cloud-managed' }
-  }
-
+export function updateEligibility(_connection: RegistryConnection): UpdateEligibility {
   return { eligible: true }
 }
 
@@ -918,36 +836,13 @@ export interface ConnectionInput {
   id?: string
   kind: ConnectionKind
   label: string
-  url?: string
-  authMode?: string
   token?: unknown
-  headers?: Record<string, unknown>
-  org?: string
-  /** Cloud instance name, separate from the user-editable label. */
-  name?: string
   host?: string
   user?: string
   port?: number | string
   keyPath?: string
   remoteBeamPath?: string
   remoteProfile?: string
-}
-
-/**
- * Validate + normalize a save payload into a RegistryConnection.
- * Throws with a user-facing message on any violation. `registry` supplies the
- * uniqueness context; when `input.id` matches an existing entry this is an
- * edit and that entry is excluded from the label-collision check.
- */
-/**
- * Auth mode a stored remote-shaped entry actually uses. A Beam Cloud gateway
- * signs in through its OAuth session and never keeps a pasted token (the save
- * path drops one), so a cloud entry on token auth with no token has no
- * credential at all and Test can only fail (#89529). Read it as oauth; a cloud
- * entry that does carry a token keeps its mode.
- */
-function storedAuthMode(kind: ConnectionKind, authMode: unknown, token: unknown): 'oauth' | 'token' {
-  return kind === 'cloud' && !token ? 'oauth' : normAuthMode(authMode)
 }
 
 export function normalizeConnectionInput(input: ConnectionInput, registry: ConnectionRegistry): RegistryConnection {
@@ -1032,62 +927,6 @@ export function normalizeConnectionInput(input: ConnectionInput, registry: Conne
     return entry
   }
 
-  if (kind === 'remote' || kind === 'cloud') {
-    // normalizeRemoteBaseUrl throws its own user-facing message on bad input.
-    const url = normalizeRemoteBaseUrl(input.url)
-
-    // Duplicate prevention: remote/cloud entries collide on the normalized URL
-    // (trimmed, trailing slashes stripped, lowercased) regardless of kind — a
-    // cloud entry and a remote entry pointing at the same gateway are dupes.
-    const urlKey = (value: string) => value.trim().replace(/\/+$/, '').toLowerCase()
-
-    const urlDupe = registry.connections.find(
-      c => (c.kind === 'remote' || c.kind === 'cloud') && c.id !== id && urlKey(c.url || '') === urlKey(url)
-    )
-
-    if (urlDupe) {
-      throw new Error(`A connection to this gateway URL already exists ("${urlDupe.label}").`)
-    }
-
-    // Cloud never stores a token (below), so it is always oauth.
-    const authMode = storedAuthMode(kind, input.authMode, undefined)
-    const entry: RegistryConnection = { id, kind, label, url, authMode }
-
-    // A token is only meaningful for token-auth remotes. Dropping it here is
-    // what clears the stale envelope when an entry is switched token→oauth
-    // (or is a cloud entry, which authenticates via the portal session) —
-    // otherwise dead secret material rides along on the edited entry.
-    if (input.token !== undefined && kind === 'remote' && authMode === 'token') {
-      entry.token = input.token
-    }
-
-    // Extra gateway headers (access-proxy credentials) apply to any
-    // remote-shaped entry regardless of auth mode — Cloudflare Access sits in
-    // front of both token- and OAuth-gated gateways. Normalization drops
-    // transport-/Beam-managed names; an empty result stores nothing.
-    if (input.headers !== undefined) {
-      const headers = normalizeRemoteHeaders(input.headers)
-
-      if (Object.keys(headers).length > 0) {
-        entry.headers = headers
-      }
-    }
-
-    const name = String(input.name || '').trim()
-
-    if (kind === 'cloud' && name) {
-      entry.name = name
-    }
-
-    const org = String(input.org || '').trim()
-
-    if (kind === 'cloud' && org) {
-      entry.org = org
-    }
-
-    return entry
-  }
-
   throw new Error(`Unknown connection kind: ${String(kind)}`)
 }
 
@@ -1113,25 +952,10 @@ export function mergeConnectionInput(input: ConnectionInput, existing?: null | R
     }
   }
 
-  inherit('url')
-  inherit('authMode')
-  inherit('org')
-
-  if (
-    input.kind === 'cloud' &&
-    (input.url === undefined || normalizeRemoteBaseUrl(input.url) === normalizeRemoteBaseUrl(existing.url))
-  ) {
-    inherit('name')
-  }
-
   inherit('host')
   inherit('keyPath')
   inherit('remoteBeamPath')
   inherit('remoteProfile')
-  // Headers inherit like other dial fields: an edit payload that omits the
-  // field keeps the stored set; an explicit payload (even {}) is
-  // authoritative so the editor can clear them.
-  inherit('headers')
 
   // ssh user/port: the editor shows ONE composite host field (user@host:port),
   // and normalizeSshConfig gives explicit user/port fields precedence over the
@@ -1161,9 +985,6 @@ export function connectionDialFieldsChanged(before: RegistryConnection, after: R
   }
 
   const fields: (keyof RegistryConnection)[] = [
-    'url',
-    'authMode',
-    'org',
     'host',
     'user',
     'port',
@@ -1181,13 +1002,7 @@ export function connectionDialFieldsChanged(before: RegistryConnection, after: R
   // Token envelopes are opaque here (main.ts encrypts). An edit that carries
   // no new token inherits the stored envelope verbatim, so structural
   // equality is exact for the label-only case.
-  if (JSON.stringify(before.token ?? null) !== JSON.stringify(after.token ?? null)) {
-    return true
-  }
-
-  // Headers are dial material too: a changed access-proxy credential means
-  // every open socket/backend authenticated with the OLD set.
-  return JSON.stringify(before.headers ?? null) !== JSON.stringify(after.headers ?? null)
+  return JSON.stringify(before.token ?? null) !== JSON.stringify(after.token ?? null)
 }
 
 // ── Registry-level operations (all pure: return a new registry) ────────────
@@ -1203,6 +1018,14 @@ function localEntry(label = 'This device'): RegistryConnection {
  * corrupt file degrades to a minimal local-only registry rather than
  * throwing at boot.
  */
+function isRetiredConnectionEntry(entry: unknown): boolean {
+  if (!entry || typeof entry !== 'object') {
+    return false
+  }
+  const kind = (entry as Record<string, unknown>).kind
+  return kind === 'remote' || kind === 'cloud'
+}
+
 export function normalizeRegistry(raw: unknown): ConnectionRegistry {
   const parsed = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
   const rawConnections = Array.isArray(parsed.connections) ? parsed.connections : []
@@ -1223,6 +1046,10 @@ export function normalizeRegistry(raw: unknown): ConnectionRegistry {
   if (Array.isArray(parsed.quarantined)) {
     for (const item of parsed.quarantined) {
       if (item && typeof item === 'object' && 'entry' in (item as Record<string, unknown>)) {
+        const entryObj = (item as Record<string, unknown>).entry
+        if (isRetiredConnectionEntry(entryObj)) {
+          continue
+        }
         quarantine(
           String((item as Record<string, unknown>).reason || 'unknown'),
           (item as Record<string, unknown>).entry
@@ -1259,7 +1086,11 @@ export function normalizeRegistry(raw: unknown): ConnectionRegistry {
       const entry = item as Record<string, unknown>
       const kind = entry.kind
 
-      if (kind !== 'local' && kind !== 'remote' && kind !== 'cloud' && kind !== 'ssh') {
+      if (isRetiredConnectionEntry(entry)) {
+        continue
+      }
+
+      if (kind !== 'local' && kind !== 'ssh') {
         quarantine('entry-unrecognized-kind', item)
 
         continue
@@ -1270,8 +1101,7 @@ export function normalizeRegistry(raw: unknown): ConnectionRegistry {
       if (!label) {
         // Defensive: registry entries are always written with labels, but a
         // hand-edited file may drop one. Derive rather than discard.
-        label =
-          kind === 'ssh' ? String(entry.host || 'ssh') : hostLabelFromBaseUrl(String(entry.url || '')) || String(kind)
+        label = kind === 'ssh' ? String(entry.host || 'ssh') : String(kind)
       }
 
       label = uniqueLabel(label, seenLabels)
@@ -1291,40 +1121,7 @@ export function normalizeRegistry(raw: unknown): ConnectionRegistry {
 
       const clean: RegistryConnection = { id, kind, label }
 
-      if (kind === 'remote' || kind === 'cloud') {
-        const url = String(entry.url || '').trim()
-
-        if (!url) {
-          quarantine('entry-missing-url', item)
-
-          continue
-        }
-
-        clean.url = url
-        clean.authMode = storedAuthMode(kind, entry.authMode, entry.token)
-
-        if (entry.token !== undefined) {
-          clean.token = entry.token
-        }
-
-        const storedHeaders = normalizeRemoteHeaders(entry.headers)
-
-        if (Object.keys(storedHeaders).length > 0) {
-          clean.headers = storedHeaders
-        }
-
-        const name = String(entry.name || '').trim()
-
-        if (kind === 'cloud' && name) {
-          clean.name = name
-        }
-
-        const org = String(entry.org || '').trim()
-
-        if (kind === 'cloud' && org) {
-          clean.org = org
-        }
-      } else if (kind === 'ssh') {
+      if (kind === 'ssh') {
         const ssh = normalizeSshConfig({ ...entry, mode: 'ssh' })
 
         if (!ssh) {
@@ -1390,64 +1187,6 @@ export function migrateV1ToRegistry(v1: unknown): ConnectionRegistry {
   const connections: RegistryConnection[] = [localEntry()]
   const byFingerprint = new Map<string, RegistryConnection>()
 
-  const addRemoteLike = (block: Record<string, any>, kind: 'cloud' | 'remote'): null | RegistryConnection => {
-    const url = String(block?.url || '').trim()
-
-    if (!url) {
-      return null
-    }
-
-    const fingerprint = `${kind}:${url}`
-    const existing = byFingerprint.get(fingerprint)
-
-    if (existing) {
-      return existing
-    }
-
-    const label = uniqueLabel(
-      hostLabelFromBaseUrl(url) || (kind === 'cloud' ? 'Beam Cloud' : 'Remote gateway'),
-      connections.map(c => c.label)
-    )
-
-    const entry: RegistryConnection = {
-      id: connectionIdForLabel(
-        label,
-        connections.map(c => c.id)
-      ),
-      kind,
-      label,
-      url,
-      authMode: normAuthMode(block.authMode)
-    }
-
-    if (block.token !== undefined) {
-      entry.token = block.token
-    }
-
-    const v1Headers = normalizeRemoteHeaders(block.headers)
-
-    if (Object.keys(v1Headers).length > 0) {
-      entry.headers = v1Headers
-    }
-
-    const name = String(block.name || '').trim()
-
-    if (kind === 'cloud' && name) {
-      entry.name = name
-    }
-
-    const org = String(block.org || '').trim()
-
-    if (kind === 'cloud' && org) {
-      entry.org = org
-    }
-
-    connections.push(entry)
-    byFingerprint.set(fingerprint, entry)
-
-    return entry
-  }
-
   const addSsh = (block: Record<string, any>): null | RegistryConnection => {
     const ssh = normalizeSshConfig({ ...block, mode: 'ssh' })
 
@@ -1489,13 +1228,7 @@ export function migrateV1ToRegistry(v1: unknown): ConnectionRegistry {
   let primary = LOCAL_CONNECTION_ID
   const globalMode = config.mode
 
-  if (modeIsRemoteLike(globalMode)) {
-    const entry = addRemoteLike(config.remote || {}, globalMode === 'cloud' ? 'cloud' : 'remote')
-
-    if (entry) {
-      primary = entry.id
-    }
-  } else if (globalMode === 'ssh') {
+  if (globalMode === 'ssh') {
     const entry = addSsh(config.remote || {})
 
     if (entry) {
@@ -1511,9 +1244,7 @@ export function migrateV1ToRegistry(v1: unknown): ConnectionRegistry {
       continue
     }
 
-    if (modeIsRemoteLike(block.mode)) {
-      addRemoteLike(block, block.mode === 'cloud' ? 'cloud' : 'remote')
-    } else if (block.mode === 'ssh') {
+    if (block.mode === 'ssh') {
       addSsh(block)
     } else if (block.mode === 'local' && block.savedSsh) {
       addSsh(block.savedSsh)
@@ -1591,66 +1322,13 @@ export function reconcileAppliedGlobalConnection(
   registry: ConnectionRegistry,
   config: Record<string, any>
 ): ConnectionRegistry {
-  const mode = config?.mode
-
-  if (!modeIsRemoteLike(mode)) {
-    if (mode === 'local') {
-      return { ...registry, primary: LOCAL_CONNECTION_ID, lastUsed: LOCAL_CONNECTION_ID }
-    }
-
-    // SSH registry identity is managed by its existing registry editor and
-    // migration path. Do not reinterpret or delete it here.
-    return registry
+  if (config?.mode === 'local') {
+    return { ...registry, primary: LOCAL_CONNECTION_ID, lastUsed: LOCAL_CONNECTION_ID }
   }
 
-  const block = config.remote && typeof config.remote === 'object' ? config.remote : {}
-  const url = normalizeRemoteBaseUrl(block.url)
-
-  const existing = registry.connections.find(connection => {
-    if (connection.kind !== 'remote' && connection.kind !== 'cloud') {
-      return false
-    }
-
-    try {
-      return normalizeRemoteBaseUrl(connection.url) === url
-    } catch {
-      return false
-    }
-  })
-
-  const kind: ConnectionKind = mode === 'cloud' ? 'cloud' : 'remote'
-
-  const hostLabel = hostLabelFromBaseUrl(url) || (kind === 'cloud' ? 'Beam Cloud' : 'Remote gateway')
-  const name = kind === 'cloud' ? String(block.name ?? existing?.name ?? '').trim() : ''
-
-  const label =
-    existing && (!name || existing.label !== hostLabel)
-      ? existing.label
-      : uniqueLabel(
-          name || hostLabel,
-          registry.connections.filter(connection => connection.id !== existing?.id).map(connection => connection.label)
-        )
-
-  const entry = normalizeConnectionInput(
-    {
-      id: existing?.id,
-      kind,
-      label,
-      url,
-      authMode: block.authMode,
-      token: block.token,
-      headers: block.headers,
-      org: block.org,
-      name
-    },
-    registry
-  )
-
-  return {
-    ...upsertConnection(registry, entry),
-    primary: entry.id,
-    lastUsed: entry.id
-  }
+  // SSH registry identity is managed by its existing registry editor and
+  // migration path. Do not reinterpret or delete it here.
+  return registry
 }
 
 /**
@@ -1758,43 +1436,7 @@ export function reconcileRegistryDrift(
     }
   }
 
-  if (!modeIsRemoteLike(config.mode)) {
-    return unchanged
-  }
-
-  const block = config.remote && typeof config.remote === 'object' ? config.remote : {}
-
-  let url = ''
-
-  try {
-    url = normalizeRemoteBaseUrl(block.url)
-  } catch {
-    // An unparseable v1 URL is not a route we can register. The v1 path keeps
-    // failing the way it already does; do not corrupt the registry over it.
-    return unchanged
-  }
-
-  if (!url) {
-    return unchanged
-  }
-
-  const alreadyRegistered = registry.connections.some(connection => {
-    if (connection.kind !== 'remote' && connection.kind !== 'cloud') {
-      return false
-    }
-
-    try {
-      return normalizeRemoteBaseUrl(connection.url) === url
-    } catch {
-      return false
-    }
-  })
-
-  if (alreadyRegistered) {
-    return unchanged
-  }
-
-  return { changed: true, registry: reconcileAppliedGlobalConnection(registry, config) }
+  return unchanged
 }
 
 /** Choose whether launch restores the explicit primary or the last-used source. */

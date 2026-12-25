@@ -30,11 +30,19 @@ _CONFIG_MUTATION_LOCK = LateState("_CONFIG_MUTATION_LOCK")
 
 @contextlib.contextmanager
 def config_write_scope(profile: Optional[str]):
-    """Profile scope, then the config mutation lock — the write-path nesting
-    every config-mutating handler uses."""
+    """Profile scope, then the config mutation locks — the write-path nesting
+    every config-mutating handler uses.
+
+    Acquiring ``beam_cli.config._CONFIG_LOCK`` inside ``_CONFIG_MUTATION_LOCK``
+    matches ``models.py``'s lock order and serializes full RMW spans with
+    callers outside ``web_routers`` (e.g. ``tui_gateway``, ``plugins``) that
+    only hold ``_CONFIG_LOCK``."""
+    from beam_cli.config import _CONFIG_LOCK
+
     with _profile_scope(profile):
         with _CONFIG_MUTATION_LOCK:
-            yield
+            with _CONFIG_LOCK:
+                yield
 
 
 async def scoped_to_thread(profile: Optional[str], fn: Callable[[], Any]) -> Any:

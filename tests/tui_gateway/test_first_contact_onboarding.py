@@ -13,7 +13,7 @@ import types
 
 import pytest
 
-from agent.onboarding import PROFILE_BUILD_FLAG, SETUP_OFFER_NOTE, profile_build_directive
+from agent.onboarding import PROFILE_BUILD_FLAG, profile_build_directive
 from beam_yaml import safe_dump, safe_load
 from tui_gateway import server
 
@@ -39,20 +39,6 @@ def onboarding_home(monkeypatch, tmp_path):
 
 def _stage(session, agent, history_empty):
     server._stage_first_contact_onboarding_note(session, agent, history_empty, "hello")
-
-
-def test_stages_setup_offer_on_first_contact(monkeypatch, onboarding_home):
-    """Fresh install + empty history under guest onboarding: the /initiate-setup offer is staged
-    on the agent and the offered flag is persisted before the turn runs."""
-    monkeypatch.setenv("BEAM_GUEST_ONBOARDING", "1")
-    monkeypatch.setattr(server, "_install_has_prior_sessions", lambda _s: False)
-
-    agent = types.SimpleNamespace()
-    _stage(_session(agent), agent, history_empty=True)
-
-    assert agent._gateway_turn_context_notes == SETUP_OFFER_NOTE.format(command="/initiate-setup")
-    loaded = safe_load((onboarding_home / "config.yaml").read_text())
-    assert loaded["onboarding"]["seen"][PROFILE_BUILD_FLAG] is True
 
 
 def test_stages_profile_build_offer_without_guest_onboarding(monkeypatch, onboarding_home):
@@ -145,7 +131,6 @@ def test_installs_prior_sessions_probe_counts_the_install(monkeypatch):
 
 def test_the_task_chat_setup_hands_off_to_gets_no_note(monkeypatch, onboarding_home):
     """start_chat marks the session it opens from setup; the prompt turn passes that on."""
-    monkeypatch.setenv("BEAM_GUEST_ONBOARDING", "1")
     monkeypatch.setattr(server, "_install_has_prior_sessions", lambda _s: False)
 
     agent = types.SimpleNamespace()

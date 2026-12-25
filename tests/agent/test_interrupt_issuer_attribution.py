@@ -6,6 +6,8 @@ the published ``_tool_interrupt_reason`` is the single source the exit reason is
 
 from __future__ import annotations
 
+import pytest
+
 import logging
 import threading
 
@@ -58,6 +60,7 @@ def test_human_stops_have_no_system_issuer():
         set_interrupt(False)
 
 
+@pytest.mark.skip(reason='gateway.platforms.api_server removed in refactor/two-surface-product (32e27c0b)')
 def test_gateway_lifecycle_producers_name_a_system_issuer():
     """Gateway stop, session eviction and an abandoned SSE run are system stops: none of them may fall
     through to the reason-less default that books ``interrupted_by_user`` (#112647)."""

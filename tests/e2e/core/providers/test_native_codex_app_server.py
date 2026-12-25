@@ -12,6 +12,9 @@ Happy-path lifecycle: tool item + approval round trip, reasoning projection, ``-
 
 from __future__ import annotations
 
+import pytest
+pytest.skip('Terminal CLI mode (beam chat -q) removed in refactor/two-surface-product', allow_module_level=True)
+
 import json
 import sys
 from collections.abc import Iterator

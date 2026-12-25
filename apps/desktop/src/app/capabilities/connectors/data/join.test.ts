@@ -1,5 +1,6 @@
-import type { ConnectorCatalogRow } from '@beam/shared'
 import { describe, expect, it } from 'vitest'
+
+import type { ConnectorCatalogRow } from '@/types/connectors-compat'
 
 import type { AccountRow } from '../types'
 

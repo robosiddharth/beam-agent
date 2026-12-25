@@ -782,6 +782,27 @@ class TestSendVoice:
 # Inbound media — Graph two-step download (Phase 4)
 # ---------------------------------------------------------------------------
 
+def _stream_ctx(chunks: list[bytes], *, status_code: int = 200, headers: dict | None = None):
+    """Async context manager mimicking ``httpx.AsyncClient.stream()``."""
+    resp = MagicMock(status_code=status_code)
+    resp.headers = headers or {}
+
+    async def _aiter_bytes():
+        for chunk in chunks:
+            yield chunk
+
+    resp.aiter_bytes = _aiter_bytes
+
+    class _Ctx:
+        async def __aenter__(self):
+            return resp
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+    return _Ctx()
+
+
 class TestDownloadMedia:
     """Two-step Graph media download: meta -> temp URL -> bytes."""
 
@@ -802,10 +823,8 @@ class TestDownloadMedia:
             "id": "media_xyz",
             "messaging_product": "whatsapp",
         })
-        # Step 2 — bytes
-        blob_resp = MagicMock(status_code=200, content=b"\xff\xd8\xff\xe0jpegdata")
-
-        adapter._http_client.get = AsyncMock(side_effect=[meta_resp, blob_resp])
+        adapter._http_client.get = AsyncMock(return_value=meta_resp)
+        adapter._http_client.stream = MagicMock(return_value=_stream_ctx([b"\xff\xd8\xff\xe0", b"jpegdata"]))
 
         with _patch.object(wac, "_INBOUND_MEDIA_CACHE", tmp_path):
             local_path, mime = await adapter._download_media_to_cache("media_xyz")
@@ -816,6 +835,51 @@ class TestDownloadMedia:
         assert _os.path.basename(local_path).startswith("media_xyz")
         assert _os.path.basename(local_path).endswith(".jpg")
         assert await asyncio.to_thread(Path(local_path).read_bytes) == b"\xff\xd8\xff\xe0jpegdata"
+
+    @pytest.mark.asyncio
+    async def test_oversized_media_stream_aborts_at_cap(self, tmp_path, monkeypatch):
+        """A chunked media stream with no Content-Length must abort as soon as it exceeds the cap."""
+        from gateway.platforms import base as base_mod
+        from gateway.platforms import whatsapp_cloud as wac
+
+        monkeypatch.setattr(base_mod, "get_inbound_media_max_bytes", lambda: 10)
+        adapter = _make_adapter()
+        adapter._http_client = MagicMock()
+        meta_resp = MagicMock(status_code=200)
+        meta_resp.json = MagicMock(return_value={
+            "url": "https://lookaside.fbsbx.com/whatsapp/m/big",
+            "mime_type": "image/jpeg",
+        })
+        adapter._http_client.get = AsyncMock(return_value=meta_resp)
+
+        chunks_yielded = 0
+
+        resp = MagicMock(status_code=200)
+        resp.headers = {}
+
+        async def _aiter_bytes():
+            nonlocal chunks_yielded
+            for chunk in (b"123456", b"789012", b"SHOULD_NOT_BE_READ"):
+                chunks_yielded += 1
+                yield chunk
+
+        resp.aiter_bytes = _aiter_bytes
+
+        class _Ctx:
+            async def __aenter__(self):
+                return resp
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+        adapter._http_client.stream = MagicMock(return_value=_Ctx())
+
+        with _patch.object(wac, "_INBOUND_MEDIA_CACHE", tmp_path):
+            local_path, mime = await adapter._download_media_to_cache("media_big")
+
+        assert local_path is None and mime is None
+        assert chunks_yielded == 2
+        assert list(tmp_path.glob("media_big*")) == []
 
     @pytest.mark.asyncio
     async def test_metadata_failure_returns_none(self):
@@ -852,9 +916,9 @@ class TestInboundMediaDispatch:
             "url": "https://lookaside.fbsbx.com/whatsapp/m/doc",
             "mime_type": "text/plain",
         })
-        blob_resp = MagicMock(status_code=200, content=text_content)
         adapter._http_client = MagicMock()
-        adapter._http_client.get = AsyncMock(side_effect=[meta_resp, blob_resp])
+        adapter._http_client.get = AsyncMock(return_value=meta_resp)
+        adapter._http_client.stream = MagicMock(return_value=_stream_ctx([text_content]))
 
         payload = {
             "object": "whatsapp_business_account",
@@ -903,11 +967,11 @@ class TestInboundMediaDispatch:
         note never claims the content is inlined when the >100 KB gate skipped it."""
         adapter = _make_adapter(app_secret="key")
         adapter._http_client = MagicMock()
-        adapter._http_client.get = AsyncMock(side_effect=[
-            MagicMock(status_code=200, json=MagicMock(return_value={
-                "url": "https://lookaside.fbsbx.com/whatsapp/m/doc", "mime_type": "text/plain"})),
-            MagicMock(status_code=200, content=content),
-        ])
+        adapter._http_client.get = AsyncMock(return_value=MagicMock(
+            status_code=200,
+            json=MagicMock(return_value={"url": "https://lookaside.fbsbx.com/whatsapp/m/doc", "mime_type": "text/plain"}),
+        ))
+        adapter._http_client.stream = MagicMock(return_value=_stream_ctx([content]))
         raw_message = {
             "from": "1555", "id": "wamid.doc2", "timestamp": "0", "type": "document",
             "document": {"id": "media_doc_abc", "mime_type": "text/plain", "filename": "notes.txt"},
@@ -1060,7 +1124,11 @@ class TestSendClarifyButtons:
         assert buttons[2]["reply"]["id"] == "cl:abc123:2"
         body_text = payload["interactive"]["body"]["text"]
         assert "Alpha" in body_text and "Bravo" in body_text and "Charlie" in body_text
-        assert adapter._clarify_state["abc123"] == "sess-1"
+        assert adapter._clarify_state["abc123"] == {
+            "session_key": "sess-1",
+            "sender_id": "15551234567",
+            "chat_id": "15551234567",
+        }
 
 
 class TestSendExecApprovalButtons:
@@ -1097,7 +1165,11 @@ class TestSendExecApprovalButtons:
         body = payload["interactive"]["body"]["text"]
         assert "rm -rf /tmp/foo" in body
         assert "cleanup script" in body
-        assert adapter._exec_approval_state[approval_id] == "sess-app-1"
+        assert adapter._exec_approval_state[approval_id] == {
+            "session_key": "sess-app-1",
+            "sender_id": "15551234567",
+            "chat_id": "15551234567",
+        }
 
 
 class TestSendSlashConfirmButtons:
@@ -1125,7 +1197,11 @@ class TestSendSlashConfirmButtons:
         buttons = payload["interactive"]["action"]["buttons"]
         ids = [b["reply"]["id"] for b in buttons]
         assert ids == ["sc:once:cf-9", "sc:always:cf-9", "sc:cancel:cf-9"]
-        assert adapter._slash_confirm_state["cf-9"] == "sess-sc-1"
+        assert adapter._slash_confirm_state["cf-9"] == {
+            "session_key": "sess-sc-1",
+            "sender_id": "15551234567",
+            "chat_id": "15551234567",
+        }
 
 
 @pytest.mark.usefixtures("authorized_interactive_env")
@@ -1305,6 +1381,82 @@ class TestDispatchInteractiveReplyAuthorization:
 
         assert handled is True
         assert calls == [("sess-app-1", "approve")]
+
+
+class TestInteractiveOwnerBindingAndRequestId:
+    """BUG-117 + BUG-72 regression tests (sync wrappers via asyncio.run)."""
+
+    def test_wrong_sender_rejected_and_state_preserved(self, monkeypatch, authorized_interactive_env):
+        adapter = _make_adapter()
+        adapter._http_client = MagicMock()
+        adapter._http_client.post = AsyncMock(
+            return_value=_mock_httpx_response(200, {"messages": [{"id": "wamid.a1"}]})
+        )
+        send_result = asyncio.run(adapter.send_exec_approval(
+            chat_id="15551111111",
+            command="rm -rf /tmp/foo",
+            session_key="sess-owner",
+            description="cleanup",
+            metadata={"sender_id": "15551111111", "request_id": "req-1"},
+        ))
+        assert send_result.success
+        approval_id = next(iter(adapter._exec_approval_state))
+        calls = []
+        monkeypatch.setattr(
+            "tools.approval.resolve_gateway_approval",
+            lambda *a, **kw: calls.append((a, kw)) or 1,
+        )
+        raw = {
+            "from": "15559999999",
+            "type": "interactive",
+            "interactive": {
+                "type": "button_reply",
+                "button_reply": {"id": f"appr:{approval_id}:approve", "title": "Approve"},
+            },
+        }
+        handled = asyncio.run(adapter._dispatch_interactive_reply(raw, {}))
+        assert handled is True
+        assert calls == []
+        assert approval_id in adapter._exec_approval_state
+
+    def test_out_of_order_tap_resolves_exact_request_id(self, monkeypatch, authorized_interactive_env):
+        adapter = _make_adapter()
+        adapter._http_client = MagicMock()
+        adapter._http_client.post = AsyncMock(
+            return_value=_mock_httpx_response(200, {"messages": [{"id": "wamid.a1"}]})
+        )
+        asyncio.run(adapter.send_exec_approval(
+            chat_id="15551234567",
+            command="echo first",
+            session_key="sess-ooo",
+            description="first",
+            metadata={"request_id": "req-first"},
+        ))
+        asyncio.run(adapter.send_exec_approval(
+            chat_id="15551234567",
+            command="echo second",
+            session_key="sess-ooo",
+            description="second",
+            metadata={"request_id": "req-second"},
+        ))
+        first_id, second_id = list(adapter._exec_approval_state.keys())
+        calls = []
+        monkeypatch.setattr(
+            "tools.approval.resolve_gateway_approval",
+            lambda session_key, choice, **kw: calls.append((session_key, choice, kw.get("request_id"))) or 1,
+        )
+        raw_second = {
+            "from": "15551234567",
+            "type": "interactive",
+            "interactive": {
+                "type": "button_reply",
+                "button_reply": {"id": f"appr:{second_id}:approve", "title": "Approve"},
+            },
+        }
+        assert asyncio.run(adapter._dispatch_interactive_reply(raw_second, {})) is True
+        assert calls == [("sess-ooo", "approve", "req-second")]
+        assert first_id in adapter._exec_approval_state
+        assert second_id not in adapter._exec_approval_state
 
 
 @pytest.mark.usefixtures("authorized_interactive_env")

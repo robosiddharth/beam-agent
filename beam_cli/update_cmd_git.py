@@ -27,7 +27,7 @@ _ORPHAN_RESCUE_REF_MAX_AGE_DAYS = 30
 _GIT_TEXT_KW = dict(capture_output=True, text=True, encoding="utf-8", errors="replace",
                    creationflags=windows_hide_flags())
 _BAR = "=" * 68
-_UPSTREAM_ADD_CMD = "git remote add upstream https://github.com/robosiddharth/beam-agent.git"
+_UPSTREAM_ADD_CMD = "git remote add upstream <repo-url>"
 
 
 def _git_ok(git_cmd, args, cwd, **kw) -> bool:
@@ -85,7 +85,6 @@ def _prune_orphan_rescue_refs(
     those objects include a full working-tree snapshot (the autostash orphan commit), which can be multi-GB
     when the tree holds large stray files. See #87694.
     """
-    from beam_cli.update_cmd_git import _git_run
     with suppress(OSError):
         stale: set[str] = set()
         for kind in ("orphan", "diverged", "detached"):
@@ -183,7 +182,6 @@ def _assess_parked_branch_switch(git_cmd: list[str], cwd: Path, current_branch: 
     - (False, "disabled"|"dirty"|"unverifiable") — caller must NOT touch the branch. Dirty is the
       genuinely unsafe case: uncommitted work riding an autostash across branches.
     A config read failure must not disable the safety checks: fall through with the default."""
-    from beam_cli.update_cmd_git import _git_run
     try:
         from beam_cli.config import load_config
         _update_cfg = (load_config() or {}).get("updates", {})
@@ -269,10 +267,8 @@ def _print_parked_branch_kept_notice(current_branch: str, target_branch: str, un
     )
 
 
-OFFICIAL_REPO_URLS = {
-    "https://github.com/robosiddharth/beam-agent.git",
-}
-OFFICIAL_REPO_URL = "https://github.com/robosiddharth/beam-agent.git"
+OFFICIAL_REPO_URLS: set[str] = set()
+OFFICIAL_REPO_URL = ""
 SKIP_UPSTREAM_PROMPT_FILE = ".skip_upstream_prompt"
 
 
@@ -358,7 +354,7 @@ def _offer_upstream_remote(git_cmd: list[str], cwd: Path, *, assume_yes: bool, i
     if not _add_upstream_remote(git_cmd, cwd):
         print("  ✗ Failed to add upstream remote. Skipping upstream sync.")
         return False
-    print("  ✓ Added upstream: https://github.com/robosiddharth/beam-agent.git")
+    print(f"  ✓ Added upstream: {OFFICIAL_REPO_URL or 'configured upstream'}")
     return True
 
 
@@ -517,7 +513,7 @@ _FETCH_FAILURE_RULES = (
     # key (or lack of one) was the cause (#82169).
     (lambda s: "Permission denied (publickey)" in s or "Host key verification failed" in s,
      "✗ SSH authentication failed — check your SSH key is added to GitHub, or switch"
-     " `origin` to HTTPS: `git remote set-url origin https://github.com/robosiddharth/beam-agent.git`"),
+     " `origin` to HTTPS with `git remote set-url origin <https-repo-url>`"),
 )
 
 
@@ -652,7 +648,6 @@ def _discard_lockfile_churn(git_cmd, repo_root, *, checkout_move=None):
     lock that is the root or ANY workspace ``package.json`` (reverting it under a dirty ``apps/desktop``
     manifest desyncs spec and lock and every later ``npm ci`` fails, #112378); a nested lock is kept only
     with its sibling manifest. Best-effort."""
-    from beam_cli.update_cmd_git import _git_run
     with suppress(Exception):
         diff = _git_run(git_cmd, ["diff", "--name-only"], repo_root)
         if diff.returncode != 0:
@@ -691,7 +686,6 @@ def _normalize_managed_eol(git_cmd, repo_root, *, checkout_move=None):
     reuses its build-pinned ``install.ps1`` forever — so ``beam update``, which ships with the checkout
     itself, is the only path left that can fix them. See #67730.
     """
-    from beam_cli.update_cmd_git import _git_run
     from beam_cli.update_custody import run_git
     # -c, not config: evaluate the tree as it WOULD look pinned, persisting nothing.
     probe = git_cmd + ["-c", "core.autocrlf=false"]

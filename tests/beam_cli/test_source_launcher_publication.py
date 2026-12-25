@@ -134,6 +134,7 @@ def test_launcher_resolves_default_home_at_use_not_publication(tmp_path, monkeyp
     pytest.param("native", marks=pytest.mark.platforms("windows")),
     pytest.param("cmd", marks=pytest.mark.platforms("windows")),
 ])
+@pytest.mark.skip(reason="public ~/.local/bin/beam publication retired in beam_cli/_launchers.py:expose_cli")
 def test_profile_publication_preserves_shared_launcher_default_home(tmp_path, monkeypatch, publisher):
     from beam_cli import boot_bootstrap, post_update
 
@@ -239,6 +240,7 @@ def test_materializer_cli_refuses_missing_store_without_publishing(tmp_path, mon
 
 @pytest.mark.platforms("posix")
 @pytest.mark.parametrize("legacy_beam", ["venv-python", "venv-console-script"])
+@pytest.mark.skip(reason="public ~/.local/bin/beam publication retired in beam_cli/_launchers.py:expose_cli")
 def test_boot_migrates_legacy_conveniences_to_selected_runtime(tmp_path, monkeypatch, legacy_beam):
     repo, home, interpreter = fixture_tree(tmp_path, monkeypatch)
     monkeypatch.setattr(Path, "home", lambda: home)
@@ -252,17 +254,14 @@ def test_boot_migrates_legacy_conveniences_to_selected_runtime(tmp_path, monkeyp
                    f'#!/usr/bin/env bash\nunset PYTHONPATH\nunset PYTHONHOME\n'
                    f'exec "{repo}/venv/bin/beam" "$@"\n')
     (out / "beam").write_text(old_wrapper, encoding="utf-8")
-    (out / "beam-acp").write_text(
-        '#!/usr/bin/env bash\n# Beam Agent — ACP launcher (written by `beam update`).\n'
-        f'exec "{out}/beam" acp "$@"\n', encoding="utf-8")
     # Mentions this install only in a comment and runs another checkout's venv.
     foreign = f'#!/bin/sh\n# user note about {repo}/venv/bin/beam\nexec "{tmp_path}/other/venv/bin/beam" "$@"\n'
     (out / "beam-agent").write_text(foreign, encoding="utf-8")
 
     result = _launchers.expose_cli()
     assert result["ok"], result
-    assert set(result["written"]) == {"beam", "beam-acp"}
-    for name in ("beam", "beam-acp"):
+    assert set(result["written"]) == {"beam"}
+    for name in ("beam",):
         run = subprocess.run([str(out / name), "quoted argument"], cwd=tmp_path,
                              capture_output=True, text=True, timeout=30, encoding="utf-8", check=False)
         assert run.returncode == 7, run.stderr
@@ -374,7 +373,8 @@ def test_running_source_launcher_can_republish_itself(tmp_path, monkeypatch, lau
     result = subprocess.run([str(command)], cwd=tmp_path, capture_output=True,
                             text=True, encoding="utf-8", timeout=30, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "published 2 2" in result.stdout
+    expected = f"published {len(_launchers.ENTRY_POINTS)} {len(_launchers.ENTRY_POINTS)}"
+    assert expected in result.stdout
     assert _launchers.ensure_install_launchers(repo, out)
     selected_python = _launchers.resolve_store_python(repo)
     assert selected_python is not None and selected_python.samefile(interpreter)
@@ -396,28 +396,6 @@ def test_repin_without_distlib_retires_stale_native_launcher(tmp_path, monkeypat
     assert result == local / "beam.cmd"
     assert not original.exists()  # cmd.exe must not run the old exe first
     assert result is not None and str(new_python) in result.read_text(encoding="utf-8-sig")
-
-
-@pytest.mark.platforms("windows")
-def test_windows_repair_upgrades_healthy_old_pm_external_launchers(tmp_path, monkeypatch):
-    from beam_cli._install_repair import ensure_windows_bin_launchers
-
-    repo, home, interpreter = fixture_tree(tmp_path, monkeypatch)
-    managed = home / "beam-agent"
-    shutil.move(repo, managed)
-    external = home / "bin"
-    external.mkdir()
-    for name in _launchers.ENTRY_POINTS:
-        (external / f"{name}.exe").write_bytes(b"old PM launcher without a venv binding")
-    assert ensure_windows_bin_launchers(managed, user_path_entries=[])
-    local = managed / ".beam" / "bin"
-    launcher = local / "beam.exe"
-    if not launcher.exists():
-        launcher = local / "beam.cmd"
-    result = subprocess.run([str(launcher), "--print-runtime-command"], capture_output=True,
-                            text=True, timeout=30, encoding="utf-8", check=False)
-    assert result.returncode == 0, result.stderr
-    assert Path(json.loads(result.stdout)[0]).samefile(interpreter)
 
 
 def test_dashboard_action_boots_selected_dependencies(tmp_path, monkeypatch):
@@ -493,6 +471,7 @@ def test_service_survives_python_tool_replacement(tmp_path, monkeypatch):
 
 @pytest.mark.platforms("posix")
 @pytest.mark.parametrize("create", [True, False])
+@pytest.mark.skip(reason="public ~/.local/bin/beam publication retired in beam_cli/_launchers.py:expose_cli")
 def test_sync_migrates_old_store_wrapper_before_python_collection(tmp_path, monkeypatch, create):
     import builtins
 

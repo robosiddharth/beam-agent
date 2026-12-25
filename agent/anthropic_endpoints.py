@@ -104,30 +104,13 @@ def _is_deepseek_anthropic_endpoint(base_url: str | None) -> bool:
     return base_url_host_matches(base_url or "", "api.deepseek.com") and "/anthropic" in _normalized_lower(base_url)
 
 
-def _is_beam_portal_endpoint(base_url: str | None) -> bool:
-    """Beam Portal's Anthropic Messages route (Bearer JWT, verbatim catalog ids, native
-    thinking-signature replay). Trusted hosts only: prod ``inference-api.`` or the
-    operator-set ``BEAM_INFERENCE_BASE_URL`` host (exact hostname equality, so neither lookalike
-    domains nor sibling hosts of the override match)."""
-    if base_url_host_matches(base_url or "", "inference-api.beam.eco"):
-        return True
-    try:
-        from beam_cli.auth import _beam_inference_env_override
-        override = _beam_inference_env_override()
-    except Exception:
-        return False
-    override_host = base_url_hostname(override) if override else ""
-    return bool(override_host) and base_url_hostname(base_url or "") == override_host
-
-
 def _requires_bearer_auth(base_url: str | None) -> bool:
     """Providers needing ``Authorization: Bearer`` instead of ``x-api-key``: MiniMax, Azure AI
-    Foundry, Palantir Foundry's LLM proxy, CommandCode, Beam Portal. Palantir/CommandCode use
+    Foundry, Palantir Foundry's LLM proxy, CommandCode. Palantir/CommandCode use
     hostname matching (not substring) so ``evil.com/palantirfoundry`` paths don't trigger it."""
     normalized = _normalized_lower(base_url)
     return (
-        _is_beam_portal_endpoint(base_url)
-        or normalized.startswith(_MINIMAX_ANTHROPIC_PREFIXES)
+        normalized.startswith(_MINIMAX_ANTHROPIC_PREFIXES)
         or "azure.com" in normalized
         or base_url_host_matches(normalized, "palantirfoundry.com")
         or base_url_host_matches(normalized, "api.commandcode.ai")

@@ -161,6 +161,19 @@ def normalize_response_for_agent(agent: Any, response: Any) -> Any:
     return agent._get_transport().normalize_response(response)
 
 
+def rollback_unpersisted_to_last_assistant(
+    agent: Any, messages: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Roll back to before the last assistant row unless the dropped suffix already holds
+    durable SQLite rows (append-only DB cannot un-write them)."""
+    from agent.context_compressor import _DB_PERSISTED_MARKER
+
+    rolled_back = agent._get_messages_up_to_last_assistant(messages)
+    if any(isinstance(m, dict) and m.get(_DB_PERSISTED_MARKER) for m in messages[len(rolled_back):]):
+        return messages
+    return rolled_back
+
+
 def partial_result(
     messages: list[dict[str, Any]], api_call_count: int, final_response: str,
     error: Optional[str] = None, *, failed: bool = False, compression_exhausted: bool = False,
@@ -236,9 +249,10 @@ class _Trunc(TruncationVerdict):
         agent = self.agent
         if cleanup:
             agent._cleanup_task_resources(self.effective_task_id)
-        agent._persist_session(self.messages, self.conversation_history)
+        target_messages = self.messages if result_messages is None else result_messages
+        agent._persist_session(target_messages, self.conversation_history)
         return self.done("return", stamp_failure(partial_result(
-            self.messages if result_messages is None else result_messages, self.api_call_count,
+            target_messages, self.api_call_count,
             final_response, error, failed=failed, compression_exhausted=compression_exhausted,
         ), *failure))
 
@@ -281,7 +295,7 @@ def _content_filter_fallback(st: _Trunc, _retry: TurnRetryState) -> Optional[Tru
         # Roll partial content back to the last clean turn so the fallback gets a
         # coherent continuation point; unmark survivors (their text left the partial).
         if st.truncated_response_parts:
-            st.messages = agent._get_messages_up_to_last_assistant(st.messages)
+            st.messages = rollback_unpersisted_to_last_assistant(agent, st.messages)
         for _frag in st.messages:
             if isinstance(_frag, dict):
                 _frag.pop("_length_continuation_fragment", None)
@@ -533,8 +547,10 @@ def recover_from_truncation(
 
     if len(messages) > 1:
         agent._vprint(f"{agent.log_prefix}   ⏪ Rolling back to last complete assistant turn", diagnostic=True)
+        rolled_back = rollback_unpersisted_to_last_assistant(agent, messages)
+        st.messages = rolled_back
         return st.end_turn(
-            _TRUNCATED_FINAL, result_messages=agent._get_messages_up_to_last_assistant(messages)
+            _TRUNCATED_FINAL, result_messages=rolled_back
         )
     # First message was truncated - mark as failed
     agent._flush_status_buffer()

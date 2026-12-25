@@ -22,6 +22,9 @@ is gone); nothing is left pending; the turn completes with the model's final rep
 
 from __future__ import annotations
 
+import pytest
+pytest.skip('beam serve requires Desktop ownership and CLI mode removed in refactor/two-surface-product', allow_module_level=True)
+
 import json
 import re
 import sys

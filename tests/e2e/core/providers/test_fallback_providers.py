@@ -17,6 +17,9 @@ Proven here:
 
 from __future__ import annotations
 
+import pytest
+pytest.skip('Terminal CLI mode (beam chat -q / beam -z) removed in refactor/two-surface-product', allow_module_level=True)
+
 import base64
 import json
 import socket

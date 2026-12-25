@@ -1383,3 +1383,76 @@ class TestRecentSentTimestampRing:
         adapter._track_sent_timestamp({"timestamp": 3})
         # Both 1 and 2 should be evicted on TTL, only 3 remains
         assert list(adapter._recent_sent_timestamps.keys()) == [3]
+
+
+class TestSignalAttachmentPreDecodeCap:
+    """Oversized base64 attachments must be rejected before decoding."""
+
+    @pytest.mark.asyncio
+    async def test_oversized_base64_rejected_before_decode(self, monkeypatch):
+        import gateway.platforms.signal as sig_mod
+
+        adapter = _make_signal_adapter(monkeypatch)
+        monkeypatch.setattr(sig_mod, "SIGNAL_MAX_ATTACHMENT_SIZE", 64)
+        # 120 raw bytes -> 160 base64 chars (> ((64 + 2) // 3) * 4 == 88)
+        oversized_b64 = base64.b64encode(b"A" * 120).decode()
+        adapter._rpc, _ = _stub_rpc({"data": oversized_b64})
+
+        decode_called = False
+        real_decode = base64.b64decode
+
+        def _spy_decode(*args, **kwargs):
+            nonlocal decode_called
+            decode_called = True
+            return real_decode(*args, **kwargs)
+
+        monkeypatch.setattr(sig_mod.base64, "b64decode", _spy_decode)
+        path, ext = await adapter._fetch_attachment("att-big")
+
+        assert path is None and ext == ""
+        assert decode_called is False
+
+    @pytest.mark.asyncio
+    async def test_line_wrapped_near_limit_base64_accepted(self, monkeypatch):
+        from unittest.mock import AsyncMock
+        import gateway.platforms.signal as sig_mod
+
+        adapter = _make_signal_adapter(monkeypatch)
+        monkeypatch.setattr(sig_mod, "SIGNAL_MAX_ATTACHMENT_SIZE", 64)
+        payload = b"\x89PNG\r\n\x1a\n" + b"X" * 56  # exactly 64 bytes
+        b64 = base64.b64encode(payload).decode()
+        # Wrap at 76 chars with CRLF so raw len > max_b64_len (88) while compact len == 88.
+        wrapped = "\r\n".join(b64[i:i + 76] for i in range(0, len(b64), 76))
+        assert len(wrapped) > ((64 + 2) // 3) * 4
+
+        adapter._rpc, _ = _stub_rpc({"data": wrapped})
+        monkeypatch.setattr(sig_mod, "cache_image_from_bytes_async", AsyncMock(return_value="/tmp/img.png"))
+        path, ext = await adapter._fetch_attachment("att-wrapped")
+        assert path == "/tmp/img.png" and ext == ".png"
+
+
+class TestSignalBackgroundTaskCleanup:
+    @pytest.mark.asyncio
+    async def test_disconnect_cancels_and_discards_tracked_background_tasks(self, monkeypatch):
+        adapter = _make_signal_adapter(monkeypatch)
+        cancelled = []
+
+        class _HangingResp:
+            is_stream_consumed = False
+
+            async def aclose(self):
+                try:
+                    await asyncio.sleep(60)
+                except asyncio.CancelledError:
+                    cancelled.append("sse_close")
+                    raise
+
+        adapter._sse_response = _HangingResp()
+        adapter._force_reconnect()
+        await asyncio.sleep(0)
+        assert len(adapter._background_tasks) == 1
+
+        await adapter.disconnect()
+
+        assert cancelled == ["sse_close"]
+        assert not adapter._background_tasks

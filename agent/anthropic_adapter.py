@@ -19,7 +19,7 @@ from utils import normalize_proxy_env_vars
 from agent.anthropic_credentials import _is_oauth_token, anthropic_route_is_oauth, is_native_anthropic_host
 from agent.anthropic_endpoints import (
     _base_url_needs_context_1m_beta, _is_azure_anthropic_endpoint, _is_kimi_coding_endpoint,
-    _is_minimax_anthropic_endpoint, _is_beam_portal_endpoint, _is_opencode_endpoint,
+    _is_minimax_anthropic_endpoint, _is_opencode_endpoint,
     _is_third_party_anthropic_endpoint, _model_name_is_kimi_family, _normalize_base_url_text,
     _requires_bearer_auth,
 )
@@ -664,10 +664,7 @@ def build_anthropic_kwargs(
     ``fast_mode`` adds ``extra_body.speed="fast"`` plus the fast-mode beta on native Anthropic only."""
     system, anthropic_messages = convert_messages_to_anthropic(messages, base_url=base_url, model=model)
     anthropic_tools = convert_tools_to_anthropic(tools) if tools else []
-    # Beam Portal routes on its own catalog ids (``anthropic/claude-opus-4.8``); normalizing would
-    # make the model unresolvable there (prefix AND dots kept).
-    if not _is_beam_portal_endpoint(base_url):
-        model = normalize_model_name(model, preserve_dots=preserve_dots)
+    model = normalize_model_name(model, preserve_dots=preserve_dots)
     # Non-positive/non-finite values fail locally instead of 400-ing upstream.
     effective_max_tokens = _resolve_anthropic_messages_max_tokens(max_tokens, model, context_length=context_length)
     if context_length and effective_max_tokens > context_length:
@@ -830,9 +827,14 @@ def _stream_final_message(stream_fn, api_kwargs, log_prefix, on_stream_event, on
         stop_details = None
         saw_message_stop = False
         for event in stream:
-            if getattr(event, "type", None) == "message_stop":
+            event_type = getattr(event, "type", None)
+            if event_type == "error":
+                err = getattr(event, "error", None)
+                err_msg = getattr(err, "message", None) or (err.get("message") if isinstance(err, dict) else None) or str(err or "unknown error")
+                raise RuntimeError(f"Anthropic Messages stream error: {err_msg}")
+            if event_type == "message_stop":
                 saw_message_stop = True
-            if getattr(event, "type", None) == "message_delta":
+            if event_type == "message_delta":
                 details = getattr(getattr(event, "delta", None), "stop_details", None)
                 if details is not None:
                     stop_details = details
@@ -852,6 +854,12 @@ def _stream_final_message(stream_fn, api_kwargs, log_prefix, on_stream_event, on
                 "Anthropic Messages stream ended before message_stop (possible upstream stream drop)."
             )
         message = stream.get_final_message()
+        if getattr(message, "stop_reason", None) is None and any(
+            getattr(block, "type", None) == "tool_use" for block in (getattr(message, "content", None) or [])
+        ):
+            raise EmptyStreamError(
+                "Anthropic Messages stream ended with no stop_reason while a tool_use block was incomplete."
+            )
         if stop_details is not None:
             message.stop_details = stop_details
         return message

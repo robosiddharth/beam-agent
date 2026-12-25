@@ -1,0 +1,27 @@
+{
+  "description": "Execute an action in any connected external app (e.g. send a Slack message, create a GitHub issue, send an email, search Notion pages).",
+  "name": "composio_execute",
+  "parameters": {
+    "properties": {
+      "action": {
+        "description": "Specific action to perform in that app (e.g. 'slack_send_message', 'github_create_issue')",
+        "type": "string"
+      },
+      "app": {
+        "description": "App slug (e.g. 'slack', 'github', 'gmail')",
+        "type": "string"
+      },
+      "params": {
+        "description": "Parameters for the action.",
+        "properties": {},
+        "required": [],
+        "type": "object"
+      }
+    },
+    "required": [
+      "app",
+      "action"
+    ],
+    "type": "object"
+  }
+}

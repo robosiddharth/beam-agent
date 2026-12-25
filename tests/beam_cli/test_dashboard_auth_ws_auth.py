@@ -182,7 +182,7 @@ def _fake_ws(
     *,
     query: dict,
     client_host: str = "127.0.0.1",
-    path: str = "/api/pty",
+    path: str = "/api/ws",
     protocols: tuple[str, ...] = (),
 ):
     """Build a stand-in for starlette.WebSocket good enough for _ws_auth_ok."""

@@ -16,6 +16,9 @@ Scenarios run concurrently (one fake + one hermetic home each) in a module fixtu
 
 from __future__ import annotations
 
+import pytest
+pytest.skip('Terminal CLI mode (beam chat -q / beam -z) removed in refactor/two-surface-product', allow_module_level=True)
+
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path

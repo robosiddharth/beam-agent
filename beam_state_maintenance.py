@@ -304,20 +304,28 @@ class SessionMaintenanceMixin:
             return 0
         cutoff = time.time() - float(idle_days) * 86400.0
         pin_clause = f"AND {_not_pinned_sql()}" if exclude_pinned else ""
-        rows = self._read_all(
-            f"""
-            SELECT s.id FROM sessions s
-            WHERE s.archived = 0
-              AND COALESCE(s.end_reason, '') <> 'compression'
-              {pin_clause}
-              AND NOT (COALESCE(s.hidden, 0) <> 0 AND COALESCE(s.title, '') = ?)
-              AND {_LAST_ACTIVE_SQL} < ?
-            ORDER BY s.started_at ASC
-            """, (self.CANONICAL_BOT_CHAT_TITLE, cutoff))
-        for row in rows:
-            # Sweep provenance: a later compression/resume of this lineage un-hides it (#117713).
-            self._auto_archive_lineage(row[0])
-        return len(rows)
+        def _do(conn):
+            from beam_state_sessions import _LINEAGE_CTE_SQL
+            rows = conn.execute(
+                f"""
+                SELECT s.id FROM sessions s
+                WHERE s.archived = 0
+                  AND COALESCE(s.end_reason, '') <> 'compression'
+                  {pin_clause}
+                  AND NOT (COALESCE(s.hidden, 0) <> 0 AND COALESCE(s.title, '') = ?)
+                  AND {_LAST_ACTIVE_SQL} < ?
+                ORDER BY s.started_at ASC
+                """, (self.CANONICAL_BOT_CHAT_TITLE, cutoff)).fetchall()
+            for row in rows:
+                # Sweep provenance: a later compression/resume of this lineage un-hides it (#117713).
+                conn.execute(
+                    _LINEAGE_CTE_SQL + """
+                    UPDATE sessions
+                    SET archived = 1, auto_archived = CASE WHEN archived = 0 THEN 1 ELSE auto_archived END
+                    WHERE id IN (SELECT id FROM lineage)
+                    """, (row[0], row[0]))
+            return len(rows)
+        return self._execute_write(_do)
 
     def prune_sessions(self, older_than_days: Optional[float] = 90, source: str | None = None,
                        sessions_dir: Optional[Path] = None, exclude_active_write_guards: bool = False,
@@ -407,15 +415,27 @@ class SessionMaintenanceMixin:
             self._raise_if_db_replaced()
             if self._conn is None:
                 self._reopen_after_close_locked(context="write")
+            if self._conn.in_transaction:
+                self._conn.rollback()
             # PASSIVE, not TRUNCATE: a manual `beam sessions vacuum` runs in a transient CLI
             # process; a TRUNCATE reset here would race a live gateway writer.
             self._try_checkpoint("PASSIVE", "WAL checkpoint (PASSIVE) before VACUUM failed: %s")
-            self._conn.execute("VACUUM")
+            if self._conn.in_transaction:
+                self._conn.rollback()
+            try:
+                self._conn.execute("VACUUM")
+            except BaseException:
+                if self._conn.in_transaction:
+                    try:
+                        self._conn.rollback()
+                    except Exception:
+                        pass
+                raise
             # VACUUM rewrites every page THROUGH the WAL; without this TRUNCATE a 3 GB DB leaves a 3 GB -wal.
             self._try_checkpoint("TRUNCATE", "WAL checkpoint (TRUNCATE) after VACUUM failed: %s")
             # TRUNCATE may replace the WAL inode; adopt the new sidecars so the
             # write-path generation guard does not halt this connection.
-            self._record_db_file_identity()
+            self._record_db_file_identity_locked()
         return optimized
 
     def maybe_auto_prune_and_vacuum(

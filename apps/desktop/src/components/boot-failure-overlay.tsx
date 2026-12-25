@@ -8,9 +8,8 @@ import { DialogPortalContainerContext } from '@/components/ui/dialog-portal-cont
 import { ErrorIcon } from '@/components/ui/error-state'
 import { Loader } from '@/components/ui/loader'
 import { LogView } from '@/components/ui/log-view'
-import type { DesktopConnectionConfig, DesktopOauthLoginResult } from '@/global'
+import type { DesktopConnectionConfig } from '@/global'
 import { useI18n } from '@/i18n'
-import { reestablishCloudAgentSession } from '@/lib/cloud-agent-session'
 import { DESKTOP_DOCS_URL } from '@/lib/docs'
 import { openExternalLink } from '@/lib/external-link'
 import {
@@ -20,24 +19,16 @@ import {
   ExternalLink,
   FileText,
   Loader2,
-  LogIn,
   RefreshCw,
   SlidersHorizontal,
   Wrench
 } from '@/lib/icons'
 import { $desktopBoot } from '@/store/boot'
-import { notify, notifyError } from '@/store/notifications'
+import { notifyError } from '@/store/notifications'
 import { $desktopOnboarding } from '@/store/onboarding'
 
 import { classifyLocalBootFailure, type LocalBootFailureCopy, localBootFailureCopy } from './boot-failure-cause'
-import type { RemoteReauth } from './boot-failure-reauth'
-import {
-  deriveProviderShape,
-  isRemoteConfig,
-  isRemoteReauthFailure,
-  signInLabel,
-  sshFailureMessage
-} from './boot-failure-reauth'
+import { isRemoteConfig, sshFailureMessage } from './boot-failure-reauth'
 
 // The recovery "Gateway settings" view embeds the real Settings → Gateway panel
 // (identical URL/auth/test/save controls — no parallel form to drift). Lazy so
@@ -105,8 +96,7 @@ export function BootFailureOverlay() {
   const { t } = useI18n()
   const [busy, setBusy] = useState<BusyAction>(null)
   const [logs, setLogs] = useState<string[]>([])
-  const [showLogs, setShowLogs] = useState(false)
-  const [remoteReauth, setRemoteReauth] = useState<RemoteReauth | null>(null)
+    const [showLogs, setShowLogs] = useState(false)
   const [connectionConfig, setConnectionConfig] = useState<DesktopConnectionConfig | null>(null)
   // A remote/cloud backend that failed to boot is fixable from gateway settings,
   // so the escape hatch earns emphasis (local failures keep it as a quiet ghost).
@@ -197,7 +187,6 @@ export function BootFailureOverlay() {
   // buttons. Runs whenever the overlay becomes visible.
   useEffect(() => {
     if (!visible) {
-      setRemoteReauth(null)
       setConnectionConfig(null)
       setRemoteFailure(false)
       setView('recovery')
@@ -228,26 +217,6 @@ export function BootFailureOverlay() {
 
       setConnectionConfig(config)
       setRemoteFailure(isRemoteConfig(config))
-
-      if (!isRemoteReauthFailure(config, boot.error)) {
-        return
-      }
-
-      // Best-effort probe for the provider shape so the button copy matches
-      // what the user will see in the login window (password form vs OAuth
-      // redirect). Probe failure just keeps the generic copy.
-      let shape = deriveProviderShape(null)
-
-      try {
-        const probe = await desktop.probeConnectionConfig(config.remoteUrl)
-        shape = deriveProviderShape(probe?.providers)
-      } catch {
-        // Generic copy is fine.
-      }
-
-      if (!cancelled) {
-        setRemoteReauth({ url: config.remoteUrl, ...shape })
-      }
     })()
 
     return () => {
@@ -305,70 +274,6 @@ export function BootFailureOverlay() {
   // and per-agent cascade; generic remote gateways use native/embedded OAuth.
   // Reload after success so boot mints a fresh ticket against the new session.
   // The cloud ladder is shared with Settings (reestablishCloudAgentSession) so
-  // the boot recovery and the in-Settings recovery cannot drift apart.
-  const signInRemote = async () => {
-    if (!remoteReauth) {
-      return
-    }
-
-    setBusy('signin')
-
-    try {
-      const desktop = window.beamDesktop
-
-      let connected: boolean
-      // Only the oauth arm reports a reason (DesktopOauthLoginResult.error);
-      // the incomplete sign-in notice below surfaces it. The cloud ladder
-      // reports an outcome, handled in its own branch.
-      let error: string | undefined
-
-      if (connectionConfig?.mode === 'cloud' && desktop?.cloud) {
-        // The ladder drops this gateway's lapsed cookies itself — logging out
-        // here as well would fire the IPC twice for the cloud path.
-        const outcome = await reestablishCloudAgentSession(desktop, remoteReauth.url)
-
-        if (outcome === 'portal-incomplete') {
-          notify({
-            kind: 'warning',
-            title: t.boot.failure.signInIncompleteTitle,
-            message: t.boot.failure.signInIncompleteMessage
-          })
-
-          return
-        }
-
-        connected = true
-      } else {
-        await desktop?.oauthLogoutConnectionConfig?.(remoteReauth.url)
-
-        const result: DesktopOauthLoginResult | undefined = await desktop?.oauthLoginConnectionConfig(remoteReauth.url)
-        connected = result?.connected === true
-        error = result?.error
-      }
-
-      if (connected) {
-        if (connectionConfig?.mode === 'cloud') {
-          await desktop?.resetBootstrap().catch(() => undefined)
-        }
-
-        notify({ kind: 'success', title: t.boot.failure.signedInTitle, message: t.boot.failure.signedInMessage })
-        window.location.reload()
-
-        return
-      }
-
-      notify({
-        kind: 'warning',
-        title: t.boot.failure.signInIncompleteTitle,
-        message: error ? `${t.boot.failure.signInIncompleteMessage}: ${error}` : t.boot.failure.signInIncompleteMessage
-      })
-    } catch (err) {
-      notifyError(err, t.boot.failure.signInFailed)
-    } finally {
-      setBusy(null)
-    }
-  }
-
   const openLogs = () => void window.beamDesktop?.revealLogs().catch(() => undefined)
 
   const dismiss = () => setDismissedError(boot.error)
@@ -381,12 +286,6 @@ export function BootFailureOverlay() {
     connectionConfig?.mode === 'ssh'
       ? { headline: sshFailureMessage(connectionConfig, boot.error, t.settings.gateway), rawDetail: null }
       : localBootFailureCopy(boot.error, t.boot.causes)
-
-  const label = signInLabel(remoteReauth, {
-    identityProvider: copy.identityProvider,
-    remoteGateway: copy.signInToRemoteGateway,
-    withProvider: copy.signInWithProvider
-  })
 
   // Recovery actions are shaped by the failure kind so the leading (primary)
   // button is the one that actually fixes it: Sign in for a lapsed remote
@@ -428,51 +327,8 @@ export function BootFailureOverlay() {
 
   let actions: RecoveryAction[]
   let hint: string
-  // The electron boot path flags a Beam Cloud backend-down (502/503/504) with
-  // the structured isCloudBackendDown/statusCode it carries through boot
-  // progress. When set, the recovery screen leads with the cloud-specific
-  // guidance instead of the generic remote-failure copy (#85335).
-  const cloudDown = Boolean(boot.isCloudBackendDown)
 
-  if (remoteReauth) {
-    actions = [
-      {
-        key: 'signin',
-        label: copy.signOutAndSignIn,
-        onClick: () => void signInRemote(),
-        icon: <LogIn />,
-        busy: 'signin'
-      },
-      { ...settingsAction, variant: 'secondary' },
-      localAction
-    ]
-    hint = copy.remoteSignInHint(label)
-  } else if (cloudDown) {
-    // A Beam Cloud agent is down — the user cannot restart the managed
-    // instance and Repair is local-only. Lead with the paths that actually
-    // resolve it: check the portal (status/instance controls), switch to the
-    // local gateway, retry, or get support on Discord. Portal/Discord are
-    // buttons (not URLs buried in the hint prose) so localized hints can't
-    // drift the links.
-    actions = [
-      {
-        key: 'portal',
-        label: copy.cloudDownCheckPortal,
-        onClick: () => openExternalLink('https://beam.eco/status'),
-        icon: <ExternalLink />
-      },
-      localAction,
-      { ...retryAction, variant: 'secondary' },
-      {
-        key: 'discord',
-        label: copy.cloudDownDiscord,
-        onClick: () => openExternalLink('https://beam.eco/support'),
-        variant: 'ghost'
-      },
-      { ...settingsAction, variant: 'ghost' }
-    ]
-    hint = copy.cloudDownHint
-  } else if (remoteFailure) {
+  if (remoteFailure) {
     actions = [settingsAction, { ...retryAction, variant: 'secondary' }, localAction]
     hint = copy.remoteFailureHint
   } else {
@@ -540,13 +396,9 @@ export function BootFailureOverlay() {
           <ErrorIcon className="mt-0.5" size="1.25rem" />
           <div>
             <DialogPrimitive.Title asChild>
-              <h2 className="text-[0.9375rem] font-semibold tracking-tight">
-                {remoteReauth ? copy.remoteTitle : cloudDown ? copy.cloudDownTitle : copy.title}
-              </h2>
+              <h2 className="text-[0.9375rem] font-semibold tracking-tight">{copy.title}</h2>
             </DialogPrimitive.Title>
-            <p className="mt-1 text-[0.8125rem] leading-5 text-(--ui-text-tertiary)">
-              {remoteReauth ? copy.remoteDescription : cloudDown ? copy.cloudDownDescription : copy.description}
-            </p>
+            <p className="mt-1 text-[0.8125rem] leading-5 text-(--ui-text-tertiary)">{copy.description}</p>
           </div>
         </div>
 

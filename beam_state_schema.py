@@ -986,23 +986,45 @@ class SessionSchemaMixin:
             self._drop_fts_triggers(cursor)
 
         row = cursor.execute("SELECT version FROM schema_version LIMIT 1").fetchone()
-        if row is None:
-            cursor.execute("INSERT INTO schema_version (version) VALUES (?)", (SCHEMA_VERSION,))
-            # Store provenance so fresh vs wiped stores are distinguishable.
-            # See #97568.
-            now_iso = datetime.datetime.now(datetime.UTC).isoformat()
-            cursor.executemany(
-                "INSERT OR IGNORE INTO state_meta (key, value) VALUES (?, ?)",
-                [("store_instance_id", str(uuid.uuid4())), ("store_created_at_utc", now_iso),
-                 (_MESSAGE_UID_BACKFILL_DONE, "1")],  # a fresh store has no legacy rows to backfill
-            )
+        if row is None or row[0] < SCHEMA_VERSION:
+            migrated_version: Optional[int] = None
+            cursor.execute("BEGIN IMMEDIATE")
+            try:
+                # Re-read inside the write lock so concurrent openers cannot double-seed
+                # schema_version or run the same version-gated migration chain twice.
+                row = cursor.execute("SELECT version FROM schema_version LIMIT 1").fetchone()
+                if row is None:
+                    cursor.execute("INSERT INTO schema_version (version) VALUES (?)", (SCHEMA_VERSION,))
+                    # Store provenance so fresh vs wiped stores are distinguishable.
+                    # See #97568.
+                    now_iso = datetime.datetime.now(datetime.UTC).isoformat()
+                    cursor.executemany(
+                        "INSERT OR IGNORE INTO state_meta (key, value) VALUES (?, ?)",
+                        [("store_instance_id", str(uuid.uuid4())), ("store_created_at_utc", now_iso),
+                         (_MESSAGE_UID_BACKFILL_DONE, "1")],  # a fresh store has no legacy rows to backfill
+                    )
+                elif row[0] < SCHEMA_VERSION:
+                    self._run_data_migrations(cursor, row[0], fts5_available)
+                else:
+                    migrated_version = row[0]
+                if self._conn.in_transaction:
+                    self._conn.commit()
+            except BaseException:
+                with contextlib.suppress(Exception):
+                    if self._conn.in_transaction:
+                        self._conn.rollback()
+                raise
+            if migrated_version is not None:
+                # A sibling finished the version bump while we waited for the write lock.
+                self._run_data_migrations(cursor, migrated_version, fts5_available)
         else:
             self._run_data_migrations(cursor, row[0], fts5_available)
 
         self._ensure_unique_title_index(cursor)
         if fts5_available:
             self._init_fts(cursor)
-        self._conn.commit()
+        if self._conn.in_transaction:
+            self._conn.commit()
 
     def _run_data_migrations(self, cursor: sqlite3.Cursor, current_version: int, fts5_available: bool) -> None:
         """Version-gated chain for DATA migrations only (row backfills); column additions never

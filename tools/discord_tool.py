@@ -6,6 +6,7 @@ MESSAGE_CONTENT is missing) and the ``discord.server_actions`` config allowlist.
 permissions are NOT pre-checked — a call-time 403 is mapped to guidance by :func:`_enrich_403`.
 """
 
+import contextvars
 import functools
 import hashlib
 import json
@@ -158,19 +159,21 @@ def _detect_capabilities_nonblocking(token: str) -> dict[str, Any]:
     """Schema-build lookup: in-process cache → fresh disk cache → permissive default plus a
     fire-and-forget background detection that fills the disk cache for the NEXT process
     (the ~2-5s blocking HTTPS call must stay off the cold-start critical path)."""
-    cached = _capability_cache.get(token)
+    with _capability_bg_lock:
+        cached = _capability_cache.get(token)
     if cached is not None:
         return cached
     disk = _load_caps_from_disk(token)
     if disk is not None:
-        _capability_cache[token] = disk
+        with _capability_bg_lock:
+            _capability_cache[token] = disk
         return disk
 
     # Cold start — pin the permissive default for THIS process: schemas must not change
     # between agent inits within a live process or the per-conversation prompt cache breaks.
     caps_default = dict(_PERMISSIVE_CAPS)
-    _capability_cache[token] = caps_default
     with _capability_bg_lock:
+        _capability_cache[token] = caps_default
         if token not in _capability_bg_started:
             _capability_bg_started.add(token)
 
@@ -182,7 +185,9 @@ def _detect_capabilities_nonblocking(token: str) -> dict[str, Any]:
                 except Exception:
                     logger.debug("background discord capability detection failed", exc_info=True)
 
-            threading.Thread(target=_bg_detect, name="discord-caps-detect", daemon=True).start()
+            ctx = contextvars.copy_context()
+            threading.Thread(
+                target=ctx.run, args=(_bg_detect,), name="discord-caps-detect", daemon=True).start()
     return caps_default
 
 
@@ -205,18 +210,20 @@ def _fetch_capabilities(token: str) -> dict[str, Any]:
 def _detect_capabilities(token: str, *, force: bool = False) -> dict[str, Any]:
     """Blocking detection via GET /applications/@me, cached per token (the warm-up path;
     schema builds use the non-blocking variant). ``force`` re-fetches."""
-    if token in _capability_cache and not force:
-        return _capability_cache[token]
+    with _capability_bg_lock:
+        if token in _capability_cache and not force:
+            return _capability_cache[token]
     caps = _fetch_capabilities(token)
-    _capability_cache[token] = caps
+    with _capability_bg_lock:
+        _capability_cache[token] = caps
     return caps
 
 
 def _reset_capability_cache() -> None:
     """Test hook: clear the detection cache."""
     global _capability_cache, _capability_bg_started
-    _capability_cache = {}
     with _capability_bg_lock:
+        _capability_cache = {}
         _capability_bg_started = set()
 
 

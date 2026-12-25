@@ -215,24 +215,6 @@ def _active_pet():
     return None if not enabled or pet is None or not pet.exists else (pet, scale)
 
 
-def _billing_call(rid, fn, extra: dict | None = None) -> dict:
-    """Portal call → ok; BillingError → serialized envelope, else generic; ``extra`` rides both ERROR envelopes."""
-    try:
-        from beam_cli.beam_billing import BillingError
-    except ImportError:
-        BillingError = ()
-    try:
-        return _ok(rid, fn())
-    except BillingError as exc:
-        return _ok(rid, {**_serialize_billing_error(exc), **(extra or {})})
-    except Exception as exc:
-        return _ok(rid, {"ok": False, "error": "error", "message": str(exc), **(extra or {})})
-
-
-def _billing_invalid(rid, message: str, error: str = "invalid_request") -> dict:
-    return _ok(rid, {"ok": False, "error": error, "message": message})
-
-
 def _billing_pick(result: dict, **fields) -> dict:
     """``{"ok": True, <snake>: result[<camel>], ...}`` in ``fields`` order."""
     return {"ok": True, **{key: result.get(src) for key, src in fields.items()}}
@@ -496,6 +478,8 @@ def _create_session(rid, params: dict, *, copy_parent_history: bool = False) -> 
 def _(rid, params: dict) -> dict:
     try:
         return _create_session(rid, params)
+    except ProfileUnavailableError:
+        raise
     except Exception as exc:
         logger.exception("session.create failed")
         return _err(rid, -32603, f"session create failed: {exc}")
@@ -1123,12 +1107,14 @@ def _(rid, params: dict) -> dict:
     if not (raw := _str_param(params, "cwd")):
         return _err(rid, 4016, "cwd required")
     from beam_constants import translate_cwd_for_wsl_backend
+    req_home = _profile_home(params.get("profile"))
     # Snapshot under the lock — concurrent RPCs mutate _sessions.
     with _sessions_lock:
         live_sid, live = next(
-            ((sid, sess) for sid, sess in list(_sessions.items()) if sess.get("session_key") == target), ("", None))
+            ((sid, sess) for sid, sess in list(_sessions.items())
+             if sess.get("session_key") == target and _live_profile_matches(sess, req_home)), ("", None))
     # The live session's profile decides (as _set_session_cwd below does); an ssh workspace is never host-validated.
-    home = live.get("profile_home") if live is not None else _profile_home(params.get("profile"))
+    home = live.get("profile_home") if live is not None else req_home
     try:
         target_cwd = _workspace_cwd(home, translate_cwd_for_wsl_backend(raw))
     except ValueError:
@@ -1272,7 +1258,11 @@ def _(rid, params: dict) -> dict:
         return _err(rid, 4006, "session_id required")
     # Quiet live lookup, the set_hidden reasoning: a stored id that is not in memory is this method's
     # expected second tier, not a rejection (session.list rows archive without a live runtime here).
-    session = _sessions.get(target)
+    req_home = _profile_home(params.get("profile"))
+    with _sessions_lock:
+        session = _sessions.get(target)
+        if session is not None and not _live_profile_matches(session, req_home):
+            return _err(rid, 4001, "session not found")
     with (_profile_db(params, writer=True) if session is None else _session_db(session)) as db:
         if db is None:
             return _db_unavailable_error(rid, code=5007)
@@ -1302,7 +1292,12 @@ def _(rid, params: dict) -> dict:
     # Quiet live lookup: a stored id that is not in memory is this method's expected second tier, not a
     # rejection — _sess_nowait would log "session-scoped RPC rejected … not in memory" for a request that is
     # then fulfilled from the profile db, burying the real stale-runtime-id signal under sweep noise.
-    session = _sessions.get(str(params.get("session_id") or ""))
+    target = _str_param(params, "session_id")
+    req_home = _profile_home(params.get("profile"))
+    with _sessions_lock:
+        session = _sessions.get(target)
+        if session is not None and not _live_profile_matches(session, req_home):
+            return _err(rid, 4001, "session not found")
     with (_profile_db(params, writer=True) if session is None else _session_db(session)) as db:
         if db is None:
             return _db_unavailable_error(rid, code=5007)
@@ -1463,11 +1458,6 @@ def _(rid, params: dict, session: dict) -> dict:
     usage: dict = _session_usage_snapshot(session)
     if session.get("agent") is None and not usage:
         usage = {"calls": 0, "input": 0, "output": 0, "total": 0}
-    # Beam credits are agent-independent (portal fetch); fail-open when absent.
-    with contextlib.suppress(Exception):
-        from agent.account_usage import beam_credits_lines
-        if credits := beam_credits_lines():
-            usage["credits_lines"] = credits
     # Provider account limits (e.g. Codex quota windows) — the same block the CLI and gateway /usage
     # render, so the Desktop usage feed is not the one surface that omits them. Fail-open.
     with contextlib.suppress(Exception):
@@ -1843,115 +1833,6 @@ def _(rid, params: dict) -> dict:
                      "pet": _pet_sprite_payload(pet, scale=_pet_config_scale()) if pet else {}})
 
 
-# ── billing / subscription — sovereign local mode ──────────────────────
-# No proprietary billing, no portal round-trips. All billing RPCs return a
-# clean local dummy so frontend consumers never crash or poll dead servers.
-_BILLING_LOCAL = {"ok": True, "billing_enabled": False, "local_mode": True}
-
-def _billing_local(rid, extra=None):
-    return _ok(rid, {**_BILLING_LOCAL, **(extra or {})})
-
-def _billing_view(name: str, module: str, builder: str, serializer: str, fallback: dict) -> None:
-    @method(name)
-    def _(rid, params: dict) -> dict:
-        if name == "usage.bars":
-            return _ok(rid, {"ok": True, "available": False, "billing_enabled": False, "local_mode": True})
-        return _billing_local(rid, {"logged_in": False, "error": None})
-
-@method("billing.state")
-def _(rid, params: dict) -> dict:
-    try:
-        import agent.billing_view as bv
-        state = bv.build_billing_state()
-        if state is not None and getattr(state, "logged_in", False):
-            from .billing_view import _serialize_billing_state
-            return _ok(rid, _serialize_billing_state(state))
-    except Exception:
-        pass
-    return _billing_local(rid, {"logged_in": False, "free_tier_account": False, "usage": {"ok": True, "available": False}})
-
-_billing_view("usage.bars", "agent.billing_usage", "build_usage_model", "_serialize_usage_model",
-              {"ok": True, "available": False})
-_billing_view("subscription.state", "agent.subscription_view", "build_subscription_state",
-              "_serialize_subscription_state",
-              {"ok": True, "logged_in": False, "error": None})
-
-@method("subscription.preview")
-def _(rid, params: dict) -> dict:
-    subscription_type_id = _str_param(params, "subscription_type_id")
-    if not subscription_type_id:
-        return _ok(rid, {"ok": False, "error": "invalid_request", "message": "subscription_type_id required"})
-    import beam_cli.beam_billing as nb
-    from .billing_view import _serialize_subscription_preview
-    try:
-        preview = nb.post_subscription_preview(subscription_type_id)
-        return _ok(rid, _serialize_subscription_preview(preview))
-    except getattr(nb, "BillingScopeRequired", Exception) as exc:
-        if isinstance(exc, getattr(nb, "BillingScopeRequired", ())) or "scope" in str(exc).lower():
-            return _ok(rid, {"ok": False, "error": "insufficient_scope", "message": "insufficient scope"})
-        return _ok(rid, {"ok": False, "error": "billing_error", "message": str(exc)})
-    except Exception as e:
-        return _ok(rid, {"ok": False, "error": "billing_error", "message": str(e)})
-
-
-@method("subscription.change")
-def _(rid, params: dict) -> dict:
-    cancel = bool(params.get("cancel", False))
-    subscription_type_id = _str_param(params, "subscription_type_id") or None
-    if not cancel and not subscription_type_id:
-        return _ok(rid, {"ok": False, "error": "invalid_request", "message": "either subscription_type_id or cancel=True required"})
-    import beam_cli.beam_billing as nb
-    try:
-        fn = getattr(nb, "put_subscription_pending_change", None)
-        if not fn:
-            return _ok(rid, {"ok": True, "message": "Scheduled to cancel." if cancel else "Scheduled."})
-        res = fn(subscription_type_id=subscription_type_id, cancel=cancel)
-        return _ok(rid, {"ok": True, "message": (res or {}).get("message") or "Scheduled.", "payload": res})
-    except Exception as e:
-        return _ok(rid, {"ok": False, "error": "billing_error", "message": str(e)})
-
-
-@method("subscription.upgrade")
-def _(rid, params: dict) -> dict:
-    subscription_type_id = _str_param(params, "subscription_type_id")
-    if not subscription_type_id:
-        return _ok(rid, {"ok": False, "error": "invalid_request", "message": "subscription_type_id required"})
-    import uuid
-    idempotency_key = _str_param(params, "idempotency_key") or uuid.uuid4().hex
-    import beam_cli.beam_billing as nb
-    try:
-        fn = getattr(nb, "post_subscription_upgrade", None)
-        if not fn:
-            return _ok(rid, {"ok": True, "status": "upgraded", "idempotency_key": idempotency_key})
-        res = fn(subscription_type_id=subscription_type_id, idempotency_key=idempotency_key) or {}
-        return _ok(rid, {
-            "ok": True,
-            "status": res.get("status") or "upgraded",
-            "target_tier_name": res.get("targetTierName") or res.get("target_tier_name"),
-            "recovery_url": res.get("recoveryUrl") or res.get("recovery_url"),
-            "reason": res.get("reason"),
-            "idempotency_key": idempotency_key,
-            "payload": res,
-        })
-    except Exception as e:
-        return _ok(rid, {"ok": False, "error": "billing_error", "message": str(e), "idempotency_key": idempotency_key})
-
-
-def _billing_route(name: str, call=None, *, invalid=None, message: str = "", error: str = "invalid_request",
-                   idempotent: bool = False):
-    @method(name)
-    def _(rid, params: dict) -> dict:
-        return _billing_local(rid, {"status": "local", "granted": False})
-
-_billing_route("subscription.resume")
-_billing_route("billing.charge")
-_billing_route("billing.charge_status")
-_billing_route("billing.auto_reload")
-
-@method("billing.step_up")
-def _(rid, params: dict) -> dict:
-    return _billing_local(rid, {"granted": False})
-
 # ── session status / history / undo / compress / save / close ────────
 def _status_row(session: dict, params: dict, key: str) -> dict:
     """Stored row for ``key``: the live session's bound profile db first, else params.profile / launch."""
@@ -2035,8 +1916,6 @@ def _(rid, params: dict, session: dict) -> dict:
                 removed = _rewind_active_session_history(session, user_turns - 1)[2]
             except Exception as exc:
                 return _err(rid, 5008, f"undo: {exc}")
-    if removed:  # Ink /retry is undo + resend and says so via ``intent`` (helper: methods_tools).
-        _tui_model_friction("retry" if params.get("intent") == "retry" else "undo", session)
     return _ok(rid, {"removed": removed})
 
 

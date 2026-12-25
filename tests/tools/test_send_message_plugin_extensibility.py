@@ -151,31 +151,10 @@ def test_host_send_honors_sync_and_async_plugin_handlers(plugin_platform, async_
     assert seen[-1]["args"]["subject"] == "greeting"
 
 
-def test_cli_and_cron_share_plugin_target_normalization(plugin_platform, monkeypatch, capsys):
+def test_cron_plugin_target_normalization(plugin_platform):
     from cron.scheduler_delivery import _resolve_single_delivery_target
-    from beam_cli.send_cmd import cmd_send
 
     name, _entry, _seen = plugin_platform
-    _platform, _pconfig, config = _config_for(name)
-    args = SimpleNamespace(
-        list_targets=False,
-        to=f"{name}:@Alice@Example.COM",
-        message="hello",
-        file=None,
-        subject=None,
-        json=True,
-        quiet=False,
-    )
-
-    monkeypatch.setattr("beam_cli.send_cmd._load_beam_env", lambda: None)
-    with patch("gateway.config.load_gateway_config", return_value=config), \
-         patch("tools.interrupt.is_interrupted", return_value=False), \
-         patch("gateway.mirror.mirror_to_session", return_value=True), \
-         pytest.raises(SystemExit) as exc:
-        cmd_send(args)
-    assert exc.value.code == 0
-    assert json.loads(capsys.readouterr().out)["chat_id"] == "@alice@example.com"
-
     cron_target = _resolve_single_delivery_target(
         {"name": "fixture"}, f"{name}:@Alice@Example.COM"
     )

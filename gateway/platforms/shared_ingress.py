@@ -43,14 +43,7 @@ def listener_base_url(host: Any, port: Any) -> str:
 
 
 def shared_listener_base(runner: Any) -> Optional[str]:
-    """``http://host:port`` of the default profile's live listener (api_server first, then webhook)."""
-    from gateway.config import Platform
-    adapters = getattr(runner, "adapters", None) or {}
-    for platform in (Platform.API_SERVER, Platform.WEBHOOK):
-        adapter = adapters.get(platform)
-        if adapter is None:
-            continue
-        return listener_base_url(getattr(adapter, "_host", None), getattr(adapter, "_port", 0))
+    """Deprecated: api_server and webhook listeners are retired."""
     return None
 
 

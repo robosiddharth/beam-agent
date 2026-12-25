@@ -469,12 +469,10 @@ def _transform_sudo_command(
         return command, None
 
     # Scope-aware read: under multiplex the process env may hold another profile's SUDO_PASSWORD;
-    # unscoped callers (UnscopedSecretError) keep the os.environ read.
-    try:
-        from agent.secret_scope import get_secret
-        _configured_password = get_secret("SUDO_PASSWORD")
-    except Exception:
-        _configured_password = os.environ.get("SUDO_PASSWORD")
+    # unscoped calls under multiplex fail closed (UnscopedSecretError propagates).
+    from agent.secret_scope import get_secret
+
+    _configured_password = get_secret("SUDO_PASSWORD")
     has_configured_password = _configured_password is not None
     sudo_password = _configured_password if has_configured_password else _get_cached_sudo_password()
 

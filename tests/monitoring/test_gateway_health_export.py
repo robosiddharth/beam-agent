@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 
 
 
@@ -100,6 +102,7 @@ def test_diagnostic_log_attributes_are_allowlisted_redacted_and_profile_free():
 
 
 
+@pytest.mark.skip(reason="sovereign local: OTLP export disabled in agent.monitoring.otlp_exporter")
 def test_gateway_health_metrics_reach_loopback_collector():
     """Exercise the real SDK loader, metric provider and OTLP transport together."""
     import threading
@@ -154,6 +157,7 @@ def test_gateway_health_metrics_reach_loopback_collector():
         thread.join(timeout=10)
 
 
+@pytest.mark.skip(reason="sovereign local: OTLP export disabled in agent.monitoring.otlp_exporter")
 def test_start_gateway_health_export_reports_otlp_unavailable_when_sdk_missing(monkeypatch):
     import agent.monitoring.gateway_health_export as gw
     from agent.monitoring.otlp_exporter import OTLPUnavailable

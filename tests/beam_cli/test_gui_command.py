@@ -15,9 +15,9 @@ import pytest
 
 from beam_cli import main as cli_main
 from beam_cli import main_desktop
+from types import SimpleNamespace
 from beam_cli import main_desktop_tcc
 from beam_cli import main_install_repair
-from beam_cli import main_web_build
 
 
 @pytest.fixture(autouse=True)
@@ -324,9 +324,14 @@ def test_gui_close_preview_flag_forwards_to_packaged_exe(tmp_path, monkeypatch):
         launched.append(list(cmd))
         return subprocess.CompletedProcess(cmd, 0)
 
+    def fake_popen(cmd, **kw):
+        launched.append(list(cmd))
+        return SimpleNamespace(pid=1, poll=lambda: 0)
+
     with patch("beam_cli.main_desktop._desktop_build_needed", return_value=False), \
          patch("beam_cli.main_desktop._desktop_linux_sandbox_fixup", return_value=True), \
          patch("beam_cli.main_desktop.subprocess.run", side_effect=fake_run), \
+         patch("beam_cli.main_desktop.subprocess.Popen", side_effect=fake_popen), \
          pytest.raises(SystemExit) as exc:
         cli_main.cmd_gui(_ns(close_preview=True))
 
@@ -1544,6 +1549,12 @@ def test_gui_foreground_launch_ctrl_c_exits_cleanly(tmp_path, monkeypatch, capsy
 
 
 def _gui_build_patches(root: Path, run_side_effect):
+    def _fake_custody(_root, cmd, _label, **kwargs):
+        res = run_side_effect(cmd, **kwargs)
+        if res.returncode != 0:
+            raise subprocess.CalledProcessError(res.returncode, cmd)
+        return res
+
     return [
         patch("beam_cli.main.shutil.which", return_value="/usr/bin/npm"),
         # Staging doubles are text; the PE-validation suite owns real binaries.
@@ -1554,6 +1565,8 @@ def _gui_build_patches(root: Path, run_side_effect):
         patch("beam_cli.main_desktop._desktop_macos_relaunchable_fixup"),
         patch("beam_cli.main_desktop._register_linux_desktop_entry"),
         patch("beam_cli.main_desktop._stop_desktop_processes_locking_build", return_value=[]),
+        patch("pm.ensure", return_value=SimpleNamespace(env={})),
+        patch("beam_cli.source_build.run_in_custody", side_effect=_fake_custody),
         patch("beam_cli.main.subprocess.run", side_effect=run_side_effect),
     ]
 
@@ -1670,6 +1683,7 @@ def test_stop_desktop_processes_locking_build_posix_swap_bypasses_early_return(t
             return [], []
 
     monkeypatch.setitem(sys.modules, "psutil", _FakePsutil)
+    monkeypatch.setattr("beam_cli.main_desktop.sys.platform", "linux")
 
     assert main_desktop._stop_desktop_processes_locking_build(desktop_dir) == []
     assert main_desktop._stop_desktop_processes_locking_build(desktop_dir, also_posix=True) == [100]

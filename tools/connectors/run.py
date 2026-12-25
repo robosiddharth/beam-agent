@@ -59,11 +59,7 @@ def reissue(operation: ConnectionOperation, names: Sequence[str], *, initiator: 
     if any(allowed(target.kind, target.state, TargetState.initiated) is None for target in targets):
         return NOT_ALLOWED
     if targets[0].kind == "connector":
-        from tools.connectors.managed import CARD_RETRY, managed_client, mint
-
-        client = managed_client(initiator=initiator or CARD_RETRY, call=operation.call)
-        mint(client, operation, stale, reinitiate=True, actor=Actor.user)
-        return None
+        return NOT_ALLOWED
     from tools.connectors import catalog
     from tools.connectors.mcp import retry
 
@@ -72,13 +68,9 @@ def reissue(operation: ConnectionOperation, names: Sequence[str], *, initiator: 
 
 
 def apply_answer(operation: ConnectionOperation, raw: str) -> None:
-    """Hand the card's answer to the module running this operation (a catalog install or an MCP
-    one); a managed operation's card only skips and continues, which the MCP fold also covers."""
-    from tools.connectors import catalog, display, mcp
+    """Hand the card's answer to the module running this operation (a catalog install or an MCP one)."""
+    from tools.connectors import catalog, mcp
 
-    if isinstance(operation, display.DisplayOperation):
-        display.apply_answer(operation, raw)
-        return
     (catalog.apply_answer if catalog.owns(operation.op_id) else mcp.apply_answer)(operation, raw)
 
 

@@ -67,17 +67,23 @@ def test_browsed_download_can_pause_and_resume_pm_transfer(client, monkeypatch, 
     flowing, release = threading.Event(), threading.Event()
     real_download = lm.Download
 
-    class ObservedDownload(real_download):
-        def run(self, progress=None):
+    def observed_download(*args, **kwargs):
+        dl = real_download(*args, **kwargs)
+        orig_run = dl.run
+
+        def run(progress=None):
             def tick(done, total, ranges):
                 if progress is not None:
                     progress(done, total, ranges)
                 if 0 < done < total and not flowing.is_set():
                     flowing.set()
                     assert release.wait(15)
-            return super().run(progress=tick)
+            return orig_run(progress=tick)
 
-    monkeypatch.setattr(lm, "Download", ObservedDownload)
+        dl.run = run
+        return dl
+
+    monkeypatch.setattr(lm, "Download", observed_download)
     response = client.post("/api/local-models/download-browsed", json={"repo": "a/b", "paths": ["test.gguf"]})
     job_id = response.json()["job_id"]
     try:

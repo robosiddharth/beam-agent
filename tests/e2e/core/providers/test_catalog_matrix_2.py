@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import pytest
 
+pytest.skip('Terminal CLI mode (beam chat -q / beam -z) removed in refactor/two-surface-product', allow_module_level=True)
+
 from tests.e2e.core.providers._catalog_helpers import Row, TurnResult, check_row, drive_shard, shard_params
 
 SHARD = 2

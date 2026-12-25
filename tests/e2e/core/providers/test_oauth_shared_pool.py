@@ -21,6 +21,8 @@ import threading
 
 import pytest
 
+pytest.skip('Terminal CLI mode (beam chat -q) removed in refactor/two-surface-product', allow_module_level=True)
+
 from tests.e2e.core.providers._oauth_helpers import (
     EXPIRED,
     OLD_ACCESS,

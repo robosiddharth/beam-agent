@@ -1,5 +1,5 @@
 """Status dashboard routes: health, /api/status, system stats, curator, learning graph,
-portal and diagnostics actions.
+and diagnostics actions.
 
 Extracted from ``beam_cli.web_server``; app state and helpers are late-bound through
 :mod:`beam_cli.web_deps` (cycle-safe, monkeypatch-friendly).
@@ -731,48 +731,6 @@ async def update_learning_node(body: LearningNodeEdit, profile: Optional[str] = 
     from agent.learning_mutations import edit_node
     return await _learning_mutation(
         body.profile or profile, lambda: edit_node(body.id, body.content), 400, "edit failed")
-
-
-# Portal — Beam Portal auth + Tool Gateway routing status (read-only).
-
-
-@router.get("/api/portal")
-async def get_portal_status(profile: Optional[str] = None):
-    # load_config() + auth/subscription snapshots are disk reads on a polled endpoint —
-    # keep them off the event loop.
-    return await config_scoped_to_thread(profile, _get_portal_status_sync)
-
-
-def _feature_state(feat) -> str:
-    if getattr(feat, "managed_by_beam", False):
-        return "via Beam Portal"
-    if getattr(feat, "active", False):
-        return getattr(feat, "current_provider", None) or "active"
-    return "not configured"
-
-
-def _get_portal_status_sync():
-    cfg = load_config() or {}
-    auth: dict[str, Any] = {}
-    try:
-        from beam_cli.auth import get_beam_auth_status_local
-        # Refresh-free snapshot so polling never performs an OAuth refresh.
-        auth = get_beam_auth_status_local() or {}
-    except Exception:
-        auth = {}
-
-    features = []
-
-    model_cfg = cfg.get("model") if isinstance(cfg.get("model"), dict) else {}
-    return {
-        "logged_in": bool(auth.get("logged_in")), "portal_url": auth.get("portal_base_url"),
-        "inference_url": auth.get("inference_base_url"),
-        "provider": str((model_cfg or {}).get("provider") or ""),
-        # Free tier: a token exists, so logged_in stays true for callers that only ask "is there a
-        # credential"; surfaces that render an account must branch on free_tier first.
-        "free_tier": bool(auth.get("free_tier")), "account_tier": auth.get("account_tier"),
-        "subscription_url": "https://portal.beam.eco/manage-subscription",
-        "features": features}
 
 
 # Diagnostics: text-output actions spawned in the background, tailed via /api/actions/<name>.

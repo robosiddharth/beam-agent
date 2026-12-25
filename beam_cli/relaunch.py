@@ -138,8 +138,5 @@ def relaunch(
                 file=sys.stderr,
             )
             sys.exit(1)
-    else:
-        from beam_cli.observability.shared_metrics_startup import mark_in_place_relaunch
-
-        mark_in_place_relaunch()
-        os.execvp(new_argv[0], new_argv)
+    # In-place relaunch metric removed.
+    os.execvp(new_argv[0], new_argv)

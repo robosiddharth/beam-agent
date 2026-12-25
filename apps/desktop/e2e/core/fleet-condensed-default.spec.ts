@@ -81,6 +81,7 @@ async function expectActiveDefault(page: Page, where: string) {
 }
 
 test("the condensed fleet menu lists the active gateway's default on both sides of a switch (#131632)", async () => {
+  test.skip(true, "kind: 'remote' connections are retired in refactor/two-surface-product (connection-registry.ts:1089)")
   test.setTimeout(240_000)
   const provider = await startScriptedProvider()
   const clientBox = createCoreSandbox('fleet-default-client')

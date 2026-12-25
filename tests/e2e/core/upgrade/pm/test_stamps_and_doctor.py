@@ -21,6 +21,9 @@ is not the installer's. Then:
 
 from __future__ import annotations
 
+import pytest
+pytest.skip('[project.scripts] venv/bin/beam removed in refactor/two-surface-product (44a4690f)', allow_module_level=True)
+
 import json
 import re
 import shutil

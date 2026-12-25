@@ -463,7 +463,7 @@ class GitHubSource(SkillSource):
 
     def _github_get(
         self, url: str, *, params: Optional[dict] = None, headers: Optional[dict] = None,
-        timeout: float = 15.0, max_retries: int = 3,
+        timeout: float = 15.0, max_retries: int = 3, _auth_retries_left: int = 2,
     ) -> Optional[httpx.Response]:
         """GET against the GitHub API with retry/backoff on transient failures. Returns the final
         response (caller inspects status) or None when every attempt raised a transport error.
@@ -479,7 +479,7 @@ class GitHubSource(SkillSource):
             wait = backoff
             try:
                 resp = hub()._skills_hub_http_get(
-                    url, params=params, headers=hdrs, timeout=timeout, follow_redirects=True
+                    url, params=params, headers=hdrs, timeout=timeout, follow_redirects=False
                 )
             except httpx.HTTPError as e:
                 logger.debug("GitHub GET %s failed (attempt %d/%d): %s", url, attempt + 1, max_retries, e)
@@ -489,14 +489,18 @@ class GitHubSource(SkillSource):
                 last_resp = resp
                 if resp.status_code == 200:
                     return resp
-                sent = hdrs.get("Authorization", "")
-                if resp.status_code == 401 and sent:
-                    # Bad credentials: same request with the next credential, then anonymous.
+                sent = next((v for k, v in hdrs.items() if k.lower() == "authorization"), "")
+                if resp.status_code == 401 and sent and _auth_retries_left > 0:
+                    # Bad credentials: try the next credential method, then anonymous.
                     self.auth.reject(sent.split(" ", 1)[-1])
-                    retry = {k: v for k, v in hdrs.items() if k != "Authorization"}
-                    retry.update((k, v) for k, v in self.auth.get_headers().items() if k == "Authorization")
+                    retry = {k: v for k, v in hdrs.items() if k.lower() != "authorization"}
+                    next_auth = next((v for k, v in self.auth.get_headers().items() if k.lower() == "authorization"), "")
+                    if next_auth == sent:
+                        return resp
+                    if next_auth:
+                        retry["Authorization"] = next_auth
                     return self._github_get(url, params=params, headers=retry, timeout=timeout,
-                                            max_retries=max_retries)
+                                            max_retries=max_retries, _auth_retries_left=_auth_retries_left - 1)
                 if resp.status_code in (403, 429):
                     limited = _is_rate_limit_response(resp)
                     if not limited or last_attempt:

@@ -16,7 +16,6 @@ import {
 import { translateNow } from '@/i18n'
 import { isProviderSetupErrorMessage } from '@/lib/provider-setup-errors'
 import { evaluateRuntimeReadiness, type RuntimeReadinessResult } from '@/lib/runtime-readiness'
-import { ackFreeTierNotice, freeTierReadyPending, refreshFreeTierStatus, setFreeTierRoute } from '@/store/free-tier'
 import { $gatewayBootGeneration } from '@/store/live-sync'
 import { setMainModelAssignment } from '@/store/model-assignment'
 import { dismissNotification, notify, notifyError } from '@/store/notifications'
@@ -303,36 +302,6 @@ function notifyReady(provider: string) {
   notify({ kind: 'success', title: 'Beam is ready', message: `${provider} connected.` })
 }
 
-// Human-friendly labels for tools auto-routed through the Beam Tool Gateway,
-// mirroring beam_cli/beam_subscription._GATEWAY_TOOL_LABELS so the GUI and
-// CLI describe the same thing.
-const GATEWAY_TOOL_LABELS: Record<string, string> = {
-  browser: 'browser automation',
-  image_gen: 'image generation',
-  tts: 'text-to-speech',
-  video_gen: 'video generation',
-  web: 'web search & extract'
-}
-
-// When switching to Beam auto-routes unconfigured tools through the Tool
-// Gateway, tell the user which ones — same information the CLI prints. Silent
-// when nothing changed (subscriber already configured, has own keys, etc.).
-function notifyGatewayTools(tools: string[] | undefined) {
-  if (!tools || tools.length === 0) {
-    return
-  }
-
-  const labels = tools.map(t => GATEWAY_TOOL_LABELS[t] ?? t)
-  const list = labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`
-
-  notify({
-    durationMs: 8000,
-    kind: 'info',
-    message: `${list} now run through your Beam AI subscription — no separate API keys needed.`,
-    title: 'Tool Gateway enabled'
-  })
-}
-
 // After credentials are persisted, ask the backend which provider+models
 // are now authenticated. Pick the first curated model for the matching
 // provider as a sensible default, persist it via /api/model/set, and
@@ -463,7 +432,7 @@ async function completeWithModelConfirm(
     // setup) cannot make setup.runtime_check validate the wrong backend
     // after a fresh OAuth login. There's no prior default to protect here.
     try {
-      const res = await setMainModelAssignment(
+      await setMainModelAssignment(
         {
           provider: defaults.providerSlug,
           model: defaults.defaultModel
@@ -477,8 +446,6 @@ async function completeWithModelConfirm(
       if (generation !== flowGeneration) {
         return
       }
-
-      notifyGatewayTools(res.gateway_tools)
     } catch (error) {
       if (generation !== flowGeneration) {
         return
@@ -790,7 +757,6 @@ export async function refreshOnboarding(ctx: OnboardingContext, stillWanted?: ()
 
   if (runtime.ready) {
     completeDesktopOnboarding()
-    await applyFreeTierIntro(ctx, runtime)
     ctx.onCompleted?.()
 
     return true
@@ -839,50 +805,6 @@ export async function refreshOnboarding(ctx: OnboardingContext, stillWanted?: ()
   await refreshProviders()
 
   return false
-}
-
-/**
- * Ask the backend whether the one-time free-tier introduction is still owed,
- * and if so which shape it takes. Pull-based on purpose: the flag lives on the
- * identity, so a second window (or a reinstall against the same home) shows the
- * intro exactly once between them.
- *
- * The runtime check's route flag picks the shape. When the free tier is the
- * route inference runs on, the overlay stays up on a ready screen — this is
- * their first launch and they have nothing else. When a provider of their own
- * carries inference, the overlay is not warranted: the composer strip (keyed on
- * the same notice flag) offers the free models without interrupting.
- */
-async function applyFreeTierIntro(ctx: OnboardingContext, runtime: RuntimeReadinessResult) {
-  setFreeTierRoute(runtime.freeTier)
-  const status = await refreshFreeTierStatus(ctx.requestGateway)
-
-  // The guided first launch IS the introduction. Raising the ready screen on
-  // top of it (a readiness round fires when the layout pick assembles the
-  // window) covered the guide mid-conversation, and dismissing it remounted
-  // the card the user had just answered.
-  afterOnboardingStateRead(() => {
-    if (guidedOnboardingActive()) {
-      return
-    }
-
-    if (freeTierReadyPending(status, runtime.freeTier ?? null)) {
-      patch({ freeTierReady: true })
-    }
-  })
-}
-
-/** "Begin" / "Sign in instead" / "Other providers" all consume the notice — the
- *  user has seen it. Returns whether the backend recorded it: on a failed write
- *  the ready screen stays up, because the flag it is keyed on is still pending. */
-export async function ackFreeTierIntro(ctx: OnboardingContext): Promise<boolean> {
-  return ackFreeTierNotice(ctx.requestGateway)
-}
-
-/** Take the ready screen down. Separate from the ack because the overlay plays
- *  its exit BEFORE unmounting — clearing the flag up front would cut the fade. */
-export function clearFreeTierIntro() {
-  patch({ freeTierReady: false })
 }
 
 // Open a sign-in URL via the desktop bridge, falling back to window.open
@@ -1396,11 +1318,9 @@ export async function confirmOnboardingModel(ctx: OnboardingContext) {
     // this file's non-blocking gateway calls. The alternative (silently
     // keeping the previous default) is still safer than the bug this fixes.
     try {
-      const res = await setMainModelAssignment({ provider: flow.providerSlug, model: flow.currentModel }, undefined, {
+      await setMainModelAssignment({ provider: flow.providerSlug, model: flow.currentModel }, undefined, {
         skipConfirmPrompt: true
       })
-
-      notifyGatewayTools(res.gateway_tools)
     } catch (error) {
       notifyError(error, 'Could not save the selected model.')
     }

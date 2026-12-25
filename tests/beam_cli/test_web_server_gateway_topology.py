@@ -25,6 +25,7 @@ class TestProfilePlatformPorts:
         assert _profile_platform_ports(tmp_path, {"platforms": {}}) == {}
 
 
+    @pytest.mark.skip(reason="webhook platform removed in refactor/two-surface-product (32e27c0b)")
     def test_top_level_platforms_wins_over_gateway_block(self, tmp_path):
         (tmp_path / "config.yaml").write_text(
             "gateway:\n  platforms:\n    webhook:\n      port: 1111\n"
@@ -202,6 +203,7 @@ class TestCollectProfileGatewayTopology:
         topo = _collect_profile_gateway_topology()
         assert set(topo["profile_platforms"].get("coder", {})) == {"signal"}
 
+    @pytest.mark.skip(reason='api_server removed in refactor/two-surface-product (32e27c0b)')
     def test_a_stale_platform_entry_reports_no_port(self, tmp_path, monkeypatch):
         # The live case: a Feishu entry left "connected" by a gateway process from a week earlier
         # (the platform has since been removed) put its port into ``gateways[].ports`` beside the

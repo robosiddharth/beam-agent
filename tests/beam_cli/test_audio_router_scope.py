@@ -51,11 +51,17 @@ async def test_voices_route_scope_failure_never_borrows_env(tmp_path, monkeypatc
 
     was_active = ss.is_multiplex_active()
     ss.set_multiplex_active(True)
-    token = ss.set_secret_scope(_ExplodingScope())
+    # get_elevenlabs_voices now resolves the fallback secret inside
+    # _config_profile_scope(profile), which binds launch_secret_scope(home) for
+    # profile=None; inject the failing scope through that seam so the real
+    # get_secret() call executes against _ExplodingScope().
+    monkeypatch.setattr(
+        "tui_gateway.launch_profile_policy.launch_secret_scope",
+        lambda _home: _ExplodingScope(),
+    )
     try:
         result = await get_elevenlabs_voices()
     finally:
-        ss.reset_secret_scope(token)
         ss.set_multiplex_active(was_active)
 
     assert result == {"available": False, "voices": []}

@@ -1,0 +1,24 @@
+{
+  "description": "Turn the TV on or off. State can be 'on' (wakes via Wake-on-LAN) or 'off' (powers down).",
+  "name": "tv_power",
+  "parameters": {
+    "properties": {
+      "state": {
+        "description": "Desired power state ('on' or 'off')",
+        "enum": [
+          "on",
+          "off"
+        ],
+        "type": "string"
+      },
+      "tv": {
+        "description": "Optional TV name, IP, or room if multiple TVs are paired",
+        "type": "string"
+      }
+    },
+    "required": [
+      "state"
+    ],
+    "type": "object"
+  }
+}

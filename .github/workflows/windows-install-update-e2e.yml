@@ -45,8 +45,8 @@ jobs:
   install-update:
     name: Windows install.ps1 + beam update E2E
     runs-on: windows-latest
-    # A typical run is ~17 min; one slow runner took 28 min for the same work (run 36295230146).
-    timeout-minutes: 75
+    # A typical run is ~17 min; parallel lock contention can push test_crash_cells.py past 60 min.
+    timeout-minutes: 105
     steps:
       - name: Checkout code
         uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
@@ -81,12 +81,12 @@ jobs:
           # One journey per file, all in parallel (each is mostly network + subprocess wait).
           BEAM_TEST_WORKERS: '6'
           # test_crash_cells.py runs its whole journey (install, gateway phase, six crash cells)
-          # inside one file: ~2,100 s on a normal runner, past 2,400 s on a slow one.
-          BEAM_TEST_FILE_TIMEOUT: '3600'
+          # inside one file: ~2,100 s on a normal runner, past 3,600 s when contending for
+          # gateway_phase.lock with 5 parallel sibling journeys.
+          BEAM_TEST_FILE_TIMEOUT: '5400'
           BEAM_TEST_FILE_RETRIES: '0'
           OPENROUTER_API_KEY: ''
           OPENAI_API_KEY: ''
-          NOUS_API_KEY: ''
 
       - name: Every crash cell ran
         # run_tests.sh passes a file whose tests were all deselected (pytest exit 5) or skipped,

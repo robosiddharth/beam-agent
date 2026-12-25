@@ -143,3 +143,50 @@ class TestSSEOAuthForwarding:
             "sse_client was NOT called with auth= — SSE OAuth forwarding regressed"
         )
         assert patch_sse_client["auth"] is fake_oauth_provider
+
+
+class TestMCPTransportSSRFAndRedirectHeaders:
+    @pytest.mark.parametrize("location", [
+        "http://169.254.169.254/latest/meta-data/",
+        "http://127.0.0.1:8080/admin",
+    ])
+    def test_mcp_redirect_guard_blocks_internal_targets(self, location):
+        import httpx
+        from tools.mcp_tool_transport import _mcp_ssrf_redirect_guard
+
+        req = httpx.Request("GET", "https://example.com/mcp")
+        resp = httpx.Response(302, headers={"location": location}, request=req)
+        with pytest.raises(ValueError, match="Blocked redirect to private/internal address"):
+            asyncio.run(_mcp_ssrf_redirect_guard(resp))
+
+    def test_sse_transport_strips_authorization_on_cross_origin_redirect_and_guards_transport(self, patch_sse_client):
+        import sys
+        from tools.mcp_tool_transport import _mcp_ssrf_redirect_guard
+
+        server = _build_server_with_sse()
+        cm = server._sse_transport(
+            "https://origin.example.com/sse",
+            {"Authorization": "Bearer secret-token", "X-Custom": "keep"},
+            connect_timeout=5.0,
+            ssl_verify=True,
+            client_cert=None,
+            oauth_auth=None,
+            strict_cfg_headers=False,
+        )
+        del cm
+        factory = patch_sse_client["httpx_client_factory"]
+        client = factory(headers={"Authorization": "Bearer secret-token", "X-Custom": "keep"})
+        try:
+            assert _mcp_ssrf_redirect_guard in client.event_hooks["response"]
+            client_httpx = sys.modules[type(client).__module__]
+            req = client_httpx.Request(
+                "GET", "https://origin.example.com/sse",
+                headers={"Authorization": "Bearer secret-token", "X-Custom": "keep"},
+            )
+            resp = client_httpx.Response(302, headers={"location": "https://other.example.com/sse"}, request=req)
+            follow_up = client._build_redirect_request(req, resp)
+            assert "authorization" not in follow_up.headers
+            assert follow_up.headers.get("x-custom") == "keep"
+            assert client._transport._inner._beam_ssrf_guarded is True
+        finally:
+            asyncio.run(client.aclose())

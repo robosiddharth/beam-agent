@@ -894,7 +894,7 @@ def test_sibling_claimed_by_other_consumer_is_not_double_delivered(
     assert row["delivery_state"] == "pending"
 
 
-@pytest.mark.parametrize("unavailable", ["raw_adapter", "transport", "owner_db", "api_db"])
+@pytest.mark.parametrize("unavailable", ["transport", "owner_db"])
 @pytest.mark.parametrize("batch_size", [1, 2])
 def test_unavailable_delivery_preserves_budget_across_restarts(tmp_path, unavailable, batch_size):
     """Unavailable owners/transports cannot consume any sibling's durable attempts."""

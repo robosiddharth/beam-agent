@@ -19,6 +19,24 @@ method = _registry.method
 _voice_sid_lock = threading.Lock()
 _voice_event_sid: str = ""
 _voice_wake_owner: Optional[Transport] = None
+_voice_mode_by_profile: dict[str, bool] = {}
+_voice_tts_by_profile: dict[str, bool] = {}
+
+
+def _voice_profile_key() -> str:
+    return str(Path(get_beam_home()).resolve())
+
+
+def _set_voice_flag(env_name: str, store: dict[str, bool], enabled: bool) -> None:
+    from agent.secret_scope import is_multiplex_active
+    if is_multiplex_active():
+        key = _voice_profile_key()
+        if enabled:
+            store[key] = True
+        else:
+            store.pop(key, None)
+    else:
+        os.environ[env_name] = "1" if enabled else "0"
 
 
 def _caller_transport():
@@ -41,16 +59,23 @@ def _resume_voice_wake() -> None:
 
 
 def _voice_mode_enabled() -> bool:
+    from agent.secret_scope import is_multiplex_active
+    if is_multiplex_active():
+        return bool(_voice_mode_by_profile.get(_voice_profile_key(), False))
     return os.environ.get("BEAM_VOICE", "").strip() == "1"
 
 
 def _voice_tts_enabled() -> bool:
+    from agent.secret_scope import is_multiplex_active
+    if is_multiplex_active():
+        return bool(_voice_tts_by_profile.get(_voice_profile_key(), False))
     return os.environ.get("BEAM_VOICE_TTS", "").strip() == "1"
 
 
 def _end_voice_chat(*, stop_loop: bool, stop_tts: bool) -> None:
     """Flip voice + TTS off; optionally halt the continuous loop / cut live TTS (best-effort)."""
-    os.environ["BEAM_VOICE"] = os.environ["BEAM_VOICE_TTS"] = "0"
+    _set_voice_flag("BEAM_VOICE", _voice_mode_by_profile, False)
+    _set_voice_flag("BEAM_VOICE_TTS", _voice_tts_by_profile, False)
     if stop_loop:
         with contextlib.suppress(Exception):
             from beam_cli.voice import stop_continuous
@@ -383,8 +408,10 @@ def _wake_resume_if_owner(owner: Transport, *, retry_seconds: float = 15.0,
 def _persist_wake_enabled(enabled: bool) -> bool:
     """Write ``wake_word.enabled``; only for explicit gestures (ear toggle, /wake on|off)."""
     try:
+        from beam_cli.config import _CONFIG_LOCK
         from cli import save_config_value
-        return bool(save_config_value("wake_word.enabled", enabled))
+        with _CONFIG_LOCK:
+            return bool(save_config_value("wake_word.enabled", enabled))
     except Exception as e:
         logger.warning("wake: failed to persist wake_word.enabled=%s: %s", enabled, e)
         return False
@@ -637,7 +664,7 @@ def _voice_toggle_status(rid, params: dict) -> dict:
 
 def _voice_toggle_mode(rid, params: dict) -> dict:
     enabled = params.get("action") == "on"
-    os.environ["BEAM_VOICE"] = "1" if enabled else "0"
+    _set_voice_flag("BEAM_VOICE", _voice_mode_by_profile, enabled)
     stop_hint = ""
     if enabled:
         # Spoken-stop hint for the client; sourced from voice.stop_phrases, empty when disabled.
@@ -662,7 +689,7 @@ def _voice_toggle_mode(rid, params: dict) -> dict:
 
 def _set_voice_tts(on: bool) -> None:
     """Flip TTS; off silences live speech. The lease pre-loads the engine (on) / releases it (off)."""
-    os.environ["BEAM_VOICE_TTS"] = "1" if on else "0"
+    _set_voice_flag("BEAM_VOICE_TTS", _voice_tts_by_profile, on)
     if not on:
         _tts_stream_stop(user_barge=False)
     _tts_lease_async("tui:voice-tts", on)

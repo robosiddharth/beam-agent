@@ -347,7 +347,7 @@ class TestIRCStandaloneSend:
         # NICK uses the cron-suffixed identity to avoid colliding with the
         # long-running gateway adapter that may already hold the nickname.
         assert any(line.startswith("NICK beambot-cron") for line in sent_lines)
-        assert any(line.startswith("USER beambot-cron 0 * :Beam Agent (cron)")
+        assert any(line.startswith("USER beambot-cron 0 * :Beam AI Agent (cron)")
                    for line in sent_lines)
         assert any(line == "PRIVMSG #cron :hello from cron" for line in sent_lines)
         assert any(line.startswith("QUIT ") for line in sent_lines)

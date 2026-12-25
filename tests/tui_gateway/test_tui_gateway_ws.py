@@ -157,10 +157,11 @@ def test_ws_ready_advertises_heartbeat_and_ping_is_inline(monkeypatch):
 
     asyncio.run(ws_mod.handle_ws(FakeWS()))
 
-    ready = sent[0]["params"]
+    assert sent[0]["params"]["type"] == "backend.initializing"
+    ready = sent[1]["params"]
     assert ready["type"] == "gateway.ready"
     assert ready["payload"]["heartbeat"] is True
-    assert sent[1] == {
+    assert sent[2] == {
         "jsonrpc": "2.0",
         "result": {"ok": True},
         "id": "heartbeat-1",

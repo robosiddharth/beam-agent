@@ -10,6 +10,7 @@ re-apply the policy at TCP connect and dial the validated IP while preserving Ho
 bypass is mitigated by response hooks re-validating each target (``redirect_target_from_response``).
 """
 
+import importlib
 import ipaddress
 import logging
 import os
@@ -429,23 +430,84 @@ def _resolved_http_connect_ips(host: str, port: int, scheme: str) -> list[str]:
     return safe_ips
 
 
+def _resolved_loopback_connect_ips(host: str, port: int) -> list[str]:
+    """Resolve an explicitly configured loopback origin, ensuring every answer is loopback."""
+    hostname = _normalize_hostname(host)
+    if not hostname:
+        raise SSRFConnectionBlocked("Blocked request with empty hostname")
+    if hostname in _BLOCKED_HOSTNAMES:
+        raise SSRFConnectionBlocked(f"Blocked request to internal hostname: {hostname}")
+    try:
+        addr_info = _getaddrinfo(hostname, port)
+    except socket.gaierror as exc:
+        raise SSRFConnectionBlocked(f"Blocked request - DNS resolution failed for: {hostname}") from exc
+    safe_ips: list[str] = []
+    for raw, ip_str, ip in _iter_resolved_ips(addr_info):
+        if ip is None:
+            raise SSRFConnectionBlocked(
+                f"Blocked request - unparseable IP address {raw!r} for hostname {hostname}"
+            ) from ValueError(f"{ip_str!r} does not appear to be an IPv4 or IPv6 address")
+        if _is_always_blocked_ip(ip) or not ip.is_loopback:
+            raise SSRFConnectionBlocked(
+                f"Blocked request to non-loopback address during connect: {hostname} -> {ip_str}"
+            )
+        if ip_str not in safe_ips and len(safe_ips) < _MAX_SSRF_CONNECT_IPS:
+            safe_ips.append(ip_str)
+    if not safe_ips:
+        raise SSRFConnectionBlocked(f"Blocked request - DNS returned no results for: {hostname}")
+    return safe_ips
+
+
+def _loopback_origins_for_url(url: str) -> frozenset[tuple[str, int]]:
+    """Return ``{(host, port)}`` when *url* explicitly targets a loopback host, else empty."""
+    try:
+        parsed = urlparse(url)
+        scheme = (parsed.scheme or "").strip().lower()
+        hostname = _normalize_hostname(parsed.hostname)
+        if scheme not in _HTTP_SCHEMES or not hostname:
+            return frozenset()
+        port = parsed.port if parsed.port is not None else (443 if scheme == "https" else 80)
+        if hostname == "localhost":
+            return frozenset({(hostname, port)})
+        ip = ipaddress.ip_address(hostname)
+        if ip.is_loopback:
+            return frozenset({(hostname, port)})
+    except Exception:
+        return frozenset()
+    return frozenset()
+
+
 class _SSRFGuardedBackendBase:
     """httpcore backend that re-resolves + validates at connect time and dials a vetted IP.
     Host/SNI stay on the original hostname; Unix sockets are refused outright. Candidate IPs are
     tried in order and the last connect error is re-raised so callers see the real failure."""
 
-    def __init__(self, backend: Any, schemes_by_origin_var: Any):
+    def __init__(
+        self,
+        backend: Any,
+        schemes_by_origin_var: Any,
+        *,
+        core_pkg: str = "httpcore",
+        allowed_loopback_origins: frozenset[tuple[str, int]] = frozenset(),
+    ):
         self._backend = backend
         self._schemes_by_origin_var = schemes_by_origin_var
+        self._core_pkg = core_pkg
+        self._allowed_loopback_origins = allowed_loopback_origins
 
     def _connect_ips(self, host: str, port: int) -> list[str]:
+        norm_host = _normalize_hostname(host)
+        if norm_host and (
+            (norm_host, port) in self._allowed_loopback_origins
+            or norm_host in {h for h, _ in self._allowed_loopback_origins}
+        ):
+            return _resolved_loopback_connect_ips(host, port)
         scheme = self._schemes_by_origin_var.get({}).get((host, port)) or ("https" if port == 443 else "http")
         return _resolved_http_connect_ips(host, port, scheme)
 
-    @staticmethod
-    def _connect_errors() -> tuple:
-        import httpcore
-        return (httpcore.ConnectError, httpcore.ConnectTimeout)
+    def _connect_errors(self) -> tuple:
+        core = importlib.import_module(self._core_pkg)
+        return (core.ConnectError, core.ConnectTimeout)
 
     @staticmethod
     def _no_usable_ips(host: str, last_exc: Exception | None) -> Exception:
@@ -458,9 +520,20 @@ class _SSRFGuardedBackendBase:
 
 
 class _SSRFGuardedAsyncNetworkBackend(_SSRFGuardedBackendBase):
-    def __init__(self, schemes_by_origin_var: Any):
-        from httpcore._backends.auto import AutoBackend
-        super().__init__(AutoBackend(), schemes_by_origin_var)
+    def __init__(
+        self,
+        schemes_by_origin_var: Any,
+        *,
+        core_pkg: str = "httpcore",
+        allowed_loopback_origins: frozenset[tuple[str, int]] = frozenset(),
+    ):
+        auto_backend = importlib.import_module(f"{core_pkg}._backends.auto").AutoBackend
+        super().__init__(
+            auto_backend(),
+            schemes_by_origin_var,
+            core_pkg=core_pkg,
+            allowed_loopback_origins=allowed_loopback_origins,
+        )
 
     async def connect_tcp(self, host: str, port: int, timeout: float | None = None,
                           local_address: str | None = None, socket_options: Any = None) -> Any:
@@ -481,9 +554,20 @@ class _SSRFGuardedAsyncNetworkBackend(_SSRFGuardedBackendBase):
 
 
 class _SSRFGuardedNetworkBackend(_SSRFGuardedBackendBase):
-    def __init__(self, schemes_by_origin_var: Any):
-        from httpcore._backends.sync import SyncBackend
-        super().__init__(SyncBackend(), schemes_by_origin_var)
+    def __init__(
+        self,
+        schemes_by_origin_var: Any,
+        *,
+        core_pkg: str = "httpcore",
+        allowed_loopback_origins: frozenset[tuple[str, int]] = frozenset(),
+    ):
+        sync_backend = importlib.import_module(f"{core_pkg}._backends.sync").SyncBackend
+        super().__init__(
+            sync_backend(),
+            schemes_by_origin_var,
+            core_pkg=core_pkg,
+            allowed_loopback_origins=allowed_loopback_origins,
+        )
 
     def connect_tcp(self, host: str, port: int, timeout: float | None = None,
                     local_address: str | None = None, socket_options: Any = None) -> Any:
@@ -515,7 +599,13 @@ def _origin_scope(schemes_by_origin_var: Any, request: Any):
         schemes_by_origin_var.reset(token)
 
 
-def _install_ssrf_guard_on_transport(transport: Any, schemes_by_origin_var: Any, *, is_async: bool = False) -> None:
+def _install_ssrf_guard_on_transport(
+    transport: Any,
+    schemes_by_origin_var: Any,
+    *,
+    is_async: bool = False,
+    allowed_loopback_origins: frozenset[tuple[str, int]] = frozenset(),
+) -> None:
     """Swap the transport's pool network backend for the SSRF-guarded one (idempotent). Only the
     direct transport is guarded; proxy mounts delegate final-target resolution to the trusted proxy."""
     state = getattr(transport, "__dict__", {}) if transport is not None else {}
@@ -526,7 +616,12 @@ def _install_ssrf_guard_on_transport(transport: Any, schemes_by_origin_var: Any,
     if pool is None or not hasattr(pool, "_network_backend"):
         raise SSRFConnectionBlocked(f"Unsupported {label} cannot be made SSRF-safe")
     backend_cls = _SSRFGuardedAsyncNetworkBackend if is_async else _SSRFGuardedNetworkBackend
-    pool._network_backend = backend_cls(schemes_by_origin_var)
+    core_pkg = "httpcore2" if type(pool).__module__.split(".", 1)[0] == "httpcore2" else "httpcore"
+    pool._network_backend = backend_cls(
+        schemes_by_origin_var,
+        core_pkg=core_pkg,
+        allowed_loopback_origins=allowed_loopback_origins,
+    )
     method_name = "handle_async_request" if is_async else "handle_request"
     handle = getattr(transport, method_name, None)
     if handle is None:

@@ -129,11 +129,11 @@ def remove_path_from_shell_configs():
             skip_next = False
             
             for line in content.split('\n'):
-                # Skip the "# Beam AI Agent" comment and following line
-                if '# Beam AI Agent' in line or '# beam-agent' in line:
+                # Skip the "# Beam AI Agent" / "# Beam Agent" comment and following PATH line
+                if '# Beam AI Agent' in line or '# Beam Agent' in line or '# beam-agent' in line:
                     skip_next = True
                     continue
-                if skip_next and ('beam' in line.lower() and 'PATH' in line):
+                if skip_next and 'PATH' in line:
                     skip_next = False
                     continue
                 skip_next = False

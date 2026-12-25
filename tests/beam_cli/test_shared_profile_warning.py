@@ -72,90 +72,12 @@ def test_warning_tracks_live_other_install_in_same_home(homes, tmp_path):
         assert shared_profile_warning(home=work, project_root=current)
 
 
-@contextmanager
-def running_cli(home: Path, install: Path):
-    """Run the real CLI constructor and entrypoint; stop at terminal interaction."""
-    env = dict(os.environ, BEAM_HOME=str(home), HOME=str(home.parent), USERPROFILE=str(home.parent))
-    for key in ("BEAM_SPAWN", "BEAM_PARENT_PID", "BEAM_PARENT_START_MARKER"):
-        env.pop(key, None)
-    script = """
-import sys
-from pathlib import Path
-import beam_constants
-# Model two installed runtime roots without copying the source tree.
-beam_constants.PROJECT_ROOT = Path(sys.argv[1])
-import cli
-
-def terminal_boundary(self):
-    print('cli-ready', flush=True)
-    sys.stdin.readline()
-
-cli.BeamCLI.run = terminal_boundary
-cli.main(model='test-model', provider='openai', api_key='test-only',
-         base_url='http://127.0.0.1:1/v1', toolsets='none', ignore_rules=True)
-"""
-    output = {}
-    child = subprocess.Popen(
-        [sys.executable, "-u", "-c", script, str(install)],
-        env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-        text=True,
-    )
-    try:
-        assert child.stdout is not None and child.stderr is not None
-        for line in child.stdout:
-            if line.strip() == "cli-ready":
-                break
-        else:
-            raise AssertionError(child.stderr.read())
-        yield child, output
-    finally:
-        _, output["stderr"] = child.communicate("exit\n", timeout=15)
-        assert child.returncode == 0, output["stderr"]
-
-
-@pytest.mark.parametrize("other_surface", ["serve", "cli"])
-def test_cli_entrypoint_registers_and_warns_once_for_live_shared_home(homes, tmp_path, monkeypatch, other_surface):
-    from beam_cli.shared_profile_warning import shared_profile_warning
-
-    stable = tmp_path / "stable"
-    canary = tmp_path / "canary"
-    start_other = running_install if other_surface == "serve" else running_cli
-    with start_other(homes, stable):
-        with running_cli(homes, canary) as (child, output):
-            entries = process_identity.ledger_entries(project_root=canary, verified_only=True)
-            own = [entry for entry in entries if entry["pid"] == child.pid]
-            assert len(own) == 1
-            assert own[0]["purpose"] == "cli"
-            assert own[0]["beam_home"] == beam_home_key(homes)
-            assert shared_profile_warning(project_root=stable)
-            # A CLI record must not make a terminal process an update-owned backend.
-            import beam_constants
-            from beam_cli.update_inventory import UpdatePlan, _collect_ledger_runtimes
-
-            with monkeypatch.context() as patcher:
-                patcher.setattr(beam_constants, "PROJECT_ROOT", canary, raising=False)
-                assert own == process_identity.ledger_entries(verified_only=True)
-                assert own[0]["purpose"] not in process_identity.REAPABLE_PURPOSES
-                plan = UpdatePlan()
-                _collect_ledger_runtimes(plan, set())
-                assert plan.runtimes == []
-                assert child.poll() is None
-        assert output["stderr"].count("Another Beam installation") == 1
-        assert shared_profile_warning(project_root=stable) == ""
-
-    work = homes / "profiles" / "work"
-    work.mkdir(parents=True)
-    with running_install(homes, stable), running_cli(work, canary) as (_, output):
-        assert shared_profile_warning(project_root=stable) == ""
-    assert "Another Beam installation" not in output["stderr"]
-
-
 @pytest.mark.parametrize("corrupt", [b"{broken", b"\xff"])
-def test_cli_startup_quarantines_corrupt_ledger(homes, tmp_path, corrupt):
+def test_register_self_quarantines_corrupt_ledger(homes, tmp_path, corrupt):
     ledger = process_identity._ledger_path()
     ledger.write_bytes(corrupt)
-    install = tmp_path / "cli-install"
-    with running_cli(homes, install) as (child, _):
+    install = tmp_path / "serve-install"
+    with running_install(homes, install) as child:
         assert ledger.with_suffix(".json.corrupt").read_bytes() == corrupt
         entries = process_identity.ledger_entries(project_root=install, verified_only=True)
         assert [entry["pid"] for entry in entries] == [child.pid]
@@ -169,7 +91,7 @@ def test_status_surfaces_live_warning_without_host_details(homes, tmp_path, monk
     monkeypatch.setattr(web_server.app.state, "auth_required", True, raising=False)
     client = TestClient(web_server.app)
     assert client.get("/api/status").json()["shared_profile_warning"] is False
-    with running_cli(homes, tmp_path / "canary"):
+    with running_install(homes, tmp_path / "canary"):
         response = client.get("/api/status")
         assert response.status_code == 200
         assert response.json()["shared_profile_warning"] is True

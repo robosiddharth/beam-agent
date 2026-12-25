@@ -586,23 +586,18 @@ def _check_gateway_supervision(should_fix: bool, f: Finding) -> None:
 
 @doctor_check()
 def _check_command_installation(should_fix: bool, f: Finding) -> None:
-    """Check the install-owned launch contract without replacing custom commands."""
+    """Check the install-owned private launcher contract without publishing on PATH."""
     from beam_cli.doctor import PROJECT_ROOT
     if sys.platform == "win32":
         return
-    _section("Command Installation")
+    _section("Private Launcher")
     from beam_cli.config import detect_install_method
 
     method = detect_install_method(PROJECT_ROOT)
     if is_nix_install_method(method) or method in ("docker", "apt"):
-        command = shutil.which("beam")
-        if command:
-            check_ok(f"Beam command managed by {method} ({command})")
-        else:
-            check_warn(f"Beam command not on PATH ({method}-managed)")
-            f.manual_issues.append(_python_repair_hint())
+        check_ok(f"Beam runtime managed by {method}")
         return
-    from beam_cli._launchers import resolve_store_python
+    from beam_cli._launchers import resolve_store_python, stage_launcher
     from pm.environments import base_venv, selected_venv
 
     try:
@@ -615,47 +610,23 @@ def _check_command_installation(should_fix: bool, f: Finding) -> None:
         (PROJECT_ROOT / "beam" if (PROJECT_ROOT / "beam").is_file() else PROJECT_ROOT / "beam_bootstrap.py")
         if pm_launcher else selected / "bin" / "beam"
     )
-    if not venv_bin.is_file():
+    if not venv_bin.is_file() and not pm_launcher:
         check_warn("Beam entry point not found", f"({venv_bin})")
         return f.manual_issues.append("Repair or reinstall the Beam launcher through the installation owner")
-    check_ok(f"Beam entry point exists ({venv_bin})")
-    # Expected command link directory (mirrors install.sh logic).
-    prefix = os.environ.get("PREFIX", "")
-    termux = prefix and (os.environ.get("TERMUX_VERSION") or "com.termux/files/usr" in prefix)
-    link_dir, display = (Path(prefix) / "bin", "$PREFIX/bin") if termux else (Path.home() / ".local" / "bin", "~/.local/bin")
-    link = link_dir / "beam"
-    if link.is_symlink():
-        target, expected = link.resolve(), venv_bin.resolve()
-        if target == expected:
-            return check_ok(f"{display}/beam → correct target")
-        check_warn(f"{display}/beam points to wrong target", f"(→ {target}, expected → {expected})")
-        owned_targets = {(PROJECT_ROOT / name / "bin" / "beam").resolve() for name in ("venv", ".venv")}
-        if target not in owned_targets:
-            return f.manual_issues.append(f"Review {display}/beam manually; its target is user-managed and was not changed")
-        if not should_fix:
-            return f.issues.append(f"Broken symlink at {display}/beam — run 'beam doctor --fix'")
-        verb = "Fixed"
-    elif link.exists():  # regular file (wrapper script), not a symlink
-        return check_ok(f"{display}/beam exists (non-symlink)")
-    else:
-        check_fail(f"{display}/beam not found", "(beam command may not work outside the venv)")
-        if not should_fix:
-            return f.issues.append(f"Missing {display}/beam symlink — run 'beam doctor --fix'")
-        link_dir.mkdir(parents=True, exist_ok=True)
-        verb = "Created"
+    private_dir = PROJECT_ROOT / ".beam" / "bin"
+    private_link = private_dir / "beam"
+    if private_link.is_file() or private_link.is_symlink():
+        return check_ok(f"Private launcher exists ({private_link})")
+    check_warn("Private launcher not found", f"({private_link})")
+    if not should_fix:
+        return f.issues.append(f"Missing private launcher at {private_link} — repair via Beam Desktop or installer")
+    private_dir.mkdir(parents=True, exist_ok=True)
     if pm_launcher:
-        from beam_cli._launchers import stage_launcher
-
-        if stage_launcher("beam", PROJECT_ROOT, link_dir) is None:
-            check_fail("Could not publish Beam launcher")
-            return f.manual_issues.append("Repair the PM store interpreter through the installation owner, then rerun 'beam doctor --fix'")
-        check_ok(f"{verb} PM launcher: {display}/beam")
+        if stage_launcher("beam", PROJECT_ROOT, private_dir) is None:
+            check_fail("Could not stage private Beam launcher")
+            return f.manual_issues.append("Repair the PM store interpreter through the installation owner")
+        check_ok(f"Created private launcher: {private_link}")
     else:
-        if link.is_symlink():
-            link.unlink()
-        link.symlink_to(venv_bin)
-        check_ok(f"{verb} symlink: {display}/beam → {venv_bin}")
+        private_link.symlink_to(venv_bin)
+        check_ok(f"Created private launcher symlink: {private_link} → {venv_bin}")
     f.fixed += 1
-    if verb == "Created" and str(link_dir) not in os.environ.get("PATH", "").split(os.pathsep):
-        check_warn(f"{display} is not on your PATH", "(add it to your shell config: export PATH=\"$HOME/.local/bin:$PATH\")")
-        f.manual_issues.append(f"Add {display} to your PATH")

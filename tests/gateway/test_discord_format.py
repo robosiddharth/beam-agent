@@ -50,11 +50,11 @@ class TestDiscordToolPreviewFormatting:
 
         adapter = _make_discord_adapter()
         url = "https://beam.eco/docs/gateway/discord/tool-progress"
-        visible = "https://beam-agent.beamresearch..."
+        visible = "https://beam-agent.example..."
 
         out = adapter.format_tool_preview(ToolPreview(visible, truncated=True, url=url))
 
-        assert out == f"[beam-agent.beam...](<{url}>)"
+        assert out == f"[{visible.removeprefix('https://')}](<{url}>)"
 
     def test_truncated_url_label_is_not_a_second_url_target(self):
         from agent.display import ToolPreview

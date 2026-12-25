@@ -21,9 +21,9 @@ from utils import base_url_host_matches
 logger = logging.getLogger("beam_cli.model_switch")
 
 # Rows never capped by max_models: aggregators whose full catalogs (70+ models) must stay visible, and
-# rows that are already a curated list (Beam = curated + Portal picks, OpenRouter = curated ∩ live),
-# where the cap only cut the bottom "Free tier" block and the Portal's appended recommendations.
-_UNCAPPED_PICKER_PROVIDERS: frozenset[str] = frozenset({"opencode-zen", "opencode-go", "beam", "openrouter"})
+# rows that are already a curated list (OpenRouter = curated ∩ live), where the cap only cut the
+# bottom "Free tier" block.
+_UNCAPPED_PICKER_PROVIDERS: frozenset[str] = frozenset({"opencode-zen", "opencode-go", "openrouter"})
 
 
 def _save_discovered_models_to_config(
@@ -447,72 +447,6 @@ def _aws_live_or_curated_ids(slug: str, curated: dict, *fallback_keys: str,
         return _first_curated(curated, fallback_keys or (slug,)) or []
 
 
-def _beam_picker_model_ids(curated: dict, force_fresh_beam_tier: bool) -> list:
-    """Beam serves a huge live catalog; the picker shows ONLY the curated agentic list, augmented
-    with the Portal's free/paid recommendations and paid-tier sale models, then narrowed by org
-    policy. Mirrors ``_model_flow_beam`` so GUI pickers match the CLI. A failed
-    recommendation fetch still yields a policy-filtered curated list."""
-    model_ids = curated.get("beam", [])
-    try:
-        from beam_cli.models_pricing import get_pricing_for_provider
-        from beam_cli.models import (
-            check_beam_free_tier,
-            union_with_beam_on_sale_models,
-            union_with_portal_free_recommendations,
-            union_with_portal_paid_recommendations,
-        )
-        from beam_cli.auth import get_provider_auth_state
-        # Cache-only: a cold cache must not hold the picker open. The Portal unions only append ids;
-        # the on-sale union reads the rows the background prewarm filled under the same key the
-        # fetcher registers (base + credential fingerprint), so a logged-in account's cached_only
-        # read finds them.
-        pricing = get_pricing_for_provider("beam", cached_only=True) or {}
-        try:
-            portal = (get_provider_auth_state("beam") or {}).get("portal_base_url", "") or ""
-        except Exception:
-            portal = ""
-        if check_beam_free_tier(force_fresh=force_fresh_beam_tier):
-            model_ids, _ = union_with_portal_free_recommendations(model_ids, pricing, portal)
-        else:
-            model_ids, _ = union_with_portal_paid_recommendations(model_ids, pricing, portal)
-            model_ids = union_with_beam_on_sale_models(model_ids, pricing)
-    except Exception:
-        pass
-    try:
-        from beam_cli.models_pricing import beam_policy_allowed_ids, restrict_to_beam_policy
-        model_ids = restrict_to_beam_policy(model_ids, beam_policy_allowed_ids(), rescue_empty=True)
-    except Exception:
-        pass
-    return model_ids
-
-
-def _free_tier_beam_row(row: dict) -> dict | None:
-    """The one free-tier rule for a Beam picker row, shared by every row builder.
-
-    ``row`` carries at least ``name`` and ``models``. A guest identity carrying inference turns
-    it into "Beam · free tier" with the single model ``beam/welcome`` (the welcome host serves
-    nothing else). A guest that ``beam.guest: false`` has switched off yields ``None``: no Beam
-    row at all, since there is nothing selectable. A real account (or no Beam state) passes the
-    row through untouched. Builders that compute the full catalog lazily should pass
-    ``models=[]`` and only compute when the returned row still has no models."""
-    from beam_cli import anon_auth
-    if not anon_auth.has_guest():
-        return row
-    if not anon_auth.guest_allowed():
-        return None
-    if not anon_auth.guest_enabled():
-        return row  # a guest kept for connectors only: the row is whatever real Beam login exists
-    out = dict(row)
-    out["name"] = anon_auth.FREE_TIER_LABEL
-    out["models"] = [anon_auth.GUEST_MODEL]
-    out["total_models"] = 1
-    # The explicit flag every consumer keys on (pricing, badges): never the display name. It also
-    # tells the picker this is the free tier's identity, distinct from ``free_tier`` (an account on
-    # the free plan) which pricing sets from the Portal's entitlement read.
-    out["free_tier_row"] = True
-    return out
-
-
 def _cap_models(model_ids: list, max_models: int | None, slug: str = "") -> list:
     """Apply ``max_models``; rows in ``_UNCAPPED_PICKER_PROVIDERS`` show everything (``0`` still
     means slug-only: no models)."""
@@ -690,15 +624,13 @@ def _collect_authed_provider_slugs(
         if has_creds or _auth_store_has_provider(cp.slug) or _pool_usable(cp.slug):
             _emit(cp.slug, cp.slug)
 
-    # Beam excluded: its picker branch builds from the curated list and never reads the
-    # api_key-only cache entry a prefetch would write.
-    return [s for s in slugs if s != "beam"]
+    return slugs
 
 
 @dataclass
 class _PickerBuild:
     """State threaded through the ``list_authenticated_providers`` sections: 1 built-ins mapped to
-    models.dev, 2 Beam-only overlays, 2b canonical providers missed by 1/2, 3 ``providers:``
+    models.dev, 2 credential-overlay providers, 2b canonical providers missed by 1/2, 3 ``providers:``
     entries + 3b the bare active custom endpoint, 4 ``custom_providers:`` entries. Row-builder
     imports of ``beam_cli.auth/models`` stay lazy so tests can patch those modules."""
     current_provider: str
@@ -706,7 +638,6 @@ class _PickerBuild:
     current_model: str
     max_models: int | None
     for_picker: bool
-    force_fresh_beam_tier: bool
     probe_custom_providers: bool
     probe_current_custom_provider: bool
     refresh: bool
@@ -760,12 +691,7 @@ class _PickerBuild:
             "slug": slug, "name": name, "is_current": is_current, "is_user_defined": False,
             "models": _cap_models(model_ids, self.max_models, slug if uncapped_ok else ""),
             "total_models": len(model_ids), "source": source}
-        if slug == "beam":
-            # Free-tier identity: one row "Beam · free tier" / beam/welcome, or no row when
-            # beam.guest is off. Still marks the slug seen so a later lap cannot re-emit it.
-            row = _free_tier_beam_row(row)
-        if row is not None:
-            self.results.append(row)
+        self.results.append(row)
         self.seen_slugs.add(slug.lower())
         self.record_builtin_endpoint(slug)
 
@@ -905,7 +831,7 @@ def _overlay_has_creds(b: _PickerBuild, pid: str, beam_slug: str, overlay) -> bo
 
 
 def _lap_overlay_rows(b: _PickerBuild, data: dict, user_providers: dict) -> None:
-    """Section 2: Beam-only providers (beam, openai-codex, copilot, opencode-go, ...)."""
+    """Section 2: credential-overlay providers (openai-codex, copilot, opencode-go, ...)."""
     from agent.models_dev import PROVIDER_TO_MODELS_DEV
     from beam_cli.model_switch import _declared_model_ids
     from beam_cli.providers import BEAM_OVERLAYS
@@ -927,12 +853,6 @@ def _lap_overlay_rows(b: _PickerBuild, data: dict, user_providers: dict) -> None
         elif overlay.auth_type == "aws_sdk":
             model_ids = _aws_live_or_curated_ids(beam_slug, b.curated, beam_slug, pid,
                                                  non_blocking=b.non_blocking_catalogs)
-        elif beam_slug == "beam":
-            # A guest identity never needs the Portal catalog: add_builtin_row pins beam/welcome
-            # (or drops the row when beam.guest is off), so only a real account fetches.
-            tier_row = _free_tier_beam_row({"name": get_label(beam_slug), "models": []})
-            real_account = tier_row is not None and not tier_row["models"]
-            model_ids = _beam_picker_model_ids(b.curated, b.force_fresh_beam_tier) if real_account else []
         else:
             model_ids = _live_or_curated_ids(beam_slug, b.curated, beam_slug, pid,
                                              non_blocking=b.non_blocking_catalogs)
@@ -1186,7 +1106,7 @@ def _build_curated_lists(current_provider: str, current_base_url: str, current_m
     """Curated model lists keyed by beam provider id, plus the dynamic ones (beam manifest,
     Ollama Cloud, LM Studio live probe). ``non_blocking`` (GUI read path) takes cached Ollama Cloud
     ids and warms them in the background rather than waiting on an 8s probe (#114215)."""
-    from beam_cli.models import OPENROUTER_MODELS, _PROVIDER_MODELS, get_curated_beam_model_ids
+    from beam_cli.models import OPENROUTER_MODELS, _PROVIDER_MODELS
     curated: dict[str, list[str]] = dict(_PROVIDER_MODELS)
     curated["openrouter"] = [mid for mid, _ in OPENROUTER_MODELS]
     # Plugin profiles without a static row: their fallback_models are the curated floor, so the
@@ -1195,8 +1115,6 @@ def _build_curated_lists(current_provider: str, current_base_url: str, current_m
     for _pp in list_providers():
         if _pp.fallback_models and not curated.get(_pp.name):
             curated[_pp.name] = list(_pp.fallback_models)
-    # Remote manifest so new Portal models surface without a release; in-repo snapshot fallback.
-    curated["beam"] = get_curated_beam_model_ids()
     if "ollama-cloud" not in curated:
         from beam_cli.models import fetch_ollama_cloud_models
         # Read path: cache only; the row's own SWR refresh (cached_provider_model_ids) warms it.
@@ -1226,7 +1144,7 @@ def _build_curated_lists(current_provider: str, current_base_url: str, current_m
 
 def list_authenticated_providers(
     current_provider: str = "", current_base_url: str = "", user_providers: dict | None = None,
-    custom_providers: list | None = None, *, force_fresh_beam_tier: bool = False,
+    custom_providers: list | None = None, *,
     max_models: int | None = None, current_model: str = "", refresh: bool = False,
     probe_custom_providers: bool = True, probe_current_custom_provider: bool = False,
     for_picker: bool = False, excluded_providers: list | None = None,
@@ -1236,7 +1154,6 @@ def list_authenticated_providers(
     Returns dicts with ``slug`` (the --provider value), ``name``, ``is_current``,
     ``is_user_defined``, ``models`` (up to max_models), ``total_models``, ``source``
     ("built-in", "beam", "canonical", "user-config", "model-config").
-    ``force_fresh_beam_tier`` bypasses the short Beam tier cache (account-sensitive flows only);
     ``refresh`` busts the model-id disk cache up front (explicit user action only);
     ``probe_custom_providers`` enables live ``/models`` discovery for saved custom endpoints (CLI
     true, GUI false); ``probe_current_custom_provider`` probes only the selected custom endpoint.
@@ -1275,7 +1192,7 @@ def list_authenticated_providers(
     # as (beam_id / mdev_id / canonical slug).
     b = _PickerBuild(
         current_provider=current_provider, current_base_url=current_base_url, current_model=current_model,
-        max_models=max_models, for_picker=for_picker, force_fresh_beam_tier=force_fresh_beam_tier,
+        max_models=max_models, for_picker=for_picker,
         probe_custom_providers=probe_custom_providers, probe_current_custom_provider=probe_current_custom_provider,
         refresh=refresh, excluded={str(p).strip().lower() for p in (excluded_providers or []) if p},
         non_blocking_catalogs=non_blocking_catalogs, fast_custom_probe=fast_custom_probe,

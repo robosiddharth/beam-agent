@@ -29,21 +29,9 @@ class TestFirecrawlClientConfig:
         for key in (
             "FIRECRAWL_API_KEY",
             "FIRECRAWL_API_URL",
-            "FIRECRAWL_GATEWAY_URL",
-            "TOOL_GATEWAY_DOMAIN",
-            "TOOL_GATEWAY_SCHEME",
-            "TOOL_GATEWAY_USER_TOKEN",
         ):
             os.environ.pop(key, None)
-        # Enable managed tools by default for these tests — patch both the
-        # tool_backend_helpers definition and the managed_tool_gateway import so the
-        # full firecrawl client init path sees True.
-        self._managed_patchers = [
-            patch("tools.tool_backend_helpers.managed_beam_tools_enabled", return_value=True),
-            patch("tools.managed_tool_gateway.managed_beam_tools_enabled", return_value=True),
-        ]
-        for p in self._managed_patchers:
-            p.start()
+        self._managed_patchers = []
 
     def teardown_method(self):
         """Reset client after each test."""
@@ -53,10 +41,6 @@ class TestFirecrawlClientConfig:
         for key in (
             "FIRECRAWL_API_KEY",
             "FIRECRAWL_API_URL",
-            "FIRECRAWL_GATEWAY_URL",
-            "TOOL_GATEWAY_DOMAIN",
-            "TOOL_GATEWAY_SCHEME",
-            "TOOL_GATEWAY_USER_TOKEN",
         ):
             os.environ.pop(key, None)
         for p in self._managed_patchers:
@@ -67,23 +51,9 @@ class TestFirecrawlClientConfig:
     def test_no_config_raises_with_helpful_message(self):
         """Neither key nor URL → ValueError with guidance."""
         with patch("plugins.web.firecrawl.provider.Firecrawl"):
-            with patch("tools.managed_tool_gateway.read_beam_access_token", return_value=None):
-                from plugins.web.firecrawl.provider import _get_firecrawl_client
-                with pytest.raises(ValueError, match="FIRECRAWL_API_KEY"):
-                    _get_firecrawl_client()
-
-    def test_tool_gateway_domain_builds_firecrawl_gateway_origin(self):
-        """Shared gateway domain should derive the Firecrawl vendor hostname."""
-        with patch.dict(os.environ, {"TOOL_GATEWAY_DOMAIN": "beam.eco"}):
-            with patch("tools.managed_tool_gateway.read_beam_access_token", return_value="beam-token"):
-                with patch("plugins.web.firecrawl.provider.Firecrawl") as mock_fc:
-                    from plugins.web.firecrawl.provider import _get_firecrawl_client
-                    result = _get_firecrawl_client()
-                    mock_fc.assert_called_once_with(
-                        api_key="beam-token",
-                        api_url="https://firecrawl-gateway.beam.eco",
-                    )
-                    assert result is mock_fc.return_value
+            from plugins.web.firecrawl.provider import _get_firecrawl_client
+            with pytest.raises(ValueError, match="FIRECRAWL_API_KEY"):
+                _get_firecrawl_client()
 
 
     # ── Singleton caching ────────────────────────────────────────────
@@ -111,21 +81,19 @@ class TestFirecrawlClientConfig:
         """FIRECRAWL_API_KEY='' with no URL → should raise."""
         with patch.dict(os.environ, {"FIRECRAWL_API_KEY": ""}):
             with patch("plugins.web.firecrawl.provider.Firecrawl"):
-                with patch("tools.managed_tool_gateway.read_beam_access_token", return_value=None):
-                    from plugins.web.firecrawl.provider import _get_firecrawl_client
-                    with pytest.raises(ValueError):
-                        _get_firecrawl_client()
+                from plugins.web.firecrawl.provider import _get_firecrawl_client
+                with pytest.raises(ValueError):
+                    _get_firecrawl_client()
 
     def test_explicit_firecrawl_config_without_creds_uses_keyless_client(self):
         """Explicit Firecrawl config should build the keyless cloud client."""
         from plugins.web.firecrawl import provider as firecrawl_provider
 
         with patch("tools.web_tools._load_web_config", return_value={"backend": "firecrawl"}):
-            with patch("tools.managed_tool_gateway.read_beam_access_token", return_value=None):
-                with patch("plugins.web.firecrawl.provider.Firecrawl", side_effect=AssertionError("SDK path should not run")):
-                    from plugins.web.firecrawl.provider import _get_firecrawl_client
+            with patch("plugins.web.firecrawl.provider.Firecrawl", side_effect=AssertionError("SDK path should not run")):
+                from plugins.web.firecrawl.provider import _get_firecrawl_client
 
-                    result = _get_firecrawl_client()
+                result = _get_firecrawl_client()
 
         assert isinstance(result, firecrawl_provider._KeylessFirecrawlClient)
         assert result.api_url == "https://api.firecrawl.dev"
@@ -234,10 +202,6 @@ class TestBackendSelection:
         "PARALLEL_API_KEY",
         "FIRECRAWL_API_KEY",
         "FIRECRAWL_API_URL",
-        "FIRECRAWL_GATEWAY_URL",
-        "TOOL_GATEWAY_DOMAIN",
-        "TOOL_GATEWAY_SCHEME",
-        "TOOL_GATEWAY_USER_TOKEN",
         "KEENABLE_API_KEY",
         "TAVILY_API_KEY",
     )
@@ -245,12 +209,7 @@ class TestBackendSelection:
     def setup_method(self):
         for key in self._ENV_KEYS:
             os.environ.pop(key, None)
-        self._managed_patchers = [
-            patch("tools.tool_backend_helpers.managed_beam_tools_enabled", return_value=True),
-            patch("tools.managed_tool_gateway.managed_beam_tools_enabled", return_value=True),
-        ]
-        for p in self._managed_patchers:
-            p.start()
+        self._managed_patchers = []
 
     def teardown_method(self):
         for key in self._ENV_KEYS:
@@ -351,7 +310,6 @@ class TestBackendSelection:
         """
         from tools.web_tools import _get_backend
         with patch("tools.web_tools._load_web_config", return_value={}), \
-             patch("tools.web_tools._is_tool_gateway_ready", return_value=False), \
              patch("tools.web_tools._ddgs_package_importable", return_value=False), \
              patch("tools.web_tools._list_registered_web_providers", return_value=[]), \
              patch("agent.web_search_registry._keyless_tier_enabled", return_value=False):
@@ -373,43 +331,6 @@ class TestBackendSelection:
         with patch("tools.web_tools._load_web_config", return_value={"backend": "firecrawl"}), \
              patch.dict(os.environ, {"EXA_API_KEY": "exa-test"}):
             assert _get_backend() == "firecrawl"
-
-    def test_beam_backend_maps_to_firecrawl(self):
-        """The managed 'beam' selection is serviced by the firecrawl
-        provider (whose client resolver routes managed)."""
-        from tools.web_tools import _get_backend
-        with patch("tools.web_tools._load_web_config", return_value={"backend": "beam"}):
-            assert _get_backend() == "firecrawl"
-
-    def test_managed_gateway_does_not_preempt_explicit_exa(self):
-        """Regression: a Beam OAuth token (managed gateway "ready") must NOT
-        beat an explicitly configured EXA_API_KEY in the fallback path.
-        Free Beam tiers don't include web search, so the user's deliberate
-        Exa setup would fail at runtime with "no subscription" if the
-        gateway pre-empted it."""
-        from tools.web_tools import _get_backend
-        with patch("tools.web_tools._load_web_config", return_value={}), \
-             patch("tools.web_tools._is_tool_gateway_ready", return_value=True), \
-             patch.dict(os.environ, {"EXA_API_KEY": "exa-test"}):
-            assert _get_backend() == "exa"
-
-    def test_managed_gateway_does_not_preempt_explicit_tavily(self):
-        """A Beam OAuth token must not beat an explicit TAVILY_API_KEY."""
-        from tools.web_tools import _get_backend
-        with patch("tools.web_tools._load_web_config", return_value={}), \
-             patch("tools.web_tools._is_tool_gateway_ready", return_value=True), \
-             patch.dict(os.environ, {"TAVILY_API_KEY": "tvly-test"}):
-            assert _get_backend() == "tavily"
-
-    def test_managed_gateway_only_falls_through_to_firecrawl(self):
-        """When no explicit-credential backend is configured, a Beam-managed
-        gateway token still selects firecrawl — the convenience path is
-        preserved, just no longer pre-empts."""
-        from tools.web_tools import _get_backend
-        with patch("tools.web_tools._load_web_config", return_value={}), \
-             patch("tools.web_tools._is_tool_gateway_ready", return_value=True):
-            assert _get_backend() == "firecrawl"
-
 
 class TestParallelClientConfig:
     """Test suite for Parallel client initialization."""
@@ -631,10 +552,6 @@ class TestCheckWebApiKey:
         "PARALLEL_API_KEY",
         "FIRECRAWL_API_KEY",
         "FIRECRAWL_API_URL",
-        "FIRECRAWL_GATEWAY_URL",
-        "TOOL_GATEWAY_DOMAIN",
-        "TOOL_GATEWAY_SCHEME",
-        "TOOL_GATEWAY_USER_TOKEN",
         "KEENABLE_API_KEY",
         "TAVILY_API_KEY",
     )
@@ -643,13 +560,6 @@ class TestCheckWebApiKey:
         for key in self._ENV_KEYS:
             os.environ.pop(key, None)
         self._managed_patchers = [
-            patch("tools.tool_backend_helpers.managed_beam_tools_enabled", return_value=True),
-            patch("tools.managed_tool_gateway.managed_beam_tools_enabled", return_value=True),
-            # ddgs availability is package-presence driven and the plugin
-            # registry can hold an available ddgs provider. Neutralize both
-            # fallback surfaces so this class only exercises env-key/gateway
-            # resolution — otherwise these tests flip on machines where the
-            # optional ``ddgs`` package is installed (dev venvs) vs CI.
             patch("tools.web_tools._ddgs_package_importable", return_value=False),
             patch("agent.web_search_registry.get_active_search_provider", return_value=None),
             patch("agent.web_search_registry.get_active_extract_provider", return_value=None),
@@ -713,13 +623,6 @@ class TestCheckWebApiKey:
                      for d in model_tools.get_tool_definitions(enabled_toolsets=["web"])}
             assert names == {"web_search", "web_extract"}
 
-
-    def test_configured_firecrawl_backend_accepts_managed_gateway(self):
-        with patch("tools.web_tools._load_web_config", return_value={"backend": "firecrawl"}):
-            with patch("tools.managed_tool_gateway.peek_beam_access_token", return_value="beam-token"):
-                with patch.dict(os.environ, {"FIRECRAWL_GATEWAY_URL": "http://127.0.0.1:3002"}, clear=False):
-                    from tools.web_tools import check_web_api_key
-                    assert check_web_api_key() is True
 
     def test_explicit_unavailable_active_provider_is_not_ready(self):
         """#78412: get_active_* may return a configured backend whose
@@ -847,16 +750,14 @@ class TestNonBuiltinProviderAvailability:
     def test_check_web_api_key_returns_true_for_custom_provider(self):
         """With only a custom provider registered (no built-in creds),
         check_web_api_key() must return True."""
-        with patch("tools.web_tools._ddgs_package_importable", return_value=False), \
-             patch("tools.managed_tool_gateway.peek_beam_access_token", return_value=None):
+        with patch("tools.web_tools._ddgs_package_importable", return_value=False):
             from tools.web_tools import check_web_api_key
             assert check_web_api_key() is True
 
     def test_get_backend_discovers_custom_provider(self):
         """_get_backend() must return the custom provider name when it's
         the only available provider."""
-        with patch("tools.web_tools._ddgs_package_importable", return_value=False), \
-             patch("tools.managed_tool_gateway.peek_beam_access_token", return_value=None):
+        with patch("tools.web_tools._ddgs_package_importable", return_value=False):
             from tools.web_tools import _get_backend
             assert _get_backend() == "fake-plugin-prov"
 
@@ -865,7 +766,6 @@ class TestNonBuiltinProviderAvailability:
         """Per-capability selection (_get_extract_backend) must resolve the
         custom provider when configured, instead of dead-ending — issue #32698."""
         with patch("tools.web_tools._ddgs_package_importable", return_value=False), \
-             patch("tools.managed_tool_gateway.peek_beam_access_token", return_value=None), \
              patch("tools.web_tools._load_web_config",
                    return_value={"extract_backend": "fake-plugin-prov"}):
             from tools.web_tools import _get_extract_backend
@@ -1023,6 +923,7 @@ def test_xai_only_gate_agrees_with_dispatcher_when_web_xai_plugin_loaded(monkeyp
     try:
         with patch("tools.web_tools._load_web_config", return_value={}), \
              patch("tools.web_tools._ensure_web_plugins_loaded", lambda: None), \
+             patch("tools.web_tools._ddgs_package_importable", return_value=False), \
              patch("tools.web_tools.check_firecrawl_api_key", return_value=False), \
              patch("agent.web_search_registry._keyless_tier_enabled", return_value=False):
             from tools.web_tools import _get_backend, check_web_api_key

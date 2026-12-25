@@ -35,7 +35,7 @@ interface ResolvedPrimaryRemote {
   headers?: Record<string, string>
   remoteBeamVersion?: string
   remoteHost?: string
-  remoteKind?: 'cloud' | 'ssh' | 'url'
+  remoteKind?: 'ssh'
   source?: string
   ssh?: {
     effectiveConfigFingerprint?: string

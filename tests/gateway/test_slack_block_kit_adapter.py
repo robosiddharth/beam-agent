@@ -70,12 +70,12 @@ class TestSendMessageBlocks:
         adapter, client = _make_adapter(
             {"unfurl_links": False, "unfurl_media": False}
         )
-        content = "[Beam](docs/)"
+        content = "[Beam](https://example.com)"
 
         await adapter.send("C1", content)
 
         kwargs = client.chat_postMessage.await_args.kwargs
-        assert kwargs["text"] == "<docs/>"
+        assert kwargs["text"] == "<https://example.com|Beam>"
         assert kwargs["unfurl_links"] is False
         assert kwargs["unfurl_media"] is False
 

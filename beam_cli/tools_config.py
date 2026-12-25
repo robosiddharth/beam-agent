@@ -3,7 +3,6 @@
 import json as _json
 import logging
 import os
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, NoReturn, Optional, Set
 
@@ -12,44 +11,6 @@ from beam_cli.colors import Colors, color
 from beam_cli.config import cfg_get, load_config, save_config, get_env_value
 
 
-@dataclass
-class _DummyFeature:
-    available: bool = False
-    active: bool = False
-    managed_by_beam: bool = False
-    direct_override: bool = False
-    current_provider: str = ""
-    label: str = ""
-
-
-@dataclass
-class NousSubscriptionFeatures:
-    subscribed: bool = False
-    beam_auth_present: bool = False
-    provider_is_beam: bool = False
-    features: dict = field(default_factory=dict)
-    account_info: Any = None
-
-    def __getattr__(self, name: str) -> _DummyFeature:
-        return _DummyFeature()
-
-    def items(self) -> list:
-        return []
-
-
-def get_beam_subscription_features(
-    config: Optional[dict] = None, *, force_fresh: bool = False
-) -> NousSubscriptionFeatures:
-    return NousSubscriptionFeatures()
-
-
-def apply_beam_managed_defaults(
-    config: dict, enabled_toolsets: Any = None, *, force_fresh: bool = False
-) -> list:
-    return []
-
-
-MANAGED_FEATURE_COVERAGE_CATEGORY: dict[str, str] = {}
 from beam_cli.platforms import PLATFORMS as _PLATFORMS_REGISTRY
 from beam_cli.toolset_scope import (
     _TOOLSET_PLATFORM_RESTRICTIONS, toolset_allowed_for_platform as _toolset_allowed_for_platform)
@@ -123,6 +84,7 @@ CONFIGURABLE_TOOLSETS = [
     ("context_engine",  "🧩 Context Engine",            "runtime tools from the active context engine"),
     ("session_search",  "🔎 Session Search",            "search past conversations"),
     ("connections",     "🔌 Connections",               "remote connector tools and account authorization"),
+    ("apps",            "🧩 App Integrations",          "composio apps and actions"),
     ("clarify",         "❓ Clarifying Questions",      "clarify"),
     ("delegation",      "👥 Task Delegation",           "delegate_task"),
     ("cronjob",         "⏰ Cron Jobs",                 "create/list/update/pause/resume/run, with optional attached skills"),
@@ -257,7 +219,6 @@ def _row(name: str, badge: str = "", tag: str = "", env_vars: list = (), **marke
     return row
 
 
-_BEAM = {"requires_beam_auth": True}
 _OPENAI_VOICE_KEY = _key("VOICE_TOOLS_OPENAI_KEY", "OpenAI API key", "https://platform.openai.com/api-keys")
 _ELEVENLABS_KEY = _key("ELEVENLABS_API_KEY", "ElevenLabs API key", "https://elevenlabs.io/app/settings/api-keys")
 _DEEPINFRA_KEY = _key("DEEPINFRA_API_KEY", "DeepInfra API key", "https://deepinfra.com/dash/api_keys")
@@ -267,8 +228,6 @@ TOOL_CATEGORIES = {
         "name": "Text-to-Speech", "icon": "🔊",
         "providers": [
             _row("Microsoft Edge TTS", "★ recommended · free", "Good quality, no API key needed", tts_provider="edge"),
-            _row("Beam Subscription", "subscription", "Managed OpenAI TTS billed to your subscription", tts_provider="openai",
-                 **_BEAM, managed_beam_feature="tts", override_env_vars=["VOICE_TOOLS_OPENAI_KEY", "OPENAI_API_KEY"]),
             _row("OpenAI TTS", "paid", "High quality voices", [_OPENAI_VOICE_KEY], tts_provider="openai"),
             _row("xAI TTS", tag="Grok voices — uses xAI Grok OAuth or XAI_API_KEY", tts_provider="xai", post_setup="xai_grok"),
             _row("ElevenLabs", "paid", "Most natural voices", [_ELEVENLABS_KEY], tts_provider="elevenlabs"),
@@ -290,9 +249,6 @@ TOOL_CATEGORIES = {
         "providers": [
             _row("Local Whisper", "★ recommended · free", "faster-whisper on-device, no API key", stt_provider="local",
                  post_setup="faster_whisper"),
-            _row("Beam Subscription", "subscription", "Managed OpenAI transcription billed to your subscription",
-                 stt_provider="openai", **_BEAM, managed_beam_feature="stt",
-                 override_env_vars=["VOICE_TOOLS_OPENAI_KEY", "OPENAI_API_KEY"]),
             _row("OpenAI", "paid", "whisper-1, gpt-4o-transcribe, gpt-transcribe", [_OPENAI_VOICE_KEY], stt_provider="openai"),
             _row("Groq", "free tier", "whisper-large-v3-turbo, whisper-large-v3 — very fast",
                  [_key("GROQ_API_KEY", "Groq API key", "https://console.groq.com/keys")], stt_provider="groq"),
@@ -311,9 +267,6 @@ TOOL_CATEGORIES = {
         # Provider rows come from plugins.web.<vendor> via _plugin_web_search_providers(). Only the two
         # non-provider firecrawl setup-flow rows live here: managed via Beam subscription, and self-hosted.
         "providers": [
-            {"name": "Beam Subscription", "badge": "subscription", "tag": "Managed web search and extract billed to your subscription",
-             "web_backend": "firecrawl", "env_vars": [], **_BEAM, "managed_beam_feature": "web",
-             "override_env_vars": ["FIRECRAWL_API_KEY", "FIRECRAWL_API_URL", "PERPLEXITY_API_KEY"]},
             {"name": "Firecrawl Self-Hosted", "badge": "free · self-hosted", "tag": "Run your own Firecrawl instance (Docker)",
              "web_backend": "firecrawl",
              "env_vars": [_key("FIRECRAWL_API_URL", "Your Firecrawl instance URL (e.g., http://localhost:3002)")]},
@@ -321,25 +274,11 @@ TOOL_CATEGORIES = {
     },
     "image_gen": {
         "name": "Image Generation", "icon": "🎨",
-        # Provider rows (FAL, OpenAI, OpenAI Codex, xAI, Krea, …) come from plugins.image_gen.<vendor> via
-        # _plugin_image_gen_providers(). Only the managed "Beam Subscription" row lives here: ONE row for the
-        # FAL, Krea and Portal gateways, whose union catalog is `imagegen_backend: "beam"`; the stored model id
-        # picks the gateway at run time (tools/image_generation_managed.py).
-        "providers": [
-            _row("Beam Subscription", "subscription",
-                 "Managed image generation (FAL, Krea 2, Beam Portal models) billed to your subscription", **_BEAM,
-                 managed_beam_feature="image_gen", override_env_vars=["FAL_KEY"], imagegen_backend="beam"),
-        ],
+        "providers": [],
     },
     "video_gen": {
         "name": "Video Generation", "icon": "🎬",
-        # Mirrors image_gen: managed FAL video billed via the Beam Portal. Plugin-backed rows (FAL BYOK, xAI, …)
-        # are injected at runtime by ``_plugin_video_gen_providers()`` in ``_visible_providers``. Picking this row
-        # sets video_gen.provider = "fal" + use_gateway so the FAL plugin routes through the managed queue gateway.
-        "providers": [
-            _row("Beam Subscription", "subscription", "Managed FAL video generation billed to your subscription", **_BEAM,
-                 managed_beam_feature="video_gen", override_env_vars=["FAL_KEY"], video_gen_plugin_name="fal"),
-        ],
+        "providers": [],
     },
     "x_search": {
         "name": "X (Twitter) Search", "setup_title": "Select xAI Credential Source",
@@ -370,12 +309,6 @@ TOOL_CATEGORIES = {
                  browser_engine="auto", post_setup="agent_browser"),
             _row("Lightpanda", "free · local · no Chromium", "Zig headless browser spawned by Beam, text-only (no screenshots)",
                  browser_provider="local", browser_engine="lightpanda", post_setup="lightpanda"),
-            # Cloud hook installs only the agent-browser CLI: Browser Use hosts its own Chromium, so the
-            # local-Chromium install and readiness gate must not apply (with "agent_browser" this row read
-            # "needs setup" forever on machines without a local Chromium build).
-            _row("Beam Subscription (Browser Use cloud)", "subscription", "Managed Browser Use billed to your subscription",
-                 browser_provider="browser-use", **_BEAM, managed_beam_feature="browser",
-                 override_env_vars=["BROWSER_USE_API_KEY"], post_setup="browserbase"),
             _row("Camofox", "free · local", "Anti-detection browser (Firefox/Camoufox)",
                  [_key("CAMOFOX_URL", "Camofox server URL", "https://github.com/jo-inc/camofox-browser", default="http://localhost:9377")],
                  browser_provider="camofox", post_setup="camofox"),
@@ -804,7 +737,7 @@ def _provider_env_ready(provider: dict) -> bool:
 
 
 def _toolset_has_keys(
-    ts_key: str, config: dict | None = None, *, force_fresh: bool = False, features: Optional[NousSubscriptionFeatures] = None,
+    ts_key: str, config: dict | None = None, *, force_fresh: bool = False, features: Any = None,
 ) -> bool:
     """Check if a toolset's required API keys are configured."""
     if config is None:
@@ -815,12 +748,6 @@ def _toolset_has_keys(
             return resolve_vision_provider_client()[1] is not None
         except Exception:
             return False
-    if ts_key in {"web", "image_gen", "video_gen", "tts", "stt", "browser"}:
-        if features is None:
-            features = get_beam_subscription_features(config, force_fresh=force_fresh)
-        feature = features.features.get(ts_key)
-        if feature and (feature.available or feature.managed_by_beam):
-            return True
     # Provider-aware categories first: a no-key provider (Local Browser, Edge TTS) counts as configured.
     cat = TOOL_CATEGORIES.get(ts_key)
     if cat:
@@ -945,31 +872,6 @@ def _toolset_enabled_for_reconfigure(ts_key: str, config: dict) -> bool:
 
 
 # --- Main Entry Point ---
-def _shared_metrics_state(config: dict) -> tuple[bool, bool]:
-    """Return (collection_enabled, send_enabled) from a config dict."""
-    telemetry = config.get("telemetry")
-    shared = telemetry.get("shared_metrics") if isinstance(telemetry, dict) else None
-    shared = shared if isinstance(shared, dict) else {}
-    return shared.get("enabled") is True, shared.get("send") is True
-
-
-def _shared_metrics_menu_label(config: dict) -> str:
-    """Menu row for shared metrics, showing both consent states."""
-    enabled, send = _shared_metrics_state(config)
-    state = "off" if not enabled else ("collecting + sending to Beam" if send else "collecting locally")
-    return f"Configure shared metrics  ({state})"
-
-
-def _configure_shared_metrics_interactive(config: dict) -> None:
-    """Toggle shared-metrics collection/sending via the setup wizard prompt (single home for the consent rules)."""
-    from beam_cli.setup import setup_telemetry
-
-    before = _shared_metrics_state(config)
-    setup_telemetry(config)
-    if _shared_metrics_state(config) != before:
-        save_config(config)
-
-
 def _print_toolset_diff(added: set[str], removed: set[str], *, indent: str = "  ") -> None:
     """Print ``+ label`` / ``- label`` lines for a checklist change."""
     for ts in sorted(added):
@@ -1041,14 +943,10 @@ def _first_install_flow(config: dict, enabled_platforms: list[str]) -> None:
         current_enabled = _current_platform_tools(config, pkey)
         new_enabled = _prompt_toolset_checklist(pinfo["label"], current_enabled - _DEFAULT_OFF_TOOLSETS, pkey)
         _print_toolset_diff(*_checklist_diff(new_enabled, current_enabled, pkey))
-        auto_configured = apply_beam_managed_defaults(config, enabled_toolsets=new_enabled, force_fresh=True)
-        for ts_key in sorted(auto_configured):
-            label = next((l for k, l, _ in CONFIGURABLE_TOOLSETS if k == ts_key), ts_key)
-            print(color(f"  ✓ {label}: using your Beam subscription defaults", Colors.GREEN))
         # Walk through ALL selected tools with provider options or key requirements, so browser (Local vs
         # Browserbase), TTS (Edge vs OpenAI vs ElevenLabs), etc. are shown even when a free provider exists.
         _configure_list(
-            [ts for ts in sorted(new_enabled) if _is_configurable(ts) and ts not in auto_configured],
+            [ts for ts in sorted(new_enabled) if _is_configurable(ts)],
             config, selected=False)
         _save_platform_tools(config, pkey, new_enabled)
         save_config(config)
@@ -1129,7 +1027,6 @@ def tools_command(args=None, first_install: bool = False, config: dict | None = 
 
     global_idx = _add_row("Configure all platforms (global)", len(platform_keys) > 1)
     reconfig_idx = _add_row("Reconfigure an existing tool's provider or API key")
-    metrics_idx = _add_row(_shared_metrics_menu_label(config))
     mcp_idx = _add_row("Configure MCP server tools", bool(config.get("mcp_servers")))
     done_idx = _add_row("Done")
 
@@ -1139,9 +1036,6 @@ def tools_command(args=None, first_install: bool = False, config: dict | None = 
             break
         if idx == reconfig_idx:
             _reconfigure_tool(config, force_fresh=True)
-        elif idx == metrics_idx:
-            _configure_shared_metrics_interactive(config)
-            platform_choices[metrics_idx] = _shared_metrics_menu_label(config)
         elif idx == mcp_idx:
             _configure_mcp_tools_interactive(config)
         elif idx == global_idx:

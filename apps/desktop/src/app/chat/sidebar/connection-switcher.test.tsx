@@ -55,7 +55,7 @@ const $pendingConnectionId = connectionStore.$pendingConnectionId
 const selectConnection = vi.mocked(connectionStore.selectConnection)
 const onConnect = vi.fn()
 
-const connection = (id: string, label: string, kind: 'local' | 'remote' = 'remote') => ({
+const connection = (id: string, label: string, kind: 'local' | 'ssh' = 'ssh') => ({
   id,
   kind,
   label,

@@ -14,21 +14,21 @@ const roster: DesktopAgentRoster = {
   agents: [
     {
       connectionId: 'pandora',
-      connectionKind: 'remote',
+      connectionKind: 'ssh',
       connectionLabel: 'Pandora',
       profile: 'default',
       handle: 'beam-pandora'
     },
     {
       connectionId: 'pandora',
-      connectionKind: 'remote',
+      connectionKind: 'ssh',
       connectionLabel: 'Pandora',
       profile: 'scout',
       handle: 'scout'
     },
     {
       connectionId: 'pandora',
-      connectionKind: 'remote',
+      connectionKind: 'ssh',
       connectionLabel: 'Pandora',
       profile: 'omer',
       handle: 'omer-pandora'
@@ -49,7 +49,7 @@ const roster: DesktopAgentRoster = {
     }
   ],
   sources: [
-    { connectionId: 'pandora', kind: 'remote', label: 'Pandora', reachable: true },
+    { connectionId: 'pandora', kind: 'ssh', label: 'Pandora', reachable: true },
     { connectionId: 'local', kind: 'local', label: 'This device', reachable: true },
     { connectionId: 'vps', kind: 'ssh', label: 'VPS', reachable: false, error: 'ssh: connect timed out' }
   ]
@@ -123,10 +123,12 @@ describe('buildRestGroups', () => {
   it('skips a registration the roster collapsed into another (same backend, two addresses)', () => {
     const twin: DesktopRegistryConnection = {
       id: 'pandora-lan',
-      kind: 'remote',
+      kind: 'ssh',
       label: 'Pandora LAN',
-      url: 'http://10.0.0.2'
-    } as DesktopRegistryConnection
+      host: '10.0.0.2',
+      tokenSet: false,
+      tokenPreview: null
+    }
 
     const groups = buildRestGroups({ activeConnectionId: 'local', connections: [...connections, twin], roster })
 

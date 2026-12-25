@@ -83,12 +83,6 @@ def record_response_usage(
     # Token/cost accounting below stays gated on real usage, but the request itself
     # must remain observable.
     agent.session_api_calls += 1
-    if api_call_count == 1:
-        try:
-            from agent import beam_wire
-            beam_wire.maybe_switch_wire_after_first_response(agent, response, api_call_count)
-        except Exception:
-            pass
     if not (hasattr(response, 'usage') and response.usage):
         if getattr(compressor, "awaiting_real_usage_after_compression", False):
             # No usage -> cannot adjudicate the prior compaction; consume the

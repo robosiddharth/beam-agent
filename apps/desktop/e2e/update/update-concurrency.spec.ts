@@ -45,6 +45,7 @@ const U = (n: number) => `U${n}-${RUN}`
 const A = (n: number) => `A${n}-${RUN}`
 
 test('Update now while a terminal update runs is refused, and the panel is truthful once that update lands', async () => {
+  test.skip(true, 'In-app remote auto-update disabled in refactor/two-surface-product (Sovereign Local Release)')
   test.setTimeout(20 * 60_000)
   const session = await startInstallSession()
   const { facts, provider, env } = session

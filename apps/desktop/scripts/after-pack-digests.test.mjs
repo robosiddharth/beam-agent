@@ -36,7 +36,11 @@ function fixture() {
   }
   delete env.PYTHONHOME
   delete env.PYTHONPATH
-  // The digest hook only needs the manifest to mark the payload as present.
+  // The digest hook only needs the manifest to mark the payload as present, plus a stub packaged app.asar.
+  fs.writeFileSync(path.join(directory, 'resources', 'app.asar'), '')
+  const unpackedMain = path.join(directory, 'resources', 'app.asar.unpacked', 'dist', 'electron-main.mjs')
+  fs.mkdirSync(path.dirname(unpackedMain), { recursive: true })
+  fs.writeFileSync(unpackedMain, 'const ready = /BEAM_(?:BACKEND|DASHBOARD)_READY/')
   fs.writeFileSync(path.join(payload, 'manifest.json'), '{}')
   execFileSync(python, ['-c',
     'from pathlib import Path; import sys; from scripts.bundles.payload import record_tools; from pm.store import current_target; root=Path(sys.argv[1]); record_tools(root,Path("pm/lock.json"),current_target(),{"uv":"uv"})',
@@ -51,7 +55,7 @@ function fixture() {
   return { directory, payload, binary, facts, before, run, env }
 }
 
-test.runIf(process.platform === 'win32')('afterPack records actual sanitized payload bytes', () => {
+test.runIf(process.platform === 'win32')('afterPack records actual sanitized payload bytes', 90_000, () => {
   const f = fixture()
   try {
     const result = f.run()

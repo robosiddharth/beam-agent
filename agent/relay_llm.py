@@ -624,12 +624,12 @@ class AnthropicStreamAccumulator:
 
     def _on_content_block_start(self, payload: dict[str, Any]) -> None:
         index, block = payload.get("index"), payload.get("content_block")
-        if isinstance(index, int) and isinstance(block, dict):
+        if isinstance(index, int) and not isinstance(index, bool) and isinstance(block, dict):
             self._blocks[index] = dict(block)
 
     def _on_content_block_delta(self, payload: dict[str, Any]) -> None:
         index, delta = payload.get("index"), payload.get("delta")
-        if not isinstance(index, int) or not isinstance(delta, dict):
+        if not isinstance(index, int) or isinstance(index, bool) or not isinstance(delta, dict):
             return
         block = self._blocks.setdefault(index, {})
         delta_type = delta.get("type")
@@ -637,7 +637,9 @@ class AnthropicStreamAccumulator:
         if field is not None:
             block[field] = str(block.get(field) or "") + str(delta.get(field) or "")
         elif delta_type == "input_json_delta":
-            block["_partial_json"] = str(block.pop("_partial_json", "")) + str(delta.get("partial_json") or "")
+            chunk = delta.get("partial_json")
+            if isinstance(chunk, str):
+                block["_partial_json"] = str(block.pop("_partial_json", "")) + chunk
         elif delta_type == "citations_delta" and "citation" in delta:
             block.setdefault("citations", []).append(delta["citation"])
 
@@ -663,9 +665,14 @@ class AnthropicStreamAccumulator:
         for block in blocks:
             partial = block.pop("_partial_json", None)
             if partial is not None:
-                with contextlib.suppress(TypeError, ValueError):
-                    partial = json.loads(partial)
-                block["input"] = partial
+                if not partial.strip():
+                    block.setdefault("input", {})
+                else:
+                    try:
+                        block["input"] = json.loads(partial)
+                    except (TypeError, ValueError):
+                        block.setdefault("input", {})
+                        block["_invalid_input_json"] = True
         return {**self._message, "content": blocks}
 
     def response(self, base: Any = None) -> Any:

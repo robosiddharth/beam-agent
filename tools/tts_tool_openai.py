@@ -11,12 +11,8 @@ from __future__ import annotations
 import logging
 import uuid
 from typing import Any, Dict, Optional
-from urllib.parse import urljoin
 
-from tools.managed_tool_gateway import resolve_managed_tool_gateway
-from tools.tool_backend_helpers import (
-    BEAM_MANAGED_PROVIDER, managed_beam_tools_enabled, beam_tool_gateway_unavailable_message,
-    read_selection, resolve_openai_audio_api_key, selection_error)
+from tools.tool_backend_helpers import read_selection, resolve_openai_audio_api_key, selection_error
 from tools.tts_tool_delivery import _origin, _section
 from tools.tts_tool_providers import _tts_response_format_from_path
 
@@ -31,28 +27,11 @@ DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1"
 DEFAULT_DEEPINFRA_TTS_VOICE = "default"
 
 
-def _managed_openai_audio_route() -> Optional[tuple]:
-    gateway = resolve_managed_tool_gateway("openai-audio")
-    if gateway is None:
-        return None
-    return gateway.beam_user_token, urljoin(f"{gateway.gateway_origin.rstrip('/')}/", "v1"), True
-
-
 def _resolve_openai_audio_client_config() -> tuple[str, str, bool]:
-    """``(api_key, base_url, is_managed)`` for the OpenAI audio client (``is_managed`` = the restricted
-    Beam proxy, so callers coerce the request). Strict on the stored ``tts`` selection: ``"beam"``
-    → managed ONLY (error if unavailable); any other → direct credentials ONLY (``tts.openai.api_key``
-    then ``VOICE_TOOLS_OPENAI_KEY``/``OPENAI_API_KEY``); unset → config key → env key → managed."""
+    """``(api_key, base_url, is_managed)`` for the OpenAI audio client (direct credentials only)."""
     origin = _origin()
     openai_cfg = _section(origin._load_tts_config(), "openai")
     selected = read_selection("tts")
-    if selected == BEAM_MANAGED_PROVIDER:
-        route = _managed_openai_audio_route()
-        if route is None:
-            raise ValueError(selection_error(
-                "tts", BEAM_MANAGED_PROVIDER,
-                "the Beam Tool Gateway is not available (not entitled or unreachable)"))
-        return route
     direct_api_key = openai_cfg.get("api_key") or resolve_openai_audio_api_key()
     if direct_api_key:
         return direct_api_key, openai_cfg.get("base_url") or DEFAULT_OPENAI_BASE_URL, False
@@ -61,13 +40,7 @@ def _resolve_openai_audio_client_config() -> tuple[str, str, bool]:
             "tts", selected,
             "neither tts.openai.api_key in config nor VOICE_TOOLS_OPENAI_KEY/OPENAI_API_KEY is set",
         ))
-    route = _managed_openai_audio_route()
-    if route is None:
-        message = "Neither tts.openai.api_key in config nor VOICE_TOOLS_OPENAI_KEY/OPENAI_API_KEY is set"
-        if managed_beam_tools_enabled():
-            message += ". " + beam_tool_gateway_unavailable_message("managed OpenAI audio for TTS")
-        raise ValueError(message)
-    return route
+    raise ValueError("Neither tts.openai.api_key in config nor VOICE_TOOLS_OPENAI_KEY/OPENAI_API_KEY is set")
 
 
 def _has_openai_audio_backend() -> bool:

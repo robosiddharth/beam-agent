@@ -531,7 +531,7 @@ def _migrate_to_39(results: dict[str, Any], quiet: bool) -> None:
             "removed retired 'bfl' toolset from saved toolset lists",
             "  ✓ Removed the retired BFL FLUX 3 toolset from saved toolset "
             "lists — video generation now lives under `beam tools` → "
-            "Video Generation (Beam Subscription or FAL).")
+            "Video Generation (FAL).")
 
 
 def _migrate_to_41(results: dict[str, Any], quiet: bool) -> None:
@@ -702,6 +702,54 @@ def _migrate_to_50(results: dict[str, Any], quiet: bool) -> None:
             "  ✓ Removed security.tirith_* — the tirith scanner is no longer bundled with Beam.")
 
 
+def _migrate_to_51(results: dict[str, Any], quiet: bool) -> None:
+    """50 -> 51: drop removed first-party Beam, telemetry, chronos, oauth, and manifest keys."""
+    config = read_raw_config()
+    changed = False
+    for top_key in ("beam",):
+        if top_key in config:
+            del config[top_key]
+            changed = True
+    model_val = config.get("model")
+    if (
+        (isinstance(model_val, dict) and str(model_val.get("provider") or "").strip().lower() in ("beam", "beam-portal"))
+        or (isinstance(model_val, str) and model_val.strip().lower().startswith("beam/"))
+    ):
+        config["model"] = ""
+        changed = True
+    nested_removals = (
+        ("telemetry", ("shared_metrics",)),
+        ("dashboard", ("oauth",)),
+        ("cron", ("chronos",)),
+        ("tools", ("connectors",)),
+        ("display", ("credits_notices",)),
+        ("model_catalog", ("enabled", "url", "ttl_minutes", "ttl_hours", "providers")),
+    )
+    for section, keys in nested_removals:
+        block = config.get(section)
+        if not isinstance(block, dict):
+            continue
+        for k in keys:
+            if k in block:
+                del block[k]
+                changed = True
+        if not block and section in ("telemetry", "model_catalog"):
+            del config[section]
+            changed = True
+    if isinstance(config.get("cron"), dict) and str(config["cron"].get("provider") or "").strip().lower() == "chronos":
+        del config["cron"]["provider"]
+        changed = True
+    if not changed:
+        return
+    _commit(
+        config,
+        results,
+        quiet,
+        "removed legacy first-party beam/telemetry/chronos/manifest config keys",
+        "  ✓ Removed legacy first-party Beam, telemetry, Chronos, and manifest config keys.",
+    )
+
+
 MIGRATIONS: tuple[tuple[int, Callable[[dict[str, Any], bool], None]], ...] = (
     (12, _migrate_to_12),
     (13, _migrate_to_13),
@@ -835,6 +883,8 @@ MIGRATIONS: tuple[tuple[int, Callable[[dict[str, Any], bool], None]], ...] = (
     (49, _migrate_to_49),
     # 49 → 50: security.tirith_* dropped; the bundled scanner is gone (see _migrate_to_50).
     (50, _migrate_to_50),
+    # 50 → 51: first-party beam/telemetry/chronos/oauth/manifest keys dropped (see _migrate_to_51).
+    (51, _migrate_to_51),
 )
 
 #: Steps triggered by a legacy key or identifier (a renamed or retired key, a removed plugin or
@@ -846,7 +896,7 @@ MIGRATIONS: tuple[tuple[int, Callable[[dict[str, Any], bool], None]], ...] = (
 #: out: it clears OPENAI_MODEL from .env, a generic name Beam never reads but the user's tools may.
 #: v41 is left out too: it rewrites profile SOUL.md on a heading match, an artifact whose
 #: provenance the config stamp says nothing about.
-LEGACY_KEY_STEPS = frozenset({12, 14, 16, 17, 29, 33, 38, 39, 42, 43, 46, 50})
+LEGACY_KEY_STEPS = frozenset({12, 14, 16, 17, 29, 33, 38, 39, 42, 43, 46, 50, 51})
 
 
 def run_migrations(

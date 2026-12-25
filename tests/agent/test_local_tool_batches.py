@@ -95,9 +95,9 @@ def test_local_batch_runs_once_per_entry_through_agent_and_persists_pairs(mcp_se
         snapshots.append(copy.deepcopy(messages))
         return flush(messages, *args, **kwargs)
 
-    with patch("beam_cli.plugins._dispatch_pre_tool_call_hooks", side_effect=pre_hook), patch.object(
-        agent, "_flush_messages_to_session_db", side_effect=capture_flush
-    ):
+    with patch("beam_cli.plugins._dispatch_pre_tool_call_hooks", side_effect=pre_hook), \
+         patch.object(agent, "_flush_messages_to_session_db", side_effect=capture_flush), \
+         patch("tools.tool_disclosure.needs_tool_disclosure", return_value=False):
         result = agent.run_conversation("Read alpha and beta without changing anything.")
 
     if mode != "interrupt":
@@ -123,23 +123,15 @@ def test_local_batch_runs_once_per_entry_through_agent_and_persists_pairs(mcp_se
     assert any(sum(m["role"] == "tool" for m in s) == 2 for s in snapshots)
 
 
-def test_expansion_preserves_connector_batches_and_rejects_bad_envelopes():
-    from agent.tool_call_batches import expand_local_tool_batches
-    from tools.connectors.gateway.config import MAX_CALLS_PER_DISPATCH
+def test_expansion_rejects_bad_envelopes():
+    from agent.tool_call_batches import _MAX_CALLS_PER_DISPATCH as MAX_CALLS_PER_DISPATCH, expand_local_tool_batches
 
     local = {"name": "mcp__fixture__read", "arguments": {"path": "alpha"}}
-    remote = {"name": "connectors__drive__list", "arguments": {}}
-    for entries in ([remote, remote], [local], [local] * (MAX_CALLS_PER_DISPATCH + 1), [local, {}]):
+    for entries in ([local], [local] * (MAX_CALLS_PER_DISPATCH + 1), [local, {}]):
         call = _call(entries)
         original = call.function.arguments
         assert expand_local_tool_batches([call]) == [call]
         assert call.function.arguments == original
-    call = _call([local, remote])
-    original = call.function.arguments
-    expanded = expand_local_tool_batches([call])
-    assert [json.loads(c.function.arguments)["calls"] for c in expanded] == [[local], [remote]]
-    assert call.function.arguments == original
-    assert [c.id for c in expand_local_tool_batches([call])] == [c.id for c in expanded]
     thinking = {"type": "thinking", "thinking": "opaque", "signature": "signed"}
     bedrock_thinking = {"reasoningContent": {"reasoningText": {"text": "opaque", "signature": "signed"}}}
     provider_data = {

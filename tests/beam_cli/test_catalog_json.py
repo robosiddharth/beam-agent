@@ -45,6 +45,7 @@ def _fetch_returns(monkeypatch, doc):
         def __exit__(self, *a):
             return False
 
+    monkeypatch.setattr(cat, "_CATALOG_URL", "https://example.invalid/catalog.json")
     monkeypatch.setattr(urllib.request, "urlopen",
                         lambda *a, **k: R(body))
 

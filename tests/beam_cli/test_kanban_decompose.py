@@ -93,7 +93,7 @@ def test_decompose_with_fanout_creates_children(kanban_home):
     for p in patches:
         p.start()
     try:
-        with _patch_aux_client(llm_payload), _patch_extra_body():
+        with _patch_aux_client(llm_payload):
             outcome = decomp.decompose_task(tid, author="me")
     finally:
         for p in patches:
@@ -137,7 +137,7 @@ def test_decompose_fanout_children_inherit_root_assignee_when_unrouted(kanban_ho
     for p in patches:
         p.start()
     try:
-        with _patch_aux_client(llm_payload), _patch_extra_body(), patch(
+        with _patch_aux_client(llm_payload), patch(
             "beam_cli.config.load_config_readonly",
             return_value={},
         ):
@@ -179,7 +179,7 @@ def test_decompose_explicit_default_assignee_wins_over_root_assignee(kanban_home
     for p in patches:
         p.start()
     try:
-        with _patch_aux_client(llm_payload), _patch_extra_body(), patch(
+        with _patch_aux_client(llm_payload), patch(
             "beam_cli.config.load_config_readonly",
             return_value={"kanban": {"default_assignee": "docs"}},
         ):
@@ -212,7 +212,7 @@ def test_decompose_fanout_false_invalid_llm_assignee_uses_default(kanban_home):
     for p in patches:
         p.start()
     try:
-        with _patch_aux_client(llm_payload), _patch_extra_body(), patch(
+        with _patch_aux_client(llm_payload), patch(
             "beam_cli.config.load_config_readonly",
             return_value={"kanban": {"default_assignee": "fallback"}},
         ):

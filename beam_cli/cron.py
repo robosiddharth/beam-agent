@@ -313,9 +313,6 @@ def _job_warnings(job: dict[str, Any]) -> list[str]:
 def cron_tick():
     """Run due jobs once and exit."""
     from cron.scheduler import CronTickYielded, tick
-    from beam_cli.observability.shared_metrics_process import begin_process
-
-    begin_process("cron")
     try:
         tick(verbose=True)
     except CronTickYielded as exc:

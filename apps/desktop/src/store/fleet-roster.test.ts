@@ -12,14 +12,14 @@ afterEach(() => {
 
 const unreachable: DesktopAgentRoster = {
   agents: [],
-  sources: [{ connectionId: 'lab', label: 'Lab', kind: 'remote', reachable: false, error: 'timed out' }]
+  sources: [{ connectionId: 'lab', label: 'Lab', kind: 'ssh', reachable: false, error: 'timed out' }]
 }
 
 const recovered: DesktopAgentRoster = {
   agents: [
-    { connectionId: 'lab', connectionLabel: 'Lab', connectionKind: 'remote', profile: 'default', handle: 'default' }
+    { connectionId: 'lab', connectionLabel: 'Lab', connectionKind: 'ssh', profile: 'default', handle: 'default' }
   ],
-  sources: [{ connectionId: 'lab', label: 'Lab', kind: 'remote', reachable: true }]
+  sources: [{ connectionId: 'lab', label: 'Lab', kind: 'ssh', reachable: true }]
 }
 
 describe('fleet roster recovery', () => {

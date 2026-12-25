@@ -643,17 +643,20 @@ def test_repeated_resume_never_spawns_concurrent_writers(
     release = _threading.Event()
     real_download = lm.Download
 
-    class _Counting(real_download):
-        def __init__(self, *a, **kw):
-            super().__init__(*a, **kw)
-            built.append(self)
+    def _counting(*a, **kw):
+        dl = real_download(*a, **kw)
+        built.append(dl)
+        orig_run = dl.run
 
-        def run(self, *a, **kw):
+        def run(*ra, **rkw):
             started.set()
             assert release.wait(timeout=15)
-            return super().run(*a, **kw)
+            return orig_run(*ra, **rkw)
 
-    monkeypatch.setattr(lm, "Download", _Counting)
+        dl.run = run
+        return dl
+
+    monkeypatch.setattr(lm, "Download", _counting)
 
     try:
         client.post("/api/local-models/download/resume", json={"job_id": job_id})

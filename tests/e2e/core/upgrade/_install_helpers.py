@@ -25,8 +25,8 @@ from pathlib import Path
 
 from tests.e2e.core.upgrade import _helpers as H
 
-OFFICIAL_HTTPS = "https://github.com/BeamResearch/beam-agent.git"
-OFFICIAL_SSH = "git@github.com:BeamResearch/beam-agent.git"
+OFFICIAL_HTTPS = "https://github.com/example/beam-agent.git"
+OFFICIAL_SSH = "git@github.com:example/beam-agent.git"
 TRACEBACK = "Traceback (most recent call last)"
 FAKE_KEY = "sk-fake-e2e-install-update"
 
@@ -105,8 +105,8 @@ class Sandbox:
 
     @property
     def beam(self) -> str:
-        """The command the installer put on PATH, as a user's shell resolves it."""
-        return str(self.home / ".local" / "bin" / "beam")
+        """The private installation launcher under ``<checkout>/.beam/bin/beam``."""
+        return str(self.checkout / ".beam" / "bin" / "beam")
 
     @property
     def python(self) -> str:
@@ -138,6 +138,7 @@ def new_sandbox(root: Path, origin: Path | None = None, *, pythonpath: Path | No
     (root / "tmp").mkdir(exist_ok=True)
     env["TMPDIR"] = str(root / "tmp")
     env["SHELL"] = "/bin/bash"
+    env["BEAM_REPO_URL"] = OFFICIAL_HTTPS
     # A fresh machine: ~/.local/bin is NOT on PATH yet; the installer must wire it up.
     if origin is not None:
         (home / ".gitconfig").write_text(
@@ -161,8 +162,8 @@ def run_installer(sb: Sandbox, *, timeout: float = 1800) -> subprocess.Completed
     """HEAD's scripts/install.sh, non-interactive, as the documented `curl | bash` run does it."""
     script = sb.root / "install.sh"
     shutil.copy(H.WORKTREE / "scripts" / "install.sh", script)
-    return sb.run(["bash", str(script), "--non-interactive"],
-                  timeout=timeout, input="")
+    return Sandbox(root=sb.root, env={**sb.env, "BEAM_REPO_URL": OFFICIAL_HTTPS}).run(
+        ["bash", str(script), "--non-interactive"], timeout=timeout, input="")
 
 
 def pin_main_channel(sb: Sandbox) -> None:

@@ -127,12 +127,16 @@ def register_gateway_notify(session_key: str, cb) -> None:
         _gateway_notify_cbs[session_key] = cb
 
 
+_GATEWAY_GRANT_CHOICES: frozenset[str] = frozenset({"once", "session", "always", "approve"})
+
+
 def unregister_gateway_notify(session_key: str) -> None:
     """Unregister the callback and wake ALL blocked threads for this session so
     they don't hang forever (agent run finished or interrupted)."""
     with _lock:
         _gateway_notify_cbs.pop(session_key, None)
         for entry in _gateway_queues.pop(session_key, []):
+            entry.cancelled = "the turn ended before the prompt was answered"
             entry.event.set()
 
 
@@ -146,6 +150,7 @@ def resolve_gateway_approval(session_key: str, choice: str,
     (FIFO) or the one matching *request_id*. *reason* is the ``/deny <reason>`` free text,
     relayed to the agent in the BLOCKED message. Returns the number resolved.
     """
+    normalized_choice = choice if choice in _GATEWAY_GRANT_CHOICES else "deny"
     with _lock:
         queue = _gateway_queues.get(session_key)
         if not queue:
@@ -166,7 +171,7 @@ def resolve_gateway_approval(session_key: str, choice: str,
         # ``_drop_entry`` reads ``entry.result`` under this same lock after its deadline check, so a
         # choice acked to the client here can never be popped-and-lost as a timeout (#112548).
         for entry in targets:
-            entry.result = choice
+            entry.result = normalized_choice
             if reason:
                 entry.reason = reason
             entry.event.set()
@@ -861,7 +866,7 @@ def _human_decision(spec: _GateSpec, *, command: str, description: str,
                 return deny(spec.gateway_refused, "timeout", reason="timed out without user response",
                             reason_addendum="", timeout_addendum=" Silence is not consent.",
                             deny_reason=deny_reason)
-            if choice is None or choice == "deny":
+            if choice not in _GATEWAY_GRANT_CHOICES:
                 return deny(spec.gateway_refused, "denied", reason="denied by user",
                             reason_addendum=(f' Reason given by the user: "{deny_reason}".' if deny_reason else ""),
                             timeout_addendum="", deny_reason=deny_reason)

@@ -272,9 +272,11 @@ class SignalAdapter(BasePlatformAdapter):
         self._running = False
         for task in (self._sse_task, self._health_monitor_task):
             await cancel_task(task)
-        for task in self._typing_tasks.values():
-            task.cancel()
+        typing_tasks = list(self._typing_tasks.values())
         self._typing_tasks.clear()
+        for task in typing_tasks:
+            await cancel_task(task)
+        await self.cancel_background_tasks()
         await self._close_client()
         self._release_platform_lock()
         logger.info("Signal: disconnected")
@@ -355,7 +357,15 @@ class SignalAdapter(BasePlatformAdapter):
             with suppress(Exception):
                 task = asyncio.create_task(self._sse_response.aclose())
                 self._background_tasks.add(task)
-                task.add_done_callback(self._background_tasks.discard)
+
+                def _done(t: asyncio.Task) -> None:
+                    self._background_tasks.discard(t)
+                    if not t.cancelled():
+                        exc = t.exception()
+                        if exc is not None:
+                            logger.debug("Signal: SSE response close failed: %s", exc)
+
+                task.add_done_callback(_done)
             self._sse_response = None
 
     def _unwrap_sync_message(self, envelope_data: dict) -> Optional[dict]:
@@ -584,7 +594,30 @@ class SignalAdapter(BasePlatformAdapter):
             if not result:
                 logger.warning("Signal: attachment response missing 'data' key")
                 return None, ""
-        raw_data = base64.b64decode(result)
+        if not isinstance(result, (str, bytes)):
+            logger.warning("Signal: attachment response has unexpected type %s", type(result).__name__)
+            return None, ""
+        # Enforce cap *before* decoding to prevent allocating giant buffers for hostile/corrupt payloads.
+        # Allow standard line-wrapped base64 (\r/\n every 76 chars) without falsely rejecting valid near-limit attachments.
+        max_b64_len = ((SIGNAL_MAX_ATTACHMENT_SIZE + 2) // 3) * 4
+        max_wrapped_len = max_b64_len + (max_b64_len // 76 + 1) * 2
+        if len(result) > max_wrapped_len:
+            logger.warning(
+                "Signal: base64 attachment %s exceeds pre-decode cap (%d > %d chars), skipping",
+                attachment_id, len(result), max_wrapped_len,
+            )
+            return None, ""
+        compact = result.replace("\r", "").replace("\n", "") if isinstance(result, str) else result.replace(b"\r", b"").replace(b"\n", b"")
+        if len(compact) > max_b64_len:
+            logger.warning(
+                "Signal: base64 attachment %s exceeds pre-decode cap (%d > %d chars), skipping",
+                attachment_id, len(compact), max_b64_len,
+            )
+            return None, ""
+        raw_data = await asyncio.to_thread(base64.b64decode, compact)
+        if len(raw_data) > SIGNAL_MAX_ATTACHMENT_SIZE:
+            logger.warning("Signal: decoded attachment %s too large (%d bytes), skipping", attachment_id, len(raw_data))
+            return None, ""
         ext = _guess_extension(raw_data)
         # Android voice notes are raw ADTS AAC, which Whisper-style STT rejects; remux losslessly
         # to .m4a. Without ffmpeg the raw file is cached as-is (no downstream remux fallback).
@@ -769,9 +802,9 @@ class SignalAdapter(BasePlatformAdapter):
                 file_path = await cache_image_from_url(image_url)
             except Exception as e:
                 return None, "download", e
-        if not file_path or not Path(file_path).exists():
+        if not file_path or not await asyncio.to_thread(Path(file_path).exists):
             return None, "missing", None
-        if (file_size := Path(file_path).stat().st_size) > SIGNAL_MAX_ATTACHMENT_SIZE:
+        if (file_size := (await asyncio.to_thread(Path(file_path).stat)).st_size) > SIGNAL_MAX_ATTACHMENT_SIZE:
             return None, "oversize", file_size
         return file_path, None, None
 
@@ -887,7 +920,7 @@ class SignalAdapter(BasePlatformAdapter):
         """Send any local file as a Signal attachment (shared by send_document/image_file/voice/video)."""
         await self._stop_typing_indicator(chat_id)
         try:
-            file_size = Path(file_path).stat().st_size
+            file_size = (await asyncio.to_thread(Path(file_path).stat)).st_size
         except FileNotFoundError:
             return SendResult(success=False, error=f"{media_label} file not found: {file_path}")
         if file_size > SIGNAL_MAX_ATTACHMENT_SIZE:

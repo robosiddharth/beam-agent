@@ -18,4 +18,4 @@ Every previously remediated finding and newly discovered defect was independentl
 7. **Windows Turn-Report PID Mismatch (`beam_cli/quiet_single_query.py`):**
    - Fixed `write_turn_report` / `read_turn_report` to match `ppid == pid` for Windows `.venv` trampoline shims; restored `timeout=2` in `test_bot_relay_methods.py` (**23/23 passed**).
 8. **CI/Installer Nous Asset URLs (`.github/workflows/*`, `tests/install/*`):**
-   - Removed all 5 `beam-assets.nousresearch.com` / `hermes-assets.nousresearch.com` defaults; enforced via `test_marketplace_url_policy.py` (**2/2 passed**).
+   - Removed all 5 `beam-assets.example.com` / `hermes-assets.example.com` defaults; enforced via `test_marketplace_url_policy.py` (**2/2 passed**).

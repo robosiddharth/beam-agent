@@ -126,10 +126,6 @@ vi.mock('./use-profile-rail-refresh-on-active', () => ({
   useProfileRailRefreshOnActive: () => undefined
 }))
 
-vi.mock('@/components/remote-setup/first-run', () => ({
-  FirstRunRemoteSetup: () => 'Connect to existing Beam'
-}))
-
 vi.mock('@/beam', () => ({
   getProfileSoul: vi.fn().mockResolvedValue({ content: '' }),
   updateProfileSoul: vi.fn()
@@ -170,14 +166,14 @@ const roster: DesktopAgentRoster = {
   agents: [
     {
       connectionId: 'gateway-a',
-      connectionKind: 'remote',
+      connectionKind: 'ssh',
       connectionLabel: 'Gateway A',
       profile: 'default',
       handle: 'beam-gateway-a'
     },
     {
       connectionId: 'gateway-a',
-      connectionKind: 'remote',
+      connectionKind: 'ssh',
       connectionLabel: 'Gateway A',
       profile: 'scout',
       handle: 'scout'
@@ -198,7 +194,7 @@ const roster: DesktopAgentRoster = {
     }
   ],
   sources: [
-    { connectionId: 'gateway-a', kind: 'remote', label: 'Gateway A', reachable: true },
+    { connectionId: 'gateway-a', kind: 'ssh', label: 'Gateway A', reachable: true },
     { connectionId: 'local', kind: 'local', label: 'This device', reachable: true },
     { connectionId: 'gateway-b', kind: 'ssh', label: 'Gateway B', reachable: false, error: 'timed out' }
   ]
@@ -575,11 +571,6 @@ describe('ProfileRail fleet mode', () => {
         'This will install Beam locally, then open a fresh session on this computer. Nothing is installed until you confirm.'
       )
     ).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Connect to existing instead' }))
-
-    expect(selectConnection).not.toHaveBeenCalled()
-    expect(await screen.findByText('Connect to existing Beam')).toBeTruthy()
   })
 
   it('does not switch when the fresh-session cue is cancelled', async () => {

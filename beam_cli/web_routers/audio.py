@@ -347,20 +347,13 @@ async def get_elevenlabs_voices(profile: Optional[str] = None):
     # profile's .env, matching the profile the settings UI writes to.
     with _config_profile_scope(profile):
         api_key = (load_env().get("ELEVENLABS_API_KEY") or "").strip()
-    if not api_key:
-        # Fallback for env-only deployments — scope-aware: under multiplex
-        # os.environ may hold another profile's key, so honor the installed
-        # scope's verdict. Only the unscoped default-profile path
-        # (UnscopedSecretError) reads the env; any other failure stays empty.
-        try:
-            from agent.secret_scope import UnscopedSecretError, get_secret
-
+        if not api_key:
             try:
+                from agent.secret_scope import get_secret
+
                 api_key = (get_secret("ELEVENLABS_API_KEY") or "").strip()
-            except UnscopedSecretError:
-                api_key = (os.environ.get("ELEVENLABS_API_KEY") or "").strip()
-        except Exception:
-            pass
+            except Exception:
+                pass
     if not api_key:
         return {"available": False, "voices": []}
 

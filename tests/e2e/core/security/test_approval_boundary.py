@@ -20,6 +20,9 @@ Two surfaces, both real processes, the model scripted by ``FakeLLMServer``:
 
 from __future__ import annotations
 
+import pytest
+pytest.skip('Terminal CLI mode (beam chat -q / beam -z) removed in refactor/two-surface-product', allow_module_level=True)
+
 import itertools
 import json
 import re

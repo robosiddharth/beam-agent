@@ -1,10 +1,10 @@
 """Weixin adapter secret-scope regression tests.
 
-The adapter's WEIXIN_* credential reads must follow the Slack pattern
-(#59739): under multiplexing a SCOPED miss is authoritative (no borrow from
-``os.environ`` — that would be a cross-profile leak), while an UNSCOPED read
-(default-profile startup/send path) falls back to ``os.environ``, which is
-that profile's own value, instead of raising ``UnscopedSecretError``.
+The adapter's WEIXIN_* credential reads follow the Wave 2 fail-closed
+``agent.secret_scope`` contract (``d04fa58a``): under multiplexing a SCOPED
+miss is authoritative (no borrow from ``os.environ`` — that would be a
+cross-profile leak), and an UNSCOPED read raises ``UnscopedSecretError``
+instead of falling back to ``os.environ``.
 """
 
 import pytest
@@ -44,13 +44,14 @@ class TestWxSecretHelper:
         finally:
             secret_scope.reset_secret_scope(token)
 
-    def test_unscoped_read_falls_back_to_environ(self, multiplex_on, monkeypatch):
-        """The default profile's adapter runs unscoped under multiplexing;
-        os.environ is its own value — fall back instead of raising."""
+    def test_unscoped_read_raises_under_multiplex(self, multiplex_on, monkeypatch):
+        """Under multiplexing an unscoped read must fail closed with
+        ``UnscopedSecretError`` rather than falling back to ``os.environ``."""
         monkeypatch.setenv("WEIXIN_TOKEN", "default-profile-token")
         token = secret_scope.set_secret_scope(None)
         try:
-            assert _wx_secret("WEIXIN_TOKEN") == "default-profile-token"
+            with pytest.raises(secret_scope.UnscopedSecretError):
+                _wx_secret("WEIXIN_TOKEN")
         finally:
             secret_scope.reset_secret_scope(token)
 
@@ -87,20 +88,20 @@ class TestWeixinAdapterConstructionScope:
         assert adapter._account_id == ""
         assert adapter._token == ""
 
-    def test_multiplex_unscoped_construction_falls_back_to_environ(
+    def test_multiplex_unscoped_construction_raises(
         self, multiplex_on, monkeypatch
     ):
-        """Regression for the bare get_secret reads: default-profile adapter
-        construction under multiplexing must not raise UnscopedSecretError."""
+        """Wave 2 fail-closed contract: unscoped adapter construction under
+        multiplexing must raise ``UnscopedSecretError`` instead of reading
+        ``os.environ``."""
         monkeypatch.setenv("WEIXIN_ACCOUNT_ID", "env-account")
         monkeypatch.setenv("WEIXIN_TOKEN", "env-token")
         token = secret_scope.set_secret_scope(None)
         try:
-            adapter = WeixinAdapter(PlatformConfig(enabled=True))
+            with pytest.raises(secret_scope.UnscopedSecretError):
+                WeixinAdapter(PlatformConfig(enabled=True))
         finally:
             secret_scope.reset_secret_scope(token)
-        assert adapter._account_id == "env-account"
-        assert adapter._token == "env-token"
 
 
 class TestWeixinAdapterAuthzScope:

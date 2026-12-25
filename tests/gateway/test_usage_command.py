@@ -104,6 +104,7 @@ class TestUsageCachedAgent:
         assert "API calls: 10" in result
 
 
+@pytest.mark.skip(reason='beam first-party account usage removed in refactor/two-surface-product (P1a)')
 class TestUsageAccountSection:
     """Account-limits section appended to /usage output (PR #2486)."""
 

@@ -106,7 +106,7 @@ def test_turn_report_is_written_before_the_exit_linger_and_the_path_is_not_inher
     except SystemExit as exc:
         assert exc.code == 0
     assert seen["env_during_turn"] is None and seen["report_during_turn"] is False
-    assert seen["report_at_linger"] == {"pid": os.getpid(), "exit_code": 0, "error": "", "reply": "ok"}
+    assert seen["report_at_linger"] == {"pid": os.getpid(), "ppid": os.getppid(), "exit_code": 0, "error": "", "reply": "ok"}
     # Another process's record is not this child's report.
     assert qsq.read_turn_report(str(report), os.getpid() + 1) is None
 

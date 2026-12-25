@@ -236,6 +236,29 @@ async function locateBeam(ssh, remoteBeamPath) {
 
   const candidates: string[] = []
 
+  // Prefer the install-owned private launcher & bootstrap marker first.
+  try {
+    const markerRaw = (
+      await ssh.exec(
+        'cat ~/.beam/beam-agent/.beam-bootstrap-complete 2>/dev/null || true'
+      )
+    ).trim()
+    if (markerRaw) {
+      const parsed = JSON.parse(markerRaw)
+      if (typeof parsed?.launcher === 'string' && parsed.launcher.trim()) {
+        candidates.push(parsed.launcher.trim())
+      }
+      if (typeof parsed?.installRoot === 'string' && parsed.installRoot.trim()) {
+        candidates.push(`${parsed.installRoot.trim().replace(/\/+$/, '')}/.beam/bin/beam`)
+      }
+    }
+  } catch {
+    // ignore malformed or absent marker
+  }
+
+  candidates.push('~/.beam/beam-agent/.beam/bin/beam')
+
+  // Legacy public paths as read-only bounded fallback for older installs.
   try {
     const found = (await ssh.exec(`bash -lc ${shq('command -v beam')}`)).trim()
 
@@ -246,8 +269,6 @@ async function locateBeam(ssh, remoteBeamPath) {
     // ignore
   }
 
-  // Fallback candidates when the login-shell probe misses: the installer's
-  // command locations (scripts/install.sh) — per-user, root/FHS, legacy venv.
   candidates.push('~/.local/bin/beam')
   candidates.push('/usr/local/bin/beam')
   candidates.push('~/.beam/beam-agent/venv/bin/beam')

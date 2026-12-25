@@ -411,11 +411,6 @@ def _resolve_api_mode(agent, api_mode, provider_name, base_url):
         host.startswith("bedrock-runtime.") and base_url_host_matches(url, "amazonaws.com")
     ):
         agent.api_mode = "bedrock_converse"
-    elif agent.provider in {"beam", "beam-portal"}:
-        # Portal is dual-wire (anthropic/* → Messages, else chat_completions); covers direct
-        # AIAgent construction without a resolved runtime.
-        from beam_cli.providers import beam_api_mode
-        agent.api_mode = beam_api_mode(agent.model)
     else:
         # Host-mandated wire check — LAST, so the provider-slug rewrites above always win.
         # Covers api.meta.ai → codex_responses (prompt caching: 0% on chat vs 93-99%).
@@ -1164,7 +1159,12 @@ def _publish_session_id(session_id: str) -> None:
             delegated_child = is_delegated_child_context()
         except Exception:
             delegated_child = False
-        if not delegated_child:
+        try:
+            from agent.secret_scope import is_multiplex_active
+            multiplexed = is_multiplex_active()
+        except Exception:
+            multiplexed = True
+        if not delegated_child and not multiplexed:
             os.environ["BEAM_SESSION_ID"] = session_id
 
 

@@ -14,7 +14,12 @@ def _resolve_browser_cdp_url() -> str:
     """Configured browser CDP override without network I/O (``/browser status`` must be fast;
     ``tools.browser_tool_cdp._get_cdp_override`` HTTP-probes discovery URLs). Same precedence (env,
     then ``browser.cdp_url``) minus WS resolution; ``browser_navigate`` normalizes on the next call."""
-    if env_url := os.environ.get("BROWSER_CDP_URL", "").strip():
+    from agent.secret_scope import is_multiplex_active
+    from tools.browser_tool_cdp import get_profile_cdp_url
+    if is_multiplex_active():
+        if profile_url := get_profile_cdp_url():
+            return profile_url
+    elif env_url := os.environ.get("BROWSER_CDP_URL", "").strip():
         return env_url
     with contextlib.suppress(Exception):
         from beam_cli.config import read_raw_config
@@ -148,8 +153,13 @@ def _browser_connect(rid, params: dict) -> dict:
                       else parsed._replace(path="", params="", query="", fragment="").geturl())
         # Reap BEFORE publishing the new env (an in-flight tool call sees the old supervisor closed)
         # and AFTER (the default task's cached supervisor drains against the new URL).
+        from agent.secret_scope import is_multiplex_active
+        from tools.browser_tool_cdp import set_profile_cdp_url
         cleanup_all_browsers()
-        os.environ["BROWSER_CDP_URL"] = normalized
+        if is_multiplex_active():
+            set_profile_cdp_url(normalized)
+        else:
+            os.environ["BROWSER_CDP_URL"] = normalized
         cleanup_all_browsers()
     except Exception as e:
         return _err(rid, 5031, str(e))
@@ -164,8 +174,13 @@ def _browser_disconnect(rid) -> dict:
             from tools.browser_tool_lifecycle import cleanup_all_browsers
             cleanup_all_browsers()
 
+    from agent.secret_scope import is_multiplex_active
+    from tools.browser_tool_cdp import clear_profile_cdp_url
     reap()
-    os.environ.pop("BROWSER_CDP_URL", None)
+    if is_multiplex_active():
+        clear_profile_cdp_url()
+    else:
+        os.environ.pop("BROWSER_CDP_URL", None)
     reap()
     return _ok(rid, {"connected": False})
 

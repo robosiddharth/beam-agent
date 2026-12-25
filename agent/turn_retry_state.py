@@ -6,6 +6,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 
+# Hard monotonic cap on non-retry_count-incrementing recovery continues per API call.
+MAX_RECOVERY_CONTINUES = 32
+
+
 @dataclass
 class TurnRetryState:
     """One-shot recovery guards + restart signals for a single API-call attempt.
@@ -17,12 +21,6 @@ class TurnRetryState:
     # Per-provider OAuth / credential refresh guards
     codex_auth_retry_attempted: bool = False
     anthropic_auth_retry_attempted: bool = False
-    beam_auth_retry_attempted: bool = False
-    beam_paid_entitlement_refresh_attempted: bool = False
-    # Beam free tier: one model move onto the tier's own model after a ``model_not_free``
-    # refusal, and one route re-read after a wrong-host refusal (``anon_on_paid_host``).
-    welcome_model_switch_attempted: bool = False
-    welcome_route_heal_attempted: bool = False
     copilot_auth_retry_attempted: bool = False
     # Copilot surfaces a stale credential as a 400 ``model_not_available_for_integrator``
     # / ``model_not_supported``, not a 401 — separate guard from the 401 one.
@@ -48,6 +46,8 @@ class TurnRetryState:
     auth_failover_attempted: bool = False
     # Post-exhaustion auto-recovery cycles spent on this API call (agent.auto_recovery_cycles caps it).
     auto_recovery_cycles_used: int = 0
+    # Monotonic count of recovery-handler continues that bypass retry_count (bounded by MAX_RECOVERY_CONTINUES).
+    recovery_continues: int = 0
 
     # Restart signals (read by the outer loop after the attempt)
     restart_with_compressed_messages: bool = False

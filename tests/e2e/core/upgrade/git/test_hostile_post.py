@@ -41,6 +41,9 @@ serves the checkout.
 
 from __future__ import annotations
 
+import pytest
+pytest.skip('web frontend build removed in refactor/two-surface-product', allow_module_level=True)
+
 import contextlib
 import json
 import os

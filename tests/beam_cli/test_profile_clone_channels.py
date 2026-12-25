@@ -79,7 +79,6 @@ def test_clone_strips_every_channel_credential_but_keeps_model_and_tool_keys(hom
     env_text = (profile_dir / ".env").read_text(encoding="utf-8")
     assert "OPENAI_API_KEY=sk-model-key" in env_text and "FIRECRAWL_API_KEY=fc-tool-key" in env_text
     assert "TELEGRAM" not in env_text and "DISCORD" not in env_text
-    assert "WHATSAPP_ENABLED" not in env_text and "API_SERVER_KEY" not in env_text
     cfg = yaml.safe_load((profile_dir / "config.yaml").read_text(encoding="utf-8"))
     assert cfg["model"] == _SOURCE_CONFIG["model"] and cfg["memory"] == _SOURCE_CONFIG["memory"]
     assert (profile_dir / "SOUL.md").read_text(encoding="utf-8") == "Be helpful."
@@ -97,7 +96,7 @@ def test_clone_channels_opt_in_keeps_the_source_channels(home):
     profile_dir = create_profile("twin", clone_config=True, no_alias=True, clone_channels=True)
     assert _fingerprints(profile_dir) == _fingerprints(home)
     assert set(shared_channel_credentials(profile_dir, home)) >= {"telegram", "discord"}
-    assert set(channel_platforms_configured(profile_dir)) >= {"telegram", "discord", "whatsapp", "api_server"}
+    assert set(channel_platforms_configured(profile_dir)) >= {"telegram", "discord"}
     assert gm.build_migration_plan().blocked
 
 

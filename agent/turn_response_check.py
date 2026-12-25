@@ -16,6 +16,7 @@ from typing import Any, Dict, Optional
 from agent.error_classifier import FailoverReason
 from agent.turn_api_call import stop_thinking_spinner
 from agent.turn_failure_copy import invalid_response_failure_reason, provider_label_for, site_copy, stamp_failure
+from agent.turn_retry_state import MAX_RECOVERY_CONTINUES
 from agent.turn_truncation import handle_content_policy_refusal, recover_from_truncation
 from agent.turn_usage import record_response_usage
 
@@ -149,8 +150,7 @@ def check_api_response(
 
     agent._turn_received_provider_response = True
     finish_reason = _derive_finish_reason(agent, response, messages)
-    from beam_cli.observability.shared_metrics_harness import record_reply_finish
-    record_reply_finish(agent, response, finish_reason)
+    # Reply finish (shared_metrics removed).
 
     # HTTP-200 refusals are deterministic: one fallback try, else return the refusal.
     if finish_reason == "content_filter":
@@ -203,14 +203,6 @@ def check_api_response(
         _last_preflight_pressure = None
 
     _retry.has_retried_429 = False
-    # Clearing Beam rate-limit state proves the limit reset so other sessions may resume.
-    if agent.provider == "beam":
-        try:
-            from agent.beam_rate_guard import clear_beam_rate_limit
-            from beam_cli.anon_auth import is_anonymous_agent
-            clear_beam_rate_limit(anonymous=is_anonymous_agent(agent))
-        except Exception:
-            pass
     from agent import relay_llm
 
     relay_llm.complete_logical_call(api_request_id, outcome="success")
@@ -277,7 +269,9 @@ def retry_invalid_response(
             status_code=None, has_retried_429=_retry.has_retried_429, classified_reason=_soft.reason,
             error_context=_soft_ctx, billing_unverified=_soft.billing_unverified,
         )
-        if _recovered:
+        if _recovered and getattr(_retry, "recovery_continues", 0) < MAX_RECOVERY_CONTINUES:
+            if hasattr(_retry, "recovery_continues"):
+                _retry.recovery_continues += 1
             agent._buffer_diagnostic_status(f"🔄 Codex soft failure ({_soft.reason.value}) — switched to the next pool credential, retrying...")
             return _verdict("continue")
     retry_count += 1

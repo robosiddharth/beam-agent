@@ -205,11 +205,8 @@ def reset_language_cache() -> None:
 
 
 def _resolve_language(home: str) -> str:
-    from agent.secret_scope import UnscopedSecretError, get_secret
-    try:
-        env_lang = get_secret("BEAM_LANGUAGE")
-    except UnscopedSecretError:
-        env_lang = os.environ.get("BEAM_LANGUAGE")  # unscoped default-profile path: environ IS its own value
+    from agent.secret_scope import get_secret
+    env_lang = get_secret("BEAM_LANGUAGE")
     return _normalize_lang(env_lang, home) if env_lang else _config_language_cached(home) or DEFAULT_LANGUAGE
 
 

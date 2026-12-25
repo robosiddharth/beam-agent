@@ -427,7 +427,16 @@ def _emit_settled_session_info(sid: str, session: dict, agent) -> None:
         _reconcile_session_cwd_from_terminal(session)
     except Exception:
         logger.debug("failed to reconcile settled session cwd", exc_info=True)
-    _emit("session.info", sid, _session_info(agent, session))
+    # A new turn can start while _reconcile_session_cwd_from_terminal or
+    # _session_info does blocking I/O (git probes / DB title lookup). Never emit
+    # a stale running=False snapshot into the next turn's live stream.
+    info = _session_info(agent, session)
+    if session.get("running"):
+        return
+    with _sessions_lock:
+        if session.get("running"):
+            return
+        _emit("session.info", sid, info)
 
 
 def _session_source(session: dict | None) -> str:

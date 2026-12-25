@@ -72,7 +72,10 @@ def _responder(record: dict):
 def backend(tmp_path_factory):
     root = tmp_path_factory.mktemp("c14")
     be = Backend(root, _responder, extra_config="display:\n  busy_input_mode: queue\n",
-                 env={"BEAM_TUI_WS_ORPHAN_REAP_GRACE_S": str(GRACE_S)})
+                 env={
+                     "BEAM_TUI_WS_ORPHAN_REAP_GRACE_S": str(GRACE_S),
+                     "BEAM_DESKTOP": "1",
+                 })
     be.start()
     try:
         yield be

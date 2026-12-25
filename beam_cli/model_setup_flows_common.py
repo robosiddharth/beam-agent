@@ -19,10 +19,8 @@ _HTTP = ("http://", "https://")
 
 
 def _note_setup_failure(failure_class: str) -> None:
-    """Why a flow returns without a pick, for the provider-setup metric (no-op outside a tracked flow)."""
-    from beam_cli.observability.shared_metrics_setup import note_provider_setup_failure
-
-    note_provider_setup_failure(failure_class)
+    """No-op hook retained for callers after shared_metrics removal."""
+    del failure_class
 
 
 def _say(*lines: str) -> None:
@@ -166,16 +164,14 @@ def _pick_model_or_prompt(model_list, prompt: str, **kwargs):
 
 def _login_retry_context(args) -> tuple[str, str]:
     """(retry_command, service_host) for a login helper's failure copy, from the ``ProviderConfig``
-    among its positional args. Beam keeps ``beam portal``; every other OAuth provider is retried
-    with ``beam auth add <provider>`` and named by its own portal host (``beam login`` no longer
-    exists). Falls back to ``beam model`` when no provider config is in play."""
+    among its positional args. Every OAuth provider is retried with ``beam auth add <provider>``
+    and named by its own sign-in host. Falls back to ``beam model`` when no provider config is in
+    play."""
     pconfig = next((a for a in args if hasattr(a, "id") and hasattr(a, "portal_base_url")), None)
     if pconfig is None:
         return "beam model", "the sign-in service"
     provider_id = str(getattr(pconfig, "id", "") or "")
     host = urlparse(str(getattr(pconfig, "portal_base_url", "") or "")).hostname or "the sign-in service"
-    if provider_id == "beam":
-        return "beam portal", host
     return (f"beam auth add {provider_id}" if provider_id else "beam model"), host
 
 

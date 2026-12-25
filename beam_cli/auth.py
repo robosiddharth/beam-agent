@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, FrozenSet, Iterable, List, Optional, Tuple
 from urllib.parse import urlparse
 
-from beam_constants import OPENROUTER_BASE_URL, beam_home_key, secure_parent_dir
+from beam_constants import OPENROUTER_BASE_URL, secure_parent_dir
 from agent.credential_persistence import sanitize_borrowed_credential_payload
 from utils import atomic_json_write, env_float, file_signature, is_truthy_value
 from beam_cli.auth_zai_kimi import (
@@ -41,7 +41,7 @@ from beam_cli.auth_model_picker import (
 from beam_cli.auth_device_flow import (
     _can_open_graphical_browser, _default_verify, _is_remote_session,
     _offer_existing_oauth_credentials,
-    _poll_device_token_generic, _poll_for_token, _print_device_code_instructions,
+    _poll_device_token_generic, _print_device_code_instructions,
     _print_login_success, _print_loopback_ssh_hint, _prompt_yes_no, _request_device_code,
     _resolve_verify, _ssh_user_at_host)
 from beam_cli.auth_oauth_grants import (
@@ -73,10 +73,8 @@ from beam_cli.auth_qwen import (
     _refresh_qwen_cli_tokens, _save_qwen_cli_tokens, get_qwen_auth_status,
     resolve_qwen_runtime_credentials)
 from beam_cli.auth_constants import (
-    _decode_jwt_claims, AUTH_STORE_VERSION, AUTH_LOCK_TIMEOUT_SECONDS, DEFAULT_BEAM_PORTAL_URL,
-    DEFAULT_BEAM_INFERENCE_URL, DEFAULT_BEAM_CLIENT_ID, BEAM_BILLING_MANAGE_SCOPE,
-    DEFAULT_BEAM_SCOPE, BEAM_DEVICE_CODE_SOURCE, BEAM_AUTH_PATH_INVOKE_JWT,
-    ACCESS_TOKEN_REFRESH_SKEW_SECONDS, BEAM_INVOKE_JWT_MIN_TTL_SECONDS, DEFAULT_CODEX_BASE_URL,
+    _decode_jwt_claims, AUTH_STORE_VERSION, AUTH_LOCK_TIMEOUT_SECONDS,
+    ACCESS_TOKEN_REFRESH_SKEW_SECONDS, DEFAULT_CODEX_BASE_URL,
     DEFAULT_XAI_OAUTH_BASE_URL, MINIMAX_OAUTH_CLIENT_ID, MINIMAX_OAUTH_SCOPE,
     MINIMAX_OAUTH_GLOBAL_BASE, MINIMAX_OAUTH_CN_BASE, MINIMAX_OAUTH_GLOBAL_INFERENCE,
     MINIMAX_OAUTH_CN_INFERENCE, MINIMAX_OAUTH_REFRESH_SKEW_SECONDS, DEFAULT_QWEN_BASE_URL,
@@ -86,7 +84,7 @@ from beam_cli.auth_constants import (
     CODEX_ACCESS_TOKEN_REFRESH_SKEW_SECONDS, XAI_OAUTH_CLIENT_ID, XAI_OAUTH_SCOPE,
     XAI_ACCESS_TOKEN_REFRESH_SKEW_SECONDS, QWEN_ACCESS_TOKEN_REFRESH_SKEW_SECONDS,
     LMSTUDIO_NOAUTH_PLACEHOLDER,
-    ACTUAL_LOCAL_NOAUTH_PLACEHOLDER, CODEX_RATE_LIMITED_CODE, AuthError, _beam_err, httpx)
+    ACTUAL_LOCAL_NOAUTH_PLACEHOLDER, CODEX_RATE_LIMITED_CODE, AuthError, httpx)
 
 logger = logging.getLogger(__name__)
 
@@ -435,8 +433,8 @@ def primary_failure_wording(error: Exception) -> tuple[str, str]:
     return "auth failed", "Primary auth failed"
 
 
-# Entitlement failures: Beam gets a Portal-aware message; other providers a fixed generic one (or
-# the raw error when no generic text exists for the code).
+# Entitlement failures get a fixed generic message (or the raw error when no generic text exists
+# for the code), regardless of which provider produced them.
 _GENERIC_ENTITLEMENT_MESSAGES = {
     "subscription_required": "No active paid subscription found. Please purchase/activate a subscription, then retry.",
     "insufficient_credits": "Subscription credits are exhausted. Top up/renew credits, then retry."}
@@ -495,39 +493,52 @@ def _global_auth_file_path() -> Optional[Path]:
 
 
 _global_auth_store_cache: Optional[tuple[str, tuple[int, int, int, int], dict[str, Any]]] = None
+_global_auth_store_cache_gen = 0
+_global_auth_store_cache_lock = threading.RLock()
 
 
 def _load_global_auth_store() -> dict[str, Any]:
     """Load the global-root auth store (read-only fallback, mtime-memoised); ``{}`` when absent or
     unreadable — a malformed global store must never break profile reads."""
-    global _global_auth_store_cache
+    global _global_auth_store_cache, _global_auth_store_cache_gen
     global_path = _global_auth_file_path()
     if global_path is None or not global_path.exists():
-        _global_auth_store_cache = None
+        with _global_auth_store_cache_lock:
+            _global_auth_store_cache_gen += 1
+            _global_auth_store_cache = None
         return {}
     try:
         cache_key: Optional[tuple[str, tuple[int, int, int, int]]] = (
             str(global_path.resolve(strict=False)), file_signature(global_path.stat()))
     except Exception:
         cache_key = None
-    cached = _global_auth_store_cache
-    if cache_key is not None and cached is not None and cached[:2] == cache_key:
-        return cached[2]
+    with _global_auth_store_cache_lock:
+        cached = _global_auth_store_cache
+        if cache_key is not None and cached is not None and cached[:2] == cache_key:
+            return cached[2]
+        gen = _global_auth_store_cache_gen
     if os.environ.get("PYTEST_CURRENT_TEST") and os.environ.get("HOME"):
         real_root = Path(os.environ["HOME"]) / ".beam" / "auth.json"
         try:
             if os.path.normcase(os.path.abspath(global_path)) == os.path.normcase(os.path.abspath(real_root)):
-                _global_auth_store_cache = None
+                with _global_auth_store_cache_lock:
+                    _global_auth_store_cache_gen += 1
+                    _global_auth_store_cache = None
                 return {}
         except Exception:
             pass
     try:
         store = _load_auth_store(global_path)
     except Exception:
-        _global_auth_store_cache = None
+        with _global_auth_store_cache_lock:
+            _global_auth_store_cache_gen += 1
+            _global_auth_store_cache = None
         return {}
     if cache_key is not None:
-        _global_auth_store_cache = (*cache_key, store)
+        with _global_auth_store_cache_lock:
+            # Skip storing if a concurrent _save_auth_store invalidated the cache while we loaded.
+            if gen == _global_auth_store_cache_gen:
+                _global_auth_store_cache = (*cache_key, store)
     return store
 
 
@@ -755,9 +766,22 @@ def _load_auth_store(auth_file: Optional[Path] = None) -> dict[str, Any]:
     if isinstance(raw, dict) and (
         isinstance(raw.get("providers"), dict) or isinstance(raw.get("credential_pool"), dict)):
         raw.setdefault("providers", {})
+        _strip_legacy_beam_auth(raw)
         return raw
 
     return _empty_auth_store()
+
+
+def _strip_legacy_beam_auth(store: dict[str, Any]) -> None:
+    """Idempotently drop removed first-party ``beam`` / ``beam-portal`` entries from auth.json."""
+    providers = store.get("providers")
+    if isinstance(providers, dict):
+        for key in ("beam", "beam-portal"):
+            providers.pop(key, None)
+    pool = store.get("credential_pool")
+    if isinstance(pool, dict):
+        for key in ("beam", "beam-portal"):
+            pool.pop(key, None)
 
 
 def _save_private_json(target: Path, data: Any, *, fsync_dir: bool = False, **dump_kwargs: Any) -> None:
@@ -779,8 +803,10 @@ def _save_auth_store(auth_store: dict[str, Any], target_path: Optional[Path] = N
     if target_path is not None:
         # A write-through to the global root must not be masked by the mtime memo: on coarse-mtime
         # filesystems a read-after-write in the same tick would keep serving the pre-write store.
-        global _global_auth_store_cache
-        _global_auth_store_cache = None
+        global _global_auth_store_cache, _global_auth_store_cache_gen
+        with _global_auth_store_cache_lock:
+            _global_auth_store_cache_gen += 1
+            _global_auth_store_cache = None
     return auth_file
 
 
@@ -953,9 +979,8 @@ _POOL_STATUS_FIELDS = (
     "last_error_reset_at", "status_cleared_at")
 _POOL_TOKEN_GENERATION_FIELDS = (
     "access_token", "refresh_token", "expires_at", "expires_at_ms", "expires_in", "obtained_at",
-    "last_refresh", "agent_key", "agent_key_expires_at", "agent_key_expires_in", "agent_key_id",
-    "agent_key_obtained_at", "agent_key_reused",
-    # Refresh-coupled metadata: a Beam refresh rewrites scope and the validated
+    "last_refresh",
+    # Refresh-coupled metadata: a provider refresh rewrites scope and the validated
     # inference route together with the new pair, so they travel with it.
     "scope", "inference_base_url",
 )
@@ -1169,11 +1194,6 @@ def get_provider_auth_state(provider_id: str) -> Optional[dict[str, Any]]:
     return _load_provider_state(_load_auth_store(), provider_id)
 
 
-def beam_token_has_billing_scope() -> bool:
-    """Return True if the currently-held Beam token carries ``billing:manage``."""
-    return False
-
-
 def get_active_provider() -> Optional[str]:
     """Return the currently active provider ID from auth store."""
     return _load_auth_store().get("active_provider")
@@ -1219,7 +1239,7 @@ def _config_selects_provider(normalized: str) -> bool:
 
 
 def _explicit_pool_entry_present(normalized: str) -> bool:
-    """Pool rows from EXPLICIT Beam flows (manual add / device-code / PKCE) or live env keys;
+    """Pool rows from explicit user flows (manual add / device-code / PKCE) or live env keys;
     ambient borrowed sources (gh_cli / claude_code / qwen-cli) are deliberately excluded."""
     return any(_pool_entry_is_explicit(entry) for entry in read_credential_pool(normalized))
 
@@ -1502,7 +1522,7 @@ def _openrouter_auto_detected(scoped_key_env: Callable[[str], str]) -> bool:
         return False
 
 
-def _logged_in_oauth_active_provider(*, skip_free_tier: bool = False) -> Optional[str]:
+def _logged_in_oauth_active_provider() -> Optional[str]:
     """auth.json ``active_provider`` when it is a registry provider that reports logged in."""
     try:
         _maybe = _load_auth_store().get("active_provider")
@@ -1589,22 +1609,13 @@ def resolve_provider(
     requested: Optional[str] = None,
     *,
     explicit_api_key: Optional[str] = None,
-    explicit_base_url: Optional[str] = None,
-    skip_free_tier: bool = False) -> str:
+    explicit_base_url: Optional[str] = None) -> str:
     """Determine which inference provider to use.
 
     "auto" priority (explicit intent beats a stale OAuth login): 1. CLI api_key/base_url ->
     "openrouter"; 2. config.yaml ``model.provider``; 3. OPENROUTER_API_KEY (or an sk-or- key in
     OPENAI_API_KEY) -> "openrouter"; 4. OpenRouter pool; 5. provider env keys; 6. auth.json ``active_provider``;
-    7. Beam free tier when it is on and its identity exists (never created here);
-    8. AWS Bedrock chain; 9. AuthError(no_provider_configured).
-
-    ``skip_free_tier`` hides rungs 6-for-a-free-tier-identity and 7: the boot bootstrap asks
-    "what would carry inference if the free tier did not exist?" to decide whether a fresh identity
-    may become ``active_provider``.
-
-    1. 3. 4. 5. Provider-specific API keys (GLM, Kimi, MiniMax, ...) -> that provider 7. 8. Error (no
-    provider configured) See #29285.
+    7. AWS Bedrock chain; 8. AuthError(no_provider_configured).
     """
     normalized = (requested or "auto").strip().lower()
     normalized = _plugin_aliases().get(normalized, normalized)
@@ -1631,7 +1642,7 @@ def resolve_provider(
 
     # Determined up front so the env-key tier can warn when an exported key preempts it; the actual
     # OAuth fallback still happens after the env-key tier.
-    _oauth_active = _logged_in_oauth_active_provider(skip_free_tier=skip_free_tier)
+    _oauth_active = _logged_in_oauth_active_provider()
     env_pid = _env_key_auto_detected(_scoped_key_env, _oauth_active)
     if env_pid:
         return env_pid
@@ -1648,14 +1659,6 @@ def resolve_provider(
                 "different provider, set `model.provider` explicitly.",
                 _oauth_active)
         return _oauth_active
-
-    if not skip_free_tier:
-        try:
-            from beam_cli.anon_auth import guest_enabled, has_guest
-            if guest_enabled() and has_guest():
-                return "beam"
-        except Exception:
-            pass
 
     # AWS Bedrock via the boto3 credential chain (IAM roles, SSO, env vars): implicit host state,
     # below explicit keys.
@@ -1740,96 +1743,6 @@ def _optional_base_url(value: Any) -> Optional[str]:
     return cleaned or None
 
 
-# Valid Beam Portal hosts; a stored portal_base_url outside this set is a misconfiguration and falls
-# back to the default. localhost / 127.0.0.1 are for local development and testing.
-_BEAM_PORTAL_ALLOWED_HOSTS: frozenset[str] = frozenset({
-    "", "localhost", "127.0.0.1"})
-
-# Per-process memo for resolve_beam_access_token: startup runs one check_fn per managed tool and
-# each would trigger its own ~15s blocking refresh of an expired token; a short-TTL memo collapses
-# the burst into one round-trip. Callers needing freshness use force_fresh/refresh_beam_oauth_pure.
-# Keyed by beam_home_key(): the resolution itself is profile-scoped (_auth_file_path reads the
-# per-turn BEAM_HOME override a multiplex gateway sets), so a single slot would hand profile A's
-# Portal bearer to profile B for up to the TTL.
-_RESOLVE_TOKEN_CACHE_LOCK = threading.Lock()
-_RESOLVE_TOKEN_CACHE: dict[str, tuple[float, str]] = {}
-_RESOLVE_TOKEN_CACHE_TTL_S = 5.0
-
-
-def resolve_beam_access_token(
-    *,
-    timeout_seconds: float = 15.0,
-    insecure: Optional[bool] = None,
-    ca_bundle: Optional[str] = None,
-    refresh_skew_seconds: int = ACCESS_TOKEN_REFRESH_SKEW_SECONDS) -> str:
-    raise AuthError("Beam Portal is disabled.", code="beam_auth_missing")
-
-
-def invalidate_beam_auth_status_cache() -> None:
-    pass
-
-
-def get_beam_auth_status() -> dict[str, Any]:
-    return {"logged_in": False, "provider": "beam"}
-
-
-get_beam_auth_status_local = get_beam_auth_status
-
-
-def _agent_key_is_usable(state: Optional[dict[str, Any]] = None, min_ttl: int = 0) -> bool:
-    return False
-
-
-def _beam_inference_env_override() -> Optional[str]:
-    from beam_cli.auth_beam import _beam_inference_env_override as _impl
-    return _impl()
-
-
-def refresh_beam_oauth_from_state(state: dict[str, Any], force_refresh: bool = False) -> dict[str, Any]:
-    updated = dict(state)
-    status = _beam_invoke_jwt_status(updated)
-    if force_refresh or status == "needs_refresh":
-        token_data = _refresh_access_token(
-            refresh_token=updated.get("refresh_token"),
-            client_id=updated.get("client_id"),
-            portal_base_url=updated.get("portal_base_url") or DEFAULT_BEAM_PORTAL_URL,
-        )
-        if isinstance(token_data, dict):
-            updated.update({k: v for k, v in token_data.items() if k != "inference_base_url"})
-            if "inference_base_url" in token_data:
-                validated = _validate_beam_inference_url_from_network(token_data.get("inference_base_url"))
-                updated["inference_base_url"] = validated or DEFAULT_BEAM_INFERENCE_URL
-    else:
-        validated = _validate_beam_inference_url_from_network(updated.get("inference_base_url"))
-        updated["inference_base_url"] = validated or DEFAULT_BEAM_INFERENCE_URL
-    return updated
-
-
-def resolve_beam_runtime_credentials(*args: Any, **kwargs: Any) -> dict[str, Any]:
-    store = _load_auth_store()
-    state, _source = _load_provider_state_with_source(store, "beam")
-    if not isinstance(state, dict) or not (state.get("access_token") or state.get("agent_key")):
-        raise AuthError("Beam Portal is disabled.", code="beam_auth_missing")
-    healed_url = _validate_beam_inference_url_from_network(state.get("inference_base_url")) or DEFAULT_BEAM_INFERENCE_URL
-    state["inference_base_url"] = healed_url
-    effective_url = _beam_inference_env_override() or healed_url
-    return {
-        "api_key": state.get("agent_key") or state.get("access_token") or "",
-        "base_url": effective_url,
-        "inference_base_url": effective_url,
-        "portal_base_url": state.get("portal_base_url") or DEFAULT_BEAM_PORTAL_URL,
-        "source": "beam_oauth",
-    }
-
-
-def fetch_beam_models(*args: Any, **kwargs: Any) -> list[str]:
-    return []
-
-
-def _login_beam(*args: Any, **kwargs: Any) -> Any:
-    raise AuthError("Beam Portal is disabled.", code="beam_auth_missing")
-
-
 @dataclass(frozen=True)
 class OAuthProviderFlow:
     """Per-provider OAuth plumbing, keyed by provider id in ``OAUTH_PROVIDER_FLOWS``.
@@ -1882,13 +1795,37 @@ _is_terminal_codex_oauth_refresh_error = partial(
     _is_terminal_refresh_error, provider="openai-codex")
 
 
-def _is_terminal_beam_refresh_error(exc: Exception) -> bool:
-    """True when retrying the Beam refresh token cannot succeed."""
-    if not isinstance(exc, AuthError):
-        return False
-    if exc.code in ("not_logged_in", "beam_auth_missing_refresh_token", "expired_jwt_without_refresh_token"):
-        return True
-    return exc.code in (_OAUTH_GRANT_DEAD_CODES | {"beam_refresh_failed"}) and bool(exc.relogin_required)
+def _status_from_pool_list(
+    pool: list[Any],
+    *,
+    auth_mode: str,
+    is_expiring,
+) -> dict[str, Any] | None:
+    """Return an OAuth status dict from the first active entry in a pool list."""
+    for entry in pool:
+        if not isinstance(entry, dict):
+            continue
+        status_val = str(entry.get("last_status") or entry.get("status") or "").lower()
+        if status_val in ("dead", "disabled", "rate_limited", "exhausted"):
+            continue
+        token = entry.get("access_token") or entry.get("api_key")
+        if not token:
+            continue
+        if callable(is_expiring) and is_expiring(token, 0):
+            continue
+        lbl = entry.get("label") or entry.get("id") or "default"
+        out: dict[str, Any] = {
+            "logged_in": True,
+            "auth_store": str(_auth_file_path()),
+            "auth_mode": auth_mode,
+            "source": f"pool:{lbl}",
+            "expiring": False,
+        }
+        for key in ("api_key", "base_url", "last_refresh", "account_id", "email", "expires_at"):
+            if key in entry:
+                out[key] = entry[key]
+        return out
+    return None
 
 
 def _pool_first_oauth_status(
@@ -1901,6 +1838,10 @@ def _pool_first_oauth_status(
 ) -> dict[str, Any]:
     """Read-only OAuth status snapshot: credential pool first, then legacy provider store."""
     pool = read_credential_pool(provider)
+    if isinstance(pool, list) and pool:
+        list_status = _status_from_pool_list(pool, auth_mode=auth_mode, is_expiring=is_expiring)
+        if list_status is not None:
+            return list_status
     creds_map = pool.get("credentials") if isinstance(pool, dict) else None
     if isinstance(creds_map, dict) and creds_map:
         active_label = pool.get("active")
@@ -1921,9 +1862,9 @@ def _pool_first_oauth_status(
                     "auth_store": str(_auth_file_path()),
                     "auth_mode": auth_mode,
                     "source": f"pool:{lbl}",
-                    "expiring": bool(is_expiring(entry)) if callable(is_expiring) else False,
+                    "expiring": bool(is_expiring(token, 0)) if callable(is_expiring) else False,
                 }
-                for key in ("base_url", "last_refresh", "account_id", "email", "expires_at"):
+                for key in ("api_key", "base_url", "last_refresh", "account_id", "email", "expires_at"):
                     if key in entry:
                         out[key] = entry[key]
                 return out
@@ -1950,7 +1891,7 @@ def _pool_first_oauth_status(
             "auth_mode": resolved.get("auth_mode") or auth_mode,
             "source": resolved.get("source") or "provider_store",
         }
-        for key in ("base_url", "last_refresh", "account_id", "email", "expires_at"):
+        for key in ("api_key", "base_url", "last_refresh", "account_id", "email", "expires_at"):
             if key in resolved:
                 out[key] = resolved[key]
         return out
@@ -2385,13 +2326,6 @@ def _reset_config_provider() -> Path:
     return config_path
 
 
-def login_command(args) -> None:
-    """Deprecated: use 'beam model' or 'beam setup' instead."""
-    print("The 'beam login' command has been removed.\nUse 'beam auth' to manage credentials,\n"
-          "'beam model' to select a provider, or 'beam setup' for full setup.")
-    raise SystemExit(0)
-
-
 def get_minimax_oauth_auth_status() -> dict[str, Any]:
     """Return auth status dict for MiniMax OAuth provider."""
     state = get_provider_auth_state("minimax-oauth")
@@ -2430,48 +2364,3 @@ def logout_command(args) -> None:
         print("Beam will use OpenRouter for inference.")
     else:
         print("Run `beam model` or configure an API key to use Beam.")
-
-
-def _validate_beam_inference_url_from_network(url: Optional[str]) -> Optional[str]:
-    from beam_cli.auth_beam import _validate_beam_inference_url_from_network as _impl
-    return _impl(url)
-
-
-def _beam_invoke_jwt_status(*args: Any, **kwargs: Any) -> Optional[str]:
-    return None
-
-
-def _assert_beam_inference_jwt_usable(*args: Any, **kwargs: Any) -> None:
-    return None
-
-
-def _select_beam_invoke_jwt(*args: Any, **kwargs: Any) -> Optional[str]:
-    return None
-
-
-def _refresh_access_token(*args: Any, **kwargs: Any) -> dict[str, Any]:
-    return {}
-
-
-def _beam_shared_store_path() -> Path:
-    override = os.environ.get("BEAM_SHARED_AUTH_DIR", "").strip()
-    if override:
-        return Path(override) / "beam.json"
-    from beam_constants import get_default_beam_root
-    return get_default_beam_root() / "auth" / "beam.json"
-
-
-def _write_shared_beam_state(state: dict[str, Any], *args: Any, **kwargs: Any) -> None:
-    path = _beam_shared_store_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if os.name != "nt":
-        os.chmod(path.parent, 0o700)
-    atomic_json_write(path, state, mode=0o600)
-
-
-def _read_shared_beam_state(*args: Any, **kwargs: Any) -> Optional[dict[str, Any]]:
-    return None
-
-
-def _sync_beam_pool_from_auth_store(*args: Any, **kwargs: Any) -> None:
-    return None

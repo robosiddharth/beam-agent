@@ -13,7 +13,6 @@ import os
 from typing import Any, Callable, Iterable, Optional
 
 # Profile-scoped secret reader for multiplexing support (PR #50094)
-from agent.secret_scope import UnscopedSecretError as _UnscopedSecretError
 from agent.secret_scope import get_secret as _scoped_get_secret
 
 logger = logging.getLogger(__name__)
@@ -33,10 +32,7 @@ def get_scoped_secret(name: str, default: Any = None, *, external_fallback: bool
     own secret scope, so externally managed credentials (Bitwarden etc., only
     ``BWS_ACCESS_TOKEN`` in ``.env``) are visible to ``check_requirements``.
     """
-    try:
-        val = _scoped_get_secret(name, None)
-    except _UnscopedSecretError:
-        val = os.getenv(name)
+    val = _scoped_get_secret(name, None)
     if val is None and external_fallback and _current_scope() is None:
         val = _unscoped_profile_secrets().get(name)
     return val if val is not None else default

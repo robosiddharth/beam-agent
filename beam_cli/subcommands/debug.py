@@ -49,7 +49,6 @@ Examples:
             "are normally run through agent.redact.redact_sensitive_text "
             "with force=True before upload so credentials are not leaked "
             "into the public paste service.")
-    share_parser.add_argument("--beam", action="store_true", help=argparse.SUPPRESS)
     delete_parser = debug_sub.add_parser(
         "delete", help="Delete a paste uploaded by 'beam debug share'")
     delete_parser.add_argument(

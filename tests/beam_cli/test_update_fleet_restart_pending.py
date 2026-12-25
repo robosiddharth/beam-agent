@@ -22,7 +22,7 @@ from types import SimpleNamespace
 import pytest
 
 from beam_cli import main as beam_main
-from beam_cli import main_web_build
+from beam_cli import bytecode_sweep
 from beam_cli import main_install_repair
 from beam_cli import update_cmd
 from beam_cli import update_cmd_fleet
@@ -113,7 +113,7 @@ def _patch_update_deps(monkeypatch, tmp_path, run_side_effect):
     monkeypatch.setattr(
         beam_main,
         "_get_origin_url",
-        lambda *a, **k: "https://github.com/BeamResearch/beam-agent.git",
+        lambda *a, **k: "https://github.com/example/beam-agent.git",
     )
     monkeypatch.setattr(update_cmd, "_is_fork", lambda *a, **k: False)
     monkeypatch.setattr(
@@ -124,7 +124,7 @@ def _patch_update_deps(monkeypatch, tmp_path, run_side_effect):
         beam_main, "_record_bytecode_fingerprint", lambda *a, **k: None
     )
     monkeypatch.setattr(
-        main_web_build, "_record_bytecode_fingerprint", lambda *a, **k: None
+        bytecode_sweep, "_record_bytecode_fingerprint", lambda *a, **k: None
     )
     monkeypatch.setattr(beam_main, "_run_pre_update_backup", lambda *a, **k: None)
     monkeypatch.setattr(

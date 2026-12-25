@@ -1,6 +1,7 @@
 """Command diagnostics use the same selection and launch contract as setup."""
 
 import json
+import os
 from argparse import Namespace
 from pathlib import Path
 import shutil
@@ -26,9 +27,8 @@ def _tree(tmp_path, monkeypatch):
     monkeypatch.setattr(doctor, "PROJECT_ROOT", project)
     monkeypatch.setattr(doctor, "BEAM_HOME", home)
     monkeypatch.setattr(doctor, "DOCTOR_CHECKS", ((None, doctor_platform._check_command_installation),))
-    command = tmp_path / ".local" / "bin" / "beam"
+    command = project / ".beam" / "bin" / "beam"
     command.parent.mkdir(parents=True)
-    monkeypatch.setenv("PATH", str(command.parent))
     return project, home, command
 
 
@@ -83,52 +83,20 @@ def test_pm_generation_does_not_require_a_legacy_console_script(tmp_path, monkey
 
 
 @pytest.mark.platforms("posix")
-@pytest.mark.parametrize("prior", ["missing", "legacy"])
-def test_pm_fix_publishes_a_generation_aware_launcher(tmp_path, monkeypatch, capsys, prior):
+def test_pm_fix_stages_private_launcher_and_ignores_local_bin(tmp_path, monkeypatch, capsys):
     project, home, command = _tree(tmp_path, monkeypatch)
     _pm_source(project, home)
     selected = _generation(project)
     (site_packages(selected) / "selected_probe.py").write_text("VALUE = 'selected'\n", encoding="utf-8")
-    stale = project / "venv" / "bin" / "beam"
-    stale.parent.mkdir(parents=True)
-    stale.write_text("#!/bin/sh\nexit 99\n", encoding="utf-8")
-    stale.chmod(0o755)
-    if prior == "legacy":
-        command.symlink_to(stale)
 
     doctor.run_doctor(Namespace(fix=True))
 
     assert "Fixed 1 issue" in capsys.readouterr().out
-    assert not command.is_symlink()
+    assert command.is_file() and not command.is_symlink()
+    assert not (tmp_path / ".local" / "bin" / "beam").exists()
     result = subprocess.run([str(command)], cwd=tmp_path, capture_output=True, text=True, timeout=30, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout.strip() == "selected"
-    assert stale.is_file()
-
-
-@pytest.mark.platforms("posix")
-@pytest.mark.parametrize("kind", ["wrapper", "symlink"])
-def test_fix_preserves_user_managed_commands(tmp_path, monkeypatch, capsys, kind):
-    project, home, command = _tree(tmp_path, monkeypatch)
-    _pm_source(project, home)
-    _generation(project)
-    wrapper = tmp_path / "custom-wrapper"
-    body = "#!/bin/sh\nexit 42\n"
-    wrapper.write_text(body, encoding="utf-8")
-    wrapper.chmod(0o755)
-    if kind == "symlink":
-        command.symlink_to(wrapper)
-    else:
-        shutil.copy2(wrapper, command)
-
-    doctor.run_doctor(Namespace(fix=True))
-
-    out = capsys.readouterr().out
-    assert "Fixed 1 issue" not in out
-    assert command.read_text(encoding="utf-8") == body
-    if kind == "symlink":
-        assert command.is_symlink() and command.resolve() == wrapper
-        assert "manual" in out.lower()
 
 
 @pytest.mark.parametrize("layout", ["legacy", "generation"])
@@ -188,7 +156,8 @@ def test_remedies_and_launcher_repairs_respect_install_owner(tmp_path, monkeypat
     assert remedy in out
     assert "pip install" not in out
     if method == "git":
-        assert command.is_symlink() and command.resolve() == entry
+        assert command.is_file() and os.access(command, os.X_OK)
+        assert not (tmp_path / ".local" / "bin" / "beam").exists()
     else:
         assert not command.exists()
         assert "beam pm repair" not in out
