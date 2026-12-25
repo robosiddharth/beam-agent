@@ -44,6 +44,7 @@ import os
 import re
 import shutil
 import signal
+import sys
 import tempfile
 import threading
 import time
@@ -265,12 +266,31 @@ def _publish_broken_deps_release(w: G.World, tag: str) -> str:
         "pm/client.py": text, "uv.lock": lock, f"docs/e2e-hostile-pause-{tag}.txt": f"release {tag}\n"})
 
 
+def _live_log(msg: str) -> None:
+    """Bypass pytest stdout capture so progress survives a file-level SIGKILL."""
+    stream = sys.__stdout__ or sys.stdout
+    try:
+        stream.write(f"[hostile_pause {time.strftime('%H:%M:%S')}] {msg}\n")
+        stream.flush()
+    except OSError:
+        pass
+
+
+@pytest.fixture(autouse=True)
+def _trace_cell(request):
+    t0 = time.monotonic()
+    _live_log(f"START {request.node.name}")
+    yield
+    _live_log(f"END   {request.node.name} ({time.monotonic() - t0:.1f}s)")
+
+
 def _diag(w: G.World, host: NamespaceHost, cp=None, **extra) -> str:
     parts = [f"{k}={v}" for k, v in extra.items()]
     parts.append("pause records: " + json.dumps(_record(w), default=str)[:3000])
     parts.append("--- sandbox ---\n" + host.ps_text())
     text = "\n".join(parts) + "\n" + w.diag(cp)
     print(text[:12000])  # the cell's receipt: ``-rA`` shows it for passing cells too
+    _live_log(f"DIAG:\n{text[:4000]}")
     return text
 
 
@@ -422,10 +442,18 @@ def test_sigkill_after_commit_before_restart_next_launch_restarts_on_new_code(w)
         try:
             upd = host.spawn([w.sb.beam, "update", "--yes", "--branch", "main"], log=w.sb.root / "update-f.log")
 
+            last_report = [time.monotonic()]
+
             def _held_after_commit():
                 if not host.alive(upd):
                     raise AssertionError("premise: the update exited before the slow dependency sync:\n"
                                          + _read(w.sb.root / "update-f.log")[-6000:])
+                if time.monotonic() - last_report[0] >= 60:
+                    last_report[0] = time.monotonic()
+                    _live_log(
+                        f"cell_f waiting: started={started.is_file()} head={_ref_head(w)[:10]} "
+                        f"target={target[:10]} log_tail={_read(w.sb.root / 'update-f.log')[-400:]!r}"
+                    )
                 return started.is_file() and _ref_head(w) == target
 
             H.wait_for(_held_after_commit, timeout=1200, interval=0.5, what="the committed update in its deps sync")

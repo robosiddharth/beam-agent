@@ -62,7 +62,9 @@ def test_deferred_resume_preserves_model_history_and_db_ownership(tmp_path, monk
     # handle is refcounted (_shared_registry_owned=True); here ``db`` is a bare
     # SessionDB whose close() tears down _conn immediately, so letting git-meta
     # borrow it races hydration's close() (either closing early or reopening).
-    monkeypatch.setattr("tui_gateway.session_workdir._persist_session_git_meta", lambda *args, **kwargs: None)
+    # Patch on ``server`` because register() rebinds session_workdir helpers
+    # onto server.__dict__.
+    monkeypatch.setattr(server, "_persist_session_git_meta", lambda *args, **kwargs: None)
     monkeypatch.setattr(db, "close", close)
     monkeypatch.setattr(db, "get_resume_conversations", read_display)
     monkeypatch.setattr(db, "get_ancestor_display_prefix", read_prefix)
