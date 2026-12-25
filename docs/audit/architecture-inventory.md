@@ -223,7 +223,7 @@ apps/desktop/src ──► apps/shared (desktop AGENTS)
 - `web/src/lib/gatewayClient.ts:18` imports `buildHermesWebSocketUrl` from `@hermes/shared` — **typecheck failure** (see §6) because shared exports `buildBeamWebSocketUrl`.
 - `web/package.json:19` still depends on `@hermes/shared`.
 - `tests/compat/old_updater_surface.json:40+` freezes `hermes_cli/*` filenames as updater contract — renaming is gated by old-updater takeover (`tests/compat/README.md:48`).
-- `plugins/AGENTS.md:10` cites `hermes_cli/main.py` as a file plugins must not touch; `CONTRIBUTING.md:27-30` still links `NousResearch/Beam-agent`.
+- `plugins/AGENTS.md:10` cites `hermes_cli/main.py` as a file plugins must not touch; `CONTRIBUTING.md:27-30` still links `example/Beam-agent`.
 - `setup.py:34` duplicate `os.environ.get("BEAM_NIX_BUILD") == "1" or os.environ.get("BEAM_NIX_BUILD") == "1"` — copy/paste artifact.
 
 ### 4.5 Fragile Initialization

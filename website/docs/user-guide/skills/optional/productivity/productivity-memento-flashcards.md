@@ -228,7 +228,7 @@ python -c "import youtube_transcript_api; print(youtube_transcript_api.__file__)
 ```
 
 Follow the isolated development-home setup in
-[Package Management](https://github.com/robosiddharth/beam-agent/blob/main/optional-skills/productivity/memento-flashcards/before preparation. Retry `youtube_quiz.py` with that Python and the actual
+[Package Management](https://github.com/example/beam-agent/blob/main/optional-skills/productivity/memento-flashcards/before preparation. Retry `youtube_quiz.py` with that Python and the actual
 skill directory returned by `skill_view`. For a remote or sandbox terminal,
 prepare an independent helper environment on that host. Never pip-install into
 Beam's selected environment.

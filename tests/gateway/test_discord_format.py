@@ -50,7 +50,7 @@ class TestDiscordToolPreviewFormatting:
 
         adapter = _make_discord_adapter()
         url = "https://beam.eco/docs/gateway/discord/tool-progress"
-        visible = "https://beam-agent.beamresearch..."
+        visible = "https://beam-agent.example..."
 
         out = adapter.format_tool_preview(ToolPreview(visible, truncated=True, url=url))
 

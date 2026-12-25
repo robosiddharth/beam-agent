@@ -2,7 +2,7 @@
 
 - **Audit Run ID:** `2026-11-30T1316Z_9cffe64`
 - **Target Repository:** `E:\hermes-agent-main\hermes-agent-main`
-- **Fresh Release Verdict:** **`NO_GO`** (Significant P0/P1 issues were resolved and verified, but full `tests/tui_gateway/` completion, full `vitest` UI completion, live authenticated Electron IPC UI traversal, and 3 `.github/workflows/*.yml` `beam-assets.nousresearch.com` URL references remain incomplete/open.)
+- **Fresh Release Verdict:** **`NO_GO`** (Significant P0/P1 issues were resolved and verified, but full `tests/tui_gateway/` completion, full `vitest` UI completion, live authenticated Electron IPC UI traversal, and 3 `.github/workflows/*.yml` `beam-assets.example.com` URL references remain incomplete/open.)
 
 ---
 
@@ -67,9 +67,9 @@
 ---
 
 ## 5. Marketplace & Nous URL Isolation Audit
-- **Python Backend (`beam_cli/`, `tools/`, `agent/`, `gateway/`, `tui_gateway/`):** **0** references to `nousresearch.com`.
-- **Desktop Frontend (`apps/desktop/`):** `https://hermes-agent.nousresearch.com` is used **exclusively** for Skills Hub embedded picker (`embedded-hub-picker.tsx:21`, `hub-iframe-policy.ts:9`, `main.ts:7325,8855`) and Plugins Marketplace catalogue (`plugin-catalog.ts:26`).
-- **Remaining CI References (`.github/workflows/`):** 3 CI E2E workflow defaults still reference `https://beam-assets.nousresearch.com/` (`desktop-bundle-smoke.yml:8`, `install-e2e-macos-run.yml:54`, `install-e2e-windows-run.yml:79`).
+- **Python Backend (`beam_cli/`, `tools/`, `agent/`, `gateway/`, `tui_gateway/`):** **0** references to `example.com`.
+- **Desktop Frontend (`apps/desktop/`):** `https://hub.example.invalid` is used **exclusively** for Skills Hub embedded picker (`embedded-hub-picker.tsx:21`, `hub-iframe-policy.ts:9`, `main.ts:7325,8855`) and Plugins Marketplace catalogue (`plugin-catalog.ts:26`).
+- **Remaining CI References (`.github/workflows/`):** 3 CI E2E workflow defaults still reference `https://beam-assets.example.com/` (`desktop-bundle-smoke.yml:8`, `install-e2e-macos-run.yml:54`, `install-e2e-windows-run.yml:79`).
 
 ---
 
@@ -94,4 +94,4 @@ All 6 modified files (`tools/tv/adapters/base.py`, `beam_cli/observability/__ini
 ## 7. Remaining Blockers Before Production Release (`NO_GO`)
 1. **Live Electron Window E2E Verification (`P1`):** Run `apps/desktop/e2e/` (`32` specs) and interactive Electron UI traversal with `window.beamDesktop.api` active.
 2. **Full `tests/tui_gateway/` & `vitest` Completion (`P1`):** Run the remaining ~251 `tests/tui_gateway/` files and full `npm run test:ui` in CI/uninterrupted runner; fix `test_bot_relay_methods.py:611` (`timeout=2` Windows cold-start race).
-3. **CI Asset URLs (`P2`):** Replace `https://beam-assets.nousresearch.com/` defaults in `.github/workflows/{desktop-bundle-smoke,install-e2e-macos-run,install-e2e-windows-run}.yml` if Beam-hosted release buckets are required.
+3. **CI Asset URLs (`P2`):** Replace `https://beam-assets.example.com/` defaults in `.github/workflows/{desktop-bundle-smoke,install-e2e-macos-run,install-e2e-windows-run}.yml` if Beam-hosted release buckets are required.

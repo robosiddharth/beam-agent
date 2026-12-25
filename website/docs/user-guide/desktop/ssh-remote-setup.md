@@ -18,7 +18,7 @@ Beam Desktop connects to remote machines exclusively over SSH tunnels. No public
 ### Linux / macOS (manual fallback)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/robosiddharth/beam-agent/<pinned-commit>/scripts/install.sh | \
+curl -fsSL https://raw.githubusercontent.com/example/beam-agent/<pinned-commit>/scripts/install.sh | \
   bash -s -- --non-interactive --gateway-service --commit <pinned-commit>
 ```
 

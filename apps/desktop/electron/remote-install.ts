@@ -42,7 +42,7 @@ export interface RemoteInstallResult {
 }
 
 const COMMIT_SHA_RE = /^[0-9a-f]{7,40}$/i
-const REPO_RAW_BASE = 'https://raw.githubusercontent.com/robosiddharth/beam-agent'
+const REPO_RAW_BASE = (process.env.BEAM_REPO_RAW_BASE || '').trim()
 const DEFAULT_INSTALL_DIR = '~/.beam/beam-agent'
 
 const inFlightInstalls = new Map<string, Promise<RemoteInstallResult>>()

@@ -2,8 +2,8 @@
 
 ## Continuation Session — 2026-12-01 / 2026-12-02
 - **Marketplace & URL Policy:**
-  - Probed `https://hermes-agent.nousresearch.com/marketplace?kind=plugins&embed=picker` -> `HTTP 200` (`3,347,624` bytes), whereas `/docs/plugins` `308` redirects to `/marketplace?kind=plugins` (dropping `#embed=picker`). Updated `CATALOG_PICKER_URL` in `apps/desktop/src/lib/plugin-catalog.ts`.
-  - Probed `https://hermes-agent.nousresearch.com/docs/api/plugins.json` -> `301` to `https://nousresearch.github.io/hermes-agent/docs/api/plugins.json`. Added strict `response.url` hostname check in `lookupFromFeed` so off-origin redirects fail closed.
+  - Probed `https://hub.example.invalid/marketplace?kind=plugins&embed=picker` -> `HTTP 200` (`3,347,624` bytes), whereas `/docs/plugins` `308` redirects to `/marketplace?kind=plugins` (dropping `#embed=picker`). Updated `CATALOG_PICKER_URL` in `apps/desktop/src/lib/plugin-catalog.ts`.
+  - Probed `https://hub.example.invalid/docs/api/plugins.json` -> `301` to `https://example.github.io/hermes-agent/docs/api/plugins.json`. Added strict `response.url` hostname check in `lookupFromFeed` so off-origin redirects fail closed.
 - **Root-Cause Defect Fixes:**
   - `beam_cli/observability/__init__.py`: Fixed `_NoOp.__call__` to return decorated callables unchanged (`@records_delivery`, etc.) instead of swallowing the decorated method (which caused `gateway/platforms/base.py::_send_with_retry` to return `None`!).
   - `beam_cli/_parser.py`: Added missing `--cli` top-level flag required by `beam_cli/kanban_db_dispatch.py:2748` (`beam -p <profile> --cli --accept-hooks ... chat -q ...`).

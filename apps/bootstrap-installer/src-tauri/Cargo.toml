@@ -2,7 +2,7 @@
 name = "beam-bootstrap"
 version = "0.0.0"
 description = "Beam Setup — signed installer that drives scripts/install.ps1"
-authors = ["Beam AI <info@nousresearch.com>"]
+authors = ["Beam AI"]
 edition = "2021"
 rust-version = "1.77"
 

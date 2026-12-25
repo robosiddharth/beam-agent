@@ -30,7 +30,6 @@ pytest.importorskip(
 
 from tools.mcp_oauth import (
     BeamTokenStorage,
-    _CIMD_CLIENT_METADATA_URL,
     _CIMD_PORTS,
     _CIMD_REDIRECT_HOSTS,
     _build_client_metadata,
@@ -38,6 +37,9 @@ from tools.mcp_oauth import (
     _is_valid_cimd_url,
     _maybe_use_cimd,
 )
+
+# Production defaults _CIMD_CLIENT_METADATA_URL to "" (DCR only until BEAM_MCP_CIMD_URL is set).
+_CIMD_CLIENT_METADATA_URL = "https://example.invalid/oauth/client-metadata.json"
 
 _DOCUMENT_PATH = (
     Path(__file__).resolve().parents[2]
@@ -53,7 +55,7 @@ def _set_interactive_stdin(monkeypatch, *, is_tty: bool = True) -> None:
     monkeypatch.setattr("tools.mcp_oauth.sys.stdin", mock_stdin)
 
 @pytest.fixture(autouse=True)
-def clean_port_state():
+def clean_port_state(monkeypatch):
     """Give each test the port state of a freshly started process.
 
     Pinned-port assignments accumulate for the life of the process, and both
@@ -62,6 +64,7 @@ def clean_port_state():
     """
     import tools.mcp_oauth as mod
 
+    monkeypatch.setattr(mod, "_CIMD_CLIENT_METADATA_URL", _CIMD_CLIENT_METADATA_URL)
     mod._assigned_cimd_ports.clear()
     yield
     mod._assigned_cimd_ports.clear()

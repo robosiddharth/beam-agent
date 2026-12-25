@@ -1,5 +1,5 @@
 {
-  "client_id": "https://beam-agent.beam.com/oauth/client-metadata.json",
+  "client_id": "https://example.invalid/oauth/client-metadata.json",
   "client_name": "Beam Agent",
   "application_type": "native",
   "token_endpoint_auth_method": "none",

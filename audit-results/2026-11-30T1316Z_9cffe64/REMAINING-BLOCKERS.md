@@ -23,6 +23,6 @@
    - `vitest --project electron`: `29/30` files in `electron/updater/` + targeted fixed files passed (`231 passed, 33 skipped`); `checkout-source.test.ts` canary still fails closed with `"Invalid channel archive authority"` because `beam_cli/source_releases.py:16` has `_PUBLIC_BASE = ""` (R2 `release-signing` environment is unprovisioned in this fork); full `electron/` + `scripts/` run requires a non-contended CI runner.
 
 ## 3. External Service Limitations
-1. **Plugins JSON Fallback Redirect (`https://hermes-agent.nousresearch.com/docs/api/plugins.json`):**
-   - Server-side `301` redirects to `https://nousresearch.github.io/hermes-agent/docs/api/plugins.json`.
-   - `apps/desktop/src/lib/plugin-catalog.ts` now enforces strict hostname matching on `response.url` so `lookupFromFeed` fails closed (`unavailable`) on cross-origin redirects rather than accepting unapproved `nousresearch.github.io` responses. Primary resolution via backend `plugins.catalog.lookup` RPC (local `plugin-catalog/` YAML) works offline without external redirects.
+1. **Plugins JSON Fallback Redirect (`https://hub.example.invalid/docs/api/plugins.json`):**
+   - Server-side `301` redirects to `https://example.github.io/hermes-agent/docs/api/plugins.json`.
+   - `apps/desktop/src/lib/plugin-catalog.ts` now enforces strict hostname matching on `response.url` so `lookupFromFeed` fails closed (`unavailable`) on cross-origin redirects rather than accepting unapproved `example.github.io` responses. Primary resolution via backend `plugins.catalog.lookup` RPC (local `plugin-catalog/` YAML) works offline without external redirects.

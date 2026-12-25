@@ -5,9 +5,9 @@
 # Bot Screen, computer_use and the browser can live INSIDE the sandbox instead of
 # on the gateway host. No Hermes runtime in here; the gateway shells in.
 #
-#   docker build -f docker/sandbox-desktop.Dockerfile -t ghcr.io/robosiddharth/beam-sandbox:desktop .
+#   docker build -f docker/sandbox-desktop.Dockerfile -t beam-sandbox:desktop .
 #
-# Published as ghcr.io/robosiddharth/beam-sandbox:desktop by .github/workflows/sandbox-image.yml
+# Published as ghcr.io/<owner>/beam-sandbox:desktop by .github/workflows/sandbox-image.yml
 # on releases and manual dispatch only: it carries no Hermes code, so it does not track main.
 # The tag lives in the ARG so CI and a local build read one place; hadolint cannot
 # see through the substitution, hence the inline ignore.

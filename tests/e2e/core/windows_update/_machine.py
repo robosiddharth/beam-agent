@@ -72,9 +72,9 @@ UPDATE_TIMEOUT = 1200.0
 CMD_TIMEOUT = 300.0
 GATEWAY_READY_TIMEOUT = 240.0
 CANONICAL_URLS = (
-    "https://github.com/robosiddharth/beam-agent.git",
-    "https://github.com/robosiddharth/beam-agent",
-    "git@github.com:robosiddharth/beam-agent.git",
+    "https://github.com/example/beam-agent.git",
+    "https://github.com/example/beam-agent",
+    "git@github.com:example/beam-agent.git",
 )
 NEXT_MARKER = ".beam-e2e-next"
 # Captured before any machine strips PATH: harness plumbing (serve.git, rev-parse) only.

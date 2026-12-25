@@ -96,7 +96,7 @@ export function VersionDetails({ version, channelAction }: { version: DesktopVer
           <dd className="break-all text-right">
             <button
               className="break-all font-mono text-xs underline-offset-2 hover:underline cursor-pointer"
-              onClick={() => void openExternalLink(`https://github.com/robosiddharth/beam-agent/commit/${version.commit}`)}
+              onClick={() => void openExternalLink(`commit:${version.commit}`)}
               type="button"
             >
               {version.commit.slice(0, 14)}

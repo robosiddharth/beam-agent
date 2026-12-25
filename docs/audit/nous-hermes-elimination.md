@@ -11,14 +11,14 @@
 ### Branding that must be removed
 
 - `website/static/img/nous-logo.png`, `website/static/img/nous-logo-dark.png` — Nous logo assets.
-- `contributors/emails/agent@nousresearch.com`, `hermes-agent@nous.local`, `dev@nousresearch.com`, `brooklyn@nousresearch.com`, `hermes-agent@nousresearch.com`, `hermes-pr@nousresearch.com`, `yagna@nousresearch.com`, `victor@nousresearch.com` — contributor email filenames.
+- `contributors/emails/agent@example.com`, `hermes-agent@nous.local`, `dev@example.invalid`, `brooklyn@example.com`, `hermes-agent@example.com`, `hermes-pr@example.com`, `yagna@example.com`, `victor@example.com` — contributor email filenames.
 - `plugin-catalog/hermes-nous-prices.yaml` — Nous prices catalog entry.
 - `web/src/lib/gatewayClient.ts:18` — `buildHermesWebSocketUrl` from `@hermes/shared` (typecheck R1 in `reliability-bugs.md`).
 - `web/package.json:19` — `"@hermes/shared": "file:../apps/shared"` second alias to same package as `@beam/shared` (`web/package.json:18`).
 - `web/vite.config.ts:24` comment citing `hermes_cli/web_server.py`, `web/vite.config.ts:112` `outDir: "../hermes_cli/web_dist"`.
 - `web/src/themes/presets.ts:12`, `web/src/themes/fonts.ts:19`, `web/src/themes/context.tsx:184`, `web/src/pages/ChatPage.tsx:14` — comments referencing `hermes_cli/web_server.py`.
 - `web/src/pages/ProfilesPage.tsx:50`, `web/src/pages/ModelsPage.tsx:1157`, `web/src/pages/EnvPage.tsx:493` — comments referencing `hermes_cli/profiles.py` / `hermes_cli/config.py`.
-- `CONTRIBUTING.md:27-30` — GitHub links `https://github.com/NousResearch/Beam-agent`.
+- `CONTRIBUTING.md:27-30` — GitHub links `https://github.com/example/beam-agent`.
 
 ### Unnecessary infrastructure that must be deleted (migration candidates)
 
@@ -149,7 +149,7 @@ Do NOT remove: `beam_cli/web_server.py`, `beam_cli/web_routers/*`, `beam_cli/con
 
 1. `grep -rn "hermes_cli" --include="*.py" .` → 0 runtime imports (comments/docs allowed only in compat JSON with justification).
 2. `grep -rn "@hermes" --include="*.json" --include="*.ts" .` → 0 hits.
-3. `grep -rn "portal.beam\|nousresearch\|NousResearch" --include="*.py" --include="*.ts" --include="*.md" .` → 0 hits except `LICENSE`/`SECURITY.md`/`contributors/`.
+3. `grep -rn "portal.beam\|example\|example" --include="*.py" --include="*.ts" --include="*.md" .` → 0 hits except `LICENSE`/`SECURITY.md`/`contributors/`.
 4. `npx tsc -b . --noEmit` in `web/` → exit 0 (closes `reliability-bugs.md` R1).
 5. `.\.venv\Scripts\python.exe -m pytest -q tests/test_beam_constants.py` → 0 failed (closes R2).
 6. Update-rehearsal: `scripts/update-test/beam-update-rehearsal.sh` (renamed) passes on current tree + old tree fixture.
