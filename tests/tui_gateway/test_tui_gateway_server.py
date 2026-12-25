@@ -6693,6 +6693,8 @@ def test_prompt_submit_truncates_by_message_id(monkeypatch):
         {"id": "msg-2", "role": "user", "content": "second"},
         {"role": "assistant", "content": "reply 2"},
     ]
+    import tui_gateway.methods_prompt as _methods_prompt
+
     server._sessions["msg-id-trunc-sid"] = _session(history=list(history))
     monkeypatch.setattr(server, "_get_db", lambda: _FakeDB())
     monkeypatch.setattr(
@@ -6701,6 +6703,7 @@ def test_prompt_submit_truncates_by_message_id(monkeypatch):
     monkeypatch.setattr(
         server, "_start_inflight_turn", lambda *a, **k: None
     )
+    monkeypatch.setattr(_methods_prompt, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(
@@ -6719,7 +6722,9 @@ def test_prompt_submit_truncates_by_message_id(monkeypatch):
         assert len(replaced) == 1
         assert replaced[0][1] == history[:2]
     finally:
-        server._sessions.pop("msg-id-trunc-sid", None)
+        thread = (server._sessions.pop("msg-id-trunc-sid", None) or {}).get("_run_thread")
+        if thread is not None:
+            thread.join(timeout=5)
 
 
 def test_prompt_submit_truncation_falls_back_to_sid_when_session_key_null(monkeypatch):
@@ -6750,12 +6755,15 @@ def test_prompt_submit_truncation_falls_back_to_sid_when_session_key_null(monkey
         {"_row_id": 103, "role": "user", "content": "second"},
         {"_row_id": 104, "role": "assistant", "content": "reply 2"},
     ]
+    import tui_gateway.methods_prompt as _methods_prompt
+
     server._sessions["null-key-trunc-sid"] = _session(
         history=list(history), session_key=None
     )
     monkeypatch.setattr(server, "_get_db", lambda: _FakeDB())
     monkeypatch.setattr(server, "_start_agent_build", lambda *a, **k: None)
     monkeypatch.setattr(server, "_start_inflight_turn", lambda *a, **k: None)
+    monkeypatch.setattr(_methods_prompt, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(
@@ -6777,7 +6785,9 @@ def test_prompt_submit_truncation_falls_back_to_sid_when_session_key_null(monkey
         assert replaced[0][0] == "null-key-trunc-sid"
         assert replaced[0][1] == history[:2]
     finally:
-        server._sessions.pop("null-key-trunc-sid", None)
+        thread = (server._sessions.pop("null-key-trunc-sid", None) or {}).get("_run_thread")
+        if thread is not None:
+            thread.join(timeout=5)
 
 
 def test_prompt_submit_refuses_ordinal_and_message_id_mismatch(monkeypatch):
@@ -6940,6 +6950,8 @@ def test_prompt_submit_truncates_by_row_id(monkeypatch):
         {"_row_id": 103, "role": "user", "content": "second"},
         {"_row_id": 104, "role": "assistant", "content": "reply 2"},
     ]
+    import tui_gateway.methods_prompt as _methods_prompt
+
     sess = _session(history=list(history))
     server._sessions["row-id-trunc-sid"] = sess
     monkeypatch.setattr(server, "_get_db", lambda: _FakeDB())
@@ -6947,6 +6959,7 @@ def test_prompt_submit_truncates_by_row_id(monkeypatch):
     monkeypatch.setattr(
         server, "_start_agent_build", lambda *a, **k: started.append(k)
     )
+    monkeypatch.setattr(_methods_prompt, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(
@@ -6968,7 +6981,9 @@ def test_prompt_submit_truncates_by_row_id(monkeypatch):
         assert len(replaced) == 1
         assert replaced[0][1] == history[:2]
     finally:
-        server._sessions.pop("row-id-trunc-sid", None)
+        thread = (server._sessions.pop("row-id-trunc-sid", None) or {}).get("_run_thread")
+        if thread is not None:
+            thread.join(timeout=5)
 
 
 def test_prompt_submit_truncates_by_string_row_id(monkeypatch):
@@ -6992,10 +7007,13 @@ def test_prompt_submit_truncates_by_string_row_id(monkeypatch):
         {"_row_id": "103", "role": "user", "content": "second"},
         {"_row_id": "104", "role": "assistant", "content": "reply 2"},
     ]
+    import tui_gateway.methods_prompt as _methods_prompt
+
     sess = _session(history=list(history))
     server._sessions["str-row-id-trunc-sid"] = sess
     monkeypatch.setattr(server, "_get_db", lambda: _FakeDB())
     monkeypatch.setattr(server, "_start_agent_build", lambda *a, **k: None)
+    monkeypatch.setattr(_methods_prompt, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(
@@ -7013,7 +7031,9 @@ def test_prompt_submit_truncates_by_string_row_id(monkeypatch):
         assert resp.get("error") is None
         assert len(sess["history"]) == 2
     finally:
-        server._sessions.pop("str-row-id-trunc-sid", None)
+        thread = (server._sessions.pop("str-row-id-trunc-sid", None) or {}).get("_run_thread")
+        if thread is not None:
+            thread.join(timeout=5)
 
 
 def test_prompt_submit_refuses_ordinal_and_row_id_mismatch(monkeypatch):
