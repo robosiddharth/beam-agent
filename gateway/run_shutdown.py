@@ -16,7 +16,7 @@ import shlex
 import sys
 import threading
 import time
-from contextlib import contextmanager, nullcontext, suppress
+from contextlib import contextmanager, suppress
 from contextvars import Context
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
@@ -487,45 +487,47 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
         except Exception as e:
             logger.debug("Cron interrupt notification unavailable: %s", e)
             return 0
-        action = t("gateway.shutdown.action_restarting" if self._restart_requested else "gateway.shutdown.action_shutting_down")
+        from tui_gateway.launch_profile_policy import async_launch_profile_scope_if_multiplexed
         notified: set = set()
-        for job_id in job_ids:
-            try:
-                job = get_job(job_id)
-                if not job:
-                    continue
-                # deliver=local / unresolvable-origin jobs resolve to zero targets and stay silent (no home-
-                # channel fallback). Interrupted notices are failure-category status: honor failure_deliver.
-                # See #43014.
-                targets = _resolve_delivery_targets(job, for_failure=True)
-            except Exception as e:
-                logger.debug("Cron interrupt targets unresolved for %s: %s", job_id, e)
-                continue
-            job_name = job.get("name") or job_id
-            msg = t("gateway.shutdown.cron_interrupted", job=job_name, action=action)
-            for target in targets or ():
+        async with async_launch_profile_scope_if_multiplexed():
+            action = t("gateway.shutdown.action_restarting" if self._restart_requested else "gateway.shutdown.action_shutting_down")
+            for job_id in job_ids:
                 try:
-                    platform = Platform(str(target.get("platform", "")).lower())
-                except Exception:
+                    job = get_job(job_id)
+                    if not job:
+                        continue
+                    # deliver=local / unresolvable-origin jobs resolve to zero targets and stay silent (no home-
+                    # channel fallback). Interrupted notices are failure-category status: honor failure_deliver.
+                    # See #43014.
+                    targets = _resolve_delivery_targets(job, for_failure=True)
+                except Exception as e:
+                    logger.debug("Cron interrupt targets unresolved for %s: %s", job_id, e)
                     continue
-                adapter = self.adapters.get(platform)
-                if adapter is None or not self._restart_notification_allowed(platform):
-                    continue
-                chat_id = str(target.get("chat_id"))
-                thread_id = target.get("thread_id")
-                dedup_key = (job_id, *_notice_target_key(platform.value, chat_id, thread_id))
-                if dedup_key in notified:
-                    continue
-                with _log_suppressed(logging.DEBUG, "Cron interrupt notice to %s:%s raised: %s", platform.value, chat_id):
-                    metadata = self._thread_metadata_for_target(platform, chat_id, thread_id, adapter=adapter)
-                    async def send_notice():
-                        if await self._send_notice_logged(
-                            adapter, chat_id, msg, platform.value, "Cron interrupt notice to %s:%s failed: %s",
-                            "Cron interrupt notice to %s:%s raised: %s", metadata=metadata,
-                        ):
-                            notified.add(dedup_key)
-                    from gateway.warning_notifications import present_notification
-                    await present_notification(send_notice, platform=platform)
+                job_name = job.get("name") or job_id
+                msg = t("gateway.shutdown.cron_interrupted", job=job_name, action=action)
+                for target in targets or ():
+                    try:
+                        platform = Platform(str(target.get("platform", "")).lower())
+                    except Exception:
+                        continue
+                    adapter = self.adapters.get(platform)
+                    if adapter is None or not self._restart_notification_allowed(platform):
+                        continue
+                    chat_id = str(target.get("chat_id"))
+                    thread_id = target.get("thread_id")
+                    dedup_key = (job_id, *_notice_target_key(platform.value, chat_id, thread_id))
+                    if dedup_key in notified:
+                        continue
+                    with _log_suppressed(logging.DEBUG, "Cron interrupt notice to %s:%s raised: %s", platform.value, chat_id):
+                        metadata = self._thread_metadata_for_target(platform, chat_id, thread_id, adapter=adapter)
+                        async def send_notice():
+                            if await self._send_notice_logged(
+                                adapter, chat_id, msg, platform.value, "Cron interrupt notice to %s:%s failed: %s",
+                                "Cron interrupt notice to %s:%s raised: %s", metadata=metadata,
+                            ):
+                                notified.add(dedup_key)
+                        from gateway.warning_notifications import present_notification
+                        await present_notification(send_notice, platform=platform)
         if notified:
             logger.info("Shutdown: delivered %d interrupted-cron-job notice(s)", len(notified))
         return len(notified)
@@ -588,7 +590,7 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
         Called at the start of stop() while adapters are connected; send failures never block shutdown.
         """
         restart_source = self._restart_command_source if self._restart_requested else None
-        msg = t("gateway.shutdown.notice_restart" if self._restart_requested else "gateway.shutdown.notice_shutdown")
+        notice_key = "gateway.shutdown.notice_restart" if self._restart_requested else "gateway.shutdown.notice_shutdown"
         restart_key = None
         if restart_source is not None:
             with suppress(Exception):
@@ -629,17 +631,21 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
             # Automatic interrupt diagnostic, resolved under the session's own profile scope (same
             # shape as the stall watcher). The requester's own chat on an in-chat /restart is the
             # requested outcome of that command and is never suppressed.
-            async def _send_active(adapter=adapter, chat_id=chat_id, platform_str=platform_str,
-                                   metadata=metadata, dedup_key=dedup_key):
-                if await self._send_shutdown_notice(
-                    adapter, chat_id, msg, "active chat", platform_str, metadata=metadata
-                ):
-                    notified.add(dedup_key)
             from gateway.warning_notifications import present_notification
             from gateway.run import _async_profile_runtime_scope
+            from tui_gateway.launch_profile_policy import async_launch_profile_scope_if_multiplexed
             scope = (_async_profile_runtime_scope(self._resolve_profile_home_for_source(source))
-                     if source is not None else nullcontext())
+                     if source is not None else async_launch_profile_scope_if_multiplexed())
             async with scope:
+                msg = t(notice_key)
+
+                async def _send_active(adapter=adapter, chat_id=chat_id, platform_str=platform_str,
+                                       metadata=metadata, dedup_key=dedup_key, msg=msg):
+                    if await self._send_shutdown_notice(
+                        adapter, chat_id, msg, "active chat", platform_str, metadata=metadata
+                    ):
+                        notified.add(dedup_key)
+
                 presented = await present_notification(_send_active, platform=platform, diagnostic=restart_key != dedup_key)
             if not presented:
                 notified.add(dedup_key)  # suppressed: latch so the home-channel pass does not re-target it
@@ -679,16 +685,22 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
                     "Failed to send shutdown notification to home channel %s:%s: %s", platform.value, home.chat_id, e,
                 )
                 continue
-            async def _send_home(adapter=adapter, home=home, platform=platform, metadata=metadata):
-                if await self._send_shutdown_notice(
-                    adapter, str(home.chat_id), msg, "home channel", platform.value, metadata=metadata,
-                ):
-                    notified.add(dedup_key)
             from gateway.warning_notifications import present_notification
             from gateway.run import _async_profile_runtime_scope
-            # present_notification reads the ACTIVE profile's display settings: bind the served one's.
+            from tui_gateway.launch_profile_policy import async_launch_profile_scope_if_multiplexed
+            # present_notification and t() read the ACTIVE profile's display settings: bind the served one's.
             profile_home = (getattr(self, "_served_profile_homes", None) or {}).get(profile) if profile else None
-            async with _async_profile_runtime_scope(profile_home) if profile_home else nullcontext():
+            scope = (_async_profile_runtime_scope(profile_home) if profile_home
+                     else async_launch_profile_scope_if_multiplexed())
+            async with scope:
+                msg = t(notice_key)
+
+                async def _send_home(adapter=adapter, home=home, platform=platform, metadata=metadata, msg=msg):
+                    if await self._send_shutdown_notice(
+                        adapter, str(home.chat_id), msg, "home channel", platform.value, metadata=metadata,
+                    ):
+                        notified.add(dedup_key)
+
                 await present_notification(_send_home, platform=platform)
 
     # Agent finalization / resource cleanup
@@ -1278,6 +1290,15 @@ class GatewayShutdownMixin(GatewaySessionEndMixin):
         # Empty Context: /restart is handled inside the requester's profile scope, and a copied context
         # would run the HOST restart as that profile (watcher BEAM_HOME, stop()'s flushes).
         self._restart_task = Context().run(lambda: asyncio.create_task(_run_restart()))
+
+        def _on_restart_task_done(task: asyncio.Task) -> None:
+            if task.cancelled():
+                return
+            exc = task.exception()
+            if exc is not None:
+                logger.error("Gateway restart task failed: %r", exc, exc_info=exc)
+
+        self._restart_task.add_done_callback(_on_restart_task_done)
         return True
 
     def _start_systemd_watchdog(self) -> bool:

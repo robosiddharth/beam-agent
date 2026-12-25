@@ -436,7 +436,6 @@ def _emit_settled_session_info(sid: str, session: dict, agent) -> None:
     with _sessions_lock:
         if session.get("running"):
             return
-        info["running"] = False
         _emit("session.info", sid, info)
 
 

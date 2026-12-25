@@ -311,3 +311,35 @@ async def test_shutdown_notifications_are_fully_muted_when_flag_disabled():
     adapter.send.assert_not_awaited()
 
 
+@pytest.mark.asyncio
+async def test_shutdown_notifications_succeed_when_multiplex_unscoped(tmp_path, monkeypatch):
+    """Host-level shutdown runs outside any profile secret scope; under multiplexing, resolving
+    t() before entering a profile scope raised UnscopedSecretError('BEAM_LANGUAGE') and aborted
+    stop()/request_restart() before _shutdown_event.set(), leaving the gateway hung forever."""
+    from agent import secret_scope
+
+    monkeypatch.setenv("BEAM_HOME", str(tmp_path))
+    monkeypatch.setattr(gateway_run, "_beam_home", tmp_path)
+    was_active = secret_scope.is_multiplex_active()
+    secret_scope.set_multiplex_active(True)
+    try:
+        runner, adapter = make_restart_runner()
+        runner._restart_requested = True
+        runner.config.platforms[Platform.TELEGRAM].home_channel = HomeChannel(
+            platform=Platform.TELEGRAM,
+            chat_id="home-42",
+            name="Ops Home",
+        )
+        adapter.send = AsyncMock(return_value=SendResult(success=True, message_id="m"))
+
+        await runner._notify_active_sessions_of_shutdown()
+
+        adapter.send.assert_awaited_once()
+        # Also succeeds with zero active sessions and zero home channels (the hostile_pause case).
+        runner.config.platforms[Platform.TELEGRAM].home_channel = None
+        await runner._notify_active_sessions_of_shutdown()
+    finally:
+        secret_scope.set_multiplex_active(was_active)
+
+
+

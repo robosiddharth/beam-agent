@@ -379,15 +379,6 @@ jobs:
           BEAM_TEST_FILE_TIMEOUT: "3000"
           OPENROUTER_API_KEY: ""
           OPENAI_API_KEY: ""
-      - name: Dump hostile_pause diagnostic log on failure
-        if: failure() && matrix.shard == 'git'
-        run: |
-          for log in /tmp/hostile_pause_diag.log "${RUNNER_TEMP:-/tmp}/hostile_pause_diag.log"; do
-            if [ -f "$log" ]; then
-              echo "=== $log ==="
-              tail -n 300 "$log"
-            fi
-          done
       - name: Check the checkout is clean
         # Last step of every job (tests/ci/test_clean_worktree_check.py): a test or CI step that
         # leaves an untracked or modified file in the checkout is reported here. Runs only when
