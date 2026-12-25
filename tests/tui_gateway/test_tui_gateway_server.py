@@ -7269,11 +7269,14 @@ def test_prompt_submit_resolves_row_id_swallowed_by_marker_merge(monkeypatch):
     live = [
         {k: v for k, v in message.items() if k != "_row_id"} for message in verbatim
     ]
+    import tui_gateway.methods_prompt as _methods_prompt
+
     server._sessions["marker-merge-sid"] = _session(history=list(live))
     monkeypatch.setattr(server, "_session_db", _fake_session_db)
     monkeypatch.setattr(server, "_get_db", lambda: fake_db)
     monkeypatch.setattr(server, "_start_agent_build", lambda *a, **k: None)
     monkeypatch.setattr(server, "_start_inflight_turn", lambda *a, **k: None)
+    monkeypatch.setattr(_methods_prompt, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(

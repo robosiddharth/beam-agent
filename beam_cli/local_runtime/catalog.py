@@ -358,6 +358,8 @@ def refresh_catalog(force: bool = False) -> bool:
         if not force and now - _last_refresh_attempt < _REFRESH_TTL_S:
             return False
         _last_refresh_attempt = now
+    if not _CATALOG_URL:
+        return False
     try:
         req = urllib.request.Request(_CATALOG_URL, headers={"User-Agent": "beam-local-runtime"})
         with urllib.request.urlopen(req, timeout=10) as r:

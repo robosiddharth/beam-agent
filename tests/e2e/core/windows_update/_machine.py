@@ -178,7 +178,9 @@ class Machine:
 
     @property
     def beam_exe(self) -> Path:
-        return self.install_dir / ".beam" / "bin" / "beam.exe"
+        bin_dir = self.install_dir / ".beam" / "bin"
+        exe = bin_dir / "beam.exe"
+        return exe if exe.exists() else bin_dir / "beam.cmd"
 
     @property
     def serve(self) -> Path:
@@ -540,6 +542,10 @@ class Machine:
                                     ignore=shutil.ignore_patterns("*.db", "*.db-*"))
             (dest / "evidence.txt").write_text(self.evidence(), encoding="utf-8", errors="replace")
             (dest / "timings.json").write_text(json.dumps(self.timings, indent=1), encoding="utf-8")
+        # Free the multi-GB checkout/venv/cache so later modules in the same CI job do not
+        # exhaust runner disk space ([Errno 28] No space left on device).
+        if "beam-e2e-" in self.profile.name and self.profile.is_dir():
+            shutil.rmtree(self.profile, ignore_errors=True)
 
 
 def new_machine(tmp_root: Path, base_url: str, *, label: str, person: str = "",
