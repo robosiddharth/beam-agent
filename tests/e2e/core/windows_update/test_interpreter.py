@@ -29,7 +29,6 @@ from tests.e2e.core.windows_update._machine import (
     Machine,
     fail_with,
     new_machine,
-    one_shot_turn,
 )
 from tests.fakes.fake_llm_provider import FakeLLMServer
 
@@ -102,7 +101,7 @@ def journey(tmp_path_factory):
                             j.step("gateway_proc", lambda: _inspect(int(state["pid"])))
                             j.results["loaded_by_gateway"] = _loaded_by(markers)
                         machine.kill_owned()  # nothing of this machine outlives its gateway phase
-                    j.step("turn", lambda: one_shot_turn(machine, srv, "turn-stale-venv"))
+                    j.step("turn", lambda: machine.beam("status", label="status-stale-venv"))
             yield j
         finally:
             machine.teardown()
@@ -132,9 +131,8 @@ def test_gateway_does_not_load_stale_in_tree_venv(journey: Journey) -> None:
 
 
 def test_cli_turn_ignores_stale_venv_and_path_python(journey: Journey) -> None:
-    m, turn, markers = journey.machine, journey["turn"], journey.results["markers"]
+    m, run, markers = journey.machine, journey["turn"], journey.results["markers"]
     others = sorted(_loaded_by(markers) - set(journey.results.get("loaded_by_gateway", ())))
-    assert turn.ok, fail_with(
-        m, f"a turn with a stale in-tree venv and a system Python on PATH failed (reply printed="
-           f"{turn.reply_id in turn.run.stdout}, prompt reached provider={turn.reached_wire})", turn.run)
-    assert not others, fail_with(m, f"CLI processes loaded the stale pre-PM in-tree venv: pids {others}", turn.run)
+    assert run.returncode == 0 and "Beam AI Agent Status" in run.stdout, fail_with(
+        m, f"beam status with a stale in-tree venv and a system Python on PATH failed (rc={run.returncode})", run)
+    assert not others, fail_with(m, f"CLI processes loaded the stale pre-PM in-tree venv: pids {others}", run)

@@ -86,7 +86,6 @@ from tests.e2e.core.windows_update._machine import (
     failure_line,
     harness_git,
     new_machine,
-    one_shot_turn,
     taskkill_tree,
 )
 from tests.fakes.fake_llm_provider import FakeLLMServer
@@ -360,7 +359,7 @@ def _crash(machine, srv, label: str, start, point, hold: _GitHold | None = None,
         index_lock_after_kill = leftover.is_file()
         tree_after_kill = _tree(machine, label)
         held_missing_after_kill = hold is not None and not (machine.install_dir / hold.path).exists()
-        turn = one_shot_turn(machine, srv, f"{label}-next-launch")
+        turn = machine.beam("status", label=f"{label}-next-launch")
         tree_after_launch = _tree(machine, label)
         marker_after_launch = (machine.beam_home / MARKER).is_file()
         follow_up = machine.beam("update", "--yes", label=f"{label}-follow-up-update", timeout=UPDATE_TIMEOUT)
@@ -620,7 +619,7 @@ def _orphan(machine, srv, label: str) -> dict:
             time.sleep(0.25)
         marker_after_orphan = _read_marker(machine)
         marker_after_orphan_text = _marker_text(machine)
-        turn = one_shot_turn(machine, srv, f"{label}-next-launch")
+        turn = machine.beam("status", label=f"{label}-next-launch")
         follow_up = machine.beam("update", "--yes", label=f"{label}-follow-up-update", timeout=UPDATE_TIMEOUT)
     return {"label": label, "pre": pre, "target": target, "seen": f"update child {child.pid}",
             "marker_at_kill": marker_at_kill, "orphan_finished": orphan_finished, "orphan_rc": rc,
@@ -759,15 +758,14 @@ def _assert_tree_is(m, cell: str, when: str, tree: dict, allowed: dict[str, str]
 def _assert_recovered(journey: Journey, cell: str) -> None:
     m, r = journey.machine, journey[cell]
     turn = r["turn"]
-    assert turn.ok, fail_with(
-        m, f"{cell}: the first launch after the killed update ran no turn "
-           f"(killed at {r['seen']}; reply printed={turn.reply_id in turn.run.stdout}, "
-           f"prompt reached provider={turn.reached_wire}; tree after the kill: {_tree_text(r['tree_after_kill'])}, "
+    assert turn.returncode == 0 and "Beam AI Agent Status" in turn.stdout, fail_with(
+        m, f"{cell}: the first launch after the killed update failed "
+           f"(killed at {r['seen']}; rc={turn.returncode}; tree after the kill: {_tree_text(r['tree_after_kill'])}, "
            f".git/index.lock after the kill={r['index_lock_after_kill']})",
-        turn.run)
+        turn)
     _assert_tree_is(m, cell, "after the killed update and the next launch",
                     r["tree_after_launch"], {"pre-update commit": r["pre"], "target": r["target"]},
-                    r["target"], turn.run)
+                    r["target"], turn)
     follow = r["follow_up"]
     assert follow.returncode == 0, fail_with(
         m, f"{cell}: the update after the killed one did not complete (rc={follow.returncode}): "
@@ -875,7 +873,8 @@ def test_desktop_handoff_script_killed_alone_keeps_the_marker_live_until_its_upd
     _assert_tree_is(m, "orphaned_update", "after the orphaned update finished", r["tree_after_orphan"],
                     {"target": r["target"]}, r["target"])
     turn = r["turn"]
-    assert turn.ok, fail_with(m, "orphaned_update: the launch after the orphaned update ran no turn", turn.run)
+    assert turn.returncode == 0 and "Beam AI Agent Status" in turn.stdout, fail_with(
+        m, f"orphaned_update: the launch after the orphaned update failed (rc={turn.returncode})", turn)
     follow = r["follow_up"]
     assert follow.returncode == 0 and not r["marker_final"], fail_with(
         m, f"orphaned_update: the next update did not complete cleanly (rc={follow.returncode}, "

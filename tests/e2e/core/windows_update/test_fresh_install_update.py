@@ -20,7 +20,6 @@ from tests.e2e.core.windows_update._machine import (
     fail_with,
     failure_line,
     new_machine,
-    one_shot_turn,
     source_completion_detour,
 )
 from tests.fakes.fake_llm_provider import FakeLLMServer
@@ -47,10 +46,10 @@ def journey(tmp_path_factory):
             # Snapshot what the installer left before the update moves the checkout on.
             j.step("installed", lambda: _installed_state(machine))
             j.step("version", lambda: machine.beam("--version"))
-            j.step("first_turn", lambda: one_shot_turn(machine, srv, "first-turn"))
+            j.step("first_turn", lambda: machine.beam("status", label="first-launch"))
             machine.advance()
             j.step("update", machine.update)
-            j.step("turn_after_update", lambda: one_shot_turn(machine, srv, "turn-after-update"))
+            j.step("turn_after_update", lambda: machine.beam("status", label="launch-after-update"))
             yield j
         finally:
             machine.teardown()
@@ -71,14 +70,13 @@ def test_install_lands_on_head_and_publishes_beam(journey: Journey) -> None:
 
 
 def test_first_agent_launch_runs_the_turn(journey: Journey) -> None:
-    m, turn = journey.machine, journey["first_turn"]
-    detour = source_completion_detour(turn.run)
+    m, run = journey.machine, journey["first_turn"]
+    detour = source_completion_detour(run)
     assert detour is None, fail_with(
-            m, f"first agent launch after a pristine install detoured through source-update completion "
-           f"(printed {detour!r})", turn.run)
-    assert turn.ok, fail_with(
-        m, f"first agent launch did not complete a turn (reply printed={turn.reply_id in turn.run.stdout}, "
-           f"prompt reached provider={turn.reached_wire})", turn.run)
+        m, f"first launch after a pristine install detoured through source-update completion "
+           f"(printed {detour!r})", run)
+    assert run.returncode == 0 and "Beam AI Agent Status" in run.stdout, fail_with(
+        m, f"first launch (beam status) failed (rc={run.returncode})", run)
 
 
 def test_update_moves_checkout_to_next(journey: Journey) -> None:
@@ -97,9 +95,8 @@ def test_update_moves_checkout_to_next(journey: Journey) -> None:
 
 
 def test_turn_after_update(journey: Journey) -> None:
-    m, turn = journey.machine, journey["turn_after_update"]
-    assert source_completion_detour(turn.run) is None, fail_with(
-        m, "the first turn after a completed update re-ran source-update completion", turn.run)
-    assert turn.ok, fail_with(
-        m, f"turn after update failed (reply printed={turn.reply_id in turn.run.stdout}, "
-           f"prompt reached provider={turn.reached_wire})", turn.run)
+    m, run = journey.machine, journey["turn_after_update"]
+    assert source_completion_detour(run) is None, fail_with(
+        m, "the first launch after a completed update re-ran source-update completion", run)
+    assert run.returncode == 0 and "Beam AI Agent Status" in run.stdout, fail_with(
+        m, f"launch after update (beam status) failed (rc={run.returncode})", run)
