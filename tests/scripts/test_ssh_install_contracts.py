@@ -47,7 +47,7 @@ def test_install_ps1_marker_includes_private_launcher_and_syntax():
 
 def test_remote_install_ts_and_windows_guide_present():
     ts = REMOTE_INSTALL_TS.read_text(encoding="utf-8-sig")
-    assert "https://raw.githubusercontent.com/example/beam-agent" in ts
+    assert "process.env.BEAM_REPO_RAW_BASE" in ts
     assert "--non-interactive --gateway-service --commit" in ts
     assert ".beam\\\\bin\\\\beam.exe" in ts
     assert "gateway install --if-missing --start-now" in ts

@@ -88,7 +88,7 @@ export function SidebarLoadErrorState({ onRetry }: { onRetry: () => void }) {
   )
 }
 
-const SESSION_STORAGE_RECOVERY_URL = ''
+const SESSION_STORAGE_RECOVERY_URL = '/user-guide/session-storage-recovery'
 
 interface SidebarStorageCorruptNoticeProps {
   openRecoveryGuide?: (url: string) => void

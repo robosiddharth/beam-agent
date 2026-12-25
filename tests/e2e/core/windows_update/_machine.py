@@ -207,6 +207,7 @@ class Machine:
             "LOCALAPPDATA": str(self.local),
             "APPDATA": str(roaming),
             "GIT_CONFIG_GLOBAL": str(self.root / "e2e-gitconfig"),
+            "BEAM_REPO_URL": CANONICAL_URLS[0],
             "NO_COLOR": "1",
             # state.db lives under tmp; under a pytest ancestor the live-DB guard would refuse it.
             "BEAM_STATE_DB_GUARD_BYPASS": "1",

@@ -161,8 +161,8 @@ def run_installer(sb: Sandbox, *, timeout: float = 1800) -> subprocess.Completed
     """HEAD's scripts/install.sh, non-interactive, as the documented `curl | bash` run does it."""
     script = sb.root / "install.sh"
     shutil.copy(H.WORKTREE / "scripts" / "install.sh", script)
-    return sb.run(["bash", str(script), "--non-interactive"],
-                  timeout=timeout, input="")
+    return Sandbox(root=sb.root, env={**sb.env, "BEAM_REPO_URL": OFFICIAL_HTTPS}).run(
+        ["bash", str(script), "--non-interactive"], timeout=timeout, input="")
 
 
 def pin_main_channel(sb: Sandbox) -> None:
