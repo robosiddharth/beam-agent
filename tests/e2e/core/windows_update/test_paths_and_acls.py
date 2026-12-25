@@ -163,7 +163,7 @@ def test_install_from_non_ascii_profile_with_spaces(journey: Journey) -> None:
 def test_beam_works_and_updates_from_that_profile(journey: Journey) -> None:
     m = journey.machine
     version, turn, update = journey["version"], journey["turn"], journey["update"]
-    assert version.returncode == 0 and "Beam Agent v" in version.stdout, fail_with(
+    assert version.returncode == 0 and "Beam AI v" in version.stdout, fail_with(
         m, "beam --version fails from a non-ASCII profile", version)
     assert turn.returncode == 0 and "Beam AI Agent Status" in turn.stdout, fail_with(
         m, f"beam status fails from a non-ASCII profile (rc={turn.returncode})", turn)
