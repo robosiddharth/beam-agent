@@ -436,6 +436,11 @@ def terminate_pid(
         return
     if result.returncode != 0:
         details = (result.stderr or result.stdout or "").strip()
+        # taskkill /T can race with a child (e.g. Windows venv redirector stub)
+        # exiting as the parent is killed and exit 128 ("no running instance").
+        # Only treat that as success when the target PID itself is already gone.
+        if "no running instance" in details.lower() and not _pid_exists(pid):
+            return
         raise OSError(details or f"taskkill failed for PID {pid}")
 
 

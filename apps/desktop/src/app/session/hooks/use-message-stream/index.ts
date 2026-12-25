@@ -181,7 +181,24 @@ export function useMessageStream({
           }
 
           const reconciledId = opts.eventTarget?.(state) ?? null
-          const streamId = reconciledId ?? state.streamId ?? nextStreamMessageId('assistant-stream')
+          // A stale running=false session.info heartbeat can arrive mid-stream
+          // (reordered from the previous turn) and move the active bubble to
+          // heartbeatSettledStreamId while clearing streamId. If a delta of the
+          // same turn arrives afterwards, resume that bubble instead of minting
+          // a second assistant-stream-* sibling beside it. Guard to after the
+          // latest user row so a new turn can never append onto an older reply.
+          const lastUserIndex = state.messages.findLastIndex(m => m.role === 'user')
+
+          const resumableHeartbeatId =
+            !reconciledId &&
+            !state.streamId &&
+            state.heartbeatSettledStreamId &&
+            state.messages.some((m, idx) => idx > lastUserIndex && m.id === state.heartbeatSettledStreamId)
+              ? state.heartbeatSettledStreamId
+              : null
+
+          const streamId =
+            reconciledId ?? state.streamId ?? resumableHeartbeatId ?? nextStreamMessageId('assistant-stream')
           // The event landed on a bubble that is NOT the live stream (sealed
           // by interim commentary, a mid-turn user message, or turn settle).
           // It is a patch to history: the bubble keeps its own pending bit
@@ -226,6 +243,7 @@ export function useMessageStream({
             ...state,
             messages: nextMessages,
             streamId,
+            ...(resumableHeartbeatId ? { heartbeatSettledStreamId: null, turnLive: true } : {}),
             sawAssistantPayload: true,
             awaitingResponse: false
           }

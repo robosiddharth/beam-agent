@@ -44,7 +44,6 @@ import os
 import re
 import shutil
 import signal
-import sys
 import tempfile
 import threading
 import time
@@ -267,11 +266,12 @@ def _publish_broken_deps_release(w: G.World, tag: str) -> str:
 
 
 def _live_log(msg: str) -> None:
-    """Bypass pytest stdout capture so progress survives a file-level SIGKILL."""
-    stream = sys.__stdout__ or sys.stdout
+    """Write live progress to a file outside pytest's fd-level capture so it survives SIGKILL."""
+    # Write to a fixed path outside pytest's fd-level capture so it survives SIGKILL.
+    log_path = Path("/tmp/hostile_pause_diag.log")
     try:
-        stream.write(f"[hostile_pause {time.strftime('%H:%M:%S')}] {msg}\n")
-        stream.flush()
+        with open(log_path, "a", encoding="utf-8") as fh:
+            fh.write(f"[hostile_pause {time.strftime('%H:%M:%S')}] {msg}\n")
     except OSError:
         pass
 
@@ -280,8 +280,13 @@ def _live_log(msg: str) -> None:
 def _trace_cell(request):
     t0 = time.monotonic()
     _live_log(f"START {request.node.name}")
-    yield
-    _live_log(f"END   {request.node.name} ({time.monotonic() - t0:.1f}s)")
+    try:
+        yield
+    except BaseException as exc:
+        _live_log(f"FAIL  {request.node.name} ({time.monotonic() - t0:.1f}s): {type(exc).__name__}: {str(exc)[:4000]}")
+        raise
+    else:
+        _live_log(f"PASS  {request.node.name} ({time.monotonic() - t0:.1f}s)")
 
 
 def _diag(w: G.World, host: NamespaceHost, cp=None, **extra) -> str:

@@ -200,3 +200,23 @@ it('#119569 V6: same-ms redelivered complete frames must not key-collide bubbles
   expect(timeline($messages.get())).toEqual(texts)
   h.dispose()
 })
+
+it('resumes the heartbeat-settled bubble when a stale running=false lands mid-stream before the final delta', async () => {
+  const h = mount()
+  await h.submit()
+  await h.send('message.start')
+  await h.send('message.delta', { text: 'A3-baqq73 from window ' })
+  await flush()
+  // Stale running=false snapshot reordered from the previous turn's settle.
+  await h.send('session.info', { running: false, stored_session_id: STORED })
+  await h.send('message.delta', { text: 'two' })
+  await flush()
+  await h.send('message.complete', { text: 'A3-baqq73 from window two' })
+  await settle()
+
+  const assistants = h.state().messages.filter(m => m.role === 'assistant')
+  expect(assistants).toHaveLength(1)
+  expect(chatMessageText(assistants[0])).toBe('A3-baqq73 from window two')
+  expect(timeline($messages.get())).toEqual(timeline(h.state().messages))
+  h.dispose()
+})
