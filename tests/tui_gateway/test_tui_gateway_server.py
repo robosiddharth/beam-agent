@@ -7306,7 +7306,9 @@ def test_prompt_submit_resolves_row_id_swallowed_by_marker_merge(monkeypatch):
         ]
         assert len(server._sessions["marker-merge-sid"]["history"]) == 4
     finally:
-        server._sessions.pop("marker-merge-sid", None)
+        thread = (server._sessions.pop("marker-merge-sid", None) or {}).get("_run_thread")
+        if thread is not None:
+            thread.join(timeout=5)
 
 
 def test_prompt_submit_resolves_row_id_swallowed_by_plain_user_merge(monkeypatch):
