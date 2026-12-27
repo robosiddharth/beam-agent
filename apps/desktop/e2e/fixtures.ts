@@ -547,6 +547,7 @@ export async function waitForAppReady(fixture: MockBackendFixture | NoProviderFi
   // ready before that lands. Poll until the window is actually visible so
   // interactions (click, screenshot) don't hit a hidden surface.
   const windowHandle = await app.browserWindow(page)
+
   try {
     await expect.poll(() => windowHandle.evaluate(win => win.isVisible()), {
       timeout: timeoutMs,

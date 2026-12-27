@@ -60,7 +60,10 @@ describe('ChatRoutesSurface and APP_ROUTES', () => {
     })
 
     // Bots opens a side pane. All other pages must finish lazy loading their own view.
-    if (view !== 'bots') await screen.findByTestId(view)
+    if (view !== 'bots') {
+      await screen.findByTestId(view)
+    }
+
     expect(screen.queryByTestId('chat-view')).toBeNull()
   })
 })
