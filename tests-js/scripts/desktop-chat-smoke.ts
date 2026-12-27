@@ -22,14 +22,17 @@ export interface DesktopChatSmokeOptions {
 export interface ChatIdentity {
   appVersion: string
   commit: string | null
-  hermesRoot: string
+  beamRoot: string
   platform: string
-  /** The resolved Hermes home (newer desktops report it; absent on older ones). */
-  hermesHome?: string
+  /** The resolved Beam home (newer desktops report it; absent on older ones). */
+  beamHome?: string
 }
 
 interface SmokeWindow extends Window {
-  hermesDesktop?: { getVersion: () => Promise<ChatIdentity> }
+  beamDesktop?: { getVersion: () => Promise<ChatIdentity> }
+  hermesDesktop?: { getVersion: () => Promise<Omit<ChatIdentity, 'beamRoot' | 'beamHome'> & {
+    hermesRoot: string; hermesHome?: string
+  }> }
 }
 
 export interface TranscriptMessage {
@@ -57,19 +60,24 @@ export interface DesktopChatReceipt {
 
 const identitySchema = z.object({
   appVersion: z.string(), commit: z.string().nullable().optional(),
-  hermesRoot: z.string(), platform: z.string(), hermesHome: z.string().optional(),
+  beamRoot: z.string(), platform: z.string(), beamHome: z.string().optional(),
 })
 
 export async function readChatIdentity(page: Page): Promise<ChatIdentity> {
   const identity = identitySchema.parse(await page.evaluate(async (): Promise<ChatIdentity> => {
     // SAFETY: the driver uses a desktop page; the returned IPC data is parsed outside the renderer.
-    const bridge = (window as SmokeWindow).hermesDesktop
+    const desktop = window as SmokeWindow
 
-    if (!bridge) {
+    if (desktop.beamDesktop) { return desktop.beamDesktop.getVersion() }
+
+    if (!desktop.hermesDesktop) {
       throw new Error('Desktop version bridge is unavailable')
     }
 
-    return bridge.getVersion()
+    // Upgrade checks also open the previously installed desktop.
+    const { hermesRoot, hermesHome, ...version } = await desktop.hermesDesktop.getVersion()
+
+    return { ...version, beamRoot: hermesRoot, beamHome: hermesHome }
   }))
 
   return { ...identity, commit: identity.commit ?? null }
@@ -314,9 +322,12 @@ export async function runDesktopChatSmoke(page: Page, options: DesktopChatSmokeO
     }, { timeout: 90_000, message: 'The mock must receive this checkpoint prompt after the send' }).toBe(true)
     await expect.poll(async (): Promise<boolean> => newCompletedPair(await readTranscript(page), beforeIds, prompt) !== null,
       { timeout: 90_000, message: 'A new completed assistant reply must follow the new user message' }).toBe(true)
-    // An empty idle composer offers voice chat; older desktops retain Send.
-    // Stop and the streaming marker must settle even when all reply text arrived.
-    await expect(page.locator('[data-slot="composer-root"] button[aria-label="Start voice conversation"]:visible, [data-slot="composer-root"] button[type="submit"][aria-label="Send"]:visible')).toBeVisible({ timeout: 90_000 })
+    // Voice and a disabled Send can both be visible once a reply finishes.
+    const controls = page.locator('[data-slot="composer-root"]:visible')
+    await expect(controls.locator('button[aria-label="Stop"]:visible')).toHaveCount(0, { timeout: 90_000 })
+    await expect(controls.locator(
+      'button[aria-label="Start voice conversation"]:visible, button[type="submit"][aria-label="Send"]:visible',
+    ).first()).toBeVisible({ timeout: 90_000 })
     const pair = newCompletedPair(await readTranscript(page), beforeIds, prompt)
 
     if (!pair) {

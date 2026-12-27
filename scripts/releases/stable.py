@@ -77,7 +77,9 @@ CLAIM_FLAGS = ("autopublish", "skipBundles", "skipTests")
 # (optional_platforms names the reason and the jobs).
 _TESTS, _BUNDLES = frozenset({"skipTests"}), frozenset({"skipBundles"})
 SKIPPED_BY = {
-    **{job: _TESTS for job in ("ci", "nix", "termux-checks", "windows-live", "install-e2e",
+    # The retired target's rejection must still run when the caller skips tests.
+    "termux-checks": frozenset(),
+    **{job: _TESTS for job in ("ci", "nix", "windows-live", "install-e2e",
                                "bootstrap-version")},
     **{job: _BUNDLES for job in ("candidates-darwin-arm64", "candidates-darwin-x64",
                                  "candidates-win32-arm64", "candidates-win32-x64",

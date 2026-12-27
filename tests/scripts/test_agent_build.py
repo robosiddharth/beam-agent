@@ -334,7 +334,7 @@ def test_site_layout_uses_explicit_target_version_not_builder_python(tmp_path):
     assert dependency_site(tmp_path, "3.99.1", "win32-arm64") == tmp_path / "Lib/site-packages"
 
 
-def test_automatic_frontends_use_requested_snapshot_not_current_checkout(tmp_path, monkeypatch):
+def test_backend_payload_uses_requested_snapshot_not_current_checkout(tmp_path, monkeypatch):
     from scripts.bundles import stage
     repo = tmp_path / "checkout"
     repo.mkdir()
@@ -345,20 +345,26 @@ def test_automatic_frontends_use_requested_snapshot_not_current_checkout(tmp_pat
     subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=f@example.test", "commit", "-m", "selected"], cwd=repo, check=True, capture_output=True)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
     project.write_text('[project]\nversion="dirty-current"\n', encoding="utf-8")
-    monkeypatch.setattr(stage, "ROOT", repo)
-    monkeypatch.setattr("scripts.build.icon_environment.prepare_icon_environment",
-                        lambda source, out, cache: sys.executable)
-    monkeypatch.setattr(stage.shutil, "which", lambda name: "/prepared/node")
-    real_run = subprocess.run
-    built_sources = []
-    def run(command, **kwargs):
-        if command[0] != "/prepared/node":
-            return real_run(command, **kwargs)
-        source = Path(command[command.index("--source") + 1])
-        built_sources.append(source)
-        assert source != repo
-        assert 'version="1"' in (source / "pyproject.toml").read_text()
-    monkeypatch.setattr(stage.subprocess, "run", run)
-    monkeypatch.setattr(stage, "stage_native", lambda args: 0)
-    assert stage.main(["--out", str(tmp_path / "out"), "--ref", revision]) == 0
-    assert len(built_sources) == 4
+    from scripts.bundles import native, payload
+
+    class SnapshotReady(Exception):
+        pass
+
+    snapshot = payload.snapshot
+
+    def check_snapshot(source, ref, destination, **kwargs):
+        snapshot(source, ref, destination, **kwargs)
+        assert (destination / "pyproject.toml").read_text() == '[project]\nversion="1"\n'
+        raise SnapshotReady
+
+    def stage_in_process(args):
+        # Substitute the temporary repository for the child process's checkout.
+        assert not getattr(args, "frontends", {})
+        args.source = repo
+        return native._stage_native(args)
+
+    monkeypatch.setattr(payload, "snapshot", check_snapshot)
+    monkeypatch.setattr(stage, "stage_native", stage_in_process)
+    with pytest.raises(SnapshotReady):
+        stage.main(["--out", str(tmp_path / "out"), "--ref", revision,
+                    "--cache", str(tmp_path / "cache")])

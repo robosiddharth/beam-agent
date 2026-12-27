@@ -22,6 +22,7 @@ if sys.argv[1:] != ["--capture-worker"]:
         worker = subprocess.run(
             [sys.executable, "-m", "evals.output_caps_local_capture", "--capture-worker"],
             cwd=Path(__file__).resolve().parents[1],
+            check=False,  # Propagate the worker's exit code after profile cleanup.
             env={**os.environ, "BEAM_HOME": profile},
         )
     raise SystemExit(worker.returncode)

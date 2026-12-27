@@ -243,14 +243,15 @@ export function localBackendProcess(port: number, electronPid: number, hermesHom
     backend.executable = fs.readlinkSync(`/proc/${backend.pid}/exe`)
     backend.cwd = fs.readlinkSync(`/proc/${backend.pid}/cwd`)
     backend.command = fs.readFileSync(`/proc/${backend.pid}/cmdline`, 'utf8').split('\0').filter(Boolean).map((arg: string): string => JSON.stringify(arg)).join(' ')
-    backend.sourceRoot = fs.readFileSync(`/proc/${backend.pid}/environ`, 'utf8').split('\0')
-      .find((entry: string): boolean => entry.startsWith('HERMES_PYTHON_SRC_ROOT='))?.slice('HERMES_PYTHON_SRC_ROOT='.length)
+    const environment = fs.readFileSync(`/proc/${backend.pid}/environ`, 'utf8').split('\0')
+    backend.sourceRoot = environment.find(entry => entry.startsWith('BEAM_PYTHON_SRC_ROOT='))?.slice('BEAM_PYTHON_SRC_ROOT='.length)
+      ?? environment.find(entry => entry.startsWith('HERMES_PYTHON_SRC_ROOT='))?.slice('HERMES_PYTHON_SRC_ROOT='.length)
   } else if (process.platform === 'darwin') {
     backend.command = nativeText('ps', ['-p', String(backend.pid), '-o', 'args='])
     backend.cwd = nativeText('/usr/sbin/lsof', ['-a', '-p', String(backend.pid), '-d', 'cwd', '-Fn'])
       .split('\n').find((line: string): boolean => line.startsWith('n'))?.slice(1)
     const environment = nativeText('ps', ['eww', '-p', String(backend.pid), '-o', 'args='])
-    backend.sourceRoot = psEnvValue(environment, 'HERMES_PYTHON_SRC_ROOT')
+    backend.sourceRoot = psEnvValue(environment, 'BEAM_PYTHON_SRC_ROOT') ?? psEnvValue(environment, 'HERMES_PYTHON_SRC_ROOT')
     backend.pythonPath = psEnvValue(environment, 'PYTHONPATH')
     backend.virtualEnv = psEnvValue(environment, 'VIRTUAL_ENV')
   }
@@ -309,7 +310,7 @@ export function assertBackendOrigin(backend: BackendProcess, root: string, origi
 
   // A Python -m entry has no source path in argv. Its live import root is
   // either the captured editable root (Nix) or the process's working directory.
-  const moduleLaunch = /(?:^|\s)"?-m"?\s+"?hermes_cli\.main"?(?:\s|$)/.test(command)
+  const moduleLaunch = /(?:^|\s)"?-m"?\s+"?(?:beam|hermes)_cli\.main"?(?:\s|$)/.test(command)
     && /^python(?:w|\d+(?:\.\d+)*)?(?:\.exe)?$/i.test(path.basename(backend.executable))
 
   if (moduleLaunch) {

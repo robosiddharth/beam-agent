@@ -221,17 +221,22 @@ test('a backend bound to the tree by environment needs no root in argv', (): voi
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-env-origin-'))
 
   try {
-    const root = path.join(home, 'hermes-agent')
+    const root = path.join(home, 'beam-agent')
     fs.mkdirSync(path.join(root, 'venv'), { recursive: true })
     // The macOS shape: a venv's interpreter is a SYMLINK to the framework
     // binary, and the app resolves it before spawning, so argv names that binary
     // and never the installation root.
     const resolvedPython = fs.realpathSync(process.execPath)
     const interpreter = path.join(home, 'python3.11')
-    fs.symlinkSync(resolvedPython, interpreter)
+
+    if (process.platform === 'win32') {
+      fs.writeFileSync(interpreter, 'standalone interpreter')
+    } else {
+      fs.symlinkSync(resolvedPython, interpreter)
+    }
 
     const base = { pid: process.pid, parentPid: 1, executable: interpreter, cwd: home, ownership: 'child' as const,
-      command: `"${resolvedPython}" "-m" "hermes_cli.main" serve --host 127.0.0.1 --port 0` }
+      command: `"${resolvedPython}" "-m" "beam_cli.main" serve --host 127.0.0.1 --port 0` }
 
     // Control: with no environment evidence this is still a different tree.
     expect((): void => { assertBackendOrigin(base, root, 'source') }).toThrow('source tree')
@@ -255,7 +260,7 @@ test('a platform that cannot read the backend environment proves ownership by th
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-owner-origin-'))
 
   try {
-    const root = path.join(home, 'hermes-agent')
+    const root = path.join(home, 'beam-agent')
     const other = path.join(home, 'other-tree')
     fs.mkdirSync(root, { recursive: true })
     fs.mkdirSync(other, { recursive: true })
@@ -267,7 +272,7 @@ test('a platform that cannot read the backend environment proves ownership by th
       pid: process.pid,
       parentPid: 1,
       executable: path.join(home, 'python.exe'),
-      command: `"${path.join(home, 'python.exe')}" "-m" "hermes_cli.main" serve --host 127.0.0.1 --port 0`,
+      command: `"${path.join(home, 'python.exe')}" "-m" "beam_cli.main" serve --host 127.0.0.1 --port 0`,
       ownership: 'child' as const,
     }
 
@@ -308,20 +313,20 @@ test('OLD update-window source provenance carries its verified app identity to t
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-old-owner-origin-'))
 
   try {
-    const root = path.join(home, 'hermes-agent')
+    const root = path.join(home, 'beam-agent')
     const other = path.join(home, 'other-tree')
     fs.mkdirSync(root, { recursive: true })
     fs.mkdirSync(other, { recursive: true })
 
     // As `localBackendProcess` reports a listener that descends from the app.
     const backend = { pid: 2, parentPid: 1, executable: path.join(home, 'python.exe'), ownership: 'child',
-      command: `"${path.join(home, 'python.exe')}" -m hermes_cli.main dashboard --port 0` }
+      command: `"${path.join(home, 'python.exe')}" -m beam_cli.main dashboard --port 0` }
 
     expect((): void => {
-      assertUpdateWindowBackendOrigin(backend, { hermesRoot: root }, root, 'source')
+      assertUpdateWindowBackendOrigin(backend, { beamRoot: root }, root, 'source')
     }).not.toThrow()
     expect((): void => {
-      assertUpdateWindowBackendOrigin(backend, { hermesRoot: other }, root, 'source')
+      assertUpdateWindowBackendOrigin(backend, { beamRoot: other }, root, 'source')
     }).toThrow('resolved another source installation')
   } finally { fs.rmSync(home, { recursive: true, force: true }) }
 })
@@ -357,11 +362,11 @@ test('source launch restores only an explicitly captured exact editable root', (
 
 test.runIf(process.platform === 'linux')('module-launched source listener proves its import root without an argv path', async (): Promise<void> => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-module-'))
-  fs.mkdirSync(path.join(home, 'hermes_cli'))
-  fs.writeFileSync(path.join(home, 'hermes_cli', '__init__.py'), '')
-  fs.writeFileSync(path.join(home, 'hermes_cli', 'main.py'), 'import socket, time\ns = socket.socket()\ns.bind(("127.0.0.1", 0))\ns.listen()\nprint(s.getsockname()[1], flush=True)\ntime.sleep(60)\n')
+  fs.mkdirSync(path.join(home, 'beam_cli'))
+  fs.writeFileSync(path.join(home, 'beam_cli', '__init__.py'), '')
+  fs.writeFileSync(path.join(home, 'beam_cli', 'main.py'), 'import socket, time\ns = socket.socket()\ns.bind(("127.0.0.1", 0))\ns.listen()\nprint(s.getsockname()[1], flush=True)\ntime.sleep(60)\n')
 
-  const child = spawn('python3', ['-m', 'hermes_cli.main'], {
+  const child = spawn('python3', ['-m', 'beam_cli.main'], {
     cwd: home, env: { ...process.env, HERMES_PYTHON_SRC_ROOT: home }, stdio: ['ignore', 'pipe', 'pipe'],
   })
 
@@ -393,11 +398,11 @@ test('a module launch proves its tree without leaning on the app-owned cwd', ():
     const launched = (executable: string, command: string): Parameters<typeof assertBackendOrigin>[0] =>
       ({ pid: 1, parentPid: 1, executable, command, cwd: path.join(os.tmpdir(), 'app-owned-cwd'), ownership: 'child' })
 
-    const venv = launched(python, `"${python}" "-m" "hermes_cli.main" "serve" --host 127.0.0.1 --port 0`)
+    const venv = launched(python, `"${python}" "-m" "beam_cli.main" "serve" --host 127.0.0.1 --port 0`)
     // The app owns the backend's cwd; the installation's own venv interpreter is the evidence.
     expect((): void => assertBackendOrigin(venv, root, 'source')).not.toThrow()
     // A foreign interpreter whose command names no tree is still rejected.
-    expect((): void => assertBackendOrigin(launched('/usr/bin/python3', '"python3" "-m" "hermes_cli.main" "serve"'), root, 'source')).toThrow('source tree')
+    expect((): void => assertBackendOrigin(launched('/usr/bin/python3', '"python3" "-m" "beam_cli.main" "serve"'), root, 'source')).toThrow('source tree')
     // A captured root disagrees: authoritative, even when the command names the expected tree.
     expect((): void => assertBackendOrigin({ ...venv, sourceRoot: os.tmpdir() }, root, 'source')).toThrow('source tree')
   } finally { fs.rmSync(root, { recursive: true, force: true }) }
@@ -405,7 +410,7 @@ test('a module launch proves its tree without leaning on the app-owned cwd', ():
 
 test('historical identity needs verified provenance and never overrides an app-reported mismatch', (): void => {
   const expected = 'a'.repeat(40)
-  const identity = { appVersion: 'historical', commit: null, hermesRoot: '/unused', platform: process.platform }
+  const identity = { appVersion: 'historical', commit: null, beamRoot: '/unused', platform: process.platform }
   expect((): void => assertChatCommit(identity, expected)).toThrow('provenance is required')
   expect((): void => assertChatCommit(identity, expected, expected)).not.toThrow()
   expect((): void => assertChatCommit(identity, expected, 'b'.repeat(40))).toThrow('does not equal expected')
@@ -493,22 +498,22 @@ test('Windows source settle bypasses the current cmd launcher beside a stale his
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-windows-settle-'))
 
   try {
-    const bin = path.join(root, '.hermes', 'bin')
+    const bin = path.join(root, '.beam', 'bin')
     fs.mkdirSync(bin, { recursive: true })
-    const current = path.join(bin, 'hermes.cmd')
+    const current = path.join(bin, 'beam.cmd')
     const python = path.join(root, 'managed python', 'python.exe')
     fs.mkdirSync(path.dirname(python), { recursive: true })
     fs.writeFileSync(python, '')
-    const prepareLaunch = path.join(root, 'hermes_cli', 'venv_sync.py')
+    const prepareLaunch = path.join(root, 'beam_cli', 'venv_sync.py')
     fs.mkdirSync(path.dirname(prepareLaunch), { recursive: true })
     fs.writeFileSync(prepareLaunch, '')
     fs.writeFileSync(current, `@"${python}" -I -c "import base64; exec(base64.b64decode('eA=='))" %*\r\n`)
-    fs.writeFileSync(path.join(bin, 'hermes.exe'), 'locked historical launcher')
+    fs.writeFileSync(path.join(bin, 'beam.exe'), 'locked historical launcher')
     const invocation = sourceRuntimeSettleCommand(root, { ComSpec: 'C:\\Windows\\System32\\cmd.exe' }, 'win32')
     expect(invocation).toEqual({
       launcher: current,
       command: python,
-      args: ['-I', '-B', '-c', `import pathlib, sys; sys.path.insert(0, ${JSON.stringify(root)}); from hermes_cli.venv_sync import prepare_launch; prepare_launch(pathlib.Path(${JSON.stringify(root)}), ['status'])`],
+      args: ['-I', '-B', '-c', `import pathlib, sys; sys.path.insert(0, ${JSON.stringify(root)}); from beam_cli.venv_sync import prepare_launch; prepare_launch(pathlib.Path(${JSON.stringify(root)}), ['status'])`],
       windowsVerbatimArguments: false,
     })
   } finally { fs.rmSync(root, { recursive: true, force: true }) }
@@ -519,17 +524,17 @@ test('Windows source settle bypasses the generated cmd command line', (): void =
   const root = path.join(workspace, 'source with spaces')
 
   try {
-    const bin = path.join(root, '.hermes', 'bin')
+    const bin = path.join(root, '.beam', 'bin')
     const witness = path.join(workspace, 'settled.txt')
     fs.mkdirSync(bin, { recursive: true })
     const pythonProbe = spawnSync('python', ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8' })
     expect(pythonProbe.status, pythonProbe.stderr || String(pythonProbe.error)).toBe(0)
     const python = pythonProbe.stdout.trim()
-    fs.writeFileSync(path.join(bin, 'hermes.cmd'), `@"${python}" -I -c "import base64; exec(base64.b64decode('eA=='))" %*\r\n`)
-    const prepareLaunch = path.join(root, 'hermes_cli', 'venv_sync.py')
+    fs.writeFileSync(path.join(bin, 'beam.cmd'), `@"${python}" -I -c "import base64; exec(base64.b64decode('eA=='))" %*\r\n`)
+    const prepareLaunch = path.join(root, 'beam_cli', 'venv_sync.py')
     fs.mkdirSync(path.dirname(prepareLaunch), { recursive: true })
     fs.writeFileSync(prepareLaunch, `from pathlib import Path\ndef prepare_launch(root, args):\n    Path(${JSON.stringify(witness)}).write_text(str(root) + '\\n' + '\\n'.join(args))\n`)
-    fs.writeFileSync(path.join(bin, 'hermes.exe'), 'locked historical launcher')
+    fs.writeFileSync(path.join(bin, 'beam.exe'), 'locked historical launcher')
     const invocation = sourceRuntimeSettleCommand(root, process.env, 'win32')
 
     const result = spawnSync(invocation.command, invocation.args, {

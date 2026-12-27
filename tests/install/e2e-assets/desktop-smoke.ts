@@ -59,7 +59,7 @@ interface ElectronProcess extends NodeJS.Process {
 
 export { smokeEnvironment }
 
-/** The bundled app resolves its Hermes home the same way electron/data-paths.ts does:
+/** The bundled app resolves its Beam home the same way electron/data-paths.ts does:
  * an explicit BEAM_HOME wins, but a bundle-env clear (BEAM_HOME=null) empties it before
  * this runs, and the HERMES_DESKTOP_USER_DATA_DIR branch then resolves <userData>/beam-home.
  * Seed both so the driver works against baked-clear bundles and plain source launches. */
@@ -91,7 +91,7 @@ function requireEmptyBeamHome(home: string): void {
   }
   const entries = fs.readdirSync(home)
   if (entries.length > 0) {
-    throw new Error(`Predicted Hermes home ${home} is not empty (${entries.length} entries); refusing to seed an existing profile`)
+    throw new Error(`Predicted Beam home ${home} is not empty (${entries.length} entries); refusing to seed an existing profile`)
   }
 }
 
@@ -157,7 +157,8 @@ function selectLocal(userData: string): void {
 }
 
 interface BackendWindow extends Window {
-  hermesDesktop?: {
+  hermesDesktop?: BackendWindow['beamDesktop']
+  beamDesktop?: {
     getConnection: () => Promise<{ baseUrl: string; mode?: string; logs: string[] }>
   }
 }
@@ -166,7 +167,8 @@ async function backendConnection(page: Page): Promise<{ baseUrl: string; mode?: 
   return z.object({ baseUrl: z.string(), mode: z.string().optional(), logs: z.array(z.string()) }).parse(
     await page.evaluate(async (): Promise<{ baseUrl: string; mode?: string; logs: string[] }> => {
       // SAFETY: the desktop preload owns this bridge; its result is validated at the boundary.
-      const bridge = (window as BackendWindow).hermesDesktop
+      const desktop = window as BackendWindow
+      const bridge = desktop.beamDesktop ?? desktop.hermesDesktop
       if (!bridge) { throw new Error('Desktop connection bridge is unavailable') }
       const { baseUrl, mode, logs } = await bridge.getConnection()
       return { baseUrl, mode, logs }
@@ -237,7 +239,7 @@ async function verifyRunningDesktop(app: ElectronApplication, options: SmokeOpti
   // Chromium resolves DIR_HOME from the HOME env only on Linux; macOS
   // (NSHomeDirectory) and Windows (CSIDL_PROFILE) ignore it, so the home
   // equality is a contract only there. On those platforms the isolation proof
-  // is the userData pin plus the seeded Hermes home the backend booted from.
+  // is the userData pin plus the seeded Beam home the backend booted from.
   // When the artifact bakes its own env (bundleEnv known from the stamp), the
   // driver's --user-data pin is not authoritative: the app may legitimately
   // resolve a different userData, and the home the driver predicted and seeded
@@ -260,15 +262,15 @@ async function verifyRunningDesktop(app: ElectronApplication, options: SmokeOpti
 }
 
 function assertResolvedIdentity(identity: ChatIdentity, options: SmokeOptions, predictedHome: string | undefined): void {
-  if (options.origin === 'source' && fs.realpathSync(identity.hermesRoot) !== fs.realpathSync(options.root)) {
+  if (options.origin === 'source' && fs.realpathSync(identity.beamRoot) !== fs.realpathSync(options.root)) {
     throw new Error('Desktop resolved a different source installation')
   }
   // A bundled artifact that bakes its own env resolves its home itself; the
   // app must report the home the driver predicted and seeded, not some other
   // (possibly real, pre-existing) profile.
   if (predictedHome) {
-    if (!identity.hermesHome || fs.realpathSync(identity.hermesHome) !== fs.realpathSync(predictedHome)) {
-      throw new Error(`Desktop resolved Hermes home ${identity.hermesHome ?? '(unreported)'} instead of the predicted ${predictedHome}`)
+    if (!identity.beamHome || fs.realpathSync(identity.beamHome) !== fs.realpathSync(predictedHome)) {
+      throw new Error(`Desktop resolved Beam home ${identity.beamHome ?? '(unreported)'} instead of the predicted ${predictedHome}`)
     }
   }
 }
@@ -341,11 +343,11 @@ export async function runInstalledDesktopSmoke(options: SmokeOptions, launchApp:
     // not an arbitrary listener, and retain the OS listener + installed-tree proof below.
     fs.writeFileSync(path.join(out, `desktop-backend-${options.phase}.log`), connection.logs.map(redact).join('\n'))
     const backend = localBackendProcess(Number(base.port), running.pid, predictedHome ?? options.home)
-    // `identity.hermesRoot` was asserted against options.root above. For a listener that
+    // `identity.beamRoot` was asserted against options.root above. For a listener that
     // descends from this app process, on a platform that cannot read the backend's own
     // environment, those two facts are the available evidence; a ledger-attached host
     // backend is not tied to the app by ancestry and must prove its tree itself.
-    assertBackendOrigin(backend, options.root, options.origin, { appReportedRoot: identity.hermesRoot })
+    assertBackendOrigin(backend, options.root, options.origin, { appReportedRoot: identity.beamRoot })
     const provenanceCommit = readInstallationCommit(options.root, options.origin)
     if (provenanceCommit !== options['expect-commit']) { throw new Error('Installed commit differs from --expect-commit') }
     // Trace only chat actions. Connection probes can return credential-bearing logs.

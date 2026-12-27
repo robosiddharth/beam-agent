@@ -70,17 +70,17 @@ const UPDATE_WINDOW_STATE = ['connection.json', 'connections.json'];
  * installed runtime.
  *
  * @template {Record<string, string>} T
- * @param {T & {HERMES_DESKTOP_USER_DATA_DIR: string}} env
- * @returns {T & {HERMES_DESKTOP_USER_DATA_DIR: string}}
+ * @param {T & ({BEAM_DESKTOP_USER_DATA_DIR: string} | {HERMES_DESKTOP_USER_DATA_DIR: string})} env
+ * @returns {T & {BEAM_DESKTOP_USER_DATA_DIR: string, HERMES_DESKTOP_USER_DATA_DIR: string}}
  */
 export function isolateUpdateWindowEnvironment(env) {
-  const source = env.HERMES_DESKTOP_USER_DATA_DIR;
+  const source = env.BEAM_DESKTOP_USER_DATA_DIR || env.HERMES_DESKTOP_USER_DATA_DIR;
   const isolated = fs.mkdtempSync(path.join(path.dirname(source), `${path.basename(source)}-app-update-`));
   for (const filename of UPDATE_WINDOW_STATE) {
     const from = path.join(source, filename);
     if (fs.existsSync(from)) fs.copyFileSync(from, path.join(isolated, filename));
   }
-  return { ...env, HERMES_DESKTOP_USER_DATA_DIR: isolated };
+  return { ...env, BEAM_DESKTOP_USER_DATA_DIR: isolated, HERMES_DESKTOP_USER_DATA_DIR: isolated };
 }
 
 /**

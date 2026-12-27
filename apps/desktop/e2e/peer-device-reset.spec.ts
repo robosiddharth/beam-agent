@@ -166,7 +166,7 @@ const peerTest = test.extend<{ gateways: { app: ElectronApplication; source: Pag
 
       for (const beamHome of [local.beamHome, remote.beamHome, remoteProfileHome]) {
         writeMockProviderConfig(beamHome, mock.url)
-        writeEnvFile(beamHome)
+        writeEnvFile(beamHome, 'e2e-mock-key', mock.url)
       }
 
       const port = await freePort()

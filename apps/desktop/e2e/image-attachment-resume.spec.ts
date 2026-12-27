@@ -61,7 +61,7 @@ async function setupSeededDesktop(): Promise<SeededFixture> {
   const mock = await startMockServer()
   const sandbox = createSandbox('image-attachment')
   writeMockProviderConfig(sandbox.beamHome, mock.url, undefined, NATIVE_IMAGE_CONFIG)
-  writeEnvFile(sandbox.beamHome)
+  writeEnvFile(sandbox.beamHome, 'e2e-mock-key', mock.url)
 
   const builder = await RealSessionBuilder.start(sandbox.beamHome)
 

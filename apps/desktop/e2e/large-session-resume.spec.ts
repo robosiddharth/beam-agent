@@ -49,7 +49,7 @@ async function setupSeededDesktop(mockServer?: MockServerOptions): Promise<Seede
   const mock = await startMockServer(mockServer)
   const sandbox = createSandbox('large-session')
   writeMockProviderConfig(sandbox.beamHome, mock.url)
-  writeEnvFile(sandbox.beamHome)
+  writeEnvFile(sandbox.beamHome, 'e2e-mock-key', mock.url)
 
   const builder = await RealSessionBuilder.start(sandbox.beamHome)
 

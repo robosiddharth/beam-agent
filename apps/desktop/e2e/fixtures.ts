@@ -24,7 +24,7 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 
-import { _electron, type ElectronApplication, type Page } from '@playwright/test'
+import { _electron, type ElectronApplication, expect, type Page } from '@playwright/test'
 
 import { waitForChatReady } from '../../../tests-js/scripts/desktop-chat-smoke'
 import { writeEnvFile, writeMockProviderConfig } from '../../../tests-js/scripts/mock-provider-config'
@@ -340,7 +340,7 @@ export interface MockBackendOptions {
 
 export async function setupMockBackend(options: MockBackendOptions = {}): Promise<MockBackendFixture> {
   // 1. Start mock server
-  const mock = await startMockServer(options.mockServer)
+  const mock = await startMockServer({ ...options.mockServer, contextLength: options.modelContextLength })
 
   // 2. Create sandbox + write config
   const sandbox = createSandbox('mock')
@@ -351,7 +351,7 @@ export async function setupMockBackend(options: MockBackendOptions = {}): Promis
     options.extraConfig,
     options.modelContextLength,
   )
-  writeEnvFile(sandbox.beamHome)
+  writeEnvFile(sandbox.beamHome, 'e2e-mock-key', mock.url)
 
   // 3. Build env + launch
   const env = buildAppEnv(sandbox)
@@ -546,19 +546,14 @@ export async function waitForAppReady(fixture: MockBackendFixture | NoProviderFi
   // wireWindowReveal's post-load fallback in production — but the DOM can be
   // ready before that lands. Poll until the window is actually visible so
   // interactions (click, screenshot) don't hit a hidden surface.
-  if (app) {
-    const deadline = Date.now() + timeoutMs
-
-    while (Date.now() < deadline) {
-      const visible = await app.evaluate(({ BrowserWindow }) => {
-        const w = BrowserWindow.getAllWindows()[0]
-
-        return w ? w.isVisible() : false
-      }).catch(() => false)
-
-      if (visible) {break}
-      await page.waitForTimeout(500)
-    }
+  const windowHandle = await app.browserWindow(page)
+  try {
+    await expect.poll(() => windowHandle.evaluate(win => win.isVisible()), {
+      timeout: timeoutMs,
+      message: 'The desktop window containing the chat must become visible',
+    }).toBe(true)
+  } finally {
+    await windowHandle.dispose()
   }
 }
 

@@ -14,11 +14,14 @@ import path from 'node:path';
  * @returns {{launcher: string, command: string, args: string[], windowsVerbatimArguments: boolean}}
  */
 export function sourceRuntimeSettleCommand(root, env, platform = process.platform) {
-  const local = path.join(root, '.hermes', 'bin');
-  const candidates = platform === 'win32'
-    ? [path.join(local, 'hermes.cmd'), path.join(local, 'hermes.exe'),
-      path.join(root, 'venv', 'Scripts', 'hermes.exe')]
-    : [path.join(local, 'hermes'), path.join(root, 'venv', 'bin', 'hermes')];
+  // Test both sides of an upgrade. Prefer the current install over stale launchers.
+  const candidates = ['beam', 'hermes'].flatMap(name => {
+    const local = path.join(root, '.' + name, 'bin');
+    return platform === 'win32'
+      ? [path.join(local, name + '.cmd'), path.join(local, name + '.exe'),
+        path.join(root, 'venv', 'Scripts', name + '.exe')]
+      : [path.join(local, name), path.join(root, 'venv', 'bin', name)];
+  });
   const launcher = candidates.find(candidate => fs.existsSync(candidate));
   if (!launcher) throw new Error(`No source launcher available to settle ${root}`);
 
@@ -35,9 +38,10 @@ export function sourceRuntimeSettleCommand(root, env, platform = process.platfor
   const generated = commandFile.match(/^\s*@?"([^"\r\n]+)"\s+-I(?:\s|$)/m);
   if (!generated) throw new Error(`Unrecognized source command launcher: ${launcher}`);
   const command = generated[1];
-  const prepareLaunch = path.join(root, 'hermes_cli', 'venv_sync.py');
+  const moduleName = path.basename(launcher) === 'beam.cmd' ? 'beam_cli' : 'hermes_cli';
+  const prepareLaunch = path.join(root, moduleName, 'venv_sync.py');
   if (!fs.existsSync(command)) throw new Error(`Source launcher Python does not exist: ${command}`);
   if (!fs.existsSync(prepareLaunch)) throw new Error(`Source update preparation does not exist: ${prepareLaunch}`);
-  const code = `import pathlib, sys; sys.path.insert(0, ${JSON.stringify(root)}); from hermes_cli.venv_sync import prepare_launch; prepare_launch(pathlib.Path(${JSON.stringify(root)}), ['status'])`;
+  const code = `import pathlib, sys; sys.path.insert(0, ${JSON.stringify(root)}); from ${moduleName}.venv_sync import prepare_launch; prepare_launch(pathlib.Path(${JSON.stringify(root)}), ['status'])`;
   return { launcher, command, args: ['-I', '-B', '-c', code], windowsVerbatimArguments: false };
 }

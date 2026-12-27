@@ -101,12 +101,12 @@ test.describe('sidebar session search — profile scope', () => {
     mock = await startMockServer()
     sandbox = createSandbox('search-scope')
     writeMockProviderConfig(sandbox.beamHome, mock.url)
-    writeEnvFile(sandbox.beamHome)
+    writeEnvFile(sandbox.beamHome, 'e2e-mock-key', mock.url)
 
     const homeB = path.join(sandbox.beamHome, 'profiles', PROFILE_B)
     fs.mkdirSync(homeB, { recursive: true })
     writeMockProviderConfig(homeB, mock.url)
-    writeEnvFile(homeB)
+    writeEnvFile(homeB, 'e2e-mock-key', mock.url)
     seedSession(sandbox, sandbox.beamHome, 'search-scope-default', MARKER.default)
     seedSession(sandbox, homeB, 'search-scope-b', MARKER[PROFILE_B])
 

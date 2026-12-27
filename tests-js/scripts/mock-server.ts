@@ -35,6 +35,7 @@ import { writeEnvFile, writeMockProviderConfig } from './mock-provider-config.ts
 export const MOCK_REPLY = 'Hello from the mock inference server! The full boot chain is working.'
 
 export interface MockServerOptions {
+  contextLength?: number
   /** Choose distinct replies from the latest input without replaying history. */
   replyForPrompt?: (prompt: string) => string
 
@@ -651,6 +652,7 @@ export function startMockServer(options: MockServerOptions = {}): Promise<MockSe
               object: 'model',
               created: 0,
               owned_by: 'mock',
+              context_length: options.contextLength ?? 64_000,
             })),
           }),
         )
@@ -1349,22 +1351,22 @@ export const SIDEBAR_CROSS_TEXTS = {
 
 interface DevSandbox {
   root: string
-  hermesHome: string
+  beamHome: string
   userDataDir: string
   cleanup: () => void
 }
 
-/** Create an isolated HERMES_HOME + Electron user-data dir in the OS temp dir. */
+/** Create an isolated BEAM_HOME + Electron user-data dir in the OS temp dir. */
 function createDevSandbox(): DevSandbox {
-  const root = fs.mkdtempSync(nodePath.join(os.tmpdir(), `hermes-dev-mock-${Date.now()}`))
-  const hermesHome = nodePath.join(root, 'hermes-home')
+  const root = fs.mkdtempSync(nodePath.join(os.tmpdir(), `beam-dev-mock-${Date.now()}`))
+  const beamHome = nodePath.join(root, 'beam-home')
   const userDataDir = nodePath.join(root, 'electron-user-data')
-  fs.mkdirSync(hermesHome, { recursive: true })
+  fs.mkdirSync(beamHome, { recursive: true })
   fs.mkdirSync(userDataDir, { recursive: true })
 
   return {
     root,
-    hermesHome,
+    beamHome,
     userDataDir,
     cleanup: () => {
       try {
@@ -1412,19 +1414,19 @@ async function runDevLaunch(): Promise<void> {
   console.log(`  Mock server: ${mock.url}`)
 
   const sandbox = createDevSandbox()
-  writeMockProviderConfig(sandbox.hermesHome, mock.url)
-  writeEnvFile(sandbox.hermesHome)
-  console.log(`  HERMES_HOME: ${sandbox.hermesHome}`)
+  writeMockProviderConfig(sandbox.beamHome, mock.url)
+  writeEnvFile(sandbox.beamHome, 'e2e-mock-key', mock.url)
+  console.log(`  BEAM_HOME: ${sandbox.beamHome}`)
 
   const electronBin = findElectron(repoRoot)
 
   const env: Record<string, string> = {
     ...process.env,
-    HERMES_HOME: sandbox.hermesHome,
-    HERMES_DESKTOP_USER_DATA_DIR: sandbox.userDataDir,
-    HERMES_DESKTOP_IGNORE_EXISTING: '1',
-    HERMES_DESKTOP_HERMES_ROOT: repoRoot,
-    HERMES_DESKTOP_APP_NAME: `HermesDevMock-${Date.now()}`,
+    BEAM_HOME: sandbox.beamHome,
+    BEAM_DESKTOP_USER_DATA_DIR: sandbox.userDataDir,
+    BEAM_DESKTOP_IGNORE_EXISTING: '1',
+    BEAM_DESKTOP_BEAM_ROOT: repoRoot,
+    BEAM_DESKTOP_APP_NAME: `BeamDevMock-${Date.now()}`,
   }
 
   console.log('Launching Electron...')

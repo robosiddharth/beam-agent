@@ -27,7 +27,7 @@ test.runIf(process.platform !== 'win32')('the launch environment keeps Chromium 
   expect(Buffer.byteLength(path.join(env.TMPDIR, 'scoped_dirXXXXXX', 'SingletonSocket'))).toBeLessThan(108)
 })
 
-test('the update window carries Hermes connection state without cloning Chromium state', (): void => {
+test('the update window carries Beam connection state without cloning Chromium state', (): void => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'update-window-userdata-'))
   const userData = path.join(root, 'electron-user-data')
   fs.mkdirSync(userData)
@@ -35,11 +35,16 @@ test('the update window carries Hermes connection state without cloning Chromium
   fs.writeFileSync(path.join(userData, 'Local State'), 'chromium-owned\n')
 
   for (const name of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) {
-    fs.symlinkSync(path.join(root, `${name}-target`), path.join(userData, name))
+    if (process.platform === 'win32') {
+      fs.writeFileSync(path.join(userData, name), 'owned by original app')
+    } else {
+      fs.symlinkSync(path.join(root, `${name}-target`), path.join(userData, name))
+    }
   }
 
   const captured = {
-    HERMES_HOME: path.join(root, 'hermes-home'),
+    BEAM_HOME: path.join(root, 'beam-home'),
+    BEAM_DESKTOP_USER_DATA_DIR: userData,
     HERMES_DESKTOP_USER_DATA_DIR: userData,
     PATH: process.env.PATH || '',
   }
@@ -50,13 +55,19 @@ test('the update window carries Hermes connection state without cloning Chromium
 
     expect(isolatedUserData).not.toBe(userData)
     expect(captured.HERMES_DESKTOP_USER_DATA_DIR).toBe(userData)
-    expect(isolated.HERMES_HOME).toBe(captured.HERMES_HOME)
+    expect(isolated.BEAM_HOME).toBe(captured.BEAM_HOME)
+    expect(isolated.BEAM_DESKTOP_USER_DATA_DIR).toBe(isolatedUserData)
     expect(fs.readFileSync(path.join(isolatedUserData, 'connections.json'), 'utf8')).toBe('{"primary":"local"}\n')
     expect(fs.existsSync(path.join(isolatedUserData, 'Local State'))).toBe(false)
 
     for (const name of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) {
       expect(() => fs.lstatSync(path.join(isolatedUserData, name))).toThrow()
-      expect(fs.lstatSync(path.join(userData, name)).isSymbolicLink()).toBe(true)
+
+      if (process.platform === 'win32') {
+        expect(fs.readFileSync(path.join(userData, name), 'utf8')).toBe('owned by original app')
+      } else {
+        expect(fs.lstatSync(path.join(userData, name)).isSymbolicLink()).toBe(true)
+      }
     }
   } finally {
     fs.rmSync(root, { recursive: true, force: true })

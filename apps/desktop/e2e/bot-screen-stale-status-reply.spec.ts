@@ -66,7 +66,7 @@ async function seedBot(beamHome: string, mockUrl: string, name: string): Promise
   const dir = path.join(beamHome, 'profiles', name)
   fs.mkdirSync(dir, { recursive: true })
   writeMockProviderConfig(dir, mockUrl)
-  writeEnvFile(dir)
+  writeEnvFile(dir, 'e2e-mock-key', mockUrl)
 
   const builder = await RealSessionBuilder.start(dir)
 
@@ -208,7 +208,7 @@ test.beforeAll(async () => {
   const mock = await startMockServer()
   const sandbox = createSandbox('bots-screen-stale')
   writeMockProviderConfig(sandbox.beamHome, mock.url)
-  writeEnvFile(sandbox.beamHome)
+  writeEnvFile(sandbox.beamHome, 'e2e-mock-key', mock.url)
   await seedBot(sandbox.beamHome, mock.url, 'alpha')
 
   const { app, page } = await launchDesktop(buildAppEnv(sandbox))

@@ -121,7 +121,7 @@ async function setupSeededMockBackend(): Promise<MockBackendFixture> {
   // 2. Create sandbox + write config
   const sandbox = createSandbox('warm-seed')
   writeMockProviderConfig(sandbox.beamHome, mock.url)
-  writeEnvFile(sandbox.beamHome)
+  writeEnvFile(sandbox.beamHome, 'e2e-mock-key', mock.url)
 
   // 3. Produce all 16 user/assistant pairs through the real TUI gateway,
   // AIAgent, mock provider, and SessionDB persistence path before desktop starts.
