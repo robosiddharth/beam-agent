@@ -79,8 +79,17 @@ jobs:
           - label: win32-x64
             runner: windows-latest
           - label: win32-arm64
-            runner: windows-latest
+            runner: windows-11-arm
     steps:
+      - name: Confirm native processor matches the package
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target.label }}
+        run: |
+          case "$TARGET:$RUNNER_ARCH" in
+            *-arm64:ARM64|*-x64:X64) ;;
+            *) echo "::error::Cannot verify $TARGET on $RUNNER_ARCH"; exit 1 ;;
+          esac
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
           # Default to the exact candidate commit (github.sha); inputs.ref
