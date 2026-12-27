@@ -255,14 +255,17 @@ def clear_completion(root: Path) -> None:
 
 def refuse_foreign_owned_venv(project_root: Path) -> None:
     """Refuse cross-user mutation before PM changes the selected environment (#83529)."""
+    from pm.environments import selected_venv
+
+    # Validate the recorded environment on Windows too, before any sync can replace it.
+    root = Path(project_root)
+    selected = selected_venv(root)
     if not hasattr(os, "geteuid"):
         return
     uid = os.geteuid()  # windows-footgun: ok — guarded POSIX ownership check
-    root = Path(project_root)
     # A root-run update on a user's checkout is not safe even if a fresh
     # generation would be allocated: it publishes root-owned state for them.
-    from pm.environments import selected_venv
-    candidates = [root, root / "venv", root / ".venv", root / ".beam", selected_venv(root)]
+    candidates = [root, root / "venv", root / ".venv", root / ".beam", selected]
     for venv in (root / "venv", root / ".venv", candidates[-1]):
         for directory in (venv / ("Scripts" if os.name == "nt" else "bin"),
                           *venv.glob("lib/python*/site-packages")):

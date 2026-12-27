@@ -31,15 +31,6 @@ HEAVY_BACKEND_MODULES: tuple[str, ...] = (
 )
 
 
-def _ping_startup_watchdog() -> None:
-    try:
-        from beam_cli.beam_startup_watchdog import report_startup_progress
-
-        report_startup_progress()
-    except (ImportError, OSError, RuntimeError):
-        _log.debug("startup watchdog progress ping skipped", exc_info=True)
-
-
 def warm_backend_modules() -> None:
     """Synchronously pre-import heavy backend modules before the event loop starts.
 
@@ -47,13 +38,15 @@ def warm_backend_modules() -> None:
     GIL/import-lock races (e.g. ``KeyError: 'utils'``) and ensures no heavy
     module import stalls ``BEAM_BACKEND_READY`` -> ``/api/ws`` ``gateway.ready``.
     """
-    _ping_startup_watchdog()
+    from beam_startup_watchdog import kick_startup_watchdog
+
+    kick_startup_watchdog()
     for mod in HEAVY_BACKEND_MODULES:
         try:
             __import__(mod)
         except Exception:  # health: allow BLE001 -- best-effort pre-warm; missing optional module fails at call time
             _log.debug("warm_backend_modules: failed to import %s", mod, exc_info=True)
-    _ping_startup_watchdog()
+    kick_startup_watchdog()
 
 
 def safe_install_exit_flush_signal_handlers() -> None:

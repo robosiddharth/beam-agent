@@ -66,7 +66,9 @@ KNOWN_KEYS = {
     "tier",
     "category",
     "requires_beam",
+    "requires_hermes",  # Upstream marketplace metadata, not a Beam version constraint.
     "docs_url",
+    "homepage_url",
     "version",
     "image",
     "screenshots",
@@ -110,6 +112,13 @@ def _repo_host(repo: object) -> str:
 
 def _check_page_fields(data: dict, errors: list[str]) -> None:
     """``screenshots`` and ``readme`` feed the entry's page at /docs/plugins/<name>; both optional (README on by default)."""
+    if "homepage_url" in data:
+        try:
+            homepage = urlsplit(data["homepage_url"]) if isinstance(data["homepage_url"], str) else None
+        except ValueError:
+            homepage = None
+        if not homepage or homepage.scheme != "https" or not homepage.hostname or homepage.username is not None:
+            errors.append("homepage_url must be an HTTPS URL without credentials")
     shots = data.get("screenshots")
     if shots is not None:
         if not isinstance(shots, list) or not all(isinstance(s, str) and _is_allowed_image_url(s) for s in shots):
@@ -126,16 +135,16 @@ def _check_page_fields(data: dict, errors: list[str]) -> None:
             errors.append(f"readme: true needs a repo on {list(README_REPO_HOSTS)} (the site fetches it from the pinned commit); omit it for other forges")
 
 
-def _check_requires_beam(spec: object, errors: list[str]) -> None:
+def _check_version_constraint(field: str, spec: object, errors: list[str]) -> None:
     if not isinstance(spec, str):
-        errors.append(f"requires_beam must be a string, got {type(spec).__name__}")
+        errors.append(f"{field} must be a string, got {type(spec).__name__}")
         return
     if spec.strip() == "":
         return  # empty = no constraint
     for clause in spec.split(","):
         if not _COMPARATOR_RE.match(clause.strip()):
             errors.append(
-                f"requires_beam clause {clause.strip()!r} is not a valid "
+                f"{field} clause {clause.strip()!r} is not a valid "
                 "comparator spec (expected e.g. '>=0.19')"
             )
 
@@ -197,15 +206,16 @@ def validate_entry(data: object) -> tuple[list[str], list[str]]:
     if category not in CATEGORIES:
         errors.append(f"category {category!r} must be one of {list(CATEGORIES)}")
 
-    if "requires_beam" in data:
-        _check_requires_beam(data["requires_beam"], errors)
+    for field in ("requires_beam", "requires_hermes"):
+        if field in data:
+            _check_version_constraint(field, data[field], errors)
 
     version = data.get("version")
     if version is not None and (not isinstance(version, str) or not VERSION_RE.match(version)):
         errors.append(f"version {version!r} must be 1-32 chars of [A-Za-z0-9._+-] (quote it in YAML)")
 
     image = data.get("image")
-    if image is not None and (not isinstance(image, str) or not _is_allowed_image_url(image)):
+    if image not in (None, "") and (not isinstance(image, str) or not _is_allowed_image_url(image)):
         errors.append(f"image {image!r} must be an https URL on {list(IMAGE_HOSTS)} or *{IMAGE_HOST_SUFFIX}")
 
     _check_page_fields(data, errors)

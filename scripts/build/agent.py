@@ -65,7 +65,7 @@ def write_metadata(project_path: Path, repo: Path) -> None:
             condition = f"({marker.strip()}) and " if marker else ""
             lines.append(f"Requires-Dist: {requirement.strip()}; {condition}extra == '{extra}'")
     (info / "METADATA").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    groups = {**project.get("entry-points", {}), "console_scripts": project_entries(project_path)}
+    groups = {**project.get("entry-points", {}), "console_scripts": project.get("scripts", {})}
     if project.get("gui-scripts"):
         groups["gui_scripts"] = project["gui-scripts"]
     text = "\n".join(f"[{group}]\n" + "\n".join(f"{name} = {entry}" for name, entry in values.items())

@@ -10,7 +10,8 @@ import tomllib
 
 package, project, inputs_file = map(Path, sys.argv[1:])
 inputs = json.loads(inputs_file.read_text())
-entries = tomllib.loads(project.read_text())["project"]["scripts"]
+metadata = tomllib.loads(project.read_text())
+entries = {**metadata["project"].get("scripts", {}), **metadata["tool"]["beam"]["bundle-scripts"]}
 command_map = json.loads((package / "command-map.json").read_text())
 assert command_map["commands"].keys() == entries.keys()
 assert {p.name for p in (package / "bin").iterdir()} == entries.keys()
@@ -65,7 +66,7 @@ with tempfile.TemporaryDirectory() as temporary:
         print(f"PASS: {name} imports from a clean cwd and receives the shared environment")
 
     # These public interfaces parse --help without starting an agent session.
-    for name in ("beam", "beam-acp"):
+    for name in entries:
         subprocess.run([str(package / "bin" / name), "--help"], cwd=home, env=env,
                        check=True, timeout=60, stdout=subprocess.DEVNULL)
         print(f"PASS: {name} --help")

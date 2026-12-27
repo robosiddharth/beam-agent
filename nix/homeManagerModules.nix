@@ -223,7 +223,7 @@
 
             The Electron application carries its own Beam runtime with
             the usual distribution. This module gives it the Nix package
-            instead, with BEAM_DESKTOP_HERMES. It installs no second copy
+            instead, with BEAM_DESKTOP_BEAM. It installs no second copy
             of Beam, and it downloads nothing on the first start
           '';
 

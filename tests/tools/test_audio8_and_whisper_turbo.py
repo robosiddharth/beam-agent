@@ -33,7 +33,6 @@ from tools.transcription_whisper_turbo import (
     normalize_whisper_task,
     normalize_whisper_turbo_language,
     parse_whisper_turbo_result,
-    release_whisper_turbo_recognizers,
     resolve_whisper_turbo_model_paths,
     resolve_zipformer_model_paths,
 )

@@ -1,15 +1,30 @@
 """Zero-cost local SDK wire capture. Fixtures are not vendor inference evidence.
 
-Run from a checkout with BEAM_HOME pointing to a disposable directory.
+Uses a disposable profile so a local capture cannot overwrite user settings.
 """
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 import threading
+import tempfile
+from importlib.util import find_spec
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from openai import OpenAI
-from anthropic import Anthropic
+
+# Windows keeps the log lock open until the worker exits. The parent owns cleanup.
+if __name__ != "__main__":
+    raise ImportError("Run this diagnostic with python -m evals.output_caps_local_capture")
+if sys.argv[1:] != ["--capture-worker"]:
+    with tempfile.TemporaryDirectory(prefix="beam-output-caps-") as profile:
+        worker = subprocess.run(
+            [sys.executable, "-m", "evals.output_caps_local_capture", "--capture-worker"],
+            cwd=Path(__file__).resolve().parents[1],
+            env={**os.environ, "BEAM_HOME": profile},
+        )
+    raise SystemExit(worker.returncode)
 
 captures = []
 
@@ -49,13 +64,13 @@ server = ThreadingHTTPServer(("127.0.0.1", 0), Capture)
 thread = threading.Thread(target=server.serve_forever, daemon=True)
 thread.start()
 url = f"http://127.0.0.1:{server.server_port}"
-home = Path(os.environ["BEAM_HOME"])
-home.mkdir(parents=True, exist_ok=True)
+home = Path(os.environ["BEAM_HOME"]) / "capture"
+home.mkdir()
+os.environ["BEAM_HOME"] = str(home)
 config = {"model": {"default": "fixture", "provider": "fixture-local", "max_tokens": 17}, "providers": {"fixture-local": {"api": url + "/v1", "api_key": "fixture", "max_output_tokens": 19}}}
 (home / "config.yaml").write_text(json.dumps(config))
 os.environ["BEAM_MAX_TOKENS"] = "13"
 from gateway.run import _resolve_runtime_agent_kwargs
-from gateway.platforms.api_server import _resolve_request_runtime_agent_kwargs
 from beam_cli.runtime_provider import resolve_runtime_provider
 from beam_cli.moa_config import _normalize_preset
 from agent.transports.chat_completions import ChatCompletionsTransport
@@ -65,7 +80,17 @@ from agent.transports.bedrock import BedrockTransport
 messages = [{"role": "user", "content": "fixture"}]
 client = OpenAI(api_key="fixture", base_url=url + "/v1", max_retries=0)
 results = {}
-for label, runtime in [("gateway", _resolve_runtime_agent_kwargs()), ("api-server", _resolve_request_runtime_agent_kwargs("fixture-local", "fixture")), ("provider", resolve_runtime_provider(requested="fixture-local", target_model="fixture"))]:
+routes = {"gateway": _resolve_runtime_agent_kwargs(),
+          "provider": resolve_runtime_provider(requested="fixture-local", target_model="fixture")}
+try:
+    from gateway.platforms.api_server import _resolve_request_runtime_agent_kwargs
+except ModuleNotFoundError as exc:
+    if exc.name != "gateway.platforms.api_server":
+        raise
+    results["api-server"] = {"skipped": "Adapter retired in 32e27c0b"}
+else:
+    routes["api-server"] = _resolve_request_runtime_agent_kwargs("fixture-local", "fixture")
+for label, runtime in routes.items():
     cap = runtime.get("max_tokens", runtime.get("max_output_tokens"))
     kwargs = ChatCompletionsTransport().build_kwargs("fixture", messages, max_tokens=cap, max_tokens_param_fn=lambda value: {"max_tokens": value})
     client.chat.completions.create(**kwargs)
@@ -97,8 +122,12 @@ for label, cap in [("compression-config-helper", compression_cap), ("delegation-
     results[label] = captures[-1]
 kwargs = AnthropicTransport().build_kwargs("claude-sonnet-4-5", messages)
 kwargs.pop("__anthropic__", None)
-Anthropic(api_key="fixture", base_url=url, max_retries=0).messages.create(**kwargs)
-results["native-anthropic"] = captures[-1]
+if find_spec("anthropic") is not None:
+    from anthropic import Anthropic
+    Anthropic(api_key="fixture", base_url=url, max_retries=0).messages.create(**kwargs)
+    results["native-anthropic"] = captures[-1]
+else:
+    results["native-anthropic"] = {"skipped": "Optional Anthropic SDK unavailable", "built": kwargs}
 results["bedrock-converse-built-not-sent"] = BedrockTransport().build_kwargs("amazon.nova-pro-v1:0", messages)
 results["moa-normalized"] = _normalize_preset({"max_tokens": 23, "reference_max_tokens": 29})
 if os.environ.get("FULL_OUTPUT_CAP_SURFACES"):
@@ -109,8 +138,9 @@ server.shutdown()
 server.server_close()
 thread.join()
 if os.environ.get("VERIFY_OUTPUT_CAP_REMOVAL"):
-    for label in ("gateway", "api-server", "provider", "compatible-claude", "agent-main-custom", "registered-custom-profile", "compression-config-helper", "delegation-config-helper"):
+    for label in (*routes, "compatible-claude", "agent-main-custom", "registered-custom-profile", "compression-config-helper", "delegation-config-helper"):
         assert "max_tokens" not in results[label]["body"], label
     assert results["internal-budget"]["body"]["max_tokens"] == 43
-    assert results["native-anthropic"]["body"]["max_tokens"] > 0
+    native = results["native-anthropic"]
+    assert (native["built"] if "skipped" in native else native["body"])["max_tokens"] > 0
     assert "maxTokens" not in results["bedrock-converse-built-not-sent"].get("inferenceConfig", {})

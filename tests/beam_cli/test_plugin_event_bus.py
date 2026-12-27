@@ -139,7 +139,7 @@ def test_emit_rejects_namespaced_names(bad_event):
     fired = []
     # Subscribe to every plausible delivery target so we can prove no delivery.
     for name in (bad_event, f"b:{bad_event}", "beam:x", "a:x", "b:x"):
-        ctx_b.subscribe(name, lambda **p: fired.append(name))
+        ctx_b.subscribe(name, lambda event=name, /, **p: fired.append(event))
 
     with pytest.raises(ValueError):
         ctx_b.emit(bad_event)

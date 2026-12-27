@@ -208,6 +208,7 @@ def test_successful_update_publishes_matching_code_and_durable_workspace(install
     import tomllib
     from beam_cli import plugins_cmd
     from pm.environments import selected_venv
+    from pm.filesystem import long_root
     from pm import paths
     from pm.lock import Facts
     from pm.packages import Venv
@@ -231,7 +232,7 @@ def test_successful_update_publishes_matching_code_and_durable_workspace(install
     for member in members:
         path = (workspace / member).resolve()
         assert path.is_relative_to(workspace)
-        assert (path / "pyproject.toml").is_file()
+        assert (long_root(path) / "pyproject.toml").is_file()
     record = json.loads((home / "plugins/.install-metadata.json").read_text(encoding="utf-8"))["transactional"]
     assert record["revision"] == state["sha"]
 

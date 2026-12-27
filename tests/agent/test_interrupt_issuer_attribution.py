@@ -60,14 +60,10 @@ def test_human_stops_have_no_system_issuer():
         set_interrupt(False)
 
 
-@pytest.mark.skip(reason='gateway.platforms.api_server removed in refactor/two-surface-product (32e27c0b)')
 def test_gateway_lifecycle_producers_name_a_system_issuer():
-    """Gateway stop, session eviction and an abandoned SSE run are system stops: none of them may fall
-    through to the reason-less default that books ``interrupted_by_user`` (#112647)."""
-    import asyncio
+    """Gateway shutdown and eviction should not be attributed to the user."""
     from types import SimpleNamespace
 
-    from gateway.platforms.api_server import _abandon_agent_task
     from gateway.run_agent_cache import GatewayAgentCacheMixin
     from gateway.run_inbound import GatewayInboundMixin
     from gateway.run_shutdown import GatewayShutdownMixin
@@ -93,10 +89,6 @@ def test_gateway_lifecycle_producers_name_a_system_issuer():
         GatewayInboundMixin._hm_evict_running_agent(runner, "k", "history_reset")
         assert interrupt_issuer(evicted_agent) == "session_evicted"
 
-        sse_agent = _bare_agent()
-        asyncio.run(_abandon_agent_task(
-            [sse_agent], SimpleNamespace(done=lambda: True), "SSE client disconnected", await_cancel=False))
-        assert interrupt_issuer(sse_agent) == "sse_client_disconnected"
     finally:
         set_interrupt(False)
 

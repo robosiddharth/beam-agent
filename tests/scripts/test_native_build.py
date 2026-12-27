@@ -15,6 +15,34 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/bundles/native_build.py"
 
 
+@pytest.mark.parametrize("variant", ["light", "bundled", "store"])
+def test_desktop_preparation_selects_installable_workspaces(tmp_path, variant):
+    from scripts.bundles.desktop_prepare import BuildRequest
+
+    request = BuildRequest(ROOT, tmp_path / "work", tmp_path / "cache", "a" * 40,
+                           None, "1.0.0", variant, "win32-x64", {})
+    packages = json.loads((ROOT / "package-lock.json").read_text(encoding="utf-8"))["packages"]
+    linked = {entry["resolved"] for entry in packages.values() if entry.get("link")}
+    assert "apps/desktop" in request.workspaces()
+    for workspace in request.workspaces():
+        assert workspace in linked
+        assert (ROOT / workspace / "package.json").is_file()
+
+
+def test_stage_native_without_frontend_builds(tmp_path, monkeypatch):
+    from scripts.bundles import stage
+
+    staged = []
+    def collect(args):
+        staged.append(getattr(args, "frontends", {}))
+        return 0
+
+    monkeypatch.setattr(stage, "stage_native", collect)
+    assert stage.main(["--out", str(tmp_path)]) == 0
+    assert stage.main(["--out", str(tmp_path), "--tui", str(tmp_path), "--web", str(tmp_path)]) == 0
+    assert staged == [{}, {"tui": tmp_path.resolve(), "web": tmp_path.resolve()}]
+
+
 def test_payload_transport_does_not_require_or_export_desktop_inputs(tmp_path):
     from scripts.ci.desktop_build_cache import describe_cache
 

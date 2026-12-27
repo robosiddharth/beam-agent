@@ -6,13 +6,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-pytest.skip(
-    "agent.credits_tracker.AgentNotice removed in refactor/two-surface-product",
-    allow_module_level=True,
-)
-
-from agent.credits_tracker import AgentNotice
-from agent.status_output import StatusOutputMixin
+from agent.status_output import AgentNotice, StatusOutputMixin
 from gateway.config import Platform
 from gateway.run import GatewayRunner, _load_gateway_config
 from gateway.run_turn_runner import TurnRunner

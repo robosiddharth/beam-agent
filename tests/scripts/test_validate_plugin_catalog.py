@@ -101,6 +101,16 @@ def test_unknown_category_fails(tmp_path):
     assert run_validator(str(path)).returncode == 0
 
 
+def test_marketplace_metadata_and_empty_image(tmp_path):
+    path = write_entry(tmp_path, {**VALID_ENTRY, "image": "", "requires_hermes": ">=0.21.6",
+                                  "homepage_url": "https://example.org/plugin"})
+    result = run_validator(str(path))
+    assert result.returncode == 0, result.stderr
+    assert "unknown key" not in (result.stdout + result.stderr).lower()
+    _expect_error(tmp_path, {"homepage_url": "file:///tmp/plugin"}, "homepage_url")
+    _expect_error(tmp_path, {"requires_hermes": "banana"}, "requires_hermes")
+
+
 def test_version_and_image_are_validated_when_present(tmp_path):
     """Admission rejects a malformed label or an off-GitHub image so the site and CLI never have to
     coerce one; a well-formed pair passes."""

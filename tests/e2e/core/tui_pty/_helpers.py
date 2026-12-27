@@ -25,7 +25,6 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
-import termios  # windows-footgun: ok — tmux/pty suite, skipped off Linux
 import time
 import unicodedata
 from collections import Counter
@@ -374,6 +373,7 @@ class TmuxTui:
     def _raw_mode(self) -> bool:
         fd = os.open(self.pane_tty, os.O_RDWR | os.O_NOCTTY)
         try:
+            import termios  # windows-footgun: ok — Linux terminal only
             iflag, _o, _c, lflag = termios.tcgetattr(fd)[:4]
         finally:
             os.close(fd)

@@ -31,7 +31,15 @@ def shell_step(tmp_path, r2_server, job, name, env, *, script=None):
     helper.mkdir(exist_ok=True)
     driver = helper / 'python-driver.py'
     driver.write_text(
-        'import runpy,sys\n'
+        'import runpy,subprocess,sys\n'
+        # Native Windows subprocess lookup skips shell scripts and can select the real gh.
+        # Route every GitHub request in this disposable driver to the local fixture only.
+        'real_run = subprocess.run\n'
+        'def local_run(argv, *args, **kwargs):\n'
+        '    if argv[0] == "gh":\n'
+        f'        argv = [sys.executable, {str(helper / "gh-driver.py")!r}, *argv[1:]]\n'
+        '    return real_run(argv, *args, **kwargs)\n'
+        'subprocess.run = local_run\n'
         f'sys.path.insert(0, {str(ROOT)!r})\n'
         'from scripts.releases import r2\n'
         f'r2.s3_endpoint=lambda _: "http://127.0.0.1:{r2_server.server_port}"\n'

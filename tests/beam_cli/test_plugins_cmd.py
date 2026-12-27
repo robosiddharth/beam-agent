@@ -134,12 +134,13 @@ class TestResolveSubdirWithin:
 
 
 
+    @pytest.mark.require_symlinks
     def test_rejects_symlink_escape(self, tmp_path):
         clone = tmp_path / "clone"
         clone.mkdir()
         outside = tmp_path / "outside"
         outside.mkdir()
-        (clone / "link").symlink_to(outside)
+        (clone / "link").symlink_to(outside, target_is_directory=True)
         with pytest.raises(PluginOperationError, match="escapes the repository"):
             _resolve_subdir_within(clone, "link")
 
@@ -166,6 +167,9 @@ class TestGitPullPluginDirAutostash:
         git(origin, "init", "-q", "-b", "main")
         git(origin, "config", "user.email", "t@t")
         git(origin, "config", "user.name", "t")
+        # The fixture's git and Beam's isolated git must agree on which lines changed,
+        # even when Git for Windows sets core.autocrlf only in the system config.
+        (origin / ".gitattributes").write_text("plugin.py text eol=lf\n", encoding="utf-8", newline="\n")
         pad = "\n".join(f"# pad {i}" for i in range(12))
         (origin / "plugin.py").write_text(
             f"VALUE = 1\n{pad}\nOTHER = 'a'\n", encoding="utf-8"

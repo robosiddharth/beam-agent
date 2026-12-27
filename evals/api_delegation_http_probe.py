@@ -14,8 +14,13 @@ from aiohttp.test_utils import TestClient, TestServer
 
 
 async def probe():
+    try:
+        from gateway.platforms.api_server import APIServerAdapter
+    except ModuleNotFoundError as exc:
+        if exc.name != "gateway.platforms.api_server":
+            raise
+        raise SystemExit("This historical probe requires the api_server adapter removed in 32e27c0b.") from None
     from gateway.config import PlatformConfig
-    from gateway.platforms.api_server import APIServerAdapter
     from gateway.session_context import get_session_env
     from gateway.wake import persist_delegation_delivery
     from beam_state import SessionDB

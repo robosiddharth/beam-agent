@@ -81,15 +81,18 @@ def auto_update_state() -> dict[str, Any]:
 
 def set_auto_update(enabled: bool) -> dict[str, Any]:
     """Write ``plugins.auto_apply`` for the active profile and return the new state."""
-    from beam_cli.config import get_config_path, is_managed
-    from beam_cli.config_backend import write_config_key
+    from beam_cli.config import is_managed, save_config
     from beam_constants import get_beam_home
 
     if is_managed():
         raise _pc().PluginOperationError(
             "This Beam install's configuration is managed by a package manager; set plugins.auto_apply there."
         )
-    write_config_key(get_config_path(), "plugins.auto_apply", bool(enabled))
+    save_config(
+        {"plugins": {"auto_apply": enabled}},
+        merge_existing=True,
+        preserve_keys={("plugins", "auto_apply")},
+    )
     if enabled:
         _clear_check_marker(get_beam_home())
     return auto_update_state()

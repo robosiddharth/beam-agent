@@ -116,14 +116,14 @@ jobs:
 
   termux-checks:
     needs: admit
-    if: needs.admit.outputs.skip-tests != 'true' && needs.admit.outputs.include-termux == 'true'
-    permissions:
-      contents: read
-      actions: read
-    uses: ./.github/workflows/termux-verify.yml
-    secrets: inherit
-    with:
-      release: true
+    if: needs.admit.outputs.include-termux == 'true'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Reject a release requesting the retired Termux target
+        run: |
+          echo "::error::This revision has no Termux packaging or verification scripts. Omit --include-termux."
+          exit 1
 
   windows-live:
     needs: admit

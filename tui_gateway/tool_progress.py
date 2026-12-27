@@ -250,9 +250,6 @@ def _connector_lifecycle_is_stale(sid: str, name: str, args: dict) -> bool:
 
 def _emit_tool_lifecycle(event, sid, name, args, payload):
     return _emit(event, sid, payload)
-    from tui_gateway.hosted_room_member_activity import project_room_member_activity
-    project_room_member_activity(frame, _sessions)
-    transport.write(frame)
 
 
 def _on_tool_start(sid: str, tool_call_id: str, name: str, args: dict):

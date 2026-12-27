@@ -3,7 +3,7 @@
 # `beamAgent` is the fully-built `.#default` package — it ships the
 # `beam` binary with the venv, runtime PATH, bundled skills/plugins, etc.
 # already wired up.  We point the desktop at it via the existing
-# `BEAM_DESKTOP_HERMES` override env var, so the desktop's resolver
+# `BEAM_DESKTOP_BEAM` override env var, so the desktop's resolver
 # uses our fully wrapped binary before the mutable managed install.
 # No reimplementation of the agent resolution in this wrapper.
 {
@@ -32,9 +32,9 @@
 }:
 let
   wrapperEnv = {
-    # set BEAM_DESKTOP_HERMES to the absolute path of the nix-built `beam`
+    # set BEAM_DESKTOP_BEAM to the absolute path of the nix-built `beam`
     # binary so the deployment override selects our fully wrapped beam install.
-    BEAM_DESKTOP_HERMES = lib.getExe beamAgent;
+    BEAM_DESKTOP_BEAM = lib.getExe beamAgent;
     ELECTRON_IS_DEV = "0";
   }
   # extraEnv overrides the defaults

@@ -9,6 +9,7 @@
   stdenv,
   makeWrapper,
   writeText,
+  writeShellScriptBin,
   callPackage,
   electron,
   ripgrep,
@@ -163,6 +164,10 @@ let
     ];
   };
 
+  backendLauncher = writeShellScriptBin "beam" ''
+    exec ${beamVenv}/bin/python3 -m beam_cli.main "$@"
+  '';
+
   agentInputsFile = writeText "beam-agent-inputs.json" (builtins.toJSON {
     project = "${../pyproject.toml}";
     code = "${beamVenv}/${sitePackagesPath}";
@@ -175,7 +180,7 @@ let
     site_packages = "${beamVenv}/${sitePackagesPath}";
     environment = toString beamVenv;
     pm_runtime = toString pmRuntime;
-    command_dir = "${beamVenv}/bin";
+    command_dir = "${backendLauncher}/bin";
     resources = {
       skills = toString bundledSkills;
       optional-skills = toString bundledOptionalSkills;
@@ -306,7 +311,7 @@ stdenv.mkDerivation (finalAttrs: {
 
       # `beamDesktop` references `finalAttrs.finalPackage` (this whole
       # derivation, after all overrides are applied) so the desktop wrapper
-      # can pin its `beam` command via BEAM_DESKTOP_HERMES. The
+      # can pin its `beam` command via BEAM_DESKTOP_BEAM. The
       # deployment override then picks up the fully wrapped
       # `beam` binary — venv with all deps, bundled skills/plugins,
       # runtime PATH (ripgrep/git/ffmpeg/etc).  No re-implementation

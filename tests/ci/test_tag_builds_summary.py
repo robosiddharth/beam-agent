@@ -1,7 +1,5 @@
 """Run the tagged-build summary step against a disposable R2 transport."""
 import json
-import shlex
-import sys
 
 import pytest
 
@@ -53,9 +51,8 @@ def test_admitted_failure_publishes_tag_info_without_promoting_channel(tmp_path,
     r2_server.store[channel_key] = (previous, "text/html")
     helper = tmp_path / "bin"
     helper.mkdir()
-    gh = helper / "gh"
+    gh = helper / "gh-driver.py"
     gh.write_text(
-        f"#!{sys.executable}\n"
         "import json, sys\n"
         f"sys.exit(1) if not {gh_available!r} else None\n"
         "if sys.argv[1:3] == ['release', 'view']:\n"
@@ -65,12 +62,6 @@ def test_admitted_failure_publishes_tag_info_without_promoting_channel(tmp_path,
         "else: raise AssertionError(sys.argv)\n",
         encoding="utf-8",
     )
-    # Use a shell trampoline for interpreters whose full Nix path exceeds
-    # the host's shebang limit.
-    driver = helper / "gh-driver.py"
-    gh.rename(driver)
-    gh.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(driver))} "$@"\n')
-    gh.chmod(0o755)
     needs = {name: {"result": "success"} for name in job["needs"]}
     for name in [*gates.values(), termux]:
         needs[name]["result"] = "failure"

@@ -36,6 +36,27 @@ def layout(locked_project, tmp_path, monkeypatch):
 
 
 
+@pytest.mark.platforms("windows")
+def test_deep_plugin_snapshot_keeps_portable_member_paths(tmp_path):
+    import tomllib
+
+    core = tmp_path / "core"
+    core.mkdir()
+    (core / "pyproject.toml").write_text('[project]\nname="core"\nversion="1"\n')
+    plugin = tmp_path / "example-plugin"
+    plugin.mkdir()
+    (plugin / "pyproject.toml").write_text('[project]\nname="example-plugin"\nversion="1"\n')
+    (plugin / "payload.txt").write_text("copied")
+    root = tmp_path / ("w" * max(1, 228 - len(str(tmp_path))))
+    ws._generate_pyproject([plugin], root, source=core)
+    manifest = tomllib.loads((root / "pyproject.toml").read_text())
+    member, = manifest["tool"]["uv"]["workspace"]["members"]
+    assert member.startswith("plugin-sources/")
+    payload = root / member / "payload.txt"
+    assert len(str(payload)) > 260
+    assert Path("\\\\?\\" + str(payload)).read_text() == "copied"
+
+
 def test_preparation_refuses_existing_workspace_without_mutating_it(layout):
     from pm.package import InstallError
 

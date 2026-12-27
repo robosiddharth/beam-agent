@@ -597,8 +597,6 @@ def _stale_env(monkeypatch):
 
 def test_do_install_stale_index_names_the_problem(monkeypatch):
     """Index hit + missing files reads as a stale entry, not a typo (#3259)."""
-    from beam_cli.skills_hub import do_install
-
     console, sink = _stale_env(monkeypatch)
     do_install("skills-sh/org/gone-skill", console=console, skip_confirm=True)
 
@@ -630,7 +628,6 @@ def test_do_install_generic_when_no_index_hit_or_rate_limited(monkeypatch, meta_
     generic message (plus the rate-limit hint), never the stale-entry verdict."""
     import beam_cli.skills_hub as cli_hub
     import tools.skills_hub as hub
-    from beam_cli.skills_hub import do_install
 
     class ThrottledSource:
         is_rate_limited = meta_hit

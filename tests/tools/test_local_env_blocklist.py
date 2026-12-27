@@ -6,7 +6,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -854,7 +854,7 @@ class TestNativeEnvironmentContracts:
         "_sanitize_subprocess_env",
         "beam_subprocess_env",
     ])
-    def test_builders_strip_beam_venv_pythonpath(self, builder):
+    def test_builders_strip_beam_venv_pythonpath(self, builder, tmp_path):
         """Every subprocess env builder applies the same sanitation contract:
         Beam venv site-packages is stripped, user entries survive.
         """
@@ -863,7 +863,8 @@ class TestNativeEnvironmentContracts:
         venv_sp = str(_running_venv_site_packages())
         seed = {
             "PATH": "/usr/bin:/bin",
-            "HOME": "/home/user",
+            "HOME": str(tmp_path),
+            "USERPROFILE": str(tmp_path),
             "PYTHONPATH": os.pathsep.join([venv_sp, "/home/user/my-lib"]),
         }
         with patch.dict(os.environ, seed, clear=True):
@@ -1276,7 +1277,7 @@ class TestPythonhomeSanitized:
         "beam_subprocess_env",
         "build_subprocess_env",
     ])
-    def test_builders_strip_pythonhome(self, builder):
+    def test_builders_strip_pythonhome(self, builder, tmp_path):
         """The gateway's inherited PYTHONHOME must not reach any subprocess
         builder -- terminal, background/PTY, cron no_agent scripts, and
         execute_code children (#75018).
@@ -1285,7 +1286,8 @@ class TestPythonhomeSanitized:
 
         seed = {
             "PATH": "/usr/bin:/bin",
-            "HOME": "/home/user",
+            "HOME": str(tmp_path),
+            "USERPROFILE": str(tmp_path),
             "PYTHONHOME": "/opt/beam-venv",
         }
         with patch.dict(os.environ, seed, clear=True):
@@ -1520,7 +1522,7 @@ class TestSanePathIncludesHomebrew:
 
 
 
-    def test_make_run_env_appends_homebrew_on_minimal_path(self, monkeypatch):
+    def test_make_run_env_appends_homebrew_on_minimal_path(self, monkeypatch, tmp_path):
         """When PATH is minimal, _make_run_env appends missing sane entries.
 
         POSIX: the sane-path merge appends the Homebrew dirs.  Windows:
@@ -1532,7 +1534,7 @@ class TestSanePathIncludesHomebrew:
         from tools.environments import local as local_mod
         from tools.environments.local import _SANE_PATH, _make_run_env
         monkeypatch.setattr(local_mod, "_git_bash_bin_dirs", list)
-        minimal_env = {"PATH": "/some/custom/bin"}
+        minimal_env = {"PATH": "/some/custom/bin", "HOME": str(tmp_path), "USERPROFILE": str(tmp_path)}
         with patch.dict(os.environ, minimal_env, clear=True):
             result = _make_run_env({})
         path_entries = result["PATH"].split(os.pathsep)

@@ -731,7 +731,6 @@ def test_verify_remote_artifact_streams_without_buffering(r2_server, bounded_rea
     """REAL streaming proof: the hash is computed over socket-sized chunks
     against the live loopback server — the artifact is never materialized
     whole (a 2GiB artifact would OOM the buffered path)."""
-    import base64
     import hashlib
 
     payload = os.urandom(3 * 1024 * 1024 + 7)

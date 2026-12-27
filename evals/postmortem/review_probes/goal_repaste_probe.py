@@ -16,7 +16,6 @@ import socket
 import sqlite3
 import sys
 import tempfile
-import tempfile
 import threading
 from unittest.mock import patch
 

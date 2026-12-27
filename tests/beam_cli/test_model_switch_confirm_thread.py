@@ -104,8 +104,6 @@ def test_confirm_runs_off_main_thread_when_tui_present(monkeypatch):
     """With ``_app`` set, the confirm modal must not block the caller's
     thread: the switch is dispatched on a worker thread and the command
     handler returns immediately."""
-    import cli as cli_mod
-
     stub = _StubCLI()
     stub.agent = _FakeAgent()
     stub._app = SimpleNamespace(loop=None)
@@ -113,12 +111,19 @@ def test_confirm_runs_off_main_thread_when_tui_present(monkeypatch):
     cli_mod = _patch_deps(monkeypatch, printed)
 
     called_on = {}
-    ready = threading.Event()
+    finished = threading.Event()
+    apply_switch = stub._confirm_and_apply_cli_model_switch
+
+    def _apply(*args, **kwargs):
+        result = apply_switch(*args, **kwargs)
+        finished.set()
+        return result
+
+    monkeypatch.setattr(stub, "_confirm_and_apply_cli_model_switch", _apply)
 
     def _confirm(self, result):
         called_on["thread_id"] = threading.get_ident()
         called_on["is_main"] = threading.current_thread() is threading.main_thread()
-        ready.set()
         return True
 
     # The stub's own confirm would shadow the patched one — bind the
@@ -130,7 +135,7 @@ def test_confirm_runs_off_main_thread_when_tui_present(monkeypatch):
     )
 
     # The worker thread performs the confirm and completes the apply.
-    assert ready.wait(timeout=10)
+    assert finished.wait(timeout=10)
     assert called_on["is_main"] is False
 
     # Apply still lands on CLI + agent state.
@@ -142,8 +147,6 @@ def test_confirm_runs_off_main_thread_when_tui_present(monkeypatch):
 def test_confirm_stays_synchronous_without_app(monkeypatch):
     """Without a TUI app (unit tests / non-interactive) the old inline
     behaviour is preserved: confirm + apply run on the calling thread."""
-    import cli as cli_mod
-
     stub = _StubCLI()
     stub.agent = _FakeAgent()
     printed = []

@@ -548,6 +548,14 @@ test = [
 requires = ["setuptools==83.0.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
+[tool.beam]
+# The pinned misaki dependency excludes Python 3.14. Keep it out of all-extras bundles.
+opt-in-extras = ["kittentts"]
+
+# Packaged desktop and gateway runtimes need a launcher without publishing a CLI in wheels.
+[tool.beam.bundle-scripts]
+beam = "beam_cli.main:main"
+
 [tool.beam.extras-platforms]
 # mautrix[encryption] → python-olm: linux-only wheels, no win/darwin build.
 matrix = "sys_platform == 'linux'"

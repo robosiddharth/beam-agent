@@ -5,6 +5,7 @@ import os
 import shlex
 import subprocess
 import sys
+import tempfile
 import venv
 from pathlib import Path
 from unittest.mock import patch
@@ -75,9 +76,16 @@ def run_code(code, mode="project", enabled_tools=("read_file",), reset=True):
 
 
 def observe_terminal(env, names):
-    code = "import json,os; print(json.dumps({k:os.environ.get(k) for k in " + repr(list(names)) + "}))"
-    command = shlex.join([Path(sys.executable).as_posix(), "-c", code])
-    result = env.execute(command)
+    # Keep the command below Windows shell limits even with every provider enabled.
+    with tempfile.TemporaryDirectory() as temp:
+        probe = Path(temp) / "observe.py"
+        probe.write_text(
+            "import json, os\n"
+            f"names = {list(names)!r}\n"
+            "print(json.dumps({k: os.environ.get(k) for k in names}))\n",
+            encoding="utf-8",
+        )
+        result = env.execute(shlex.join([Path(sys.executable).as_posix(), probe.as_posix()]))
     assert result["returncode"] == 0, result
     return json.loads(result["output"])
 

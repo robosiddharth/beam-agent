@@ -187,15 +187,14 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
           dist = desktop / 'beam-desktop/dist'
           launcher = desktop / 'icons/hicolor/1024x1024/apps/beam.png'
           for path in [launcher, dist / 'apple-touch-icon.png',
-                       dist / 'beam-mark.png', dist / 'beam-mark-dark.png',
-                       Path('${self'.packages.web}/favicon.ico')]:
+                       dist / 'beam-mark.png', dist / 'beam-mark-dark.png']:
               with Image.open(path) as image:
                   image.load()
                   assert image.width > 0 and image.height > 0, path
           with Image.open(launcher) as image, Image.open(dist / 'apple-touch-icon.png') as window_icon:
               assert image.size == window_icon.size
               assert image.convert('RGBA').tobytes() == window_icon.convert('RGBA').tobytes()
-          print('PASS: desktop and web ship decodable generated icons; launcher matches window icon')
+          print('PASS: desktop ships decodable generated icons; launcher matches window icon')
           PY
           mkdir -p $out
         '';
@@ -478,8 +477,8 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
               ) "the launcher must report BEAM_MANAGED=home-manager while the services own the configuration (got: ${toString (setValue "BEAM_MANAGED")})"
               ++ lib.optional (
                 lib.length agentPackages == 1
-                && setValue "BEAM_DESKTOP_HERMES" != "${lib.head agentPackages}/bin/beam"
-              ) "the launcher must pin the agent package that programs.enable installs, and not a second runtime: ${toString (setValue "BEAM_DESKTOP_HERMES")}"
+                && setValue "BEAM_DESKTOP_BEAM" != "${lib.head agentPackages}/bin/beam"
+              ) "the launcher must pin the agent package that programs.enable installs, and not a second runtime: ${toString (setValue "BEAM_DESKTOP_BEAM")}"
 
               # ── The application reaches the backend of the service ──────
               ++ lib.optional (
@@ -1191,25 +1190,12 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
           echo "ok" > $out/result
         '';
 
-        # Verify bundled TUI is present and compiled
-        bundled-tui = pkgs.runCommand "beam-bundled-tui" { } ''
-          set -e
-          echo "=== Checking bundled TUI ==="
-          test -d ${beam-agent}/ui-tui || (echo "FAIL: ui-tui directory missing"; exit 1)
-          echo "PASS: ui-tui directory exists"
-
-          test -f ${beam-agent}/ui-tui/dist/entry.js || (echo "FAIL: compiled entry.js missing"; exit 1)
-          echo "PASS: compiled entry.js present"
-
-          # self-contained bundle; no runtime node_modules expected
-
-          grep -q "BEAM_TUI_DIR" ${beam-agent}/bin/beam || \
-            (echo "FAIL: BEAM_TUI_DIR not in wrapper"; exit 1)
-          echo "PASS: BEAM_TUI_DIR set in wrapper"
-
-          echo "=== All bundled TUI checks passed ==="
-          mkdir -p $out
-          echo "ok" > $out/result
+        # Desktop and messaging share the backend without legacy frontend assets.
+        backend-layout = pkgs.runCommand "beam-backend-layout" { } ''
+          test -x ${beam-agent}/bin/beam
+          test ! -e ${beam-agent}/ui-tui
+          test ! -e ${beam-agent}/share/beam-agent/web_dist
+          touch "$out"
         '';
 
         # Verify BEAM_NODE is set in wrapper and points to Node 26+

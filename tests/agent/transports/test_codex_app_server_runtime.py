@@ -112,7 +112,6 @@ class TestCodexAppServerClose:
         """
         import os
         import stat
-        import sys
         import time
 
         import psutil

@@ -11,10 +11,10 @@ drop_stale_root_modules()
 
 # Re-exports from beam_constants — canonical definitions live there.
 from beam_constants import (
-    get_beam_home, get_beam_home, get_process_beam_home, get_process_beam_home,
-    display_beam_home, display_beam_home, get_beam_dir, get_beam_dir,
-    beam_home_key, beam_home_key, set_beam_home_override, reset_beam_home_override,
-    _resolve_beam_uid_gid, _resolve_beam_uid_gid, _chown_to_beam_uid, _chown_to_beam_uid,
+    get_beam_home, get_process_beam_home,
+    display_beam_home, get_beam_dir,
+    beam_home_key, set_beam_home_override, reset_beam_home_override,
+    _resolve_beam_uid_gid, _chown_to_beam_uid,
     _IGNORED_MANAGED_VALUES, _LEGACY_MANAGED_SYSTEM, _MANAGED_FALSE_VALUES, _MANAGED_TRUE_VALUES,
     _container_or_chmod_skipped, apply_secure_dir_policy, get_managed_system
 )

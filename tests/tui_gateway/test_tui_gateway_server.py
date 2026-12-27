@@ -7540,7 +7540,13 @@ def test_notification_poller_live_loop_requeues_foreign_completion_for_owner(
     isolated_queue.put(event)
     monkeypatch.setattr(process_registry, "completion_queue", isolated_queue)
     monkeypatch.setattr(server, "_get_db", lambda: None)
-    monkeypatch.setattr(server, "_emit", lambda *args, **_kwargs: emitted.append(args))
+    # Other sessions can finish a background refresh while this poll is in progress.
+    def record_emit(kind, sid, *args, **kwargs):
+        if kind == "session.info" and sid not in {"sid-a-live-handoff", "sid-b-live-handoff"}:
+            return
+        emitted.append((kind, sid, *args))
+
+    monkeypatch.setattr(server, "_emit", record_emit)
 
     def _deliver(_rid, sid, session, text, **_kw):
         delivered["a" if sid == "sid-a-live-handoff" else "b"].append(text)

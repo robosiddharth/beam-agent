@@ -69,13 +69,13 @@ def two_homes(tmp_path, monkeypatch):
 def _record_credential_chores(monkeypatch):
     """Replace the credential-reading chores with recorders of (home, Beam override) they see."""
     from agent import curator
-    from beam_cli.auth_beam import _beam_inference_env_override
+    from agent.secret_scope import get_secret
     from beam_constants import get_beam_home
 
     seen: dict = {"curator": []}
 
     def _rec(key):
-        return lambda *a, **k: seen[key].append((get_beam_home().name, _beam_inference_env_override()))
+        return lambda *a, **k: seen[key].append((get_beam_home().name, get_secret("BEAM_INFERENCE_BASE_URL")))
 
     monkeypatch.setattr(curator, "maybe_run_curator", _rec("curator"))
     return seen
@@ -85,7 +85,6 @@ def _run_60_ticks(runner):
     gateway_run._start_gateway_housekeeping(_Ticks(60), interval=0, runner=runner)
 
 
-@pytest.mark.skip(reason='beam_cli.auth_beam removed in refactor/two-surface-product (P1a)')
 def test_multiplexed_credential_chores_run_once_per_profile_in_its_own_scope(two_homes, monkeypatch, caplog):
     """Under multiplex every credential-reading chore visits each served profile inside ITS scope:
     A's tick reads A's override, B's reads B's (B never sees A's), and no fail-closed credential
@@ -279,7 +278,6 @@ def test_prune_unlinks_transcripts_under_the_configured_sessions_dir(two_homes, 
     assert not (b / "sessions" / "old.jsonl").exists(), "profile b's transcript survived"
 
 
-@pytest.mark.skip(reason='beam_cli.auth_beam removed in refactor/two-surface-product (P1a)')
 def test_single_profile_credential_chores_run_once_against_the_process_home(two_homes, monkeypatch):
     """Control: a single-profile gateway (multiplex off) still runs each chore exactly once against
     the process home — the named profile directory on disk is not visited."""

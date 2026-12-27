@@ -25,7 +25,9 @@ def dependency_site(environment: Path, python_version: str, target: str) -> Path
 
 
 def project_entries(project: Path) -> dict[str, str]:
-    entries = tomllib.loads(project.read_text(encoding="utf-8-sig"))["project"]["scripts"]
+    data = tomllib.loads(project.read_text(encoding="utf-8-sig"))
+    private = data.get("tool", {}).get("beam", {}).get("bundle-scripts", {})
+    entries = {**data["project"].get("scripts", {}), **private}
     for name, entry in entries.items():
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", name):
             raise ValueError(f"invalid command name: {name}")

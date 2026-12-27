@@ -87,7 +87,7 @@ def _head(path: Path) -> str:
 def test_catalog_platform_mismatch_refuses_before_install(world):
     from beam_platform.host.facts import os_family
     host = os_family()
-    other = "linux" if host == "windows" else "windows"
+    other = "linux" if host == "win32" else "windows"
     entry = pc_cat.PluginCatalogEntry(
         name="cat-plugin", repo=world["repo"].as_uri(), sha=world["sha1"],
         description="d", maintainer="t", platforms=[other],
@@ -306,7 +306,8 @@ def test_update_of_a_subdir_install_keeps_files_the_user_created_or_edited(world
     assert not (target / "dashboard").exists() and not (target / "hooks" / "run.cjs").exists()
 
 
-def test_repin_keeps_a_wholly_ignored_data_dir_in_a_git_checkout(world):
+@pytest.mark.parametrize("with_links", [False, pytest.param(True, marks=pytest.mark.require_symlinks)])
+def test_repin_keeps_a_wholly_ignored_data_dir_in_a_git_checkout(world, with_links):
     """A single ``!! data/`` status entry must preserve every file below that ignored directory."""
     repo = world["repo"]
     (repo / ".gitignore").write_text("data/\n.venv/\nnode_modules/\n")
@@ -316,9 +317,13 @@ def test_repin_keeps_a_wholly_ignored_data_dir_in_a_git_checkout(world):
 
     (target / "data" / "db").mkdir(parents=True)
     (target / "data" / "db" / "index.db").write_text("user data")
-    # An ignored venv always holds symlinks (bin/python); it is a reproducible artefact, not user state.
+    # Virtual environments may contain linked or copied executables.
     (target / ".venv" / "bin").mkdir(parents=True)
-    (target / ".venv" / "bin" / "python").symlink_to("/usr/bin/python3")
+    interpreter = target / ".venv" / "bin" / "python"
+    if with_links:
+        interpreter.symlink_to("/usr/bin/python3")
+    else:
+        interpreter.write_bytes(b"fixture")
     (target / ".venv" / "pyvenv.cfg").write_text("home = /usr/bin")
     (target / "node_modules" / "x").mkdir(parents=True)
     (target / "node_modules" / "x" / "index.js").write_text("module.exports = 1")
@@ -331,6 +336,8 @@ def test_repin_keeps_a_wholly_ignored_data_dir_in_a_git_checkout(world):
     assert (target / "data" / "db" / "index.db").read_text() == "user data"
     # Excluded dependency dirs are not carried at all: a partial copy would be a broken install.
     assert not (target / ".venv").exists() and not (target / "node_modules").exists()
+    if not with_links:
+        return
 
     # A symlink in the ignored set is never followed into the update: it fails closed, naming the path,
     # and the live plugin stays at its current revision with its user data.

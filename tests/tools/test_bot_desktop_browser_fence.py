@@ -173,7 +173,7 @@ def test_vault_page_operations_respect_the_human_lease(monkeypatch):
     browser._active_sessions["default"] = {"session_name": "review", "cdp_url": None, "features": {"local": True}}
     touched = []
     for name in ("browser_vault_fill", "browser_vault_enter_code", "browser_vault_save_login"):
-        monkeypatch.setattr(vault, name, lambda *a, **k: touched.append(name) or json.dumps({"success": True}))
+        monkeypatch.setattr(vault, name, lambda *a, _name=name, **k: touched.append(_name) or json.dumps({"success": True}))
     lease.acquire("human")
     for action in ("fill", "enter_code", "save_login"):
         res = json.loads(vault._handle_vault({"action": action, "handle": "vault_x"}, task_id="default"))
@@ -181,6 +181,7 @@ def test_vault_page_operations_respect_the_human_lease(monkeypatch):
     assert touched == [], "no vault page access while the human holds the screen"
     lease.release("human")
     assert json.loads(vault._handle_vault({"action": "fill", "handle": "vault_x"}, task_id="default"))["success"] is True
+    assert touched == ["browser_vault_fill"]
 
 
 def test_secret_write_re_admits_after_a_takeover_during_the_code_prompt(monkeypatch):

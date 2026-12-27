@@ -111,6 +111,19 @@ def store(tmp_path, monkeypatch):
 
 
 class TestMemoryFileLockPermissions:
+    @pytest.mark.platforms("windows")
+    def test_windows_lock_excludes_another_handle_until_release(self, tmp_path):
+        import msvcrt
+
+        lock_path = tmp_path / "MEMORY.md.lock"
+        with lock_path.open("w+b") as other:
+            with MemoryStore._file_lock(tmp_path / "MEMORY.md"):
+                with pytest.raises(OSError):
+                    msvcrt.locking(other.fileno(), msvcrt.LK_NBLCK, 1)
+            msvcrt.locking(other.fileno(), msvcrt.LK_NBLCK, 1)
+            msvcrt.locking(other.fileno(), msvcrt.LK_UNLCK, 1)
+
+    @pytest.mark.platforms("posix")
     def test_new_lock_file_is_owner_only_under_permissive_umask(self, tmp_path):
         memory_path = tmp_path / "MEMORY.md"
         previous_umask = os.umask(0o002)
@@ -123,6 +136,7 @@ class TestMemoryFileLockPermissions:
         lock_path = tmp_path / "MEMORY.md.lock"
         assert stat.S_IMODE(lock_path.stat().st_mode) == 0o600
 
+    @pytest.mark.platforms("posix")
     def test_existing_loose_lock_file_is_tightened(self, tmp_path):
         memory_path = tmp_path / "MEMORY.md"
         lock_path = tmp_path / "MEMORY.md.lock"

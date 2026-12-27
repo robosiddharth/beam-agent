@@ -126,7 +126,9 @@ def _is_remote_cwd_shape(raw: str) -> bool:
     stored and git-probed relative to the gateway's own cwd)."""
     from beam_cli.config import _is_ssh_remote_tilde_cwd
 
-    return _is_ssh_remote_tilde_cwd("ssh", raw) or os.path.isabs(raw)
+    # A Windows client can drive a POSIX host. On Python 3.13+ ntpath.isabs
+    # rejects a single leading slash, even for an absolute remote directory.
+    return _is_ssh_remote_tilde_cwd("ssh", raw) or raw.startswith("/") or os.path.isabs(raw)
 
 
 def _is_container_path(raw: str) -> bool:

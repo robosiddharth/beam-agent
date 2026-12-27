@@ -45,8 +45,14 @@ def _std_headers(secret: str, body: bytes, *, msg_id: str = "msg_1", ts: str | N
 
 async def main(port: int) -> None:
     sys.path.insert(0, os.getcwd())
+    try:
+        from gateway.platforms.webhook import WebhookAdapter
+    except ModuleNotFoundError as exc:
+        if exc.name != "gateway.platforms.webhook":
+            raise
+        raise SystemExit("This historical probe requires the webhook adapter removed in 32e27c0b.") from None
+
     from gateway.config import PlatformConfig
-    from gateway.platforms.webhook import WebhookAdapter
 
     raw_secret = "gitlab-legacy-token"
     whsec = "whsec_" + base64.b64encode(b"0123456789abcdef0123456789abcdef").decode()

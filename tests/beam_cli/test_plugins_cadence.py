@@ -19,6 +19,23 @@ def homed(tmp_path, monkeypatch):
     return tmp_path
 
 
+def test_auto_update_switch_preserves_profile_settings(tmp_path):
+    import beam_constants
+    from beam_cli.config import read_raw_config
+    from beam_cli.plugins_auto_update import set_auto_update
+
+    token = beam_constants.set_beam_home_override(tmp_path)
+    try:
+        (tmp_path / "config.yaml").write_text(
+            "plugins:\n  auto_update_check_hours: 12\n", encoding="utf-8")
+        for enabled in (True, False):
+            state = set_auto_update(enabled)
+            assert state == {"auto_apply": enabled, "check_hours": 12}
+            assert read_raw_config()["plugins"]["auto_apply"] is enabled
+    finally:
+        beam_constants.reset_beam_home_override(token)
+
+
 class _Result:
     def __init__(self, name, klass="git", update_available=None, needs_fixing=None):
         self.name = name

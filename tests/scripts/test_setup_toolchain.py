@@ -16,7 +16,7 @@ from tests.pm._fixtures import build_worker, client, isolated_python
 
 
 @pytest.mark.parametrize("test_environment", [False, True], ids=["runtime", "tests"])
-def test_development_setup_keeps_test_groups_out_of_the_runtime(tmp_path, monkeypatch, test_environment, build_worker):
+def test_development_setup_keeps_test_groups_out_of_the_runtime(tmp_path_factory, monkeypatch, test_environment, build_worker):
     from types import SimpleNamespace
     import shutil
 
@@ -24,6 +24,8 @@ def test_development_setup_keeps_test_groups_out_of_the_runtime(tmp_path, monkey
     from pm import lock_project
     from tests.pm._fixtures import _wheel
 
+    # Leave room for uv's nested wheel metadata on hosts with the legacy Windows path limit.
+    tmp_path = tmp_path_factory.mktemp("ci")
     monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
     core = tmp_path / "core"
     core.mkdir()

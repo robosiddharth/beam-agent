@@ -1,17 +1,11 @@
-"""Unit tests for messaging-gateway credit-notice rendering.
-
-Covers render_notice_line — the pure helper that turns an AgentNotice into the
-single plaintext line pushed standalone over a messaging platform (no status
-bar, unlike the TUI). Behavior contracts, not data snapshots.
-"""
-from gateway.run import render_notice_line
-
-
-# ── Delivery seam: a rendered notice line goes out via _deliver_platform_notice ──
+"""Messaging notices should arrive once with their original warning glyph."""
 
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+
+from agent.status_output import AgentNotice
+from gateway.run import render_notice_line
 
 
 def _make_source(platform_value="telegram", chat_id="555", user_id="u1"):
@@ -40,15 +34,7 @@ def _make_runner_with_adapter(source, adapter):
 
 
 class TestDeliverNoticeLine:
-    """The seam between render_notice_line and the platform adapter.
-
-    Proves a rendered credit-notice line reaches adapter.send (public) /
-    send_private_notice (private) through the shared _deliver_platform_notice
-    rail — the path the gateway notice_callback schedules onto the loop.
-    """
-
     @pytest.mark.asyncio
-    @pytest.mark.skip(reason="agent.credits_tracker.AgentNotice removed in refactor/two-surface-product")
     async def test_public_delivery_sends_rendered_line(self):
         source = _make_source()
         adapter = MagicMock()
@@ -56,7 +42,7 @@ class TestDeliverNoticeLine:
         runner = _make_runner_with_adapter(source, adapter)
 
         line = render_notice_line(
-            AgentNotice(text="⚠ Credits 90% used · $20.00 cap", level="warn")
+            AgentNotice(text="⚠ Service unavailable", level="warning")
         )
         await runner._deliver_platform_notice(source, line)
 
@@ -64,6 +50,6 @@ class TestDeliverNoticeLine:
         args, _kwargs = adapter.send.call_args
         assert args[0] == "555"
         # Delivered verbatim — the policy's single glyph, not a doubled one.
-        assert args[1] == "⚠ Credits 90% used · $20.00 cap"
+        assert args[1] == "⚠ Service unavailable"
 
 

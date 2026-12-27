@@ -47,7 +47,7 @@ def test_worker_publishes_selection_even_when_dependencies_are_current(client, t
 @pytest.mark.parametrize("active", [False, True])
 @pytest.mark.parametrize("missing", [False, True], ids=["existing", "missing"])
 def test_staged_plugin_publication_uses_installed_identity_and_local_dependencies(
-    client, tmp_path, monkeypatch, isolated_python, active, missing,
+    client, tmp_path, tmp_path_factory, monkeypatch, isolated_python, active, missing,
 ):
     from pm.environments import install_state_dir, selected_venv
     from pm.store import tree_digest
@@ -55,6 +55,9 @@ def test_staged_plugin_publication_uses_installed_identity_and_local_dependencie
     from pm import paths
 
     worker_toolchain(client, monkeypatch, isolated_python)
+    # Leave room for uv's wheel metadata under the Windows path limit.
+    home = tmp_path_factory.mktemp("pub") / "home"
+    monkeypatch.setenv("BEAM_HOME", str(home))
     project = tmp_path / "project"
     project.mkdir()
     monkeypatch.setattr(paths, "repo_root", lambda: project)
@@ -62,7 +65,6 @@ def test_staged_plugin_publication_uses_installed_identity_and_local_dependencie
         '[project]\nname="publication-core"\nversion="1"\nrequires-python=">=3.11"\n'
         '[tool.uv]\npackage=false\n')
     client.lock_project(project, offline=True, explicit=True)
-    home = tmp_path / "home"
     target = home / "plugins" / "example"
     target.mkdir(parents=True)
     (home / "config.yaml").write_text('plugins:\n  enabled: ' + ('[example]' if active else '[]') + '\n')

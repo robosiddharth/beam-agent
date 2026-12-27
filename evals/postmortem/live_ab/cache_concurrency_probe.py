@@ -98,10 +98,25 @@ class _Ctx:
     def __exit__(self, *a): return self.mgr.__exit__(*a)
     def __getattr__(self, n): return getattr(self.mgr, n)
 
+def _request_record(msgs, system, kw):
+    import re
+
+    def fingerprint(value):
+        return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode()).hexdigest()[:10]
+
+    content = msgs[0].get("content") if msgs else ""
+    if not isinstance(content, str):
+        content = "".join(b.get("text", "") for b in (content or []) if isinstance(b, dict))
+    match = re.search(r"\[probe-session (\d+)\]", content)
+    return dict(worker=int(match.group(1)) if match else None, call=len(msgs),
+                t_start=time.time(), model=kw.get("model"), n_msgs=len(msgs),
+                system_sha=fingerprint(system), tools_sha=fingerprint(kw.get("tools")),
+                msg_shas=[fingerprint(message) for message in msgs])
+
+
 def patched_stream(self, **kw):
     msgs = kw.get("messages") or []
-    rec = dict(worker=int(m.group(1)) if m else None, call=len(msgs), t_start=time.time(), model=kw.get("model"),
-               n_msgs=len(msgs), system_sha=sys_sha, tools_sha=tools_sha, msg_shas=msg_shas)
+    rec = _request_record(msgs, kw.get("system"), kw)
     if SETTLE_S > 0 and len(msgs) > 1:
         time.sleep(SETTLE_S); rec["settle_s"] = SETTLE_S
     return _Ctx(_orig_stream(self, **kw), rec)
@@ -130,15 +145,10 @@ class _OAStream:
     def __getattr__(self, n): return getattr(self.inner, n)
 def patched_create(self, *a, **kw):
     msgs = kw.get("messages") or []
-    import re as _re
     sysm = next((m for m in msgs if m.get("role") == "system"), None)
     nonsys = [m for m in msgs if m.get("role") != "system"]
-    f0 = nonsys[0] if nonsys else {}
-    ftxt = f0.get("content") if isinstance(f0.get("content"), str) else "".join(b.get("text", "") for b in (f0.get("content") or []) if isinstance(b, dict))
-    m = _re.search(r"\[probe-session (\d+)\]", ftxt or "")
-    sha = lambda o: hashlib.sha256(json.dumps(o, sort_keys=True, default=str).encode()).hexdigest()[:10]
-    rec = dict(worker=int(m.group(1)) if m else None, call=len(nonsys), t_start=time.time(), model=kw.get("model"), n_msgs=len(nonsys),
-               system_sha=sha(sysm), tools_sha=sha(kw.get("tools")), msg_shas=[sha(x) for x in nonsys], extra_body=kw.get("extra_body"))
+    rec = _request_record(nonsys, sysm, kw)
+    rec["extra_body"] = kw.get("extra_body")
     if SETTLE_S > 0 and len(nonsys) > 1: time.sleep(SETTLE_S); rec["settle_s"] = SETTLE_S
     if kw.get("stream"):
         kw["stream_options"] = {**(kw.get("stream_options") or {}), "include_usage": True}
@@ -175,9 +185,16 @@ def creds():
     if PROVIDER == "anthropic":
         key = ARGS.api_key or os.environ.get("ANTHROPIC_API_KEY") or sys.exit("ANTHROPIC_API_KEY or --api-key required")
         return dict(api_key=key, base_url="https://api.anthropic.com", provider="anthropic")
-    from beam_cli.auth_beam import resolve_beam_runtime_credentials
+    try:
+        from beam_cli.auth_beam import resolve_beam_runtime_credentials
+    except ModuleNotFoundError as exc:
+        if exc.name != "beam_cli.auth_beam":
+            raise
+        raise SystemExit("This checkout retired Beam authentication. Choose openrouter or anthropic.") from None
     c = resolve_beam_runtime_credentials()
-    return dict(api_key=c["api_key"], base_url=c.get("base_url") or "https://inference-api./v1", provider="beam")
+    if not c.get("base_url"):
+        raise SystemExit("Beam credentials did not provide an API address.")
+    return dict(api_key=c["api_key"], base_url=c["base_url"], provider="beam")
 CRED = creds()
 WORKDIR = tempfile.mkdtemp(prefix="cacheprobe-")
 # seed ~35K tokens of file content so the loop's context grows fast and realistically (tool results, not user text)
