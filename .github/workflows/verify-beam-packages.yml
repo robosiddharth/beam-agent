@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
           persist-credentials: false
-          ref: 5bbd325f05a2548aee8636816785d42d280f41e9
+          ref: 7f750938dd231cf280a603132f366041dd40020c
       - run: |
           python3 scripts/ci/check_profile_archive_boundary.py
           python3 scripts/write_install_stamp.py --output install-stamp.json --distribution docker --update-mechanism external --source ci --commit "$(git rev-parse HEAD)"
@@ -44,4 +44,4 @@ jobs:
           extras: '[]'
           test-environment: 'true'
       - shell: bash
-        run: bash scripts/run_tests.sh tests/scripts/desktop_update/test_desktop_update_windows_commit_outcome.py -j 1 --file-retries 0
+        run: bash scripts/run_tests.sh tests/scripts/desktop_update/test_desktop_update_windows_commit_outcome.py -j 1 --file-retries 0 --file-timeout 900
