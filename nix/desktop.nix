@@ -92,6 +92,12 @@ let
     ];
     pname = "beam-desktop-renderer";
 
+    # The modifier shortcut helper otherwise silently drops out of Linux builds.
+    buildInputs = lib.optionals stdenv.hostPlatform.isLinux [
+      pkgs.libx11
+      pkgs.libxi
+    ];
+
     doCheck = true;
 
     buildPhase = ''
@@ -135,6 +141,9 @@ let
       pushd apps/desktop
 
         node scripts/assert-dist-built.mjs
+        ${lib.optionalString stdenv.hostPlatform.isLinux ''
+          test -x ./dist/native/linux-${targetArch}/hud-modifier-monitor
+        ''}
 
         # validate staged node-pty native binary is present.
         STAGED_PTY_NODE="./dist/node_modules/node-pty/build/Release/pty.node"

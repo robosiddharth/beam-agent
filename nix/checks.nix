@@ -711,8 +711,8 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
                 !lib.hasInfix "bin/beam gateway" (execOf "beam-agent")
               ) "gateway unit does not run `beam gateway`: ${execOf "beam-agent"}"
               ++ lib.optional (
-                !lib.hasInfix "bin/beam dashboard" (execOf "beam-backend")
-              ) "backend unit does not run `beam dashboard`: ${execOf "beam-backend"}"
+                !lib.hasInfix "bin/beam serve" (execOf "beam-backend")
+              ) "legacy dashboard mode must launch `beam serve`: ${execOf "beam-backend"}"
               ++ lib.optional (
                 units.beam-agent.environment.BEAM_HOME != units.beam-backend.environment.BEAM_HOME
               ) "gateway and backend must share one BEAM_HOME"
@@ -815,8 +815,8 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
                 "the interface launcher must poll backend.interfaceName"
               ++ lib.optional (!lib.hasInfix "_timeout=30" interfaceScript)
                 "the launcher must use backend.waitTimeout"
-              ++ lib.optional (!lib.hasInfix "bin/beam dashboard" interfaceScript)
-                "the launcher must keep backend.mode"
+              ++ lib.optional (!lib.hasInfix "bin/beam serve" interfaceScript)
+                "the launcher must resolve the legacy dashboard mode to serve"
 
               # The assertions reject what cannot work.
               ++

@@ -499,14 +499,8 @@ let
         description = "The systemd RestartSec= value. Darwin does not use this option.";
       };
 
-      # ── The backend: `beam serve` or `beam dashboard` ──────────────
-      # `beam serve` and `beam dashboard` are the same entry point,
-      # beam_cli.main:cmd_dashboard, with one flag of difference. serve runs
-      # without a user interface. dashboard also serves the web application.
-      # Both give the /api/ws and /api/pty sockets that Beam Desktop
-      # connects to. They are one process, and you can run only one of them.
-      # Thus this option is an enum and not two booleans.
-      #
+      # Keep the legacy dashboard setting for existing configurations.
+      # The desktop backend is the only HTTP service shipped by Beam.
       # The backend does not run the messaging gateway. web_server.py only
       # controls an external gateway, with `beam gateway restart`. It does
       # not contain a gateway.
@@ -525,10 +519,8 @@ let
             - "serve"     — the backend without a user interface. It gives
                             the /api/ws and /api/pty sockets that Beam
                             Desktop connects to.
-            - "dashboard" — all that "serve" gives, and the browser admin
-                            panel on the same port
-
-            "dashboard" contains all of "serve".
+            - "dashboard" — legacy alias for "serve". The browser admin
+                            panel has been retired.
           '';
         };
 
@@ -539,7 +531,7 @@ let
             The address that the backend binds to.
 
             An address other than loopback starts the authentication gate of
-            the dashboard. You must then configure credentials, or a client
+            the backend. You must then configure credentials, or a client
             cannot connect. The server also refuses each request with a Host
             header that is different from the address that the server bound
             to. This is a defence against DNS rebinding. Bind to the name or
@@ -924,7 +916,7 @@ let
     cfg: host:
     [
       "${effectivePackage cfg}/bin/beam"
-      cfg.backend.mode
+      "serve"
       "--host"
       host
       "--port"
@@ -1051,12 +1043,7 @@ let
     else
       [ "${backendLauncher { inherit pkgs cfg; }}" ];
 
-  backendDescription =
-    cfg:
-    if cfg.backend.mode == "dashboard" then
-      "Beam AI Agent web dashboard and desktop backend"
-    else
-      "Beam AI Agent backend for Beam Desktop";
+  backendDescription = _cfg: "Beam AI Agent backend for Beam Desktop";
 
   # The environment that each Beam process needs, from either module.
   #

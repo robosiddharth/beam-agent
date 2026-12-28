@@ -610,7 +610,7 @@
             };
           })
 
-          # ── The backend: beam serve or beam dashboard ─────────────────
+          # ── The backend: beam serve (including legacy dashboard mode) ─────────────────
           # This is a different process from the gateway. Both use one
           # BEAM_HOME.
           (lib.mkIf (!cfg.container.enable && cfg.backend.mode != "none") {
