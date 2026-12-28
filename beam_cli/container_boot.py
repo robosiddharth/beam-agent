@@ -94,7 +94,7 @@ def reconcile_profile_gateways(
     so it is what ``beam gateway start`` (no ``-p``) targets.
 
     Without it, bare ``beam gateway start`` inside the container would land on ``s6-svc -u
-    /run/service/gateway-default`` → uncaught ``CalledProcessError`` → traceback to the user (PR #30136
+    /run/beam-gateways/gateway-default`` → uncaught ``CalledProcessError`` → traceback to the user (PR #30136
     review).
     """
     actions: list[ReconcileAction] = []
@@ -362,7 +362,8 @@ def main() -> int:
         return 0
 
     beam_home = Path(os.environ.get("BEAM_HOME", "/opt/data"))
-    scandir = Path(os.environ.get("S6_PROFILE_GATEWAY_SCANDIR", "/run/service"))
+    from beam_cli.service_manager import S6_DYNAMIC_SCANDIR
+    scandir = Path(os.environ.get("S6_PROFILE_GATEWAY_SCANDIR", S6_DYNAMIC_SCANDIR))
     actions = reconcile_profile_gateways(beam_home=beam_home, scandir=scandir)
     folded = [a.profile for a in actions if a.profile != "default" and a.folded_into_root]
     if folded:

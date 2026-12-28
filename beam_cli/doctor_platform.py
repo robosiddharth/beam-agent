@@ -181,19 +181,18 @@ def _report_database_journal_modes(beam_home: Path | None = None, version_info: 
 
 
 def _check_s6_supervision(issues: list[str]) -> None:
-    """Under our s6 /init, report static services and the ONE host gateway slot; no-op elsewhere.
+    """Under our s6 /init, report the profile supervisor and the ONE host gateway slot; no-op elsewhere.
     Counterpart to :func:`_check_gateway_service_linger` (systemd-on-host)."""
     try:
-        from beam_cli.service_manager import S6ServiceManager, detect_service_manager
+        from beam_cli.service_manager import S6_DYNAMIC_SCANDIR, S6ServiceManager, detect_service_manager
     except Exception:
         return
     if detect_service_manager() != "s6":
         return
     _section("s6 Supervision")
     mgr = S6ServiceManager()
-    for static in ("main-beam", "dashboard"):  # s6-rc symlinks under /run/service/, same s6-svstat probe
-        up = mgr.is_running(static)
-        (check_ok if up else check_info)(f"{static}: up" if up else f"{static}: down (expected if not enabled via env)")
+    if (S6_DYNAMIC_SCANDIR / ".s6-svscan" / "control").is_fifo():
+        check_info("Beam gateway supervisor is configured")
     _report_host_gateway_slot(mgr, issues)
 
 
@@ -416,7 +415,6 @@ def _staged_venv_dir() -> Path | None:
     doctor must not read an empty directory as staged dependencies.
     """
     try:
-        import pm
         from pm.packages import Venv
 
         venv_dir = Venv().venv_dir()

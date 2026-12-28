@@ -112,6 +112,7 @@ def test_doctor_raises_an_issue_when_nothing_owns_the_gateway_role(served_host, 
     assert any("gateway start" in i for i in issues), "the outage state produced no remediation"
 
 
+@pytest.mark.platforms("linux")
 @pytest.mark.parametrize("xdg", [False, True])
 def test_doctor_checks_host_unit_linger_under_a_served_profile(served_host, tmp_path, capsys, monkeypatch, xdg):
     from beam_cli import doctor_platform
@@ -127,7 +128,6 @@ def test_doctor_checks_host_unit_linger_under_a_served_profile(served_host, tmp_
         monkeypatch.setenv("XDG_CONFIG_HOME", str(config_home))
     else:
         monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
-    monkeypatch.setattr("beam_cli.gateway.is_linux", lambda: True)
     monkeypatch.setattr("beam_cli.service_manager.detect_service_manager", lambda: "systemd")
     monkeypatch.setattr("beam_cli.gateway.get_systemd_linger_status", lambda *a, **k: (False, "off"))
 

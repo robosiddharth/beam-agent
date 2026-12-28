@@ -222,9 +222,8 @@ def get_service_manager() -> ServiceManager:
 # /etc/s6-overlay/s6-rc.d/ as part of the image and are NOT managed here.
 # ---------------------------------------------------------------------------
 
-# s6-overlay's dynamic scandir (tmpfs) that s6-svscan watches; writes here trigger supervision
-# on the next rescan.
-S6_DYNAMIC_SCANDIR = Path("/run/service")
+# The unprivileged main-beam scanner owns dynamic gateways separately from PID 1.
+S6_DYNAMIC_SCANDIR = Path("/run/beam-gateways")
 S6_SERVICE_PREFIX = "gateway-"
 
 
@@ -277,7 +276,7 @@ def register_unregistered_profile_gateway(mgr: ServiceManager, profile: str) -> 
 
     `beam profile create` can only register a slot when it runs inside the container; created
     from the host against a bind-mounted home, the directory lands where the container reads it
-    but no ``/run/service/gateway-<name>`` exists, and the boot reconciler only notices on the
+    but no ``/run/beam-gateways/gateway-<name>`` exists, and the boot reconciler only notices on the
     next container restart. Returns False without touching anything unless the directory carries
     ``SOUL.md`` — the reconciler's own "real profile" marker — so a mistyped ``-p`` name cannot
     mint a phantom slot. ``start_now=False``: the caller's ordinary ``start`` stays the single
@@ -307,7 +306,7 @@ def _s6_run(cmd: str, *args: str, timeout: float = 5, check: bool = False):
 
 
 # UID/GID of the in-image ``beam`` user; hardcoded to match what ``stage2-hook.sh`` enforces
-# (tests/docker/test_uid_remap.py). s6-supervise starts as root and drops via ``s6-setuidgid``.
+# (tests/docker/test_uid_remap.py). main-beam drops privileges before supervising gateways.
 _BEAM_UID = 10000
 _BEAM_GID = 10000
 
@@ -441,7 +440,7 @@ class S6ServiceManager:
         stack.
         """
         lines = [
-            "#!/command/with-contenv sh",
+            "#!/bin/sh",
             "# shellcheck shell=sh",
             "set -e",
             "export HOME=/opt/data",
@@ -488,7 +487,7 @@ class S6ServiceManager:
         from gateway.restart import GATEWAY_FATAL_CONFIG_EXIT_CODE
         code = GATEWAY_FATAL_CONFIG_EXIT_CODE
         return (
-            "#!/command/with-contenv sh\n"
+            "#!/bin/sh\n"
             "# shellcheck shell=sh\n"
             "# $1 = exit code from the run script.\n"
             f"# Exit {code} (EX_CONFIG) = fatal config error — don't restart.\n"
@@ -509,7 +508,7 @@ class S6ServiceManager:
         ``1`` and the log dir rather than before ``1``."""
         prof = shlex.quote(profile)
         return (
-            f"#!/command/with-contenv sh\n"
+            f"#!/bin/sh\n"
             f"# shellcheck shell=sh\n"
             f': "${{BEAM_HOME:=/opt/data}}"\n'
             f'log_dir="$BEAM_HOME/logs/gateways/{prof}"\n'
