@@ -6,27 +6,94 @@ on:
 permissions:
   contents: read
 jobs:
-  nix:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+  bundle:
+    name: bundle ${{ matrix.target.label }}
+    runs-on: ${{ matrix.target.runner }}
+    # Leave time for setup, cache saves and smoke tests around the wheel build.
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - label: linux-x64
+            runner: ubuntu-24.04
+          - label: linux-arm64
+            runner: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+      - name: Confirm native processor matches the package
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target.label }}
+        run: |
+          case "$TARGET:$RUNNER_ARCH" in
+            *-arm64:ARM64|*-x64:X64) ;;
+            *) echo "::error::Cannot verify $TARGET on $RUNNER_ARCH"; exit 1 ;;
+          esac
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
-          persist-credentials: false
-          ref: 33b617a6049903cd8dada89473e7b1b78cc15fb3
-      - uses: cachix/install-nix-action@630ae543ea3a38a9a4166f03376c02c50f408342
-      - run: nix flake check . --print-build-logs --keep-going
+          # Default to the exact candidate commit (github.sha); inputs.ref
+          # remains an escape hatch for a focused manual reproduction.
+          ref: 17947b8610c436c8f22252ba05e30f5017210fe5
+          fetch-tags: true
 
-  setup:
-    runs-on: windows-11-arm
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+      # The bootstrap scripts need Python >= 3.11 (tomllib). Larger runners
+      # (ubuntu-latest-32-*) are provisioned with ubuntu-22.04 images whose
+      # system python3 is 3.10, so pin the bootstrap interpreter instead of
+      # trusting the image.
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-pm
+          python-version: "3.13"
+
+      - name: Restore native dependency candidates
+        id: native-cache
+        uses: ./.github/actions/desktop-build-cache
         with:
-          extras: '[]'
-          test-environment: 'true'
-      - shell: bash
-        run: bash scripts/run_tests.sh tests/beam_cli/test_setup_pin_values.py tests/scripts/test_powershell_script_syntax.py -j 2
+          phase: restore
+          source: ${{ github.workspace }}
+          work: ${{ runner.temp }}/payload-job
+          cache: ${{ runner.temp }}/payload-inputs
+          producer: payload-test
+
+      - name: Prepare native payload dependencies
+        id: prepare
+        shell: bash
+        env:
+          PAYLOAD_WORK: ${{ runner.temp }}/payload-job
+          PAYLOAD_CACHE: ${{ runner.temp }}/payload-inputs
+          PYTHONUTF8: '1'
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then bootstrap=python; else bootstrap=python3; fi
+          "$bootstrap" -S -B scripts/bundles/native_build.py --prepare-only \
+            --source "$GITHUB_WORKSPACE" --work "$PAYLOAD_WORK" --cache "$PAYLOAD_CACHE" \
+            --out "$GITHUB_WORKSPACE/build/agent-payload" --ref HEAD
+
+      # PRs can restore candidates but never gain a cache-writing lane here.
+      - name: Save native dependency candidates before assembly
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && (inputs.ref == '' || inputs.ref == github.sha) }}
+        uses: ./.github/actions/desktop-build-cache
+        with:
+          phase: save
+          source: ${{ github.workspace }}
+          work: ${{ runner.temp }}/payload-job
+          cache: ${{ runner.temp }}/payload-inputs
+          producer: payload-test
+          key: ${{ steps.native-cache.outputs.cache-key }}
+
+      - name: Assemble the prepared payload without dependency acquisition
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then bootstrap=python; else bootstrap=python3; fi
+          "$bootstrap" -S -B scripts/bundles/native_build.py \
+            --prepared "$GITHUB_WORKSPACE/build/agent-payload.prepared.json"
+
+      # The generated command must survive relocation without checkout env/cwd.
+      - name: Smoke test the relocated payload (network disabled)
+        if: startsWith(matrix.target.label, 'linux-')
+        shell: bash
+        run: sudo --preserve-env=PATH unshare --net bash scripts/smoke-payload.sh build/agent-payload
+
+      - name: Smoke test the relocated payload (native launchers)
+        if: ${{ !startsWith(matrix.target.label, 'linux-') }}
+        shell: bash
+        run: bash scripts/smoke-payload.sh build/agent-payload
+
