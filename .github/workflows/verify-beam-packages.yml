@@ -13,24 +13,22 @@ jobs:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
           persist-credentials: false
-          ref: 173e5538a6ed263b16a606bbd9cb5b1348a011f2
+          ref: fabd625c1ebe06f7c9e6a5869184d0fb0460aa88
       - run: |
           python3 scripts/ci/check_profile_archive_boundary.py
           python3 scripts/write_install_stamp.py --output install-stamp.json --distribution docker --update-mechanism external --source ci --commit "$(git rev-parse HEAD)"
           docker build -t beam-local-check .
           docker run --rm --network none beam-local-check --version
 
-  sandbox:
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-24.04, ubuntu-24.04-arm]
-    steps:
-      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+      - run: mv install-stamp.json "$RUNNER_TEMP/install-stamp.json"
+      - uses: ./.github/actions/setup-pm
         with:
-          persist-credentials: false
-          ref: 173e5538a6ed263b16a606bbd9cb5b1348a011f2
-      - run: docker build -f docker/sandbox-desktop.Dockerfile -t beam-sandbox:check .
-      - run: bash docker/sandbox-desktop-smoke.sh beam-sandbox:check
+          extras: '[]'
+          test-environment: 'true'
+          prune-python-cache: true
+      - run: mv "$RUNNER_TEMP/install-stamp.json" install-stamp.json
+      - env:
+          BEAM_TEST_IMAGE: beam-local-check
+          OPENROUTER_API_KEY: ""
+          OPENAI_API_KEY: ""
+        run: BEAM_TEST_WORKERS=$(nproc) bash scripts/run_tests.sh tests/docker/
