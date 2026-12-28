@@ -990,6 +990,16 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
               };
             };
             sentinel = "--beam-nix-argv-probe";
+            desktopCfg = cfgFor "serve";
+            desktopService = common.backendArgv {
+              inherit pkgs;
+              cfg = desktopCfg // {
+                backend = desktopCfg.backend // {
+                  port = 0;
+                  sessionTokenFile = "session-token";
+                };
+              };
+            };
             probe = argv: lib.escapeShellArgs (argv ++ [ sentinel ]);
           in
           pkgs.runCommand "beam-service-argv" { } ''
@@ -1022,6 +1032,22 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
             check "serve"     ${probe (common.backendArgv { inherit pkgs; cfg = cfgFor "serve"; })}
             check "dashboard" ${probe (common.backendArgv { inherit pkgs; cfg = cfgFor "dashboard"; })}
 
+            # Parsing succeeds even when the backend would reject its launch context.
+            export BEAM_HOME="$HOME/beam"
+            umask 077
+            ${pkgs.python3}/bin/python3 -c 'import secrets; print(secrets.token_hex(32))' > session-token
+            ${lib.escapeShellArgs desktopService} >backend.log 2>&1 &
+            backend=$!
+            trap 'kill "$backend" 2>/dev/null || true' EXIT
+            for attempt in {1..90}; do
+              grep -q 'BEAM_BACKEND_READY port=' backend.log && break
+              kill -0 "$backend" 2>/dev/null || break
+              sleep 1
+            done
+            grep -q 'BEAM_BACKEND_READY port=' backend.log || { cat backend.log; exit 1; }
+            kill "$backend"
+            wait "$backend" || true
+            trap - EXIT
             mkdir -p $out
             echo "ok" > $out/result
           '';

@@ -632,8 +632,8 @@ let
             value, so the application reaches this backend and starts no
             second one.
 
-            Without this option the backend makes a new token at each start,
-            which no other process can know.
+            Set this option for a managed Desktop backend. Without a shared
+            token Desktop starts and manages its own private backend instead.
 
             CAUTION: The file must hold the raw token and nothing else. Give
             it mode 0600. Do not use a Nix path literal, because that copies
@@ -968,6 +968,8 @@ let
             echo "beam-backend: the session token file '$_token_file' is empty. The unit stops." >&2
             exit 1
           fi
+          # Match Desktop's launch contract only after reading its shared credential.
+          export BEAM_DESKTOP=1
         ''}
         ${
           if cfg.backend.waitFor == null then
