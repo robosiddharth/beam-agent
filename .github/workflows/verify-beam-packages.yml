@@ -6,15 +6,31 @@ on:
 permissions:
   contents: read
 jobs:
-  nix:
+  docker:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
           persist-credentials: false
-          ref: 606fcf60ce5b0086ab2f3b7a80629e3fbaa411ea
-      - uses: cachix/install-nix-action@630ae543ea3a38a9a4166f03376c02c50f408342
-      - run: nix flake check . --print-build-logs --keep-going
+          ref: 173e5538a6ed263b16a606bbd9cb5b1348a011f2
+      - run: |
+          python3 scripts/ci/check_profile_archive_boundary.py
+          python3 scripts/write_install_stamp.py --output install-stamp.json --distribution docker --update-mechanism external --source ci --commit "$(git rev-parse HEAD)"
+          docker build -t beam-local-check .
+          docker run --rm --network none beam-local-check --version
 
-
+  sandbox:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+        with:
+          persist-credentials: false
+          ref: 173e5538a6ed263b16a606bbd9cb5b1348a011f2
+      - run: docker build -f docker/sandbox-desktop.Dockerfile -t beam-sandbox:check .
+      - run: bash docker/sandbox-desktop-smoke.sh beam-sandbox:check
