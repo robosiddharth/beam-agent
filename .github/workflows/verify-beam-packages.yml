@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
           persist-credentials: false
-          ref: 0d74244212cc8f61acdb822130c4a0ecb689308d
+          ref: 6042d66db73b618a2cf6b8405aa17c371772bbbd
       - uses: cachix/install-nix-action@630ae543ea3a38a9a4166f03376c02c50f408342
       - run: nix flake check . --print-build-logs
   catalog:
@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
           persist-credentials: false
-          ref: 0d74244212cc8f61acdb822130c4a0ecb689308d
+          ref: 6042d66db73b618a2cf6b8405aa17c371772bbbd
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
         with:
           python-version: "3.11"
@@ -38,10 +38,15 @@ jobs:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
           persist-credentials: false
-          ref: 0d74244212cc8f61acdb822130c4a0ecb689308d
+          ref: 6042d66db73b618a2cf6b8405aa17c371772bbbd
       - run: |
           python3 scripts/ci/check_profile_archive_boundary.py
           python3 scripts/write_install_stamp.py --output install-stamp.json --distribution docker --update-mechanism external --source ci --commit "$(git rev-parse HEAD)"
           docker build -t beam-local-check .
           docker run --rm --network none beam-local-check --version
 
+  native-tests:
+    uses: ./.github/workflows/tests-os.yml
+    with:
+      e2e: false
+      e2e_upgrade: false
