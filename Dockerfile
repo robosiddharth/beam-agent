@@ -299,7 +299,7 @@ COPY package.json package-lock.json ./
 COPY apps/shared/ apps/shared/
 COPY scripts/build/node-deps.mjs scripts/build/node-deps.mjs
 ENV npm_config_install_links=false
-RUN node scripts/build/node-deps.mjs --source /opt/beam
+RUN node scripts/build/node-deps.mjs --source /opt/beam --workspace apps/shared
 
 FROM python_deps AS runtime
 # Standalone TypeScript linting is a runtime feature; Vite/esbuild are not.
