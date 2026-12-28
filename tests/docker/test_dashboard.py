@@ -77,9 +77,11 @@ except urllib.error.HTTPError as h:
         else:
             last_err = f"rc={r.returncode} stderr={r.stderr!r}"
         time.sleep(0.5)
+    logs = subprocess.run(["docker", "logs", "--tail", "30", container], capture_output=True,
+                          text=True, timeout=10, check=False)
     raise AssertionError(
         f"Probe of {path} never returned HTTP within {deadline_s}s; "
-        f"last error: {last_err}"
+        f"last error: {last_err}\n{logs.stderr}"
     )
 
 
@@ -87,6 +89,7 @@ def test_serve_auth_gate_on_non_loopback_bind(built_image: str, container_name: 
     # No port is published. Probe the real server from inside the isolated container.
     subprocess.run([
         "docker", "run", "-d", "--network", "none", "--name", container_name,
+        "-e", "BEAM_DESKTOP=1", "-e", "BEAM_DASHBOARD_SESSION_TOKEN=" + secrets.token_hex(32),
         "-e", "BEAM_DASHBOARD_BASIC_AUTH_USERNAME=test",
         "-e", "BEAM_DASHBOARD_BASIC_AUTH_PASSWORD=" + secrets.token_urlsafe(32),
         built_image, "serve", "--host", "0.0.0.0",
@@ -104,7 +107,8 @@ def test_serve_auth_gate_on_non_loopback_bind(built_image: str, container_name: 
 def test_insecure_flag_cannot_bypass_required_auth(built_image: str) -> None:
     result = subprocess.run([
         "docker", "run", "--rm", "--network", "none",
+        "-e", "BEAM_DESKTOP=1", "-e", "BEAM_DASHBOARD_SESSION_TOKEN=" + secrets.token_hex(32),
         "-e", "BEAM_DASHBOARD_INSECURE=1", built_image, "serve", "--host", "0.0.0.0", "--insecure",
     ], capture_output=True, text=True, timeout=90, check=False)
     assert result.returncode != 0
-    assert "Configure an auth provider" in result.stderr + result.stdout, result
+    assert "Configure an auth provider" in result.stderr + result.stdout, result.stderr
