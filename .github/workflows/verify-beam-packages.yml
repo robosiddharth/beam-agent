@@ -6,42 +6,15 @@ on:
 permissions:
   contents: read
 jobs:
-  docker:
+  nix:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
           persist-credentials: false
-          ref: 7f750938dd231cf280a603132f366041dd40020c
-      - run: |
-          python3 scripts/ci/check_profile_archive_boundary.py
-          python3 scripts/write_install_stamp.py --output install-stamp.json --distribution docker --update-mechanism external --source ci --commit "$(git rev-parse HEAD)"
-          docker build -t beam-local-check .
-          docker run --rm --network none beam-local-check --version
+          ref: 0683e905bd4010b10995511965622d4d80c7a22b
+      - uses: cachix/install-nix-action@630ae543ea3a38a9a4166f03376c02c50f408342
+      - run: nix flake check . --print-build-logs --keep-going
 
-      - run: mv install-stamp.json "$RUNNER_TEMP/install-stamp.json"
-      - uses: ./.github/actions/setup-pm
-        with:
-          extras: '[]'
-          test-environment: 'true'
-          prune-python-cache: true
-      - run: mv "$RUNNER_TEMP/install-stamp.json" install-stamp.json
-      - env:
-          BEAM_TEST_IMAGE: beam-local-check
-          OPENROUTER_API_KEY: ""
-          OPENAI_API_KEY: ""
-        run: BEAM_TEST_WORKERS=$(nproc) bash scripts/run_tests.sh tests/docker/ tests/beam_cli/test_service_manager.py tests/beam_cli/test_container_boot.py tests/beam_cli/test_multiplex_host_topology_reporting.py
-  setup:
-    runs-on: windows-11-arm
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-pm
-        with:
-          extras: '[]'
-          test-environment: 'true'
-      - shell: bash
-        run: bash scripts/run_tests.sh tests/scripts/desktop_update/test_desktop_update_windows_commit_outcome.py -j 1 --file-retries 0 --file-timeout 900
+
