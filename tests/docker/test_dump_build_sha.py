@@ -1,23 +1,4 @@
-"""Regression test: ``beam dump`` reports a real git SHA inside the container.
-
-``.dockerignore`` excludes ``.git``, so ``git rev-parse HEAD`` fails inside
-the published image. CI writes ``install-stamp.json`` before ``docker build``
-(scripts/write_install_stamp.py) and it is COPY'd to the canonical
-``/opt/beam/install-stamp.json``. ``beam dump`` reads the
-commit from that stamp through ``beam_cli.version_info``.
-
-A local ``docker build`` (the ``built_image`` fixture in
-``tests/docker/conftest.py``) has no CI stamp — only the Dockerfile's
-distribution-only fallback, whose all-zero commit version_info skips. In
-that case ``beam dump`` falls back to ``(unknown)``.
-
-This test asserts both cases:
-
-* When the stamp exists in the image, ``beam dump`` must show the first 8
-  characters of its commit, not ``(unknown)``.
-* When the stamp is absent, ``beam dump`` must show ``(unknown)`` — a guard
-  against the helper inventing a SHA from another source.
-"""
+"""The installed runtime must identify the exact revision used for the Docker image."""
 from __future__ import annotations
 
 import json
@@ -25,33 +6,6 @@ import os
 from pathlib import Path
 import re
 import subprocess
-
-
-_VERSION_LINE = re.compile(r"^version:\s+(?P<rest>.+)$", re.MULTILINE)
-# The stamp-first version line is "X.Y.Z [<sha>] (YYYY-MM-DD)" — the sha
-# bracket may be followed by the build-date suffix.
-_SHA_BRACKET = re.compile(r"\[(?P<sha>[^\]]+)\]")
-
-
-def _run_dump(image: str) -> str:
-    """Return the stdout of ``docker run <image> dump``.
-
-    Relies on Docker's anonymous VOLUME for ``/opt/data`` (declared by the
-    Dockerfile) so the container's beam user (UID 10000) can bootstrap
-    its config.  Anonymous volumes are auto-cleaned by ``--rm``, so unlike
-    a host bind-mount we don't have to chown anything to UID 10000 (which
-    would break cleanup on non-root hosts).
-    """
-    r = subprocess.run(
-        ["docker", "run", "--rm", image, "dump"],
-        capture_output=True, text=True, timeout=120,
-        check=False,
-    )
-    assert r.returncode == 0, (
-        f"beam dump exited {r.returncode}: "
-        f"stderr={r.stderr[-1000:]!r}\nstdout={r.stdout[-1000:]!r}"
-    )
-    return r.stdout
 
 
 def _read_stamp_commit_from_image(image: str) -> str | None:
@@ -77,13 +31,7 @@ def _read_stamp_commit_from_image(image: str) -> str | None:
     return commit
 
 
-def test_dump_reports_stamp_commit_when_present(built_image: str) -> None:
-    """When the image carries an install stamp, dump must surface its commit.
-
-    Together with the smoke-test action (which exercises ``--help``), this
-    closes the regression loop for the missing-sha bug: any future change
-    that breaks the stamp -> dump pipeline will fail CI here.
-    """
+def test_runtime_reports_stamp_commit_when_present(built_image: str) -> None:
     stamped = _read_stamp_commit_from_image(built_image)
     # docker.yml writes this build input before building and testing the image.
     # Read the independent input: the canonical runner scrubs CI/GITHUB_SHA.
@@ -96,30 +44,11 @@ def test_dump_reports_stamp_commit_when_present(built_image: str) -> None:
         assert stamped == expected, "image lost or changed its build provenance"
     if stamped is not None:
         assert re.fullmatch(r"[0-9a-f]{40}", stamped), "malformed image stamp commit"
-    stdout = _run_dump(built_image)
-
-    match = _VERSION_LINE.search(stdout)
-    assert match, f"no `version:` line in dump output:\n{stdout[:2000]}"
-    sha_match = _SHA_BRACKET.search(match.group("rest"))
-    assert sha_match, (
-        f"`version:` line missing [<sha>] bracket: {match.group('rest')!r}"
-    )
-    reported = sha_match.group("sha")
-
-    if stamped is None:
-        # Local-build path: no stamp in the image. The fallback must stay
-        # '(unknown)' — a guard against the helper inventing a SHA.
-        assert reported == "(unknown)", (
-            f"expected '(unknown)' when no stamp is baked, got {reported!r}"
-        )
-        return
-
-    # CI path: the stamp exists. ``beam dump`` shows the first 8 chars.
-    assert reported != "(unknown)", (
-        "install stamp present in image but dump still reported "
-        f"'(unknown)' — the stamp fallback is broken. Stamp commit: {stamped!r}"
-    )
-    assert reported == stamped[:8], (
-        f"dump reported {reported!r} but the stamp commit is {stamped!r} "
-        f"(expected first 8 chars: {stamped[:8]!r})"
-    )
+    probe = subprocess.run([
+        "docker", "run", "--rm", "--network", "none", "--user", "beam",
+        "--entrypoint", "/opt/beam/.venv/bin/python", built_image, "-c",
+        "import json; from beam_cli.version_info import get_code_identity; print(json.dumps(get_code_identity()))",
+    ], capture_output=True, text=True, timeout=60, check=True)
+    identity = json.loads(probe.stdout)
+    assert identity["sha"] == stamped
+    assert identity["short_sha"] == (stamped[:8] if stamped else None)

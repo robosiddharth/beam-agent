@@ -3,7 +3,7 @@
 Converted from the former ``.github/actions/beam-smoke-test`` composite
 action.  These tests exercise the image's real ENTRYPOINT (``/init`` +
 ``main-wrapper.sh``) via ``docker run --rm <image> --help`` and
-``docker run --rm <image> dashboard --help`` to catch basic runtime
+``docker run --rm <image> serve --help`` to catch basic runtime
 regressions before publishing.
 
 The harness expects the ``built_image`` fixture from
@@ -39,26 +39,20 @@ def test_beam_help(built_image: str) -> None:
     )
 
 
-def test_dashboard_subcommand_present(built_image: str) -> None:
-    """``docker run --rm <image> dashboard --help`` must exit 0.
-
-    Regression guard for #9153: the ``dashboard`` subcommand was present
-    in source but missing from the published image.  If this fails,
-    something in the Dockerfile is excluding the dashboard subcommand
-    from the installed package.
-    """
+def test_serve_subcommand_present(built_image: str) -> None:
+    """A working server parser must expose its bind and port options."""
     r = subprocess.run(
-        ["docker", "run", "--rm", built_image, "dashboard", "--help"],
+        ["docker", "run", "--rm", built_image, "serve", "--help"],
         capture_output=True, text=True, timeout=60,
         check=False,
     )
     assert r.returncode == 0, (
-        f"beam dashboard --help failed (exit {r.returncode}): "
+        f"beam serve --help failed (exit {r.returncode}): "
         f"stdout={r.stdout[-2000:]!r} stderr={r.stderr[-2000:]!r}"
     )
     combined = (r.stdout + r.stderr).lower()
-    assert "dashboard" in combined or "usage" in combined, (
-        f"dashboard --help output unexpected: {combined[-2000:]!r}"
+    assert "--host" in combined and "--port" in combined, (
+        f"serve --help output unexpected: {combined[-2000:]!r}"
     )
 
 

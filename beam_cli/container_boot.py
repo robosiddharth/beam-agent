@@ -234,7 +234,7 @@ def _is_legacy_gateway_run_request(argv: Sequence[str]) -> bool:
 def _is_dashboard_container(argv: Sequence[str]) -> bool:
     """True when the container's command is the dashboard (which never supervises gateways)."""
     args = _strip_container_argv_prefix(argv)
-    return bool(args) and args[0] == "dashboard"
+    return bool(args) and args[0] in ("serve", "dashboard")
 
 
 def _read_desired_state(profile_dir: Path) -> str | None:
@@ -358,7 +358,7 @@ def main() -> int:
     # containers race to flock() the same s6-log files → "Resource busy" restart storm. Detected
     # from PID 1 argv, not an operator flag (a flag can be forgotten in a hand-written manifest).
     if _is_dashboard_container(_read_container_argv()):
-        print("reconcile: skipping (dashboard container — does not need per-profile gateways)")
+        print("reconcile: skipping (backend container — does not need per-profile gateways)")
         return 0
 
     beam_home = Path(os.environ.get("BEAM_HOME", "/opt/data"))

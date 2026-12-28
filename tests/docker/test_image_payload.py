@@ -29,14 +29,13 @@ print('PM interpreter and application dependencies load as beam')
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_dashboard_ships_generated_icon_without_build_environment(built_image: str) -> None:
+def test_headless_backend_ships_without_browser_build_environment(built_image: str) -> None:
     probe = """
 from pathlib import Path
-from PIL import Image
-
-with Image.open('/opt/beam/beam_cli/web_dist/favicon.ico') as image:
-    image.load()
-    assert image.width > 0 and image.height > 0
+from beam_cli.subcommands.dashboard import build_serve_parser
+args = build_serve_parser(cmd_dashboard=lambda _: None).parse_args([])
+assert args.headless_backend and args.no_open
+assert not Path('/opt/beam/beam_cli/web_dist/index.html').exists()
 assert not Path('/opt/beam/node_modules/vite').exists()
 assert not Path('/opt/beam/node_modules/esbuild').exists()
 assert Path('/opt/beam/node_modules/typescript/bin/tsc').is_file()

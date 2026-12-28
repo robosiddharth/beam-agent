@@ -254,7 +254,9 @@ def test_profiles_default_subdir_is_skipped_with_warning(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("command", ["dashboard", "serve"])
 def test_main_skips_reconcile_in_dashboard_container_s6v3(
+    command: str,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -283,7 +285,7 @@ def test_main_skips_reconcile_in_dashboard_container_s6v3(
             "/run/s6/basedir/scripts/rc.init",
             "top",
             "/opt/beam/docker/main-wrapper.sh",
-            "dashboard",
+            command,
             "--host",
             "0.0.0.0",
             "--port",

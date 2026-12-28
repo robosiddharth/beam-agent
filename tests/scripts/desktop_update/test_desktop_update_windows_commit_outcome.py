@@ -12,7 +12,6 @@ import json
 import os
 from pathlib import Path
 import subprocess
-import sys
 import time
 
 import pytest
@@ -152,33 +151,36 @@ def test_nonzero_exit_after_the_commit_point_is_installed_with_a_followup(tmp_pa
         assert (result['ok'], result['exit_code']) == (False, 130), result
 
 
-_TIMED_CHECKOUT_HOLDER = """
-import msvcrt, os, sys, time
-fd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT | os.O_BINARY, 0o644)
-os.lseek(fd, 1 << 20, os.SEEK_SET)
-msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)   # beam_cli/update_lock.py::_try_lock's byte
-time.sleep(float(sys.argv[2]))
-"""
-
-
 @pytest.mark.platforms('windows')
 def test_result_finished_at_is_stamped_after_the_r6_release_wait(tmp_path: Path) -> None:
-    # The relaunched Desktop drops a non-manual result whose finished_at is 30 minutes old; the
-    # R6 wait lasts up to 2 h. The result must carry the time the hand-off actually finished.
-    holders = []
+    import msvcrt
+    from concurrent.futures import ThreadPoolExecutor
+    from tests.waiting import wait_until
 
-    def hold_checkout(_home: Path, install: Path) -> None:
-        holders.append((subprocess.Popen([sys.executable, '-c', _TIMED_CHECKOUT_HOLDER,
-                                          str(install / '.beam-update.lock'), '25']), time.time() + 25))
-    try:
-        code, out, _, result, home = _handoff(tmp_path, '-NoGateway', prepare=hold_checkout)
-    finally:
-        for proc, _ in holders:
-            proc.kill(); proc.wait()
+    # Acquire before launching PowerShell. A fixed holder lifetime can expire
+    # before a busy runner reaches the checkout probe.
+    def release_after_probe(lock, log: Path) -> int:
+        with lock:
+            wait_until(lambda: log.exists() and b'keeping the update marker' in log.read_bytes(),
+                       timeout=120, interval=0.1, what='handoff waiting for checkout lock')
+            # Results have second precision. Cross a tick to catch a stale timestamp.
+            observed = int(time.time())
+            wait_until(lambda: int(time.time()) > observed, what='next timestamp')
+            return int(time.time())
+
+    def hold_checkout(home: Path, install: Path) -> None:
+        nonlocal released
+        lock = (install / '.beam-update.lock').open('w+b')
+        lock.seek(1 << 20)
+        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+        released = worker.submit(release_after_probe, lock, home / 'logs/desktop-update-handoff.log')
+
+    released = None
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        code, out, _, result, _ = _handoff(tmp_path, '-NoGateway', prepare=hold_checkout)
     assert code == 0, out
-    log = (home / 'logs/desktop-update-handoff.log').read_text(encoding='utf-8-sig')
-    assert 'keeping the update marker' in log, log
-    assert result['ok'] is True and result['finished_at'] >= int(holders[0][1]) - 1, result
+    assert released is not None
+    assert result['ok'] is True and result['finished_at'] >= released.result(), result
 
 
 @pytest.mark.platforms('windows')
