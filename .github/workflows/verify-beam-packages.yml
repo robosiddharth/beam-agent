@@ -6,18 +6,27 @@ on:
 permissions:
   contents: read
 jobs:
-  docker:
+  nix:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
           persist-credentials: false
-          ref: df1dcb7ac7279c4efad3f7a7e5941dbc4498ff7f
-      - run: |
-          python3 scripts/ci/check_profile_archive_boundary.py
-          python3 scripts/write_install_stamp.py --output install-stamp.json --distribution docker --update-mechanism external --source ci --commit "$(git rev-parse HEAD)"
-          docker build -t beam-local-check .
-          docker run --rm --network none beam-local-check --version
+          ref: 33b617a6049903cd8dada89473e7b1b78cc15fb3
+      - uses: cachix/install-nix-action@630ae543ea3a38a9a4166f03376c02c50f408342
+      - run: nix flake check . --print-build-logs --keep-going
 
-
+  setup:
+    runs-on: windows-11-arm
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pm
+        with:
+          extras: '[]'
+          test-environment: 'true'
+      - shell: bash
+        run: bash scripts/run_tests.sh tests/beam_cli/test_setup_pin_values.py tests/scripts/test_powershell_script_syntax.py -j 2
