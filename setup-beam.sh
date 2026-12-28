@@ -22,7 +22,18 @@ detect_target() {
   case "$os" in
     Linux) os="linux" ;;
     Darwin) os="darwin" ;;
-    MINGW*|MSYS*|CYGWIN*) os="win32" ;;
+    MINGW*|MSYS*|CYGWIN*)
+      os="win32"
+      # Git Bash may be x64 on Windows ARM. Match the installer's native target.
+      local machine
+      machine="$(MSYS2_ARG_CONV_EXCL='*' reg.exe query \
+        'HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' \
+        /v PROCESSOR_ARCHITECTURE 2>/dev/null | awk '$1 == "PROCESSOR_ARCHITECTURE" {print $NF}' | tr -d '\r')" || machine=""
+      case "${machine:-${PROCESSOR_ARCHITEW6432:-${PROCESSOR_ARCHITECTURE:-}}}" in
+        ARM64) arch="arm64" ;;
+        AMD64) arch="amd64" ;;
+      esac
+      ;;
     *) echo "unsupported OS: $os" >&2; return 1 ;;
   esac
   case "$arch" in

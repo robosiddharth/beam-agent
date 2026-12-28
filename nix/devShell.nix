@@ -23,9 +23,8 @@
     {
       devShells.default = pkgs.mkShell {
         packages = with pkgs; [
-          (pkgs.runCommand "beam" { } ''
-            mkdir -p $out/bin
-            install -Dm755 ${../beam} $out/bin/beam
+          (pkgs.writeShellScriptBin "beam" ''
+            exec "$BEAM_PYTHON" -m beam_cli.main "$@"
           '')
           self'.packages.sandbox
           uv

@@ -18,7 +18,11 @@ $uvVersion = "$($lock.packages.uv.version)"
 $pyVersionRaw = "$($lock.packages.python.version)"
 $pyPin = if ($pyVersionRaw -match '^(\d+\.\d+)') { $matches[1] } else { "3.14" }
 
-$arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64" -or $env:PROCESSOR_ARCHITEW6432 -eq "ARM64") { "arm64" } else { "x64" }
+$machineArch = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment' -ErrorAction SilentlyContinue).PROCESSOR_ARCHITECTURE
+if (-not $machineArch) {
+    $machineArch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
+}
+$arch = if ($machineArch -eq "ARM64") { "arm64" } else { "x64" }
 $beamHome = if ($env:BEAM_HOME) { $env:BEAM_HOME } else { Join-Path $env:LOCALAPPDATA "beam" }
 $runtimeDir = if ($env:BEAM_RUNTIME_DIR) { $env:BEAM_RUNTIME_DIR } else { Join-Path $beamHome "tools" }
 $uvExe = Join-Path $runtimeDir "uv-$uvVersion-win32-$arch\uv.exe"
