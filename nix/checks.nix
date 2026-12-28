@@ -1031,7 +1031,7 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
           set -e
           echo "=== Checking binaries ==="
           test -x ${beam-agent}/bin/beam || (echo "FAIL: beam binary missing"; exit 1)
-          test -x ${beam-agent}/bin/beam-agent || (echo "FAIL: beam-agent binary missing"; exit 1)
+          test -s ${beam-agent}/command-map.json || (echo "FAIL: command map missing"; exit 1)
           echo "PASS: All binaries present"
 
           echo "=== Checking version ==="
@@ -1065,9 +1065,11 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
           set -e
           export HOME=$(mktemp -d)
 
-          echo "=== Checking beam --help ==="
-          ${beam-agent}/bin/beam --help 2>&1 | grep -q "gateway" || (echo "FAIL: gateway subcommand missing"; exit 1)
-          ${beam-agent}/bin/beam --help 2>&1 | grep -q "config" || (echo "FAIL: config subcommand missing"; exit 1)
+          echo "=== Checking backend commands ==="
+          for command in gateway config serve; do
+            ${beam-agent}/bin/beam "$command" --help > "$TMPDIR/$command-help"
+            grep -q "$command" "$TMPDIR/$command-help"
+          done
           echo "PASS: All subcommands accessible"
 
           echo "=== All CLI checks passed ==="

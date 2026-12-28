@@ -1,9 +1,11 @@
 """Cold setup consumes lock values before executing any downloaded tool."""
+import hashlib
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
+import zipfile
 
 import pytest
 
@@ -58,3 +60,46 @@ def test_cold_setup_uses_exact_lock_values(tmp_path, missing_target, real_bash):
         assert f"pinned uv {uv_pin['version']} ({target})" in result.stdout
         assert f"pinned {artifact['sha256']})" in result.stderr
     assert not (checkout / ".env").exists()
+
+
+@pytest.mark.platforms("windows")
+@pytest.mark.parametrize("digest", ["valid", "missing", "wrong"])
+def test_powershell_setup_only_installs_verified_archive(tmp_path, digest):
+    """Exercise the real extraction path with a local, deliberately inert tool."""
+    root = tmp_path / "checkout"
+    (root / "pm").mkdir(parents=True)
+    shutil.copy2(ROOT / "setup-beam.ps1", root)
+    archive = tmp_path / "fixture.zip"
+    # whoami rejects both uv command lines without provisioning anything.
+    tool = (Path(os.environ["SystemRoot"]) / "System32" / "whoami.exe").read_bytes()
+    with zipfile.ZipFile(archive, "w") as package:
+        package.writestr("tools/uv.exe", tool)
+        package.writestr("tools/uvx.exe", tool)
+    target = current_target()
+    artifact = {"url": "https://fixture.invalid/uv.zip"}
+    if digest != "missing":
+        artifact["sha256"] = hashlib.sha256(archive.read_bytes()).hexdigest() if digest == "valid" else "0" * 64
+    packages = {"uv": {"version": "1", "artifacts": {target: artifact}}, "python": {"version": "3.14"}}
+    (root / "pm" / "lock.json").write_text(json.dumps({"packages": packages}), encoding="utf-8")
+    runtime = tmp_path / "runtime"
+    env = dict(os.environ, BEAM_HOME=str(tmp_path / "profile"), BEAM_RUNTIME_DIR=str(runtime),
+               PROBE_DOWNLOAD=str(archive), TEMP=str(tmp_path), TMP=str(tmp_path))
+    command = r"""
+    function Invoke-WebRequest {
+        param($Uri, $OutFile, [switch]$UseBasicParsing)
+        [IO.File]::Copy($env:PROBE_DOWNLOAD, $OutFile)
+    }
+    & .\setup-beam.ps1 -RuntimeOnly
+    """
+    result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
+                            cwd=root, env=env, capture_output=True, timeout=45, check=False)
+    installed = runtime / f"uv-1-{target}"
+    assert result.returncode != 0
+    if digest == "valid":
+        for name in ("uv.exe", "uvx.exe"):
+            assert (installed / name).is_file(), result.stderr
+            assert (installed / name).read_bytes() == tool
+    else:
+        assert b"sha256" in result.stderr.lower()
+        assert not (installed / "uv.exe").exists()
+    assert not list(tmp_path.glob("beam-uv-*"))

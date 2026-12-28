@@ -32,23 +32,25 @@ if (-not (Test-Path -LiteralPath $uvExe)) {
     if (-not $artifact -or -not $artifact.url) {
         throw "uv not found at $uvExe and no win32-$arch artifact in pm/lock.json"
     }
-    New-Item -ItemType Directory -Path (Split-Path -Parent $uvExe) -Force | Out-Null
+    if ($artifact.sha256 -notmatch '^[a-fA-F0-9]{64}$') {
+        throw "missing or invalid sha256 for win32-$arch uv in pm/lock.json"
+    }
     $tmpZip = Join-Path ([System.IO.Path]::GetTempPath()) ("beam-uv-" + [guid]::NewGuid() + ".zip")
+    $extractDir = Join-Path ([System.IO.Path]::GetTempPath()) ("beam-uv-extract-" + [guid]::NewGuid())
     try {
         Invoke-WebRequest -Uri $artifact.url -OutFile $tmpZip -UseBasicParsing
-        if ($artifact.sha256) {
-            $actual = (Get-FileHash -LiteralPath $tmpZip -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($actual -ne "$($artifact.sha256)".ToLowerInvariant()) {
-                throw "uv sha256 mismatch: got $actual (expected $($artifact.sha256))"
-            }
+        $actual = (Get-FileHash -LiteralPath $tmpZip -Algorithm SHA256).Hash
+        if ($actual -ne $artifact.sha256) {
+            throw "uv sha256 mismatch: got $actual (expected $($artifact.sha256))"
         }
-        $extractDir = Join-Path ([System.IO.Path]::GetTempPath()) ("beam-uv-extract-" + [guid]::NewGuid())
         Expand-Archive -LiteralPath $tmpZip -DestinationPath $extractDir -Force
-        $found = Get-ChildItem -LiteralPath $extractDir -Filter "uv.exe" -Recurse | Select-Object -First 1
+        $found = Get-ChildItem -LiteralPath $extractDir -Filter "uv.exe" -File -Recurse | Select-Object -First 1
         if (-not $found) { throw "uv.exe not found inside downloaded archive" }
-        Copy-Item -LiteralPath (Join-Path $found.DirectoryName "*") -Destination (Split-Path -Parent $uvExe) -Force
-        Remove-Item -LiteralPath $extractDir -Recurse -Force -ErrorAction SilentlyContinue
+        $destination = Split-Path -Parent $uvExe
+        New-Item -ItemType Directory -Path $destination -Force | Out-Null
+        Get-ChildItem -LiteralPath $found.DirectoryName -File | Copy-Item -Destination $destination -Force
     } finally {
+        Remove-Item -LiteralPath $extractDir -Recurse -Force -ErrorAction SilentlyContinue
         Remove-Item -LiteralPath $tmpZip -Force -ErrorAction SilentlyContinue
     }
 }
