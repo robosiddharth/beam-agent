@@ -6693,7 +6693,6 @@ def test_prompt_submit_truncates_by_message_id(monkeypatch):
         {"id": "msg-2", "role": "user", "content": "second"},
         {"role": "assistant", "content": "reply 2"},
     ]
-    import tui_gateway.methods_prompt as _methods_prompt
 
     server._sessions["msg-id-trunc-sid"] = _session(history=list(history))
     monkeypatch.setattr(server, "_get_db", lambda: _FakeDB())
@@ -6703,7 +6702,7 @@ def test_prompt_submit_truncates_by_message_id(monkeypatch):
     monkeypatch.setattr(
         server, "_start_inflight_turn", lambda *a, **k: None
     )
-    monkeypatch.setattr(_methods_prompt, "_run_after_agent_ready", lambda *a, **k: None)
+    monkeypatch.setattr(server, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(
@@ -6755,7 +6754,6 @@ def test_prompt_submit_truncation_falls_back_to_sid_when_session_key_null(monkey
         {"_row_id": 103, "role": "user", "content": "second"},
         {"_row_id": 104, "role": "assistant", "content": "reply 2"},
     ]
-    import tui_gateway.methods_prompt as _methods_prompt
 
     server._sessions["null-key-trunc-sid"] = _session(
         history=list(history), session_key=None
@@ -6763,7 +6761,7 @@ def test_prompt_submit_truncation_falls_back_to_sid_when_session_key_null(monkey
     monkeypatch.setattr(server, "_get_db", lambda: _FakeDB())
     monkeypatch.setattr(server, "_start_agent_build", lambda *a, **k: None)
     monkeypatch.setattr(server, "_start_inflight_turn", lambda *a, **k: None)
-    monkeypatch.setattr(_methods_prompt, "_run_after_agent_ready", lambda *a, **k: None)
+    monkeypatch.setattr(server, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(
@@ -6950,7 +6948,6 @@ def test_prompt_submit_truncates_by_row_id(monkeypatch):
         {"_row_id": 103, "role": "user", "content": "second"},
         {"_row_id": 104, "role": "assistant", "content": "reply 2"},
     ]
-    import tui_gateway.methods_prompt as _methods_prompt
 
     sess = _session(history=list(history))
     server._sessions["row-id-trunc-sid"] = sess
@@ -6959,7 +6956,7 @@ def test_prompt_submit_truncates_by_row_id(monkeypatch):
     monkeypatch.setattr(
         server, "_start_agent_build", lambda *a, **k: started.append(k)
     )
-    monkeypatch.setattr(_methods_prompt, "_run_after_agent_ready", lambda *a, **k: None)
+    monkeypatch.setattr(server, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(
@@ -7007,13 +7004,12 @@ def test_prompt_submit_truncates_by_string_row_id(monkeypatch):
         {"_row_id": "103", "role": "user", "content": "second"},
         {"_row_id": "104", "role": "assistant", "content": "reply 2"},
     ]
-    import tui_gateway.methods_prompt as _methods_prompt
 
     sess = _session(history=list(history))
     server._sessions["str-row-id-trunc-sid"] = sess
     monkeypatch.setattr(server, "_get_db", lambda: _FakeDB())
     monkeypatch.setattr(server, "_start_agent_build", lambda *a, **k: None)
-    monkeypatch.setattr(_methods_prompt, "_run_after_agent_ready", lambda *a, **k: None)
+    monkeypatch.setattr(server, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(
@@ -7181,6 +7177,7 @@ def test_prompt_submit_resolves_row_id_absorbed_into_marker_merge(monkeypatch):
     monkeypatch.setattr(server, "_get_db", lambda: _FakeDB())
     monkeypatch.setattr(server, "_start_agent_build", lambda *a, **k: None)
     monkeypatch.setattr(server, "_start_inflight_turn", lambda *a, **k: None)
+    monkeypatch.setattr(server, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(
@@ -7208,7 +7205,10 @@ def test_prompt_submit_resolves_row_id_absorbed_into_marker_merge(monkeypatch):
         ]
         assert len(server._sessions["merged-marker-sid"]["history"]) == 2
     finally:
-        server._sessions.pop("merged-marker-sid", None)
+        thread = (server._sessions.pop("merged-marker-sid", None) or {}).get("_run_thread")
+        if thread is not None:
+            thread.join(timeout=5)
+            assert not thread.is_alive()
 
 
 def _mk_merge_fake_db(verbatim, repaired, replaced):
@@ -7289,14 +7289,13 @@ def test_prompt_submit_resolves_row_id_swallowed_by_marker_merge(monkeypatch):
     live = [
         {k: v for k, v in message.items() if k != "_row_id"} for message in verbatim
     ]
-    import tui_gateway.methods_prompt as _methods_prompt
 
     server._sessions["marker-merge-sid"] = _session(history=list(live))
     monkeypatch.setattr(server, "_session_db", _fake_session_db)
     monkeypatch.setattr(server, "_get_db", lambda: fake_db)
     monkeypatch.setattr(server, "_start_agent_build", lambda *a, **k: None)
     monkeypatch.setattr(server, "_start_inflight_turn", lambda *a, **k: None)
-    monkeypatch.setattr(_methods_prompt, "_run_after_agent_ready", lambda *a, **k: None)
+    monkeypatch.setattr(server, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(
@@ -7376,6 +7375,7 @@ def test_prompt_submit_resolves_row_id_swallowed_by_plain_user_merge(monkeypatch
     monkeypatch.setattr(server, "_get_db", lambda: fake_db)
     monkeypatch.setattr(server, "_start_agent_build", lambda *a, **k: None)
     monkeypatch.setattr(server, "_start_inflight_turn", lambda *a, **k: None)
+    monkeypatch.setattr(server, "_run_after_agent_ready", lambda *a, **k: None)
 
     try:
         resp = server.handle_request(
@@ -7403,7 +7403,10 @@ def test_prompt_submit_resolves_row_id_swallowed_by_plain_user_merge(monkeypatch
         ]
         assert len(server._sessions["plain-merge-sid"]["history"]) == 3
     finally:
-        server._sessions.pop("plain-merge-sid", None)
+        thread = (server._sessions.pop("plain-merge-sid", None) or {}).get("_run_thread")
+        if thread is not None:
+            thread.join(timeout=5)
+            assert not thread.is_alive()
 
 
 def test_prompt_submit_row_id_ignores_platform_id_fallback(monkeypatch):
@@ -7540,13 +7543,7 @@ def test_notification_poller_live_loop_requeues_foreign_completion_for_owner(
     isolated_queue.put(event)
     monkeypatch.setattr(process_registry, "completion_queue", isolated_queue)
     monkeypatch.setattr(server, "_get_db", lambda: None)
-    # Other sessions can finish a background refresh while this poll is in progress.
-    def record_emit(kind, sid, *args, **kwargs):
-        if kind == "session.info" and sid not in {"sid-a-live-handoff", "sid-b-live-handoff"}:
-            return
-        emitted.append((kind, sid, *args))
-
-    monkeypatch.setattr(server, "_emit", record_emit)
+    monkeypatch.setattr(server, "_emit", lambda *args, **_kwargs: emitted.append(args))
 
     def _deliver(_rid, sid, session, text, **_kw):
         delivered["a" if sid == "sid-a-live-handoff" else "b"].append(text)
