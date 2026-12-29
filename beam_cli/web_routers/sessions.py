@@ -12,7 +12,7 @@ import re
 import sqlite3
 import time
 from pathlib import Path
-from typing import Callable, List, Optional
+from typing import Callable, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
@@ -569,6 +569,14 @@ async def get_session_detail(session_id: str, profile: Optional[str] = None):
         session = db.get_session(sid) if sid else None
         if not session:
             raise HTTPException(status_code=404, detail=_NOT_FOUND)
+        # Desktop can resolve a new tip before its sidebar page refreshes.
+        # Use the same conversation identity without redirecting a by-id read.
+        if session.get("parent_session_id"):
+            chain = db.get_compression_lineage(sid)
+            if chain and chain[0] != sid:
+                session["_lineage_root_id"] = chain[0]
+                session["_lineage_ids"] = chain
+                session["continuation_kind"] = "compression"
         # Always stamp the owner: unowned default-profile rows made multi-profile
         # clients resolve them to whichever gateway happened to be active.
         session["profile"] = _serving_profile(profile)
