@@ -47,6 +47,7 @@ from beam_cli.cli_output import line_input
 from beam_cli.colors import Colors, color
 from beam_cli import managed_scope
 from beam_cli.default_soul import DEFAULT_SOUL_MD, is_legacy_template_soul
+from beam_cli.plugin_yaml import load_manifest_yaml
 from beam_cli.secret_prompt import masked_secret_prompt
 # (beam_constants re-exports moved to top of module for circular-import safety)
 from utils import atomic_replace, fast_safe_load, file_signature, mkstemp_beside
@@ -4111,7 +4112,7 @@ def _platform_plugin_manifests(home: Optional[Path] = None, source: PlatformMani
             continue
         try:
             with open(manifest_path, "r", encoding="utf-8-sig") as f:
-                manifest = fast_safe_load(f) or {}
+                manifest = load_manifest_yaml(f.read(), source) or {}
         except OSError as exc:
             if strict and not require_kind:
                 raise

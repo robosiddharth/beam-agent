@@ -40,3 +40,34 @@ def test_user_platform_plugins_inject_env_metadata_but_non_platforms_do_not(monk
     finally:
         for key in keys:
             config_mod.OPTIONAL_ENV_VARS.pop(key, None)
+
+
+def test_bundled_manifest_reused_without_sharing_mutations_or_missing_edits(monkeypatch, tmp_path):
+    import beam_yaml
+    from beam_cli.plugins_discovery import scan_directory
+
+    root = tmp_path / "plugins" / "platforms"
+    directory = root / "demo"
+    text = "name: demo\nkind: platform\nrequires_env: [DEMO_ONE]\n"
+    _manifest(directory, text)
+    monkeypatch.setattr(config_mod, "get_project_root", lambda: tmp_path)
+    loads = []
+    load = beam_yaml.safe_load
+
+    def record_load(stream):
+        loads.append(1)
+        return load(stream)
+
+    monkeypatch.setattr(beam_yaml, "safe_load", record_load)
+    _, fields = next(config_mod._platform_plugin_manifests(source="bundled"))
+    fields["requires_env"].clear()
+    plugin, = scan_directory(root, "bundled")
+    assert plugin.requires_env == ["DEMO_ONE"]
+    assert len(loads) == 1
+
+    path = directory / "plugin.yaml"
+    path.write_text(text.replace("ONE", "TWO"), encoding="utf-8")
+    changed, = scan_directory(root, "bundled")
+    assert changed.requires_env == ["DEMO_TWO"]
+    path.unlink()
+    assert scan_directory(root, "bundled") == []
