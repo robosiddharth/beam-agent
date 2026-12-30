@@ -3046,9 +3046,9 @@ class TestAnthropicAuxiliaryReasoningTranslation:
         from agent.auxiliary_client import AnthropicAuxiliaryClient, resolve_provider_client
 
         monkeypatch.setenv("COMMANDCODE_API_KEY", "sk-test-" + "x" * 20)
-        client, _ = resolve_provider_client("commandcode-anthropic", model="claude-haiku-4-5-20251001")
+        with patch("agent.anthropic_adapter.build_anthropic_client"):
+            client, _ = resolve_provider_client("commandcode-anthropic", model="claude-haiku-4-5-20251001")
         assert isinstance(client, AnthropicAuxiliaryClient)
-
 
 class TestAuxiliaryProviderProfileReasoning:
     """Auxiliary calls must reuse provider-profile reasoning wire shapes."""

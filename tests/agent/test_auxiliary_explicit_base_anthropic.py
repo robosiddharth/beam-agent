@@ -140,3 +140,30 @@ def test_explicit_base_unknown_host_keeps_anthropic_path():
     assert client is not None
     assert not isinstance(client, AnthropicAuxiliaryClient)
     assert _client_base_url(client).rstrip("/").endswith("/proxy/anthropic")
+
+
+def test_messages_adapter_fallback_sends_valid_chat_request():
+    import json
+    import httpx
+    from openai import OpenAI
+    from agent.auxiliary_client import _maybe_wrap_anthropic, _relay_sync_completion
+
+    def respond(request):
+        body = json.loads(request.content)
+        assert "_reasoning_config" not in body
+        assert body["messages"] == [{"role": "user", "content": "hello"}]
+        return httpx.Response(200, json={
+            "id": "one", "model": "test", "object": "chat.completion", "created": 1,
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"},
+                         "finish_reason": "stop"}],
+        })
+
+    kwargs = {"model": "test", "messages": [{"role": "user", "content": "hello"}],
+              "_reasoning_config": {"enabled": False}}
+    http = httpx.Client(transport=httpx.MockTransport(respond))
+    with OpenAI(api_key="test", base_url="https://example.invalid/v1", http_client=http) as client:
+        with patch("agent.anthropic_adapter.build_anthropic_client", side_effect=ImportError):
+            fallback = _maybe_wrap_anthropic(client, "test", "test", str(client.base_url), "anthropic_messages")
+        response = _relay_sync_completion(fallback, kwargs)
+    assert response.choices[0].message.content == "ok"
+    assert kwargs["_reasoning_config"] == {"enabled": False}

@@ -21,4 +21,8 @@ def prepare_chat_messages(client, kwargs: dict) -> dict:
         shape_wire_carriers(kwargs["messages"], model=kwargs.get("model"), base_url=base_url),
         model=kwargs.get("model"), base_url=base_url,
     )
-    return {**kwargs, "messages": messages}
+    # A Messages route can fall back to the Chat SDK when its optional
+    # dependency is absent. Only the native adapter accepts this private key.
+    request = {**kwargs, "messages": messages}
+    request.pop("_reasoning_config", None)
+    return request
