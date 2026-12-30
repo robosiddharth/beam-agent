@@ -398,8 +398,8 @@ class TestBuildContextFilesPrompt:
         assert result.index("Root: use Ruff.") < result.index("Packages: pnpm")
         assert result.index("Packages: pnpm") < result.index("Webapp: React 19")
         # provenance headers point at each source file relative to cwd
-        assert f"## {os.path.join('..', '..', 'AGENTS.md')}" in result
-        assert f"## {os.path.join('..', 'AGENTS.md')}" in result
+        assert "## ../../AGENTS.md" in result
+        assert "## ../AGENTS.md" in result
         assert "## AGENTS.md" in result
 
     def test_agents_md_chain_skips_gaps(self, tmp_path):
@@ -422,7 +422,7 @@ class TestBuildContextFilesPrompt:
         assert result.count("Same rules everywhere.") == 1
 
 
-    def test_agents_md_no_git_root_stays_cwd_only(self, tmp_path):
+    def test_agents_md_no_git_root_stays_cwd_only(self, tmp_path, monkeypatch):
         # Without a git root, parents are never consulted (no picking up an
         # AGENTS.md planted in /tmp or $HOME).
         (tmp_path / "AGENTS.md").write_text("Planted in parent.")
@@ -430,6 +430,15 @@ class TestBuildContextFilesPrompt:
         sub.mkdir()
         from agent.prompt_builder import _load_agents_md
 
+        # A developer's temporary directory may itself be inside a checkout.
+        real_exists = Path.exists
+        def exists(path):
+            if path.name == ".git" and path.parent in tmp_path.parents:
+                return False
+            return real_exists(path)
+
+        monkeypatch.setattr(Path, "exists", exists)
+        assert _find_git_root(sub) is None
         assert _load_agents_md(sub) == ""
 
     # --- AGENTS.override.md personal override (port of pi#7681) ---
@@ -542,6 +551,8 @@ class TestFindBeamMd:
         def _exists(self):
             if self.parent == tmp_path / "locked" and self.name == ".git":
                 raise PermissionError(13, "Permission denied", str(self))
+            if self.name == ".git" and self.parent in tmp_path.parents:
+                return False
             return real_exists(self)
 
         monkeypatch.setattr(Path, "exists", _exists)

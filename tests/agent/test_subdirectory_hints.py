@@ -46,6 +46,13 @@ def project(tmp_path):
 class TestSubdirectoryHintTracker:
     """Unit tests for SubdirectoryHintTracker."""
 
+    @pytest.mark.platforms("windows")
+    @pytest.mark.parametrize("command", [r"python backend\src\main.py", r"cd backend\src"])
+    def test_unquoted_native_paths_reach_project_instructions(self, project, command):
+        tracker = SubdirectoryHintTracker(working_dir=str(project))
+        result = tracker.check_tool_call("terminal", {"command": command})
+        assert result and "Backend-specific instructions" in result
+
 
 
     def test_discovers_claude_md(self, project):
@@ -366,6 +373,7 @@ class TestExcludedDirectories:
         assert "Committed backend rules" not in result
 
 
+@pytest.mark.require_symlinks
 class TestSymlinkedHintTargets:
     """A hint file's resolved target must stay inside the working tree and off
     the read deny-list; the link's in-tree name does not sanitize its target (#116429)."""
@@ -421,7 +429,8 @@ class TestHomeWorkingDirGuard:
     @pytest.fixture
     def home_tree(self, tmp_path, monkeypatch):
         """A fake $HOME holding unrelated hint files across its subtree."""
-        monkeypatch.setenv("HOME", str(tmp_path))  # Path.home() reads os.environ on macOS fallback
+        monkeypatch.setenv("HOME", str(tmp_path))
+        monkeypatch.setenv("USERPROFILE", str(tmp_path))
         for rel in ("notes/AGENTS.md", ".beam/AGENTS.md", ".beam/skills/s1/AGENTS.md",
                     "projects/whatever/CLAUDE.md"):
             p = tmp_path / rel

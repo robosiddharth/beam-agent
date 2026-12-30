@@ -7,6 +7,7 @@ CWD-only loading in ``prompt_builder.py``."""
 import hashlib
 import logging
 import os
+import re
 import shlex
 from pathlib import Path
 from typing import Dict, Any, Optional, Set
@@ -225,6 +226,10 @@ class SubdirectoryHintTracker:
 
     def _extract_paths_from_command(self, cmd: str, candidates: set[Path]):
         """Extract path-like tokens (contain / or .; not flags or URLs) from a shell command."""
+        if os.name == "nt":
+            # POSIX shlex consumes native separators. Preserve shell escapes for
+            # spaces and quotes, and only change the copy used for hint discovery.
+            cmd = re.sub(r"(?<!\\)\\(?=[\w.~\-])", "/", cmd)
         try:
             tokens = shlex.split(cmd)
         except ValueError:
