@@ -9,6 +9,8 @@ from pathlib import Path
 
 import psutil
 
+from beam_cli._subprocess_compat import win32_pid_exists
+
 logger = logging.getLogger(__name__)
 
 
@@ -65,7 +67,8 @@ def recorded_process(state: dict):
                 or Path(proc.exe()) != Path(exe)):
             return None
         # Windows retains the original parent PID; POSIX reparents orphans.
-        if os.name == "nt" and proc.ppid() != owner_pid:
+        # Windows may still list an exited PID after its process handle signals.
+        if os.name == "nt" and (proc.ppid() != owner_pid or not win32_pid_exists(pid)):
             return None
         parent = proc.parent()
         if parent is not None:
@@ -117,6 +120,8 @@ def legacy_recorded_process(state: dict):
         if not _valid_pid(state["pid"]):
             return None
         proc = psutil.Process(state["pid"])
+        if os.name == "nt" and not win32_pid_exists(proc.pid):
+            return None
         root = state_path().parent
         exe = Path(proc.exe())
         exe.relative_to(root)

@@ -43,7 +43,10 @@ if (-not (Test-Path -LiteralPath $uvExe)) {
         if ($actual -ne $artifact.sha256) {
             throw "uv sha256 mismatch: got $actual (expected $($artifact.sha256))"
         }
-        Expand-Archive -LiteralPath $tmpZip -DestinationPath $extractDir -Force
+        # This is a fresh directory. Avoid loading the PowerShell archive
+        # module on cold setup, particularly on busy Windows machines.
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($tmpZip, $extractDir)
         $found = Get-ChildItem -LiteralPath $extractDir -Filter "uv.exe" -File -Recurse | Select-Object -First 1
         if (-not $found) { throw "uv.exe not found inside downloaded archive" }
         $destination = Split-Path -Parent $uvExe
