@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
 from types import SimpleNamespace
 
@@ -26,6 +27,35 @@ from agent.acp_openai_bridge import (
     render_tool_bridge_sections,
     tool_specs_from_openai_tools,
 )
+
+
+def test_primary_and_acp_clients_can_start_together(tmp_path):
+    # The parent has already loaded the bridge. Start with a cold module cache.
+    probe = """
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from agent.process_bootstrap import _load_openai_cls
+
+start = Barrier(2, timeout=15)
+
+def primary():
+    start.wait()
+    return _load_openai_cls()
+
+def bridge():
+    start.wait()
+    from agent.acp_openai_bridge import build_openai_tool_call
+    return build_openai_tool_call(call_id="one", name="lookup", arguments="{}")
+
+with ThreadPoolExecutor(max_workers=2) as pool:
+    sdk = pool.submit(primary)
+    tool = pool.submit(bridge)
+    assert sdk.result().__name__ == "OpenAI"
+    assert tool.result().function.name == "lookup"
+"""
+    env = dict(os.environ, BEAM_HOME=str(tmp_path / "home"), BEAM_RUNTIME_DIR=str(tmp_path / "runtime"))
+    subprocess.run([sys.executable, "-c", probe], cwd=_REPO_ROOT, env=env, check=True, timeout=60)
+
 
 _TOOLS = [
     {"type": "function", "function": {"name": "memory", "description": "d1", "parameters": {"a": 1}}},

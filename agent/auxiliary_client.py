@@ -5522,8 +5522,8 @@ def neuter_async_httpx_del() -> None:
     the OS reaps the rest. Call once at CLI startup, before any ``AsyncOpenAI`` is created.
     """
     try:
-        from openai._base_client import AsyncHttpxClientWrapper
-        AsyncHttpxClientWrapper.__del__ = lambda self: None  # type: ignore[assignment]
+        from openai import _base_client
+        _base_client.AsyncHttpxClientWrapper.__del__ = lambda self: None  # type: ignore[assignment]
     except (ImportError, AttributeError):
         pass  # Graceful degradation if the SDK changes its internals
 

@@ -13,9 +13,10 @@ from __future__ import annotations
 import json
 import re
 from types import SimpleNamespace
-from typing import Any, Iterable
+from typing import TYPE_CHECKING, Any, Iterable
 
-from openai.types.chat.chat_completion_message_tool_call import ChatCompletionMessageToolCall, Function
+if TYPE_CHECKING:
+    from openai.types.chat import ChatCompletionMessageToolCall
 
 TOOL_CALL_BLOCK_RE = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", re.DOTALL)
 TOOL_CALL_JSON_RE = re.compile(
@@ -79,7 +80,12 @@ def completion_to_stream_chunks(completion: SimpleNamespace) -> StreamChunks:
 
 def build_openai_tool_call(*, call_id: str, name: str, arguments: str) -> ChatCompletionMessageToolCall:
     """Build an OpenAI-compatible tool-call object for downstream handling."""
-    return ChatCompletionMessageToolCall(
+    # Start at the SDK root like the primary client. Importing a nested module
+    # first can deadlock its parent during concurrent first use.
+    from openai import types
+    from openai.types.chat.chat_completion_message_tool_call import Function
+
+    return types.chat.ChatCompletionMessageToolCall(
         id=call_id, call_id=call_id, response_item_id=None, type="function",
         function=Function(name=name, arguments=arguments),
     )
