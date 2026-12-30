@@ -1,4 +1,4 @@
-name: Beam desktop verification
+name: Beam recovery verification
 on:
   push:
     branches: [verify/beam-6825ca4d]
@@ -6,54 +6,23 @@ on:
 permissions:
   contents: read
 jobs:
-  desktop:
+  recovery:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-latest, macos-15-intel]
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-latest, windows-11-arm, macos-15-intel, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    env:
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
           persist-credentials: false
-      - if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb libx11-dev libxi-dev libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 xdg-utils libatspi2.0-0 libdrm2 libgbm1 libasound2t64
+      - uses: ./.github/actions/setup-windows-build-deps
+        if: runner.os == 'Windows' && runner.arch == 'ARM64'
       - uses: ./.github/actions/setup-pm
-        id: pm
         with:
-          toolchain: all
           extras: '[]'
           test-environment: 'true'
-      - name: Recovery and data preservation
+      - name: Check recovery and provider error handling
         shell: bash
-        run: bash scripts/run_tests.sh tests/beam_cli/test_backup.py tests/beam_cli/test_restore_source_integrity.py tests/beam_cli/test_sessions_export_backup_round_trip.py tests/beam_cli/test_desktop_swap_crash_recovery.py tests/beam_cli/test_early_recovery.py tests/beam_cli/test_backup_stability.py tests/beam_cli/test_update_pause_service_rollback.py tests/beam_cli/test_config_lkg_backup.py tests/beam_cli/test_backup_all_profiles.py tests/beam_cli/test_restore_own_holder_guard.py -j 2 --file-retries 0 --file-timeout 900
-      - name: Install desktop dependencies
-        if: "!cancelled() && steps.pm.outcome == 'success'"
-        id: deps
-        run: npm ci
-      - name: Build desktop
-        if: "!cancelled() && steps.deps.outcome == 'success'"
-        id: build
-        working-directory: apps/desktop
-        run: npm run build
-      - name: Package desktop
-        if: "!cancelled() && steps.build.outcome == 'success'"
-        id: pack
-        working-directory: apps/desktop
-        run: npm run builder -- --dir --publish never
-      - name: Launch packaged desktop and save first chat
-        if: "!cancelled() && steps.pack.outcome == 'success'"
-        working-directory: apps/desktop
-        shell: bash
-        env:
-          BEAM_E2E_PYTHON: ${{ steps.pm.outputs.python-path }}
-          BEAM_E2E_REQUIRE_PACKAGED: '1'
-        run: |
-          runner=()
-          if [[ "$RUNNER_OS" == Linux ]]; then runner=(xvfb-run -a); fi
-          "${runner[@]}" npx playwright test -c e2e/core/playwright.config.ts packaged-smoke.spec.ts
+        run: bash scripts/run_tests.sh tests/beam_cli/test_backup.py tests/beam_cli/test_restore_source_integrity.py tests/beam_cli/test_sessions_export_backup_round_trip.py tests/beam_cli/test_desktop_swap_crash_recovery.py tests/beam_cli/test_early_recovery.py tests/beam_cli/test_backup_stability.py tests/beam_cli/test_update_pause_service_rollback.py tests/beam_cli/test_config_lkg_backup.py tests/beam_cli/test_backup_all_profiles.py tests/beam_cli/test_restore_own_holder_guard.py tests/beam_cli/test_snapshot_restore_failure.py tests/beam_cli/test_snapshot_restore_oauth.py tests/beam_cli/test_xai_oauth_refresh.py tests/agent/test_rate_limit_tracker.py tests/agent/test_rate_limit_reset_hint.py tests/agent/test_auxiliary_auto_route_xai_oauth_refresh.py tests/tui_gateway/test_stream_interrupt_recovery_orphan.py tests/agent/test_account_usage.py tests/agent/test_auth_provider_failover.py tests/agent/test_codex_token_expired_replay_recovery.py -j 2 --file-retries 0 --file-timeout 900

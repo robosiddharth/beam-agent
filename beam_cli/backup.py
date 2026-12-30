@@ -1499,12 +1499,7 @@ def restore_quick_snapshot(
     snapshot_id: str,
     beam_home: Optional[Path] = None,
 ) -> bool:
-    """Restore state from a quick snapshot.
-
-    Overwrites current state files with the snapshot's copies.
-    Returns True if at least one file was restored and the listed auth.json
-    was not refused or skipped.
-    """
+    """Restore a nonempty quick snapshot, returning True only if every listed file succeeded."""
     home = beam_home or get_beam_home()
     root = _quick_snapshot_root(home)
 
@@ -1527,47 +1522,48 @@ def restore_quick_snapshot(
         return False
 
     manifest_path = snap_dir / "manifest.json"
-    if not manifest_path.exists():
+    try:
+        with open(manifest_path, encoding="utf-8-sig") as f:
+            meta = json.load(f)
+    except (OSError, ValueError) as exc:
+        logger.error("Could not read snapshot manifest %s: %s", manifest_path, exc)
+        return False
+    files = meta.get("files") if isinstance(meta, dict) else None
+    if not isinstance(files, (dict, list)) or not files:
+        logger.error("Missing or empty file list in %s", manifest_path)
         return False
 
-    with open(manifest_path, encoding="utf-8-sig") as f:
-        meta = json.load(f)
-
     restored = 0
-    auth_restore_failed = False
-    for rel in meta.get("files", {}):
+    for rel in files:
+        if not isinstance(rel, str) or not rel or "\0" in rel:
+            logger.error("Invalid snapshot member in %s", manifest_path)
+            continue
         # Security: reject absolute paths and traversals in manifest entries
         src = snap_dir / rel
         try:
             src.resolve().relative_to(snap_dir.resolve())
         except ValueError:
             logger.error("Manifest path traversal blocked: %s", rel)
-            if rel == "auth.json":
-                auth_restore_failed = True
             continue
 
         dst = home / rel
         try:
-            dst.resolve().relative_to(home.resolve())
+            resolved_dst = dst.resolve()
+            resolved_dst.relative_to(home.resolve())
         except ValueError:
             # Named profiles may deliberately share the machine-root auth store via an
             # auth.json symlink. Let only that exact trusted alias reach _restore_auth_json;
             # every other manifest destination outside the profile remains a traversal.
             if rel != "auth.json" or not _is_trusted_root_auth_alias(dst, home):
                 logger.error("Manifest path traversal blocked: %s", rel)
-                if rel == "auth.json":
-                    auth_restore_failed = True
                 continue
 
-        if not src.exists():
-            if rel == "auth.json":
-                logger.error("Snapshot auth.json listed in manifest is missing: %s", src)
-                auth_restore_failed = True
+        if not src.is_file():
+            logger.error("Snapshot file listed in manifest is missing: %s", src)
             continue
 
-        dst.parent.mkdir(parents=True, exist_ok=True)
-
         try:
+            dst.parent.mkdir(parents=True, exist_ok=True)
             if dst.suffix == ".db":
                 # Restore through SQLite backup API so live connections
                 # (gateway, dashboard, another CLI session) see the
@@ -1585,18 +1581,17 @@ def restore_quick_snapshot(
                 # while retaining that live single-use grant under the auth-store lock.
                 if not _restore_auth_json(src, dst):
                     logger.error("Failed to restore %s safely", rel)
-                    auth_restore_failed = True
                     continue
             else:
-                shutil.copy2(src, dst)
+                # Preserve an in-profile link and publish only a complete copy.
+                with _atomic_output_path(resolved_dst) as staged:
+                    shutil.copy2(src, staged)
             restored += 1
-        except (OSError, PermissionError) as exc:
+        except OSError as exc:
             logger.error("Failed to restore %s: %s", rel, exc)
-            if rel == "auth.json":
-                auth_restore_failed = True
 
-    logger.info("Restored %d files from snapshot %s", restored, snapshot_id)
-    return restored > 0 and not auth_restore_failed
+    logger.info("Restored %d of %d files from snapshot %s", restored, len(files), snapshot_id)
+    return restored == len(files)
 
 
 def _count_cron_jobs(path: Path) -> Optional[int]:
@@ -1688,7 +1683,8 @@ def restore_cron_jobs_if_emptied(
 
     try:
         live_path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(snap_path, live_path)
+        with _atomic_output_path(live_path.resolve()) as staged:
+            shutil.copy2(snap_path, staged)
     except (OSError, PermissionError) as exc:
         logger.error(
             "Cron jobs were emptied during update but auto-restore failed: %s", exc
