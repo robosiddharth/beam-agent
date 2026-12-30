@@ -1,0 +1,56 @@
+name: Beam startup verification
+on:
+  push:
+    branches: [verify/beam-6825ca4d]
+    paths: ['.github/workflows/verify-beam-startup.yml']
+permissions:
+  contents: read
+jobs:
+  startup:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-latest, windows-11-arm, macos-15-intel, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-windows-build-deps
+        if: runner.os == 'Windows' && runner.arch == 'ARM64'
+      - uses: ./.github/actions/setup-pm
+        with:
+          extras: '[]'
+          test-environment: 'true'
+      - name: Start backend with a clean profile
+        shell: bash
+        run: |
+          "$BEAM_PYTHON" -X utf8 - <<'PY'
+          import os, pathlib, secrets, subprocess, sys, tempfile, time
+          root = pathlib.Path(tempfile.mkdtemp())
+          env = dict(os.environ, BEAM_HOME=str(root/'home'), BEAM_RUNTIME_DIR=str(root/'runtime'), BEAM_DESKTOP='1', BEAM_DASHBOARD_SESSION_TOKEN=secrets.token_hex(32))
+          log = root/'backend.log'
+          for i in range(3):
+              with log.open('wb') as out:
+                  start = time.perf_counter()
+                  p = subprocess.Popen([sys.executable,'-m','beam_cli.main','serve','--host','127.0.0.1','--port','0'],env=env,stdout=out,stderr=out)
+                  try:
+                      while b'BEAM_BACKEND_READY port=' not in log.read_bytes():
+                          if p.poll() is not None or time.perf_counter()-start > 120:
+                              raise SystemExit(f'Backend did not start: {p.returncode}')
+                          time.sleep(.05)
+                      print('Ready seconds:',round(time.perf_counter()-start,2))
+                  finally:
+                      if p.poll() is None:
+                          p.terminate()
+                      try:
+                          p.wait(15)
+                      except subprocess.TimeoutExpired:
+                          p.kill()
+                          p.wait()
+          PY
+      - name: Test updates and version reporting
+        if: success() || failure()
+        shell: bash
+        run: bash scripts/run_tests.sh tests/beam_cli/test_version_info.py tests/beam_cli/test_update_external_checkout.py tests/beam_cli/test_manual_serve_deferral.py tests/beam_cli/test_update_fleet_check_fail_closed.py tests/beam_cli/test_update_fleet_restart_pending.py tests/beam_cli/test_update_host_obligation.py tests/beam_cli/test_update_obligation_identity.py tests/beam_cli/test_update_post_commit_followups.py tests/beam_cli/test_update_scoped_reconciliation.py tests/beam_cli/test_update_owning_install.py -j 2 --file-retries 0 --file-timeout 900

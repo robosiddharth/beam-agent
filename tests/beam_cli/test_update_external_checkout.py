@@ -66,6 +66,15 @@ def test_gateway_root_uses_virtualenv_when_module_path_is_absent(tmp_path, monke
     assert update_receipt._gateway_code_root(42, tmp_path / "home") == root.resolve()
 
 
+def test_startup_without_runtime_records_never_needs_checkout_access(monkeypatch):
+    def offline():
+        raise AssertionError("no runtime version to compare")
+
+    monkeypatch.setattr("beam_cli.update_cmd._current_checkout_sha", offline)
+    for receipt in ({}, {"outcome": "success", "plan": {"runtimes": [{"code_sha": "old"}]}}):
+        assert not update_cmd_fleet._receipt_reports_stale_runtime(receipt)
+
+
 def test_external_receipt_row_does_not_report_runtime_skew():
     receipt = {"fleet": [{"profile": "pinned", "state": "external", "code_sha": "foreign"}]}
     assert update_cmd_fleet._receipt_reports_stale_runtime(receipt, "updated") is False

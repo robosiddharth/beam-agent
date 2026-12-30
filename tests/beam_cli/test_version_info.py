@@ -184,6 +184,8 @@ def test_get_version_info_derives_identity_from_reachable_release_tag(tmp_path, 
     assert info.derived_version == f"0.21.4+1.g{git('rev-parse', '--short=7', 'HEAD')}"
     assert info.distance == 1
     assert info.commit == git("rev-parse", "HEAD")
+    assert info.commit_date == int(git("log", "-1", "--format=%ct"))
+    assert info.branch == git("branch", "--show-current")
     assert info.source == "git"
 
 

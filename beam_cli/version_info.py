@@ -259,11 +259,21 @@ def _fast_git_probe(repo_dir: Path) -> VersionInfo | None:
 
 def _git_version_info(repo_dir: Path, *, include_untracked: bool = False) -> VersionInfo:
 
-    commit = _run_git(repo_dir, "rev-parse", "HEAD")
+    # Read all three fields from the same revision in one process.
+    revision = _run_git(
+        repo_dir, "log", "-1", "--no-show-signature", "--abbrev=7",
+        "--format=%H%x00%h%x00%ct", "HEAD",
+    )
+    fields = (revision or "").split("\0")
+    if len(fields) == 3:
+        commit, short_commit, commit_date_raw = fields
+    else:
+        commit = _run_git(repo_dir, "rev-parse", "HEAD")
+        short_commit = _run_git(repo_dir, "rev-parse", "--short=7", "HEAD")
+        commit_date_raw = None
     # A detached HEAD has no branch. Leave the field None: every formatter
     # already prints the commit separately and handles a missing branch.
     branch = _run_git(repo_dir, "branch", "--show-current")
-    commit_date_raw = _run_git(repo_dir, "log", "-1", "--format=%ct", "HEAD")
     commit_date: int | None = None
     if commit_date_raw and commit_date_raw.isdigit():
         commit_date = int(commit_date_raw)
@@ -305,7 +315,6 @@ def _git_version_info(repo_dir: Path, *, include_untracked: bool = False) -> Ver
     ) if releases else None
     if not releases:
         base_version, distance = _calver_release_version(repo_dir) or ("unknown", None)
-    short_commit = _run_git(repo_dir, "rev-parse", "--short=7", "HEAD")
     if base_version == "unknown" and short_commit:
         display_version = f"git.{short_commit}{'.dirty' if dirty else ''}"
     else:

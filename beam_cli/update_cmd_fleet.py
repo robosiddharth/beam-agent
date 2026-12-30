@@ -167,6 +167,14 @@ def _receipt_looks_unfinished(receipt: dict) -> bool:
     return bool(receipt.get("stop_reason")) and not succeeded
 
 
+def _unfinished_plan_runtimes(receipt: dict) -> list:
+    plan = receipt.get("plan")
+    if not isinstance(plan, dict) or not _receipt_looks_unfinished(receipt):
+        return []
+    runtimes = plan.get("runtimes")
+    return runtimes if isinstance(runtimes, list) else []
+
+
 def _receipt_reports_stale_runtime(receipt: dict, expected_sha: str | None = None) -> bool:
     """True when ``update_receipts/latest.json`` records a runtime SHA skew.
 
@@ -179,6 +187,12 @@ def _receipt_reports_stale_runtime(receipt: dict, expected_sha: str | None = Non
     from beam_cli.update_cmd import _current_checkout_sha
     if not isinstance(receipt, dict):
         return False
+    fleet = receipt.get("fleet")
+    has_fleet = isinstance(fleet, list) and bool(fleet)
+    runtimes = fleet if has_fleet else _unfinished_plan_runtimes(receipt)
+    if not runtimes:
+        return False
+
     expected_sha = expected_sha or _current_checkout_sha()
     if not expected_sha:
         return False
@@ -188,8 +202,7 @@ def _receipt_reports_stale_runtime(receipt: dict, expected_sha: str | None = Non
 
     from beam_cli.update_receipt import row_is_external
 
-    fleet = receipt.get("fleet")
-    if isinstance(fleet, list) and fleet:
+    if has_fleet:
         return any(
             isinstance(entry, dict)
             and not row_is_external(entry)
@@ -197,14 +210,9 @@ def _receipt_reports_stale_runtime(receipt: dict, expected_sha: str | None = Non
             for entry in fleet
         )
 
-    if not _receipt_looks_unfinished(receipt):
-        return False
-    plan = receipt.get("plan")
-    if not isinstance(plan, dict):
-        return False
     return any(
         isinstance(runtime, dict) and _sha_mismatch(runtime.get("code_sha"))
-        for runtime in plan.get("runtimes") or []
+        for runtime in runtimes
     )
 
 

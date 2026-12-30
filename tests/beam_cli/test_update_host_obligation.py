@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -176,6 +177,23 @@ def test_recovery_keeps_separate_processes_separate(tmp_path, monkeypatch):
 
 
 
+@pytest.mark.platforms("windows")
+@pytest.mark.parametrize("named_profile", [False, True])
+def test_blocked_host_directory_keeps_restart_visible(two_profiles, no_live_fleet, monkeypatch, tmp_path, named_profile):
+    # Windows chmod does not revoke directory access. A file blocks mkdir even as admin.
+    _enter(monkeypatch, tmp_path)
+    (tmp_path / "gateway-locks").write_text("occupied", encoding="utf-8")
+    if named_profile:
+        (two_profiles["writer"] / "config.yaml").write_text("{}\n", encoding="utf-8")
+    armed = fleet._write_fleet_restart_pending_marker(
+        expected_sha=SHA, runtimes=[{"kind": "gateway", "profile": "default"}])
+    assert not host_obligation.host_obligation_present()
+    assert fleet._fleet_restart_pending_marker_path().is_file()
+    assert armed is (not named_profile)
+    assert fleet._pending_fleet_restart_needed() is True
+
+
+@pytest.mark.platforms("posix")
 @pytest.mark.skipif(getattr(os, "geteuid", lambda: 1)() == 0, reason="root ignores directory permissions")
 def test_unwritable_host_state_dir_still_arms_the_obligation(two_profiles, no_live_fleet, monkeypatch, tmp_path):
     """An unwritable host state dir must never silently disarm the update→restart obligation.
@@ -198,6 +216,7 @@ def test_unwritable_host_state_dir_still_arms_the_obligation(two_profiles, no_li
         lock_dir.chmod(0o700)
 
 
+@pytest.mark.platforms("posix")
 @pytest.mark.skipif(getattr(os, "geteuid", lambda: 1)() == 0, reason="root ignores directory permissions")
 def test_unwritable_host_state_dir_never_hides_the_debt_from_another_profile(two_profiles, no_live_fleet, monkeypatch, tmp_path):
     """With a second profile on the install, the arming profile's per-home marker is a debt the
@@ -300,6 +319,7 @@ def test_every_host_record_write_makes_its_rename_durable(tmp_path, monkeypatch)
 
 
 @pytest.mark.skipif(getattr(os, "geteuid", lambda: 1)() == 0, reason="root ignores directory permissions")
+@pytest.mark.platforms("posix")
 @pytest.mark.parametrize("unreadable", ["roster", "profile"])
 def test_an_unreadable_profile_roster_never_admits_a_private_restart_marker(
         two_profiles, no_live_fleet, monkeypatch, tmp_path, unreadable):
@@ -371,4 +391,4 @@ def test_recovery_host_state_dir_matches_the_gateway_resolver(monkeypatch, env):
     for name, value in env.items():
         monkeypatch.setenv(name, value)
 
-    assert recovery._host_state_dir() == str(_get_lock_dir())
+    assert Path(recovery._host_state_dir()) == _get_lock_dir()
