@@ -490,7 +490,7 @@ def test_the_process_that_boots_the_server_stops_it_on_a_clean_exit(tmp_path):
     assert marker.exists()
 
 
-@pytest.mark.platforms("windows")
+@pytest.mark.platforms("windows", "posix")
 @pytest.mark.parametrize("damage", ["valid", "birth", "exe", "bool-pid", "bool-birth", "nan", "inf", "owner-bool", "owner-nan", "parent", "partial", "list", "invalid", "unreadable"])
 def test_retained_endpoint_validates_identity(tmp_path, monkeypatch, damage):
     from beam_cli.local_runtime import endpoint, recovery, supervisor

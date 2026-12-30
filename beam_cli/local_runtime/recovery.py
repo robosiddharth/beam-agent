@@ -60,6 +60,7 @@ def recorded_process(state: dict):
         exe = state["executable"]
         if (not _valid_pid(pid) or not _valid_birth(created)
                 or not _valid_pid(owner_pid) or not _valid_birth(owner_created)
+                or owner_pid == pid  # A router cannot be its own parent, even after reparenting.
                 or owner_created > created or not isinstance(exe, str) or not exe):
             return None
         proc = psutil.Process(pid)
