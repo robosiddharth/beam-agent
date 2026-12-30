@@ -66,6 +66,8 @@ const A = (n: number) => `A${n}-${nonce}`
 // ─── Locating the packaged build ────────────────────────────────────────
 
 interface BuildConfig {
+  productName?: string
+  win?: { executableName?: string }
   executableName?: string
   asar?: { unpack?: string | string[] }
   directories?: { output?: string }
@@ -81,7 +83,7 @@ const BUILD = JSON.parse(
     path.join(DESKTOP_ROOT, 'electron-builder.config.cjs')], { encoding: 'utf8' })
 ) as BuildConfig
 
-/** electron-builder's Linux `--dir` output: `linux-unpacked` for x64, `linux-<arch>-unpacked` otherwise. */
+/** Native electron-builder --dir output. On macOS use the bundle's Contents directory. */
 function unpackedDir(): string {
   if (process.env.BEAM_E2E_PACKAGED_DIR) {
     return path.resolve(process.env.BEAM_E2E_PACKAGED_DIR)
@@ -90,11 +92,20 @@ function unpackedDir(): string {
   const out = path.resolve(DESKTOP_ROOT, BUILD.directories?.output ?? 'dist')
   const arch = process.arch === 'x64' ? '' : `-${process.arch}`
 
-  return path.join(out, `linux${arch}-unpacked`)
+  if (process.platform === 'darwin') {
+    return path.join(out, `mac${arch}`, `${BUILD.productName}.app`, 'Contents')
+  }
+
+  return path.join(out, `${process.platform === 'win32' ? 'win' : 'linux'}${arch}-unpacked`)
 }
 
-/** electron-builder's Linux executable name: linux.executableName > executableName > lowercased package name. */
 function executableName(): string {
+  if (process.platform === 'win32') {
+    return `${BUILD.win?.executableName ?? BUILD.executableName}.exe`
+  }
+  if (process.platform === 'darwin') {
+    return path.join('MacOS', BUILD.executableName ?? BUILD.productName ?? 'Beam')
+  }
   return BUILD.linux?.executableName ?? BUILD.executableName ?? 'beam'
 }
 
@@ -112,9 +123,8 @@ interface PackagedBuild {
 
 /** The packaged build, or skip (local) / throw (CI with BEAM_E2E_REQUIRE_PACKAGED=1). */
 function packagedBuildOrSkip(): PackagedBuild {
-  test.skip(process.platform !== 'linux', 'packaged smoke covers the Linux electron-builder --dir output only')
   const dir = unpackedDir()
-  const resources = path.join(dir, 'resources')
+  const resources = path.join(dir, process.platform === 'darwin' ? 'Resources' : 'resources')
 
   const build: PackagedBuild = {
     dir,
@@ -129,7 +139,7 @@ function packagedBuildOrSkip(): PackagedBuild {
   if (missing.length > 0) {
     const reason =
       `no packaged build (missing ${missing.join(', ')}): run ` +
-      "'npm run build && npm run builder -- --dir --publish never --linux' in apps/desktop"
+      "'npm run build && npm run builder -- --dir --publish never' in apps/desktop"
 
     if (process.env.CI && process.env.BEAM_E2E_REQUIRE_PACKAGED === '1') {
       throw new Error(`BEAM_E2E_REQUIRE_PACKAGED=1 but ${reason}`)
@@ -491,7 +501,16 @@ test('packaged binary boots against a scripted provider and completes a first ch
   let app: ElectronApplication | undefined
 
   try {
-    const launched = await launchPackaged(build, coreAppEnv(sandbox), sandbox.root)
+    const env = coreAppEnv(sandbox)
+    if (process.platform === 'win32') {
+      env.USERPROFILE = sandbox.home
+      env.LOCALAPPDATA = path.join(sandbox.home, 'AppData', 'Local')
+      env.APPDATA = path.join(sandbox.home, 'AppData', 'Roaming')
+      fs.mkdirSync(env.LOCALAPPDATA, { recursive: true })
+      fs.mkdirSync(env.APPDATA, { recursive: true })
+    }
+    const started = performance.now()
+    const launched = await launchPackaged(build, env, sandbox.root)
     const { app: electronApp, page, logs } = launched
     app = electronApp
     const ws = recordWebSockets(page)
@@ -508,6 +527,7 @@ test('packaged binary boots against a scripted provider and completes a first ch
       await waitForInteractive(electronApp, page, 60_000).catch(error => {
         throw new Error(`${(error as Error).message}\npackaged main-process log tail:\n${logTail()}`)
       })
+      console.log(`Packaged composer ready in ${Math.round(performance.now() - started)} ms`)
       await installDuplicateSampler(page)
     })
 
@@ -532,7 +552,7 @@ test('packaged binary boots against a scripted provider and completes a first ch
     await app?.close().catch(() => undefined)
 
     // Never leave a test-made process behind (only this sandbox's).
-    for (const proc of sandboxProcesses(sandbox)) {
+    for (const proc of process.platform === 'linux' ? sandboxProcesses(sandbox) : []) {
       try {
         process.kill(proc.pid, 'SIGKILL')
       } catch {
