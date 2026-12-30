@@ -6,9 +6,8 @@ through ``cron.scheduler.run_job`` (the ticker's code path) when no gateway owns
 
 The ``.sh`` case launches Beam with the PATH a NATIVE Windows process has (Start menu,
 Scheduled Task, Desktop): Git's ``cmd`` dir only, no ``Git\\bin`` / ``Git\\usr\\bin``, so
-the only ``bash`` a bare PATH lookup finds is the WSL stub in System32 (or none). Git for
-Windows is installed at its standard location the whole time, which is exactly the host
-the canonical resolver (``tools/environments/local.py::_find_bash``) handles.
+the only ``bash`` a bare PATH lookup finds is the WSL stub in System32 (or none).
+Git Bash is installed conventionally or supplied through Beam's portable override.
 """
 
 from __future__ import annotations
@@ -16,21 +15,13 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 from pathlib import Path
 
 import pytest
 
-from tests.e2e.core._pending_fixes import known_gate
-from tests.e2e.core.windows._helpers import KnownBugSymptom, WinHome, expect, beam, make_home, nonce
+from tests.e2e.core.windows._helpers import WinHome, beam, make_home, nonce
 
 pytestmark = [pytest.mark.platforms("windows"), pytest.mark.integration]
-
-# key -> (the bug's own failure signature, "#issue reason"); see _pending_fixes.known_failure.
-KNOWN: dict[str, tuple[str, str]] = {
-    "sh_script": (r"^bare PATH lookup finds (None|'[^']*(?i:system32|windowsapps)[^']*'); job status",
-                  "#120504 cron .sh scripts resolve bash via bare PATH lookup (WSL stub), not Git Bash"),
-}
 
 _JOB_ID = re.compile(r"Created job: (\S+)")
 
@@ -80,16 +71,17 @@ def test_python_script_job_delivers_stdout(tmp_path: Path) -> None:
 
 def test_sh_script_job_runs_under_git_bash(tmp_path: Path) -> None:
     git_bash = Path(os.environ.get("ProgramFiles", r"C:\Program Files"), "Git", "bin", "bash.exe")
-    assert git_bash.is_file(), f"precondition: Git for Windows installed at {git_bash}"
+    env = {"PATH": _native_process_path()}
+    if not git_bash.is_file():
+        from pm.shell import bash
+        portable = bash()
+        assert portable, "Git Bash is required to run this test"
+        env["BEAM_GIT_BASH_PATH"] = portable
     marker = nonce("SHJOB")
     home = make_home(tmp_path, "http://127.0.0.1:9/v1")
     scripts = home.beam_home / "scripts"
     scripts.mkdir(parents=True)
     (scripts / "report.sh").write_bytes(f'#!/usr/bin/env bash\necho "{marker}" "$(uname -s)"\n'.encode())
-    native_path = _native_process_path()
-    job, output = _run_script_job(home, "report.sh", env_extra={"PATH": native_path})
-    bare = shutil.which("bash", path=native_path)
-    with known_gate(KNOWN, "sh_script", raises=KnownBugSymptom):
-        expect(job["last_status"] == "ok" and marker in output,
-               f"bare PATH lookup finds {bare!r}; job status {job['last_status']!r}: {job.get('last_error')}\n{output}")
+    job, output = _run_script_job(home, "report.sh", env_extra=env)
+    assert job["last_status"] == "ok" and marker in output, f"{job.get('last_error')}\n{output}"
     assert "_NT-" in output, f".sh job ran, but not under Git Bash (MSYS/MinGW uname):\n{output}"

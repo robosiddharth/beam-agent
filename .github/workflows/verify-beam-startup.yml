@@ -53,4 +53,8 @@ jobs:
       - name: Test updates and version reporting
         if: success() || failure()
         shell: bash
-        run: bash scripts/run_tests.sh tests/beam_cli/test_version_info.py tests/beam_cli/test_update_external_checkout.py tests/beam_cli/test_manual_serve_deferral.py tests/beam_cli/test_update_fleet_check_fail_closed.py tests/beam_cli/test_update_fleet_restart_pending.py tests/beam_cli/test_update_host_obligation.py tests/beam_cli/test_update_obligation_identity.py tests/beam_cli/test_update_post_commit_followups.py tests/beam_cli/test_update_scoped_reconciliation.py tests/beam_cli/test_update_owning_install.py -j 2 --file-retries 0 --file-timeout 900
+        run: bash scripts/run_tests.sh tests/beam_cli/test_version_info.py tests/beam_cli/test_update_external_checkout.py tests/beam_cli/test_manual_serve_deferral.py tests/beam_cli/test_update_fleet_check_fail_closed.py tests/beam_cli/test_update_fleet_restart_pending.py tests/beam_cli/test_update_host_obligation.py tests/beam_cli/test_update_obligation_identity.py tests/beam_cli/test_update_post_commit_followups.py tests/beam_cli/test_update_scoped_reconciliation.py tests/beam_cli/test_update_owning_install.py tests/cron/test_cron_no_agent.py -j 2 --file-retries 0 --file-timeout 900
+      - name: Verify scheduled Windows scripts
+        if: runner.os == 'Windows' && !cancelled()
+        shell: bash
+        run: bash scripts/run_tests.sh tests/e2e/core/windows/test_cron_scripts.py -j 1 --file-retries 0 -- -m "platforms and integration" -v --tb=short -rA

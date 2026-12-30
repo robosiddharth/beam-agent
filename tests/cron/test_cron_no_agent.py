@@ -283,27 +283,20 @@ def test_run_job_no_agent_uses_configured_interpreter(beam_env):
     Proves the override survives the no_agent branch of ``run_job`` →
     ``_run_job_script_with_claim_heartbeat`` → ``_run_job_script``.
     """
-    import stat as _stat
-    import sys
+    import os
+    import venv
 
     from cron.jobs import create_job
     from cron.scheduler import run_job
 
-    # A wrapper that re-execs the real interpreter with an env marker.
-    wrapper = beam_env / "venv" / "bin" / "python3"
-    wrapper.parent.mkdir(parents=True)
-    wrapper.write_text(
-        f"#!{sys.executable}\n"
-        "import os, sys\n"
-        "env = os.environ.copy()\n"
-        'env["CRON_WRAPPER_USED"] = "1"\n'
-        "os.execve(sys.executable, [sys.executable, *sys.argv[1:]], env)\n"
-    )
-    wrapper.chmod(wrapper.stat().st_mode | _stat.S_IXUSR)
+    # Windows cannot execute a text file with a Python shebang as an interpreter.
+    root = beam_env / "configured-python"
+    venv.create(root, with_pip=False)
+    interpreter = root / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
     script_path = beam_env / "scripts" / "marker.py"
     script_path.write_text(
-        'import os\nprint(os.environ.get("CRON_WRAPPER_USED", "0"))\n'
+        'import sys\nfrom pathlib import Path\nprint(Path(sys.prefix).resolve())\n'
     )
 
     job = create_job(
@@ -312,14 +305,14 @@ def test_run_job_no_agent_uses_configured_interpreter(beam_env):
         script="marker.py",
         no_agent=True,
         deliver="local",
-        interpreter=str(wrapper),
+        interpreter=str(interpreter),
     )
 
     success, doc, final_response, error = run_job(job)
     assert success is True
     assert error is None
-    assert final_response == "1"
-    assert "1" in doc
+    assert final_response == str(root.resolve())
+    assert final_response in doc
 
 
 def test_a_routed_profile_script_never_receives_a_launch_only_name(beam_env, monkeypatch):
