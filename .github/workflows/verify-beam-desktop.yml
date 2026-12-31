@@ -1,0 +1,89 @@
+name: Beam Linux relaunch verification
+on:
+  push:
+    branches: [verify/beam-6825ca4d]
+    paths: [.github/workflows/verify-beam-desktop.yml]
+permissions:
+  contents: read
+jobs:
+  core:
+    name: Desktop core E2E (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install system dependencies for Electron
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq \
+            xvfb libx11-dev libxi-dev \
+            libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 \
+            xdg-utils libatspi2.0-0 libdrm2 libgbm1 libasound2t64
+
+      - name: Prepare locked Desktop build and test toolchain
+        id: pm
+        uses: ./.github/actions/setup-pm
+        with:
+          toolchain: all
+          extras: '[]'
+          test-environment: 'true'
+
+      # Full npm ci (not --ignore-scripts): electron's postinstall downloads
+      # the binary we launch.
+      - uses: ./.github/actions/retry
+        with:
+          command: npm ci
+
+      - name: Build the desktop app
+        working-directory: apps/desktop
+        # The generator uses the runtime's Pillow + resvg-py, not a build-only venv.
+        run: npm run build
+
+      - name: Diagnose stalls during repeated launches
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('apps/desktop/e2e/core/harness.ts')
+          s=p.read_text().replace('  return { app, page }',"""  const cdp = await page.context().newCDPSession(page)
+            const scripts = new Map(); cdp.on("Debugger.scriptParsed", e => scripts.set(e.scriptId,e.url.split("/").pop()?.split("?")[0].slice(-55))); await cdp.send("Debugger.enable")
+            cdp.on('Debugger.paused', async e => {
+              console.log('paused stack', JSON.stringify(e.callFrames.slice(0,20).map(f => [f.functionName,scripts.get(f.location.scriptId),f.location.lineNumber,f.location.columnNumber])))
+              await cdp.send('Debugger.resume').catch(() => {})
+            })
+            const probe = setInterval(() => {
+              console.log('renderer probe')
+              void app.evaluate(() => process.uptime()).then(n => console.log('main responded', n), () => {})
+              const stall = setTimeout(() => { void cdp.send('Debugger.pause').catch(() => {}) }, 5000)
+              void page.evaluate(() => 1).then(() => console.log('renderer responded'), () => {}).finally(() => clearTimeout(stall))
+            }, 10000)
+            page.on('close',() => clearInterval(probe))
+            return { app, page }""")
+          p.write_text(s)
+          PY
+      - name: Run the core suite under xvfb
+        working-directory: apps/desktop
+        run: |
+          xvfb-run -a --server-args="-screen 0 1280x1024x24" \
+            npx playwright test -c e2e/core/playwright.config.ts behind-window-send.spec.ts boot-lifecycle.spec.ts --repeat-each=5 --workers=1 --reporter=list
+        env:
+          CI: 'true'
+          BEAM_E2E_PYTHON: ${{ steps.pm.outputs.python-path }}
+          OPENROUTER_API_KEY: ''
+          OPENAI_API_KEY: ''
+          ANTHROPIC_API_KEY: ''
+
+      - name: Upload failure artifacts
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: desktop-core-e2e-${{ github.sha }}
+          path: |
+            apps/desktop/test-results/core
+            apps/desktop/playwright-report/core
+          retention-days: 14
+          overwrite: true
+          if-no-files-found: ignore
