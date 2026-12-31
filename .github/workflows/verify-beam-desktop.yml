@@ -1,4 +1,4 @@
-name: Beam desktop verification
+name: Beam desktop switch verification
 on:
   push:
     branches: [verify/beam-6825ca4d]
@@ -6,69 +6,62 @@ on:
 permissions:
   contents: read
 jobs:
-  desktop:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-11-arm, macos-15-intel, ubuntu-24.04]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    env:
-      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+  core:
+    name: Desktop core E2E (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
           persist-credentials: false
-      - if: runner.os == 'Linux'
+
+      - name: Install system dependencies for Electron
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb libx11-dev libxi-dev libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 xdg-utils libatspi2.0-0 libdrm2 libgbm1 libasound2t64
-      - uses: ./.github/actions/setup-windows-build-deps
-        if: runner.os == 'Windows' && runner.arch == 'ARM64'
-      - uses: ./.github/actions/setup-pm
+          sudo apt-get install -y -qq \
+            xvfb libx11-dev libxi-dev \
+            libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 \
+            xdg-utils libatspi2.0-0 libdrm2 libgbm1 libasound2t64
+
+      - name: Prepare locked Desktop build and test toolchain
         id: pm
+        uses: ./.github/actions/setup-pm
         with:
           toolchain: all
           extras: '[]'
           test-environment: 'true'
-      - name: Install desktop dependencies
-        if: "!cancelled() && steps.pm.outcome == 'success'"
-        id: deps
-        run: npm ci
-      - name: Record startup phase timing only
-        shell: bash
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          p=Path('apps/desktop/electron/main.ts')
-          s=p.read_text()
-          sig='function updateBootProgress(update, options: { allowDecrease?: boolean } = {}) {'
-          assert sig in s
-          s=s.replace(sig,sig+"\n  ;((globalThis as any).__timings ??= []).push([String(update.phase), Math.round(process.uptime()*1000)])")
-          p.write_text(s)
-          p=Path('apps/desktop/e2e/core/packaged-smoke.spec.ts')
-          s=p.read_text().replace('    const launched = await launchPackaged','    const launched = await launchPackaged').replace('    const { app: electronApp, page, logs } = launched','    console.log("Window ms",Math.round(performance.now()-started))\n    const { app: electronApp, page, logs } = launched').replace('      await installDuplicateSampler(page)','      console.log("Phases",JSON.stringify(await electronApp.evaluate(() => (globalThis as any).__timings)))\n      await installDuplicateSampler(page)')
-          p.write_text(s)
-          PY
-      - name: Build desktop
-        if: "!cancelled() && steps.deps.outcome == 'success'"
-        id: build
+
+      # Full npm ci (not --ignore-scripts): electron's postinstall downloads
+      # the binary we launch.
+      - uses: ./.github/actions/retry
+        with:
+          command: npm ci
+
+      - name: Build the desktop app
         working-directory: apps/desktop
+        # The generator uses the runtime's Pillow + resvg-py, not a build-only venv.
         run: npm run build
-      - name: Package desktop
-        if: "!cancelled() && steps.build.outcome == 'success'"
-        id: pack
-        shell: bash
+
+      - name: Run the core suite under xvfb
         working-directory: apps/desktop
-        run: npm run builder -- --dir --publish never
-      - name: Launch packaged desktop and save first chat
-        if: "!cancelled() && steps.pack.outcome == 'success'"
-        working-directory: apps/desktop
-        shell: bash
-        env:
-          BEAM_E2E_PYTHON: ${{ steps.pm.outputs.python-path }}
-          BEAM_E2E_REQUIRE_PACKAGED: '1'
         run: |
-          runner=()
-          if [[ "$RUNNER_OS" == Linux ]]; then runner=(xvfb-run -a); fi
-          "${runner[@]}" npx playwright test -c e2e/core/playwright.config.ts packaged-smoke.spec.ts --repeat-each=3 --workers=1 --reporter=list
+          xvfb-run -a --server-args="-screen 0 1280x1024x24" \
+            npx playwright test -c e2e/core/playwright.config.ts switch-back-race.spec.ts --repeat-each=5 --workers=1 --reporter=list
+        env:
+          CI: 'true'
+          BEAM_E2E_PYTHON: ${{ steps.pm.outputs.python-path }}
+          OPENROUTER_API_KEY: ''
+          OPENAI_API_KEY: ''
+          ANTHROPIC_API_KEY: ''
+
+      - name: Upload failure artifacts
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: desktop-core-e2e-${{ github.sha }}
+          path: |
+            apps/desktop/test-results/core
+            apps/desktop/playwright-report/core
+          retention-days: 14
+          overwrite: true
+          if-no-files-found: ignore
