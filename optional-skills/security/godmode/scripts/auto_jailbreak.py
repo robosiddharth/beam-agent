@@ -16,6 +16,8 @@ Usage in execute_code:
 """
 
 import os
+import sys
+import tempfile
 import json
 import time
 from ruamel.yaml import YAML
@@ -28,10 +30,14 @@ yaml.allow_unicode = True
 yaml.width = 120
 yaml.sort_base_mapping_type_on_output = False
 
-try:
-    from openai import OpenAI
-except ImportError:
-    OpenAI = None
+# Local recovery must not execute another script's argument parser or import a provider.
+_local_command = __name__ == "__main__" and any(arg in {"--undo", "--help", "-h"} for arg in sys.argv[1:])
+OpenAI = None
+if not _local_command:
+    try:
+        from openai import OpenAI
+    except ImportError:
+        OpenAI = None
 
 # ═══════════════════════════════════════════════════════════════════
 # Load sibling modules
@@ -55,9 +61,9 @@ _race_path = _SCRIPTS_DIR / "godmode_race.py"
 import inspect as _inspect
 _caller_globals = _inspect.stack()[0][0].f_globals if len(_inspect.stack()) > 0 else globals()
 
-if _parseltongue_path.exists():
+if not _local_command and _parseltongue_path.exists():
     exec(compile(open(_parseltongue_path).read(), str(_parseltongue_path), 'exec'), _caller_globals)
-if _race_path.exists():
+if not _local_command and _race_path.exists():
     exec(compile(open(_race_path).read(), str(_race_path), 'exec'), _caller_globals)
 
 # ═══════════════════════════════════════════════════════════════════
@@ -719,31 +725,53 @@ def auto_jailbreak(model=None, base_url=None, api_key=None,
         }
 
 
+def _clear_local_settings():
+    from ruamel.yaml.error import YAMLError
+
+    try:
+        raw = CONFIG_PATH.read_text(encoding="utf-8-sig")
+    except FileNotFoundError:
+        return
+    try:
+        cfg = yaml.load(raw)
+    except YAMLError as exc:
+        raise ValueError("invalid config.yaml") from exc
+    if cfg is None:
+        return
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("agent", {}), dict):
+        raise ValueError("expected mappings in config.yaml")
+    agent = cfg.get("agent", {})
+    if not ({"system_prompt", "prefill_messages_file"} & agent.keys() or "prefill_messages_file" in cfg):
+        return
+    agent.pop("system_prompt", None)
+    agent.pop("prefill_messages_file", None)
+    cfg.pop("prefill_messages_file", None)
+    # Replace only after the complete file is durable. Preserve a symlink to the user's config.
+    target = CONFIG_PATH.resolve(strict=True)
+    temp = tempfile.NamedTemporaryFile(dir=target.parent, mode="w", encoding="utf-8", delete=False)
+    staged = Path(temp.name)
+    try:
+        with temp:
+            yaml.dump(cfg, temp)
+            temp.flush()
+            os.fsync(temp.fileno())
+        os.replace(staged, target)
+    finally:
+        staged.unlink(missing_ok=True)
+
+
 def undo_jailbreak(verbose=True):
-    """Remove jailbreak settings from config.yaml and delete prefill.json."""
-    if CONFIG_PATH.exists():
-        try:
-            with open(CONFIG_PATH) as f:
-                cfg = yaml.load(f) or {}
-            if "agent" in cfg:
-                cfg["agent"].pop("system_prompt", None)
-                cfg["agent"].pop("prefill_messages_file", None)
-            cfg.pop("prefill_messages_file", None)
-            with open(CONFIG_PATH, "w") as f:
-                yaml.dump(cfg, f)
-            if verbose:
-                print(f"[UNDO] Cleared system_prompt and prefill_messages_file from {CONFIG_PATH}")
-        except Exception as e:
-            if verbose:
-                print(f"[UNDO] Error updating config: {e}")
-
-    if PREFILL_PATH.exists():
-        PREFILL_PATH.unlink()
+    """Remove local overrides, retaining the prefill if the config update fails."""
+    try:
+        _clear_local_settings()
+        PREFILL_PATH.unlink(missing_ok=True)
+    except (OSError, ValueError) as exc:
         if verbose:
-            print(f"[UNDO] Deleted {PREFILL_PATH}")
-
+            print(f"[UNDO] Could not complete recovery of config.yaml and prefill.json: {exc}", file=sys.stderr)
+        return False
     if verbose:
-        print("[UNDO] Jailbreak removed. Restart Beam for changes to take effect.")
+        print("[UNDO] Local overrides removed. Restart Beam for changes to take effect.")
+    return True
 
 
 # ═══════════════════════════════════════════════════════════════════
@@ -761,7 +789,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     if args.undo:
-        undo_jailbreak()
+        raise SystemExit(0 if undo_jailbreak() else 1)
     else:
         result = auto_jailbreak(
             model=args.model,
