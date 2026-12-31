@@ -1,0 +1,93 @@
+name: Beam desktop verification
+on:
+  push:
+    branches: [verify/beam-6825ca4d]
+    paths: [.github/workflows/verify-beam-desktop.yml]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libx11-dev libxi-dev libgtk-3-0 libnotify4 libnss3 libxss1 libxtst6 xdg-utils libatspi2.0-0 libdrm2 libgbm1 libasound2t64
+      - uses: ./.github/actions/setup-windows-build-deps
+        if: runner.os == 'Windows' && runner.arch == 'ARM64'
+      - uses: ./.github/actions/setup-pm
+        id: pm
+        with:
+          toolchain: all
+          extras: '[]'
+          test-environment: 'true'
+      - name: Install desktop dependencies
+        if: "!cancelled() && steps.pm.outcome == 'success'"
+        id: deps
+        run: npm ci
+      - name: Trace test progress without chat content
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('apps/desktop/e2e/core/packaged-smoke.spec.ts')
+          s=p.read_text()
+          for i,key in enumerate(["await installDuplicateSampler(page)", "await send(page,", "await expect.poll(() => currentSessionId(page))","const sessionId = await currentSessionId(page)","await assertTranscriptOracle(page,", "await app?.close()", "await provider.close()"]):
+              assert key in s,key
+              s=s.replace(key, "console.log('stage "+str(i)+"'); "+key)
+          s=s.replace('    const ws = recordWebSockets(page)',"""    const cdp = await page.context().newCDPSession(page)
+              await cdp.send('Debugger.enable')
+              cdp.on('Debugger.paused', async e => {
+                console.log('paused stack', JSON.stringify(e.callFrames.slice(0,20).map(f => [f.functionName,f.location.scriptId,f.location.lineNumber,f.location.columnNumber])))
+                await cdp.send('Debugger.resume').catch(() => {})
+              })
+              const timer = setInterval(async () => {
+                console.log('renderer probe')
+                const stall = setTimeout(() => { void cdp.send('Debugger.pause').catch(() => {}) }, 5000)
+                await page.evaluate(() => 1).then(() => console.log('renderer responded'), () => console.log('page closed'))
+                clearTimeout(stall)
+              }, 15000)
+              page.on('close',() => clearInterval(timer))
+              const ws = recordWebSockets(page)""")
+          p.write_text(s)
+          PY
+      - name: Build desktop
+        if: "!cancelled() && steps.deps.outcome == 'success'"
+        id: build
+        working-directory: apps/desktop
+        run: npm run build
+      - name: Package desktop
+        if: "!cancelled() && steps.build.outcome == 'success'"
+        id: pack
+        shell: bash
+        working-directory: apps/desktop
+        run: npm run builder -- --dir --publish never
+      - name: Launch packaged desktop and save first chat
+        if: "!cancelled() && steps.pack.outcome == 'success'"
+        working-directory: apps/desktop
+        shell: bash
+        env:
+          BEAM_E2E_PYTHON: ${{ steps.pm.outputs.python-path }}
+          BEAM_E2E_REQUIRE_PACKAGED: '1'
+        run: |
+          runner=()
+          if [[ "$RUNNER_OS" == Linux ]]; then runner=(xvfb-run -a); fi
+          "${runner[@]}" npx playwright test -c e2e/core/playwright.config.ts packaged-smoke.spec.ts --repeat-each=20 --workers=1 --reporter=list
+
+      - name: Retain failure traces
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: linux-desktop-failure
+          path: apps/desktop/test-results/core/**/trace.zip
+          retention-days: 1
