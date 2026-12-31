@@ -580,7 +580,11 @@ export async function send(
 }
 
 export async function currentSessionId(page: Page): Promise<string> {
-  return page.evaluate(() => decodeURIComponent(location.hash.replace(/^#\/?/, '').split('?')[0] ?? ''))
+  // Playwright tracks same-document navigation. A poll must not queue an
+  // unbounded renderer evaluation when the page is busy or unresponsive.
+  const { hash } = new URL(page.url())
+
+  return decodeURIComponent(hash.replace(/^#\/?/, '').split('?')[0] ?? '')
 }
 
 export interface PersistedMessage {

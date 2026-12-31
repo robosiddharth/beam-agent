@@ -62,6 +62,7 @@ for (const { order, shape } of cases) {
     writeProviderHome(sandbox.beamHome, provider.url)
     const { app, page } = await launchCoreApp(coreAppEnv(sandbox))
     const ws = recordWebSockets(page)
+    const hold = gate()
 
     try {
       await waitForInteractive(app, page)
@@ -77,7 +78,6 @@ for (const { order, shape } of cases) {
         window.location.hash = '#/'
       })
       await expect.poll(() => currentSessionId(page)).toBe('')
-      const hold = gate()
       const answer = { text: [`${A(2)} `, 'finished ', 'while ', 'away'], holdAfterFirstChunk: hold }
       provider.script(
         U(2),
@@ -172,9 +172,30 @@ for (const { order, shape } of cases) {
       const target: OracleTarget = { sessionId: b, expectUserMarkers: [U(2)] }
       await assertTranscriptOracle(page, ws, provider, target, `switch-back race ${order}`)
     } finally {
-      await app.close().catch(() => undefined)
-      await provider.close()
-      sandbox.cleanup()
+      // A failure while streaming must not keep the scripted response or
+      // Electron alive through the next worker's teardown deadline.
+      hold.open()
+      const child = app.process()
+      let deadline: ReturnType<typeof setTimeout> | undefined
+
+      try {
+        await Promise.race([
+          app.close(),
+          new Promise<never>((_, reject) => {
+            deadline = setTimeout(() => {
+              reject(new Error('Electron did not close within 15 seconds after the switch-back test'))
+
+              if (child.exitCode === null && child.signalCode === null) {
+                child.kill('SIGKILL')
+              }
+            }, 15_000)
+          })
+        ])
+      } finally {
+        clearTimeout(deadline)
+        await provider.close()
+        sandbox.cleanup()
+      }
     }
   })
 }
