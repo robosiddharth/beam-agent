@@ -78,3 +78,22 @@ def test_clear_plugin_bytecode_removes_nested_caches(tmp_path):
     assert not nested.exists()
 
 
+
+def test_revision_change_only_rebuilds_modules_on_demand(tmp_path, monkeypatch):
+    import importlib.util
+
+    repo = _make_repo(tmp_path)
+    cache = _make_pycache(repo)
+    module = repo / "beam_cli" / "unused.py"
+    module.write_text("value = 42\n", encoding="utf-8")
+    monkeypatch.setattr(beam_main, "PROJECT_ROOT", repo)
+    beam_main._sweep_stale_bytecode_if_checkout_changed()
+
+    assert not cache.exists()
+    spec = importlib.util.spec_from_file_location("unused", module)
+    loaded = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(loaded)
+    assert loaded.value == 42
+    marker = _make_pycache(repo, "agent")
+    beam_main._sweep_stale_bytecode_if_checkout_changed()
+    assert marker.exists()

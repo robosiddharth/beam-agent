@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04]
+        os: [ubuntu-24.04, windows-11-arm, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
         with:
           persist-credentials: false
+          fetch-depth: 2
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
@@ -35,32 +36,6 @@ jobs:
         if: "!cancelled() && steps.pm.outcome == 'success'"
         id: deps
         run: npm ci
-      - name: Trace test progress without chat content
-        shell: bash
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          p=Path('apps/desktop/e2e/core/packaged-smoke.spec.ts')
-          s=p.read_text()
-          for i,key in enumerate(["await installDuplicateSampler(page)", "await send(page,", "await expect.poll(() => currentSessionId(page))","const sessionId = await currentSessionId(page)","await assertTranscriptOracle(page,", "await app?.close()", "await provider.close()"]):
-              assert key in s,key
-              s=s.replace(key, "console.log('stage "+str(i)+"'); "+key)
-          s=s.replace('    const ws = recordWebSockets(page)',"""    const cdp = await page.context().newCDPSession(page)
-              await cdp.send('Debugger.enable')
-              cdp.on('Debugger.paused', async e => {
-                console.log('paused stack', JSON.stringify(e.callFrames.slice(0,20).map(f => [f.functionName,f.location.scriptId,f.location.lineNumber,f.location.columnNumber])))
-                await cdp.send('Debugger.resume').catch(() => {})
-              })
-              const timer = setInterval(async () => {
-                console.log('renderer probe')
-                const stall = setTimeout(() => { void cdp.send('Debugger.pause').catch(() => {}) }, 5000)
-                await page.evaluate(() => 1).then(() => console.log('renderer responded'), () => console.log('page closed'))
-                clearTimeout(stall)
-              }, 15000)
-              page.on('close',() => clearInterval(timer))
-              const ws = recordWebSockets(page)""")
-          p.write_text(s)
-          PY
       - name: Build desktop
         if: "!cancelled() && steps.deps.outcome == 'success'"
         id: build
@@ -82,12 +57,13 @@ jobs:
         run: |
           runner=()
           if [[ "$RUNNER_OS" == Linux ]]; then runner=(xvfb-run -a); fi
-          "${runner[@]}" npx playwright test -c e2e/core/playwright.config.ts packaged-smoke.spec.ts --repeat-each=20 --workers=1 --reporter=list
-
-      - name: Retain failure traces
-        if: failure()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: linux-desktop-failure
-          path: apps/desktop/test-results/core/**/trace.zip
-          retention-days: 1
+          for mode in first before after after before; do
+            echo "Startup comparison $mode"
+            if [[ "$mode" == before ]]; then
+              git show HEAD^:beam_cli/bytecode_sweep.py > ../../beam_cli/bytecode_sweep.py
+            else
+              git show HEAD:beam_cli/bytecode_sweep.py > ../../beam_cli/bytecode_sweep.py
+            fi
+            echo changed > ../../.bytecode-fingerprint
+            "${runner[@]}" npx playwright test -c e2e/core/playwright.config.ts packaged-smoke.spec.ts --workers=1 --reporter=list
+          done

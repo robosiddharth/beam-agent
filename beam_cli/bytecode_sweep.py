@@ -51,12 +51,8 @@ def _sweep_stale_bytecode_if_checkout_changed() -> None:
                 "Checkout changed since last launch (%s -> %s): cleared %d stale __pycache__ director%s",
                 recorded or "unknown", fingerprint, removed, "y" if removed == 1 else "ies",
             )
-            import compileall
-
-            for pkg in ("beam_cli", "tui_gateway", "agent", "gateway"):
-                pkg_dir = PROJECT_ROOT / pkg
-                if pkg_dir.is_dir():
-                    compileall.compile_dir(str(pkg_dir), workers=2, quiet=1)
+        # Imports rebuild only the bytecode they need. Compiling entire packages
+        # here blocks every first launch after an update, including desktop serve.
         _record_bytecode_fingerprint()
     except Exception as exc:
         logger.debug("Stale-bytecode launch sweep failed: %s", exc)
