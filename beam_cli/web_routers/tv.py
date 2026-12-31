@@ -16,11 +16,14 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from tools.tv.catalog.models import SMART_TV_CATALOG, lookup_tv_by_model_or_brand
-from tools.tv.engine import get_tv_engine
-from tools.tv.types import TVBrand, TVDevice
-
 router = APIRouter(prefix="/api/tv", tags=["tv"])
+
+
+def get_tv_engine():
+    """Defer driver imports until a TV operation actually needs them."""
+    from tools.tv.engine import get_tv_engine as resolve_engine
+
+    return resolve_engine()
 
 
 class PairTVPayload(BaseModel):
@@ -63,6 +66,8 @@ def get_tv_status():
 @router.get("/catalog")
 def get_tv_catalog():
     """Returns the commercial TV brand & model catalog with pairing instructions."""
+    from tools.tv.catalog.models import SMART_TV_CATALOG
+
     catalog_list = []
     for key, entry in SMART_TV_CATALOG.items():
         catalog_list.append({
@@ -101,7 +106,7 @@ def list_paired_devices():
 @router.post("/discover")
 async def discover_tvs(timeout: float = Query(4.0, ge=1.0, le=15.0, description="Scan timeout in seconds")):
     """Scan local Wi-Fi / Ethernet network for smart TVs via mDNS and SSDP."""
-    engine = get_tv_engine()
+    engine = await asyncio.to_thread(get_tv_engine)
     devices = await asyncio.to_thread(engine.discover_tvs, timeout=timeout)
     return {
         "count": len(devices),
@@ -112,7 +117,7 @@ async def discover_tvs(timeout: float = Query(4.0, ge=1.0, le=15.0, description=
 @router.post("/pair")
 async def pair_tv(payload: PairTVPayload):
     """Pair a TV device with mutual handshake or PIN verification."""
-    engine = get_tv_engine()
+    engine = await asyncio.to_thread(get_tv_engine)
     res = await engine.pair_tv(
         device_id_or_ip=payload.device,
         brand=payload.brand,
@@ -149,7 +154,7 @@ def remove_tv(device_id: str):
 @router.post("/action")
 async def dispatch_tv_action(payload: ActionPayload):
     """Executes a high-level intent action on the target TV."""
-    engine = get_tv_engine()
+    engine = await asyncio.to_thread(get_tv_engine)
     act = payload.action.strip().lower()
 
     if act == "power":

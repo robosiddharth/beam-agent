@@ -60,3 +60,21 @@ def test_tv_action_validation_errors(client):
     # Unknown action
     resp = client.post("/api/tv/action", json={"action": "unknown_action_xyz"})
     assert resp.status_code == 400
+
+
+def test_registering_tv_routes_does_not_load_device_drivers():
+    """A desktop launch should not initialize TV integrations before a TV request."""
+    import subprocess
+    import sys
+
+    subprocess.run([sys.executable, "-c", """
+import sys
+from fastapi import FastAPI
+from beam_cli.web_routers.tv import router, get_tv_catalog
+
+app = FastAPI()
+app.include_router(router)
+assert "/api/tv/catalog" in app.openapi()["paths"]
+assert "tools.tv.adapters" not in sys.modules
+assert any(item["brand_name"] == "Roku" for item in get_tv_catalog()["catalog"])
+"""], check=True, timeout=30)
