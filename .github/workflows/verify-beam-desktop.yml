@@ -42,25 +42,29 @@ jobs:
         # The generator uses the runtime's Pillow + resvg-py, not a build-only venv.
         run: npm run build
 
+      - name: Package without publishing
+        working-directory: apps/desktop
+        run: npm run builder -- --dir --publish never --linux
+
       - name: Diagnose stalls during repeated launches
         shell: bash
         run: |
           python - <<'PY'
           from pathlib import Path
           p=Path('apps/desktop/e2e/core/harness.ts')
-          s=p.read_text().replace('  return { app, page }',"""  const cdp = await page.context().newCDPSession(page)
+          s=p.read_text().replace('  return { app, page }',"""  const probe = setTimeout(async () => {
+            console.log('long-running window',app.process().pid)
+            void app.evaluate(() => process.uptime()).then(n => console.log('main responded', n), () => {})
+            void page.evaluate(() => 1).then(() => console.log('renderer responded'), () => {})
+            const cdp = await page.context().newCDPSession(page)
             const scripts = new Map(); cdp.on("Debugger.scriptParsed", e => scripts.set(e.scriptId,e.url.split("/").pop()?.split("?")[0].slice(-55))); await cdp.send("Debugger.enable")
             cdp.on('Debugger.paused', async e => {
               console.log('paused stack', JSON.stringify(e.callFrames.slice(0,20).map(f => [f.functionName,scripts.get(f.location.scriptId),f.location.lineNumber,f.location.columnNumber])))
               await cdp.send('Debugger.resume').catch(() => {})
             })
-            const probe = setInterval(() => {
-              console.log('renderer probe')
-              void app.evaluate(() => process.uptime()).then(n => console.log('main responded', n), () => {})
-              const stall = setTimeout(() => { void cdp.send('Debugger.pause').catch(() => {}) }, 5000)
-              void page.evaluate(() => 1).then(() => console.log('renderer responded'), () => {}).finally(() => clearTimeout(stall))
-            }, 10000)
-            page.on('close',() => clearInterval(probe))
+            await cdp.send('Debugger.pause').catch(() => {})
+            }, 30000)
+            page.on('close',() => clearTimeout(probe))
             return { app, page }""")
           p.write_text(s)
           PY
@@ -68,9 +72,10 @@ jobs:
         working-directory: apps/desktop
         run: |
           xvfb-run -a --server-args="-screen 0 1280x1024x24" \
-            npx playwright test -c e2e/core/playwright.config.ts behind-window-send.spec.ts boot-lifecycle.spec.ts --repeat-each=5 --workers=1 --reporter=list
+            taskset -c "$(python -c 'import os; print(min(os.sched_getaffinity(0)))')" npx playwright test -c e2e/core/playwright.config.ts behind-window-send.spec.ts boot-lifecycle.spec.ts --repeat-each=8 --max-failures=1 --workers=1 --reporter=list
         env:
           CI: 'true'
+          BEAM_E2E_REQUIRE_PACKAGED: '1'
           BEAM_E2E_PYTHON: ${{ steps.pm.outputs.python-path }}
           OPENROUTER_API_KEY: ''
           OPENAI_API_KEY: ''
