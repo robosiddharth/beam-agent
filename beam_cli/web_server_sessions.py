@@ -6,15 +6,21 @@ import logging
 import asyncio
 import threading
 import time
+from functools import cache
 from pathlib import Path
 from typing import Dict, Optional
-
-from beam_state_common import _RESET_CHILD_SQL, _sql_json_extract
 
 # Same logger the code used before extraction (record parity).
 _log = logging.getLogger("beam_cli.web_server")
 
-_DESCENDANTS_SQL = f"""
+
+@cache
+def _descendants_sql() -> str:
+    # The shared predicates load transcript and compression helpers. Only
+    # SQLite session lookups need them, not HTTP route registration.
+    from beam_state_common import _RESET_CHILD_SQL, _sql_json_extract
+
+    return f"""
             WITH RECURSIVE descendants(id, parent_session_id, started_at) AS (
                 SELECT id, parent_session_id, started_at FROM sessions WHERE id = ?
                 UNION
@@ -46,7 +52,7 @@ def _session_latest_descendant(session_id: str, db):
     conn = getattr(db, "_conn", None)
     if conn is not None:
         keys = ("id", "parent_session_id", "started_at")
-        rows = [dict(zip(keys, row)) for row in conn.execute(_DESCENDANTS_SQL, (sid,)).fetchall()]
+        rows = [dict(zip(keys, row)) for row in conn.execute(_descendants_sql(), (sid,)).fetchall()]
     else:
         rows = db.list_sessions_rich(limit=10000, offset=0, compact_rows=True)
 
