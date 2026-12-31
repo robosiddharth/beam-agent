@@ -121,17 +121,48 @@ def _run_driver(machine, name: str, body: str, *args: str, timeout: float = 300)
 
 
 def _records(machine) -> list[Path]:
-    return sorted(p for p in machine.beam_home.glob(_STEM + "*") if p.suffix in (".json", ".claim"))
+    # glob suppresses directory scan errors, which can look like a completed restart.
+    return sorted(p for p in machine.beam_home.iterdir()
+                  if p.name.startswith(_STEM) and p.suffix in (".json", ".claim"))
 
 
 def _owed(machine) -> list[dict]:
-    out = []
-    for path in _records(machine):
+    # The gateway can checkpoint its stop while the updater exits. Retry a
+    # contended read, never turn an unreadable or malformed record into "none".
+    deadline = time.monotonic() + 2
+    while True:
         try:
-            out.append(json.loads(path.read_text(encoding="utf-8-sig"))["token"])
-        except (OSError, ValueError, KeyError):
-            continue
-    return out
+            return [json.loads(p.read_text(encoding="utf-8-sig"))["token"] for p in _records(machine)]
+        except OSError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.05)
+
+
+def test_pause_snapshot_distinguishes_read_failure_from_no_debt(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    machine = SimpleNamespace(beam_home=tmp_path)
+    path = tmp_path / f"{_STEM}.example.json"
+    token = {"profiles": {"default": 42}}
+    path.write_text(json.dumps({"token": token}), encoding="utf-8")
+    read = Path.read_text
+    busy = True
+
+    def read_after_checkpoint(self, *args, **kwargs):
+        nonlocal busy
+        if self == path and busy:
+            busy = False
+            raise PermissionError("checkpoint in progress")
+        return read(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_after_checkpoint)
+    assert _owed(machine) == [token]
+    path.write_text("{", encoding="utf-8")
+    with pytest.raises(json.JSONDecodeError):
+        _owed(machine)
+    path.unlink()
+    assert _owed(machine) == []
 
 
 def _clear(machine) -> None:
