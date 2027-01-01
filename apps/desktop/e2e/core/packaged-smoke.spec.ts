@@ -39,6 +39,7 @@ import * as path from 'node:path'
 
 import { _electron, type ElectronApplication, expect, type Page, test } from '@playwright/test'
 
+import { closeDesktop } from './desktop-lifecycle'
 import {
   coreAppEnv,
   createCoreSandbox,
@@ -465,7 +466,7 @@ async function launchPackaged(
   // A packaged main bundle that fails to load never opens a window; fail with
   // the main process's own story instead of a bare firstWindow timeout.
   const page = await app.firstWindow().catch(async error => {
-    await app.close().catch(() => undefined)
+    await closeDesktop(app).catch(() => undefined)
 
     throw new Error(
       `packaged app never opened a window: ${(error as Error).message.split('\n')[0]}\n` +
@@ -548,8 +549,12 @@ test('packaged binary boots against a scripted provider and completes a first ch
       await expect(page.getByText(`${A(1)} packaged reply`)).toBeVisible()
       await assertTranscriptOracle(page, ws, provider, { sessionId, expectUserMarkers: [U(1)] }, 'packaged first turn')
     })
+    app = undefined
+    await closeDesktop(electronApp)
   } finally {
-    await app?.close().catch(() => undefined)
+    if (app) {
+      await closeDesktop(app).catch(() => undefined)
+    }
 
     // Never leave a test-made process behind (only this sandbox's).
     for (const proc of process.platform === 'linux' ? sandboxProcesses(sandbox) : []) {

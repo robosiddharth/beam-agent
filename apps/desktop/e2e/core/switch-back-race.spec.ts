@@ -24,6 +24,7 @@
 
 import { expect, type Page, test } from '@playwright/test'
 
+import { closeDesktop } from './desktop-lifecycle'
 import {
   coreAppEnv,
   createCoreSandbox,
@@ -175,24 +176,9 @@ for (const { order, shape } of cases) {
       // A failure while streaming must not keep the scripted response or
       // Electron alive through the next worker's teardown deadline.
       hold.open()
-      const child = app.process()
-      let deadline: ReturnType<typeof setTimeout> | undefined
-
       try {
-        await Promise.race([
-          app.close(),
-          new Promise<never>((_, reject) => {
-            deadline = setTimeout(() => {
-              reject(new Error('Electron did not close within 15 seconds after the switch-back test'))
-
-              if (child.exitCode === null && child.signalCode === null) {
-                child.kill('SIGKILL')
-              }
-            }, 15_000)
-          })
-        ])
+        await closeDesktop(app)
       } finally {
-        clearTimeout(deadline)
         await provider.close()
         sandbox.cleanup()
       }

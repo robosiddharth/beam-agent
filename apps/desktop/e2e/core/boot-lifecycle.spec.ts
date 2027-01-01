@@ -21,6 +21,7 @@ import * as fs from 'node:fs'
 
 import { expect, test } from '@playwright/test'
 
+import { closeDesktop, observeTranscript } from './desktop-lifecycle'
 import {
   backendProcesses,
   coreAppEnv,
@@ -172,7 +173,7 @@ test('boot handshake, supervised respawn, and zero orphans on quit', async () =>
         .toBeGreaterThan(0)
       expect(sandboxProcesses(sandbox).length).toBeGreaterThan(0)
 
-      await app.close()
+      await closeDesktop(app)
       closed = true
       clearInterval(census)
       await expect
@@ -193,7 +194,7 @@ test('boot handshake, supervised respawn, and zero orphans on quit', async () =>
     clearInterval(census)
 
     if (!closed) {
-      await app.close().catch(() => undefined)
+      await closeDesktop(app).catch(() => undefined)
     }
 
     // Never leave a test-made process behind even on failure (only our own tag / sandbox).
@@ -248,8 +249,8 @@ test('relaunching the same home: one backend per boot, zero after each quit, tra
           })
         }
 
-        await assertTranscriptOracle(page, ws, provider, session, `launch ${launch}`)
-        await app.close()
+        await observeTranscript(app, page, () => assertTranscriptOracle(page, ws, provider, session, `launch ${launch}`))
+        await closeDesktop(app)
         live = null
         await expect
           .poll(() => sandboxProcesses(sandbox).map(p => `${p.pid} ${p.cmdline.slice(0, 120)}`), {
@@ -261,7 +262,7 @@ test('relaunching the same home: one backend per boot, zero after each quit, tra
     }
   } finally {
     if (live) {
-      await (live as Awaited<ReturnType<typeof launchCoreApp>>).app.close().catch(() => undefined)
+      await closeDesktop((live as Awaited<ReturnType<typeof launchCoreApp>>).app).catch(() => undefined)
     }
 
     for (const proc of sandboxProcesses(sandbox)) {
