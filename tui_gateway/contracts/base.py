@@ -32,20 +32,20 @@ JsonValue = Any  # a JSON scalar/array/object the contract deliberately leaves o
 class Params(BaseModel):
     """Client→server method params / server→client request params. Unknown keys are rejected."""
 
-    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    model_config = ConfigDict(defer_build=True, extra="forbid", populate_by_name=True)
 
 
 class Result(BaseModel):
     """Method / server-request result. Serialised with ``exclude_none=False`` so an explicit
     ``null`` stays a ``null`` on the wire (clients distinguish absent from null)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(defer_build=True, extra="forbid")
 
 
 class Payload(BaseModel):
     """Notification payload (``event`` frame ``params.payload``)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(defer_build=True, extra="forbid")
 
 
 class WireEnum(StrEnum):

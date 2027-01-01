@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import os
+import threading
 from dataclasses import dataclass
 
 from pydantic import ValidationError
@@ -91,6 +92,18 @@ def _report(kind: str, name: str, exc: ValidationError) -> None:
     logger.error("%s %r violates its wire contract: %s", kind, name, exc)
 
 
+# Pydantic model_rebuild is not thread-safe. Serialize only the first
+# schema build, including nested models shared by different RPCs.
+_schema_lock = threading.RLock()
+
+
+def _validate(model: type[Params | Result | Payload], data: dict) -> None:
+    if not model.__pydantic_complete__:
+        with _schema_lock:
+            model.model_rebuild()
+    model.model_validate(data)
+
+
 def validate_params(contract: MethodContract | ServerRequestContract, params: dict) -> tuple[dict | None, str | None]:
     """Reject UNKNOWN keys (``4000`` with the key path) — the one check no handler performs, and the
     one that catches a renamed or misspelled field on either side. Required / type errors are left to
@@ -98,7 +111,7 @@ def validate_params(contract: MethodContract | ServerRequestContract, params: di
     url, …) and which clients already branch on; ``check_params_accepted`` closes the loop by
     flagging a handler that SUCCEEDS on params the contract calls invalid."""
     try:
-        contract.params.model_validate(params)
+        _validate(contract.params, params)
     except ValidationError as exc:
         for err in exc.errors():
             if err.get("type") == "extra_forbidden":
@@ -114,14 +127,14 @@ def check_params_accepted(contract: MethodContract | ServerRequestContract, para
     contract, else the contract is narrower than the wire (a required field that is optional in
     practice, a type the handler coerces). Same strict/error-log policy as results."""
     try:
-        contract.params.model_validate(params)
+        _validate(contract.params, params)
     except ValidationError as exc:
         _report("params accepted by", contract.name, exc)
 
 
 def check_result(contract: MethodContract | ServerRequestContract, result: dict) -> None:
     try:
-        contract.result.model_validate(result)
+        _validate(contract.result, result)
     except ValidationError as exc:
         _report("result of", contract.name, exc)
 
@@ -137,7 +150,7 @@ def check_payload(name: str, payload: dict | None) -> None:
             _report("payload of", name, _no_payload_error(payload))
         return
     try:
-        contract.payload.model_validate(payload or {})
+        _validate(contract.payload, payload or {})
     except ValidationError as exc:
         _report("payload of", name, exc)
 
